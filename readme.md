@@ -1,2 +1,2 @@
-
-**这个仓库本体在Gitee: https://gitee.com/huluntt/the_lost_jet_plane.git**
+一个飞机飞行穿过陨石的游戏。
+游戏音效是嘴配的。
