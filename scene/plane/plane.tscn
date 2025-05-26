@@ -1,6 +1,6 @@
 [gd_scene load_steps=15 format=3 uid="uid://bivacts15r12f"]
 
-[ext_resource type="Script" path="res://scripts/plane/plane.gd" id="1_ia32l"]
+[ext_resource type="Script" uid="uid://bftfjveqjln5p" path="res://scripts/plane/plane.gd" id="1_ia32l"]
 [ext_resource type="Texture2D" uid="uid://dbc57ujuroopi" path="res://resource/img/plane.png" id="2_3x44m"]
 [ext_resource type="PackedScene" uid="uid://3owm1bforxoy" path="res://scene/Explosion/Explosion.tscn" id="2_mqny0"]
 [ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="3_tugf3"]

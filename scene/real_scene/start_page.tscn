@@ -1,6 +1,6 @@
 [gd_scene load_steps=4 format=3 uid="uid://pv3co8a7kfwn"]
 
-[ext_resource type="Script" path="res://scripts/real_scene/start_page.gd" id="1_7who4"]
+[ext_resource type="Script" uid="uid://ccpt3lgu53s6n" path="res://scripts/real_scene/start_page.gd" id="1_7who4"]
 [ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="2_yuud4"]
 [ext_resource type="Texture2D" uid="uid://ckcjk45jjwwgg" path="res://resource/img/button_empty.png" id="3_hyou7"]
 

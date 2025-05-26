@@ -1,10 +1,10 @@
 [gd_scene load_steps=9 format=4 uid="uid://by8ox12r3u78f"]
 
 [ext_resource type="PackedScene" uid="uid://bivacts15r12f" path="res://scene/plane/plane.tscn" id="1_ere8c"]
-[ext_resource type="Script" path="res://scripts/real_scene/base_scene.gd" id="1_kcqdo"]
+[ext_resource type="Script" uid="uid://douknfpokn0xw" path="res://scripts/real_scene/base_scene.gd" id="1_kcqdo"]
 [ext_resource type="TileSet" uid="uid://da2fmkcsbnamy" path="res://tileset/star_sky_tile_set.tres" id="1_qjihl"]
 [ext_resource type="TileSet" uid="uid://c5b87f0aswrpb" path="res://tileset/blocks_tile_set.tres" id="2_ecmfm"]
-[ext_resource type="Script" path="res://scripts/real_scene/die_zoom.gd" id="3_5fdl1"]
+[ext_resource type="Script" uid="uid://cqc1kbafqbw8o" path="res://scripts/real_scene/die_zoom.gd" id="3_5fdl1"]
 [ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="6_hxy65"]
 [ext_resource type="Texture2D" uid="uid://ckcjk45jjwwgg" path="res://resource/img/button_empty.png" id="7_ivkah"]
 

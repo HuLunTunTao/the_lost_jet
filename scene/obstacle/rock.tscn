@@ -1,6 +1,6 @@
 [gd_scene load_steps=4 format=3 uid="uid://doy8kaynsa6fm"]
 
-[ext_resource type="Script" path="res://scripts/obstacle/rock.gd" id="1_h71y2"]
+[ext_resource type="Script" uid="uid://dl6g0lqr2dr31" path="res://scripts/obstacle/rock.gd" id="1_h71y2"]
 [ext_resource type="Texture2D" uid="uid://dxapooi1yui8q" path="res://resource/img/rock_big.png" id="2_d5exv"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ppn8w"]

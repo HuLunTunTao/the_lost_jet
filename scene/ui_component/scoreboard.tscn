@@ -1,6 +1,6 @@
 [gd_scene load_steps=4 format=3 uid="uid://bx1nqexhx0mme"]
 
-[ext_resource type="Script" path="res://scripts/ui_component/scoreboard.gd" id="1_f7ssi"]
+[ext_resource type="Script" uid="uid://mp37p6351120" path="res://scripts/ui_component/scoreboard.gd" id="1_f7ssi"]
 [ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="1_jiob3"]
 [ext_resource type="Texture2D" uid="uid://ckcjk45jjwwgg" path="res://resource/img/button_empty.png" id="2_pmbam"]
 
