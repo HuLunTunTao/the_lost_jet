@@ -29,8 +29,8 @@ color_ramp = ExtResource("1_ueoew")
 [node name="FireTrailParticles2D" type="GPUParticles2D"]
 modulate = Color(1.2, 1.2, 1.2, 1)
 amount_ratio = 0.162
-process_material = SubResource("8")
 texture = ExtResource("2_brooh")
 lifetime = 0.5
 randomness = 0.5
 trail_enabled = true
+process_material = SubResource("8")

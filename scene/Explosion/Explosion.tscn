@@ -391,11 +391,11 @@ z_as_relative = false
 
 [node name="SmokeParticles2D" type="GPUParticles2D" parent="."]
 amount = 16
-process_material = SubResource("5")
 texture = ExtResource("3")
 lifetime = 3.0
 preprocess = 0.6
 explosiveness = 0.6
+process_material = SubResource("5")
 
 [node name="FireTrails" type="Node2D" parent="."]
 
@@ -417,21 +417,21 @@ texture = null
 [node name="FireBurstParticles2D" type="GPUParticles2D" parent="."]
 modulate = Color(1.2, 1.2, 1.2, 1)
 amount = 64
-process_material = SubResource("11")
 texture = ExtResource("3")
 lifetime = 0.5
 explosiveness = 0.3
 randomness = 1.0
+process_material = SubResource("11")
 
 [node name="SparkleParticles2D" type="GPUParticles2D" parent="."]
 modulate = Color(1.2, 1.2, 1.2, 1)
 amount = 32
-process_material = SubResource("16")
 texture = ExtResource("1")
 explosiveness = 0.2
 randomness = 1.0
+process_material = SubResource("16")
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 libraries = {
-"": SubResource("AnimationLibrary_e5rm6")
+&"": SubResource("AnimationLibrary_e5rm6")
 }
