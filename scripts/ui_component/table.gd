@@ -37,14 +37,17 @@ extends Node2D
 @export var border_x := true
 ## 绘制纵向边框
 @export var border_y := true
+## 背景
+@export var bg := true
+@export var align := HORIZONTAL_ALIGNMENT_LEFT
 
 var pos := Vector2(0,0)                # 绘制位置 - 表格左上角点
 
 func _ready() -> void:
 	line_height += padding * 2
 
-func draw_bordor_x(paded_widths, width, height):
-	draw_line(pos,pos + Vector2(width,0),border_color,1)  # 顶部线
+func draw_x(paded_widths, width, height):
+	if border_x: draw_line(pos,pos + Vector2(width,0),border_color,1)  # 顶部线
 	for l in  data.size(): # 遍历数据行
 		var width_now := 0.0
 		for i in data[l].size(): # 遍历数据列
@@ -52,11 +55,11 @@ func draw_bordor_x(paded_widths, width, height):
 			var text = TextLine.new()
 			text.add_string(data[l][i],font,font_size)
 			text.width = col_widths[i]
-			text.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			text.alignment = align
 			# 绘制
 			text.draw(get_canvas_item(),pos + Vector2(width_now + padding,(line_height) * l + padding),font_color)
 			width_now += paded_widths[i]
-		draw_line(pos+Vector2(0,line_height * (l+1)),pos + Vector2(width,line_height * (l+1)),border_color,1)
+		if border_x: draw_line(pos+Vector2(0,line_height * (l+1)),pos + Vector2(width,line_height * (l+1)),border_color,1)
 
 ## 绘制竖线
 func draw_bordor_y(paded_widths, width, height):
@@ -71,9 +74,10 @@ func _draw() -> void:
 	var paded_widths = col_widths.map(func (n): return n + padding * 2)
 	var width = paded_widths.reduce(func (sum, now): return sum + now)
 	var height = line_height * data.size()
-	# 背景矩形
-	draw_rect(Rect2(pos,Vector2(width,height)),bg_color)
-	# 表头矩形
-	draw_rect(Rect2(pos,Vector2(width,line_height)),th_bg_color)
-	if border_x: draw_bordor_x(paded_widths, width, height)
+	if bg:
+		# 背景矩形
+		draw_rect(Rect2(pos,Vector2(width,height)),bg_color)
+		# 表头矩形
+		draw_rect(Rect2(pos,Vector2(width,line_height)),th_bg_color)
+	draw_x(paded_widths, width, height)
 	if border_y: draw_bordor_y(paded_widths, width, height)
