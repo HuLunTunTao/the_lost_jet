@@ -151,16 +151,17 @@ offset_top = 104.0
 offset_right = 368.0
 offset_bottom = 336.0
 theme_override_colors/default_color = Color(0, 0, 0, 1)
-text = "1                  4:01              122            name1
-2                  4:01              122            name1
-3                  4:01              122            name1
-4                  4:01              122            name1
-5                  4:01              122            name1
-6                  4:01              122            name1
-7                  4:01              122            name1
-8                  4:01              122            name1
-9                  4:01              122            name1
-10                4:01              122            name1"
+theme_override_fonts/normal_font = ExtResource("1_jiob3")
+text = " 1          4:01      122      name1
+ 2          4:01      122      name1
+ 3          4:01      122      name1
+ 4          4:01      122      name1
+ 5          4:01      122      name1
+ 6          4:01      122      name1
+ 7          4:01      122      name1
+ 8          4:01      122      name1
+ 9          4:01      122      name1
+10          4:01      122      name1"
 autowrap_mode = 0
 
 [node name="提示" type="Label" parent="Scoreboard/ColorRect"]
