@@ -60,6 +60,7 @@ fill_to = Vector2(0, 0)
 metadata/_snap_enabled = true
 
 [node name="Plane" type="CharacterBody2D" node_paths=PackedStringArray("spirte", "ui_fuel_bar", "jet_sound", "shut_sound") groups=["plane"]]
+collision_layer = 3
 script = ExtResource("1_ia32l")
 spirte = NodePath("AnimatedSprite2D")
 ui_fuel_bar = NodePath("CanvasLayer/剩余燃料")
