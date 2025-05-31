@@ -132,8 +132,7 @@ func show_info()->void:
 
 #右上角显示燃料
 func show_fuel(delta : float)->void:
-	#ui_fuel_bar.value=lerp(ui_fuel_bar.value,fuel_amount,delta*5)
-	ui_fuel_bar.value = fuel_amount
+	ui_fuel_bar.value=lerp(ui_fuel_bar.value,fuel_amount,delta*5)
 	$"CanvasLayer/剩余燃料/Label".text="剩余燃料: "+str(int(100*fuel_amount/ui_fuel_bar.max_value))+"%"
 
 func speed()->float:#获取速率的函数
@@ -156,6 +155,7 @@ func check(delta:float)->void:
 
 func _on_got_fuel(size: float) -> void:
 	fuel_amount = min(fuel_amount_max, fuel_amount + size)
+	ui_fuel_bar.value = fuel_amount
 
 func _on_area_2d_body_entered(body: Node2D) -> void:
 	if body.get("fuel_touched") is not Signal: return
