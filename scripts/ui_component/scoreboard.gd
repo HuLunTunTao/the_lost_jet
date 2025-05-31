@@ -62,7 +62,7 @@ func show_top10() -> void:
 		var cost_time_string=cost_time_to_string(item.cost_time) #把花费的时间转换成00:00的格式
 		cnt+=1
 		var score_print=0 if item.score<0 else item.score #如果成绩是负数 就显示0
-		var str_line="%2d                  %s         %5d        %s\n"%[cnt,cost_time_string,score_print,item.player_name]
+		var str_line="%2d        %s     %5d      %s\n"%[cnt,cost_time_string,score_print,item.player_name]
 		print_str+=str_line
 	scoreboard.text=print_str
 
