@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+signal got_fuel
+
 @export var spirte : AnimatedSprite2D
 @export var ui_fuel_bar : TextureProgressBar
 @export var explosion : PackedScene
@@ -11,7 +13,8 @@ extends CharacterBody2D
 var rotation_speed: float = 10.0 #转向速度
 
 
-@export var fuel_amount : float = 100 #燃油总量
+@export var fuel_amount_max : float = 100 #最大燃油总量
+@onready var fuel_amount : float = fuel_amount_max #燃油总量
 var fuel_usage_rate : float = 2 #每秒消耗量
 var propulsion_acceleration : float = 100 #推进的加速度
 var zeta:float=25 #飞行中的阻尼的加速度
@@ -29,7 +32,6 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 
 	pass
-	
 
 func _physics_process(delta: float) -> void:
 	
@@ -130,7 +132,8 @@ func show_info()->void:
 
 #右上角显示燃料
 func show_fuel(delta : float)->void:
-	ui_fuel_bar.value=lerp(ui_fuel_bar.value,fuel_amount,delta*5)
+	#ui_fuel_bar.value=lerp(ui_fuel_bar.value,fuel_amount,delta*5)
+	ui_fuel_bar.value = fuel_amount
 	$"CanvasLayer/剩余燃料/Label".text="剩余燃料: "+str(int(100*fuel_amount/ui_fuel_bar.max_value))+"%"
 
 func speed()->float:#获取速率的函数
@@ -149,3 +152,7 @@ func check(delta:float)->void:
 		#var data=tile_data.get_custom_data("die")
 		#if data==true:
 			#print("222")
+
+
+func _on_got_fuel(size: float) -> void:
+	fuel_amount = min(fuel_amount_max, fuel_amount + size)

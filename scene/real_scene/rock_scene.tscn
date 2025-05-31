@@ -20,7 +20,7 @@ tile_map_data = PackedByteArray("AAD5/wYAAAAAAAAAAAD9/wYAAAAAAAAAAAABAAYAAAAAAAA
 
 [node name="Plane" parent="." index="1"]
 position = Vector2(-1547, 157)
-fuel_amount = 200.0
+fuel_amount_max = 200.0
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." index="2"]
 
