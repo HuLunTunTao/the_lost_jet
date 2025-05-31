@@ -1,6 +1,6 @@
 extends CharacterBody2D
 
-signal got_fuel
+signal got_fuel(size: float)
 
 @export var spirte : AnimatedSprite2D
 @export var ui_fuel_bar : TextureProgressBar
@@ -156,3 +156,7 @@ func check(delta:float)->void:
 
 func _on_got_fuel(size: float) -> void:
 	fuel_amount = min(fuel_amount_max, fuel_amount + size)
+
+func _on_area_2d_body_entered(body: Node2D) -> void:
+	if body.get("fuel_touched") is not Signal: return
+	body.fuel_touched.emit(got_fuel)

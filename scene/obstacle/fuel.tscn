@@ -6,7 +6,8 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_t1ppf"]
 size = Vector2(24, 34)
 
-[node name="Rock" type="Area2D"]
+[node name="Fuel" type="RigidBody2D"]
+gravity_scale = 0.0
 script = ExtResource("1_ug408")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
@@ -16,4 +17,4 @@ texture = ExtResource("2_ug408")
 [node name="Shape" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_t1ppf")
 
-[connection signal="body_entered" from="." to="." method="_on_body_entered"]
+[connection signal="fuel_touched" from="." to="." method="_on_fuel_touched"]
