@@ -1,6 +1,7 @@
 extends "res://scripts/real_scene/base_scene.gd"
 
 @export var rock : PackedScene
+@export var fuel : PackedScene
 @export var timer : Timer
 
 var max_x : int = 4990
@@ -8,6 +9,7 @@ var max_y : int = 378
 var min_x : int = -1406
 var min_y : int = -47
 var num_rock : int = 300
+var num_fuel : int = 30
 
 
 var game_time : int = 100 #本场游戏的时间 单位:s
@@ -18,7 +20,8 @@ func _ready() -> void:
 	mode_name="陨石模式"
 	mode=1
 	startint_game()
-	generate_rock() #生成石头
+	generate(num_rock, rock) #生成石头
+	generate(num_fuel, fuel) #生成燃料
 	
 func _process(delta: float) -> void:
 	if is_game_over==false:
@@ -29,14 +32,14 @@ func _process(delta: float) -> void:
 		$LoseCanvasLayer/RetryButton.visible=true
 
 
-func generate_rock()->void:
-	for i in range(num_rock):
-		var rock_node=rock.instantiate()
+func generate(num: int, what: PackedScene)->void:
+	for i in range(num):
+		var node=what.instantiate()
 		var random_x=randf_range(min_x,max_x)
 		var random_y=randf_range(min_y,max_y)
-		rock_node.position=Vector2(random_x,random_y)
-		add_child(rock_node)
-		
+		node.position=Vector2(random_x,random_y)
+		add_child(node)
+
 #开始游戏时的流程
 func startint_game()->void:
 	$"CanvasLayer/时间内内逃离".text=str(game_time)+"s内逃离"
