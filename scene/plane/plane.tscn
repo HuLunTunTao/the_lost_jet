@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3 uid="uid://bivacts15r12f"]
+[gd_scene load_steps=17 format=3 uid="uid://bivacts15r12f"]
 
 [ext_resource type="Script" uid="uid://bftfjveqjln5p" path="res://scripts/plane/plane.gd" id="1_ia32l"]
 [ext_resource type="Texture2D" uid="uid://dbc57ujuroopi" path="res://resource/img/plane.png" id="2_3x44m"]
@@ -58,6 +58,14 @@ fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(0, 0)
 metadata/_snap_enabled = true
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_qb3tc"]
+radius = 14.0
+height = 60.0
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_ndxhx"]
+radius = 24.0
+height = 54.0
 
 [node name="Plane" type="CharacterBody2D" node_paths=PackedStringArray("spirte", "ui_fuel_bar", "jet_sound", "shut_sound") groups=["plane"]]
 script = ExtResource("1_ia32l")
@@ -133,4 +141,15 @@ volume_db = -27.31
 
 [node name="MiniMap" parent="." instance=ExtResource("7_t71ky")]
 
+[node name="Area2D" type="Area2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
+rotation = 1.5708
+shape = SubResource("CapsuleShape2D_qb3tc")
+
+[node name="CollisionShape2D2" type="CollisionShape2D" parent="Area2D"]
+position = Vector2(-15, 0)
+shape = SubResource("CapsuleShape2D_ndxhx")
+
 [connection signal="got_fuel" from="." to="." method="_on_got_fuel"]
+[connection signal="body_entered" from="Area2D" to="." method="_on_area_2d_body_entered"]
