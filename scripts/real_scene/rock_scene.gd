@@ -8,7 +8,8 @@ var max_y : int = 378
 var min_x : int = -1406
 var min_y : int = -47
 var num_rock : int = 300
-var win_check : int = 5312
+#var win_check : int = 5312
+var win_check : int = 1
 
 
 var game_time : int = 100 #本场游戏的时间 单位:s
