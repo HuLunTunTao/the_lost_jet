@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3 uid="uid://bx1nqexhx0mme"]
+[gd_scene load_steps=5 format=3 uid="uid://bx1nqexhx0mme"]
 
 [ext_resource type="Script" uid="uid://mp37p6351120" path="res://scripts/ui_component/scoreboard.gd" id="1_f7ssi"]
 [ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="1_jiob3"]
 [ext_resource type="Texture2D" uid="uid://ckcjk45jjwwgg" path="res://resource/img/button_empty.png" id="2_pmbam"]
+[ext_resource type="PackedScene" uid="uid://bv8shy1cm156n" path="res://scene/ui_component/table.tscn" id="4_t1nd6"]
 
 [node name="CanvasLayer" type="CanvasLayer"]
 
@@ -11,6 +12,8 @@ layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 13.0
+offset_right = 13.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_f7ssi")
@@ -144,24 +147,15 @@ text = "提交分数"
 icon = ExtResource("2_pmbam")
 icon_alignment = 1
 
-[node name="前10显示" type="RichTextLabel" parent="Scoreboard/ColorRect"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 104.0
-offset_right = 368.0
-offset_bottom = 336.0
-theme_override_colors/default_color = Color(0, 0, 0, 1)
-text = "1                  4:01              122            name1
-2                  4:01              122            name1
-3                  4:01              122            name1
-4                  4:01              122            name1
-5                  4:01              122            name1
-6                  4:01              122            name1
-7                  4:01              122            name1
-8                  4:01              122            name1
-9                  4:01              122            name1
-10                4:01              122            name1"
-autowrap_mode = 0
+[node name="前10显示" parent="Scoreboard/ColorRect" instance=ExtResource("4_t1nd6")]
+position = Vector2(27, 106)
+col_widths = [65, 80, 75, 130]
+bg_color = Color(1, 1, 1, 0.823529)
+th_bg_color = Color(0.498039, 1, 0.831373, 0.866667)
+padding = 2.0
+border_x = false
+border_y = false
+bg = false
 
 [node name="提示" type="Label" parent="Scoreboard/ColorRect"]
 visible = false
