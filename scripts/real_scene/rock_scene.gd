@@ -24,6 +24,12 @@ func _ready() -> void:
 	startint_game()
 	generate(num_rock, rock) #生成石头
 	generate(num_fuel, fuel) #生成燃料
+
+	# 初始化HUD
+	var plane_hud_scene=preload("res://scene/ui_component/plane_hud.tscn")
+	Global.hud=plane_hud_scene.instantiate()
+
+	get_tree().current_scene.add_child(Global.hud)
 	
 func _process(delta: float) -> void:
 	if is_game_over==false:

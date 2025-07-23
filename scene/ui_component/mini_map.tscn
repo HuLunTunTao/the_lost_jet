@@ -43,7 +43,7 @@ stretch = true
 [node name="SubViewport" type="SubViewport" parent="PanelContainer/SubViewportContainer" node_paths=PackedStringArray("camera_node")]
 handle_input_locally = false
 canvas_item_default_texture_filter = 0
-size = Vector2i(2, 2)
+size = Vector2i(222, 216)
 render_target_update_mode = 4
 script = ExtResource("1_1rt0f")
 camera_node = NodePath("Camera2D")
