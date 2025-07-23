@@ -13,7 +13,7 @@ func show_fuel(fuel_amount_max:float,fuel_amount:float,delta : float)->void:
 
 	ui_fuel_bar.value=lerp(fuel_amount,ui_fuel_bar.value,delta*5) # 必须确保fuel_amount和ui_fuel_bar.value的顺序 否则初始ui_fuel_bar.value会卡在195
 
-	print("%f %f %f"%[ui_fuel_bar.value,fuel_amount,ui_fuel_bar.value])
+	# print("%f %f %f"%[ui_fuel_bar.value,fuel_amount,ui_fuel_bar.value])
 
 	
 	$"CanvasLayer/剩余燃料/Label".text="剩余燃料: "+str(int(100*fuel_amount/ui_fuel_bar.max_value))+"%"

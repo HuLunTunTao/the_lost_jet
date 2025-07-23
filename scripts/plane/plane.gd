@@ -36,17 +36,19 @@ var is_thrusting:bool=false
 # var move_direction:Vector2=Vector2.ZERO
 
 func handle_input()->void:
-	#实现指向鼠标
-	#获取鼠标位置
-	var mouse_position = get_global_mouse_position()
-	#计算相对位置
-	var direction = mouse_position - global_position
-	toward_direction=direction.normalized()
 
-	if Input.is_action_pressed("move_forward"):
-		is_thrusting=true
-	else:
-		is_thrusting=false
+	if get_window().has_focus(): # 只有在窗口聚焦时
+		#实现指向鼠标
+		#获取鼠标位置
+		var mouse_position = get_global_mouse_position()
+		#计算相对位置
+		var direction = mouse_position - global_position
+		toward_direction=direction.normalized()
+
+		if Input.is_action_pressed("move_forward"):
+			is_thrusting=true
+		else:
+			is_thrusting=false
 	
 	
 
@@ -84,7 +86,9 @@ func game_over() -> void:
 		get_tree().current_scene.add_child(explosion_effect_node)
 		await get_tree().create_timer(0.6).timeout
 		explosion_effect_node.queue_free()
-				
+
+
+
 		
 #实现指向鼠标
 func toward_mouse(delta: float) -> void:
@@ -94,6 +98,7 @@ func toward_mouse(delta: float) -> void:
 	# #计算相对位置
 	# var direction = mouse_position - global_position
 	# var angle = direction.angle()
+	
 	var angle = toward_direction.angle()
 	rotation = lerp_angle(rotation, angle, rotation_speed * delta)
 	#rotation = angle - get_parent().rotation

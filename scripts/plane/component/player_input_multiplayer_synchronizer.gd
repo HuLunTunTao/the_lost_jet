@@ -8,14 +8,11 @@ func _process(_delta: float) -> void:
 		gather_input()
 
 func gather_input():
-	# var mouse_pos
-	# var direction
-	if Input.is_action_pressed("move_forward"):
-		is_thrusting=true
-		#  mouse_pos=Vector2(DisplayServer.mouse_get_position().x,DisplayServer.mouse_get_position().y)
-		# var screen_center = get_viewport().get_visible_rect().size / 2
+
+	if get_window().has_focus(): # 只有在窗口聚焦时执行
 		var mouse_pos = get_parent().get_global_mouse_position()
 		toward_direction = (mouse_pos - get_parent().position).normalized()
-		# toward_direction=(mouse_pos-screen_center).normalized()
-	else:
-		is_thrusting=false
+		if Input.is_action_pressed("move_forward"):
+			is_thrusting=true
+		else:
+			is_thrusting=false
