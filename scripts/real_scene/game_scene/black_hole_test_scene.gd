@@ -1,5 +1,7 @@
 extends Node2D
 
+var ground_property
+
 func _ready() -> void:
 
 	# 初始化uid
