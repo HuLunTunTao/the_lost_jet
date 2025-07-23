@@ -11,9 +11,11 @@ var input_multiplayer_authority:int
 func _ready() -> void:
 	player_input_multiplayer_synchronizer.set_multiplayer_authority(input_multiplayer_authority)
 
-	if input_multiplayer_authority==multiplayer.get_unique_id():
+	if input_multiplayer_authority==multiplayer.get_unique_id(): # 在本机上
 		camera=Camera2D.new()
 		add_child(camera)
+
+		
 
 func _process(delta: float) -> void:
 	
