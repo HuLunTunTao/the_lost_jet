@@ -1,6 +1,9 @@
-[gd_scene format=3 uid="uid://bfv1alslnhwh0"]
+[gd_scene load_steps=2 format=3 uid="uid://bfv1alslnhwh0"]
+
+[ext_resource type="Script" uid="uid://dkmvvdpuvdpnf" path="res://scripts/real_scene/game_scene/multiplayer_scene.gd" id="1_geqlu"]
 
 [node name="MultiplayerScene" type="Node2D"]
+script = ExtResource("1_geqlu")
 
 [node name="Label" type="Label" parent="."]
 offset_left = 454.0
@@ -9,3 +12,6 @@ offset_right = 494.0
 offset_bottom = 286.0
 scale = Vector2(4.445, 4.445)
 text = "test"
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
+spawn_path = NodePath("..")
