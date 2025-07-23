@@ -1,10 +1,10 @@
 extends Node
 
-const start_scene = preload("res://scene/real_scene/start_page.tscn")
+const start_scene = preload("res://scene/real_scene/page/start_page.tscn")
 
-var base_scene = preload("res://scene/real_scene/base_scene.tscn")
+var base_scene = preload("res://scene/real_scene/game_scene/base_scene.tscn")
 
-var rock_scene = preload("res://scene/real_scene/rock_scene.tscn")
+var rock_scene = preload("res://scene/real_scene/game_scene/rock_scene.tscn")
 
 var plane_hud_scene=preload("res://scene/ui_component/plane_hud.tscn")
 

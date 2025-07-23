@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="project_3_the_lost_jet_plane"
-run/main_scene="res://scene/real_scene/start_page.tscn"
+run/main_scene="res://scene/real_scene/page/start_page.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.svg"
 

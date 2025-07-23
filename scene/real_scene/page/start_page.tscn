@@ -1,8 +1,8 @@
 [gd_scene load_steps=4 format=3 uid="uid://pv3co8a7kfwn"]
 
-[ext_resource type="Script" uid="uid://ccpt3lgu53s6n" path="res://scripts/real_scene/start_page.gd" id="1_7who4"]
-[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="2_yuud4"]
-[ext_resource type="Texture2D" uid="uid://ckcjk45jjwwgg" path="res://resource/img/button_empty.png" id="3_hyou7"]
+[ext_resource type="Script" uid="uid://ccpt3lgu53s6n" path="res://scripts/real_scene/page/start_page.gd" id="1_gtilg"]
+[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="2_mrte2"]
+[ext_resource type="Texture2D" uid="uid://ckcjk45jjwwgg" path="res://resource/img/button_empty.png" id="3_rpmoi"]
 
 [node name="StartPage" type="Control"]
 layout_mode = 3
@@ -11,7 +11,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("1_7who4")
+script = ExtResource("1_gtilg")
 
 [node name="Background" type="Sprite2D" parent="."]
 
@@ -23,10 +23,10 @@ offset_top = 276.0
 offset_right = 712.0
 offset_bottom = 381.0
 theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_fonts/font = ExtResource("2_yuud4")
+theme_override_fonts/font = ExtResource("2_mrte2")
 theme_override_font_sizes/font_size = 41
 text = "开始游戏"
-icon = ExtResource("3_hyou7")
+icon = ExtResource("3_rpmoi")
 icon_alignment = 1
 expand_icon = true
 
@@ -37,10 +37,10 @@ offset_top = 415.0
 offset_right = 716.0
 offset_bottom = 520.0
 theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_fonts/font = ExtResource("2_yuud4")
+theme_override_fonts/font = ExtResource("2_mrte2")
 theme_override_font_sizes/font_size = 41
 text = "陨石模式"
-icon = ExtResource("3_hyou7")
+icon = ExtResource("3_rpmoi")
 icon_alignment = 1
 expand_icon = true
 
