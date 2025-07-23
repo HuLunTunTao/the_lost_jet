@@ -33,8 +33,7 @@ plane = NodePath("../../../Plane")
 position = Vector2(1632, -161)
 shape = SubResource("RectangleShape2D_v0j0x")
 
-[node name="Plane" parent="." node_paths=PackedStringArray("block_tile_layer") instance=ExtResource("5_4ams2")]
-block_tile_layer = NodePath("../TileMapLayers/Blocks")
+[node name="Plane" parent="." instance=ExtResource("5_4ams2")]
 
 [node name="LoseCanvasLayer" type="CanvasLayer" parent="."]
 visible = false

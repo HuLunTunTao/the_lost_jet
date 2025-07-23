@@ -6,6 +6,8 @@ var base_scene = preload("res://scene/real_scene/game_scene/base_scene.tscn")
 
 var rock_scene = preload("res://scene/real_scene/game_scene/rock_scene.tscn")
 
+var multiplayer_sceen = preload("res://scene/real_scene/game_scene/multiplayer_scene.tscn")
+
 var plane_hud_scene=preload("res://scene/ui_component/plane_hud.tscn")
 
 func change_scene(scene_name:String) ->void:
@@ -17,6 +19,8 @@ func change_scene(scene_name:String) ->void:
 			scene_to_load=base_scene	
 		"rock_scene":
 			scene_to_load=rock_scene
+		"multiplayer_sceen":
+			scene_to_load=multiplayer_sceen
 
 	if scene_to_load != null :
 		get_tree().change_scene_to_packed(scene_to_load)
@@ -33,6 +37,8 @@ func scene_init(scene_name:String):
 			# 处理hud初始化
 			# Global.hud=plane_hud_scene.instantiate()
 			# get_tree().current_scene.add_child(Global.hud)
+		"multiplayer_sceen":
+			pass
 
 
 

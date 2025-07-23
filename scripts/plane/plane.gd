@@ -7,12 +7,14 @@ signal got_fuel(size: float)
 
 
 # @export var ui_fuel_bar : TextureProgressBar
-@export var block_tile_layer: TileMapLayer
+
 
 @export var jet_sound: AudioStreamPlayer
 @export var shut_sound: AudioStreamPlayer
 
 var rotation_speed: float = 10.0 # 转向速度
+
+
 
 
 @export var fuel_amount_max: float = 100 # 最大燃油总量
@@ -26,24 +28,43 @@ var is_game_over: bool = false
 
 
 func _ready() -> void:
-	block_tile_layer = $"../TileMapLayers/Blocks"
+	var camera=Camera2D.new()
+	add_child(camera)
+
+var toward_direction:Vector2=Vector2.ZERO
+var is_thrusting:bool=false
+# var move_direction:Vector2=Vector2.ZERO
+
+func handle_input()->void:
+	#实现指向鼠标
+	#获取鼠标位置
+	var mouse_position = get_global_mouse_position()
+	#计算相对位置
+	var direction = mouse_position - global_position
+	toward_direction=direction.normalized()
+
+	if Input.is_action_pressed("move_forward"):
+		is_thrusting=true
+	else:
+		is_thrusting=false
 	
+	
+
+
 func _process(delta: float) -> void:
-	pass
-
-func _physics_process(delta: float) -> void:
 	show_info()
-	#check(delta)
-
-
+	handle_input()
 	if Global.hud is PlaneHud:
 		Global.hud.show_fuel(fuel_amount_max, fuel_amount, delta)
 		Global.hud.show_speed(speed())
 	
 	if not is_game_over and is_game_started:
-		toward_mouse(delta)
-		move(delta)
-		damp(delta)
+		toward_mouse(delta) 
+		move(delta) 
+		damp(delta) 
+
+func _physics_process(delta: float) -> void:
+	pass
 	
 
 func game_over() -> void:
@@ -69,10 +90,11 @@ func game_over() -> void:
 func toward_mouse(delta: float) -> void:
 	#实现指向鼠标
 	#获取鼠标位置
-	var mouse_position = get_global_mouse_position()
-	#计算相对位置
-	var direction = mouse_position - global_position
-	var angle = direction.angle()
+	# var mouse_position = get_global_mouse_position()
+	# #计算相对位置
+	# var direction = mouse_position - global_position
+	# var angle = direction.angle()
+	var angle = toward_direction.angle()
 	rotation = lerp_angle(rotation, angle, rotation_speed * delta)
 	#rotation = angle - get_parent().rotation
 	#rotation=lerp_angle(rotation,angle - get_parent().rotation,rotation_speed*delta)
@@ -83,13 +105,15 @@ var has_shut_sound_played: bool = true
 #实现移动
 func move(delta: float) -> void:
 	#print(velocity.length())
-	if Input.is_action_pressed("move_forward") and fuel_amount > 0:
+	if is_thrusting and fuel_amount > 0:
 		#print("moveing")
 		spirte.play("moving")
 		fuel_amount -= fuel_usage_rate * delta
-		var mouse_pos = get_global_mouse_position()
-		var direction = (mouse_pos - position).normalized()
-		velocity += direction * propulsion_acceleration * delta
+
+		# var mouse_pos = get_global_mouse_position()
+		# var direction = (mouse_pos - position).normalized()
+
+		velocity += toward_direction * propulsion_acceleration * delta
 		
 		has_shut_sound_played = false
 		if not jet_sound.playing:
@@ -131,13 +155,7 @@ func speed() -> float: # 获取速率的函数
 
 func check(delta: float) -> void:
 	pass
-	#本来想用来实现碰到就炸，但是弄不了
-	#var tile_data = block_tile_layer.get_cell_tile_data(position)
-	#if tile_data!=null:
-		#print("111")
-		#var data=tile_data.get_custom_data("die")
-		#if data==true:
-			#print("222")
+
 
 
 func _on_got_fuel(size: float) -> void:

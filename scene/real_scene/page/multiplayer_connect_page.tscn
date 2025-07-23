@@ -1,0 +1,43 @@
+[gd_scene load_steps=2 format=3 uid="uid://nq3vb2ly4qw3"]
+
+[ext_resource type="Script" uid="uid://cchpjxmo7s2tt" path="res://scripts/real_scene/page/multiplayer_connect_page.gd" id="1_or4kv"]
+
+[node name="MultiplayerConnectPage" type="Control" node_paths=PackedStringArray("ip_text_edit")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_or4kv")
+ip_text_edit = NodePath("ipTextEdit")
+
+[node name="HostButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 307.0
+offset_top = 356.0
+offset_right = 451.0
+offset_bottom = 421.0
+theme_override_font_sizes/font_size = 41
+text = "Host"
+
+[node name="JoinButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 702.0
+offset_top = 356.0
+offset_right = 846.0
+offset_bottom = 421.0
+theme_override_font_sizes/font_size = 41
+text = "Join"
+
+[node name="ipTextEdit" type="TextEdit" parent="."]
+layout_mode = 0
+offset_left = 697.0
+offset_top = 461.0
+offset_right = 858.0
+offset_bottom = 520.0
+theme_override_font_sizes/font_size = 31
+text = "127.0.0.1"
+
+[connection signal="pressed" from="HostButton" to="." method="_on_host_button_pressed"]
+[connection signal="pressed" from="JoinButton" to="." method="_on_join_button_pressed"]

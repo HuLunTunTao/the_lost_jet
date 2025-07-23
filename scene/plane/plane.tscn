@@ -57,8 +57,6 @@ rotation = 1.5708
 sprite_frames = SubResource("SpriteFrames_ny7kx")
 animation = &"moving"
 
-[node name="Camera2D" type="Camera2D" parent="."]
-
 [node name="Label" type="Label" parent="."]
 visible = false
 offset_right = 40.0
