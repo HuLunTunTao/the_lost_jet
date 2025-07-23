@@ -1,7 +1,7 @@
 [gd_scene load_steps=6 format=4 uid="uid://ce3pp4gx8kiia"]
 
-[ext_resource type="PackedScene" uid="uid://by8ox12r3u78f" path="res://scene/real_scene/base_scene.tscn" id="1_4skbx"]
-[ext_resource type="Script" uid="uid://bwbh5rqil6nqx" path="res://scripts/real_scene/rock_scene.gd" id="2_6ti0n"]
+[ext_resource type="PackedScene" uid="uid://by8ox12r3u78f" path="res://scene/real_scene/game_scene/base_scene.tscn" id="1_4skbx"]
+[ext_resource type="Script" uid="uid://bwbh5rqil6nqx" path="res://scripts/real_scene/game_scene/rock_scene.gd" id="2_6ti0n"]
 [ext_resource type="PackedScene" uid="uid://doy8kaynsa6fm" path="res://scene/obstacle/rock.tscn" id="3_2eukc"]
 [ext_resource type="PackedScene" uid="uid://bjg26v7wbjs5p" path="res://scene/obstacle/fuel.tscn" id="4_eiqtr"]
 [ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="4_obs40"]

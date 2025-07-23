@@ -1,4 +1,4 @@
-extends "res://scripts/real_scene/base_scene.gd"
+extends "res://scripts/real_scene/game_scene/base_scene.gd"
 
 @export var rock : PackedScene
 @export var fuel : PackedScene
