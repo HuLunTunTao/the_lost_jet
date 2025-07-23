@@ -24,8 +24,6 @@ func add_mass(delta_mass:float):
 	increase_size(delta_mass*100)
 
 func _on_body_entered(body:Node2D) -> void:
-	print("222222")
 	if body.is_in_group("balls"):
-		print("hehe1")
 		add_mass(body.ball_mass)
 		body.queue_free()
