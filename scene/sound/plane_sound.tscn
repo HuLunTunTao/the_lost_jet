@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://b3c7l7babo8dm"]
+
+[ext_resource type="AudioStream" uid="uid://cecqfpkyd7vs5" path="res://resource/sound/jet.mp3" id="1_80q63"]
+[ext_resource type="AudioStream" uid="uid://y2fuirmji787" path="res://resource/sound/shut_down.mp3" id="2_wbb2u"]
+
+[node name="PlaneSound" type="Node2D"]
+
+[node name="Node" type="Node" parent="."]
+
+[node name="jet" type="AudioStreamPlayer" parent="Node"]
+stream = ExtResource("1_80q63")
+volume_db = -35.066
+parameters/looping = true
+
+[node name="shut_down" type="AudioStreamPlayer" parent="Node"]
+stream = ExtResource("2_wbb2u")
+volume_db = -27.31

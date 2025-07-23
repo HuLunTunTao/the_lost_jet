@@ -1,12 +1,10 @@
-[gd_scene load_steps=17 format=3 uid="uid://bivacts15r12f"]
+[gd_scene load_steps=11 format=3 uid="uid://bivacts15r12f"]
 
 [ext_resource type="Script" uid="uid://bftfjveqjln5p" path="res://scripts/plane/plane.gd" id="1_ia32l"]
 [ext_resource type="Texture2D" uid="uid://dbc57ujuroopi" path="res://resource/img/plane.png" id="2_3x44m"]
 [ext_resource type="PackedScene" uid="uid://3owm1bforxoy" path="res://scene/Explosion/Explosion.tscn" id="2_mqny0"]
-[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="3_tugf3"]
 [ext_resource type="AudioStream" uid="uid://cecqfpkyd7vs5" path="res://resource/sound/jet.mp3" id="5_wi7oe"]
 [ext_resource type="AudioStream" uid="uid://y2fuirmji787" path="res://resource/sound/shut_down.mp3" id="6_7s3lf"]
-[ext_resource type="PackedScene" uid="uid://14agiro00qpk" path="res://scene/ui_component/mini_map.tscn" id="7_t71ky"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_lcrml"]
 atlas = ExtResource("2_3x44m")
@@ -35,30 +33,6 @@ animations = [{
 "speed": 5.0
 }]
 
-[sub_resource type="Gradient" id="Gradient_uctc7"]
-interpolation_mode = 1
-offsets = PackedFloat32Array(0, 0.539906, 1)
-colors = PackedColorArray(0, 0, 0, 0, 0, 0.431373, 0.439216, 1, 0.952941, 0.952941, 0.952941, 0)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_glt24"]
-gradient = SubResource("Gradient_uctc7")
-fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(0.5, 0)
-metadata/_snap_enabled = true
-
-[sub_resource type="Gradient" id="Gradient_gl0kj"]
-interpolation_mode = 1
-offsets = PackedFloat32Array(0, 0.460094, 0.633803)
-colors = PackedColorArray(0.431373, 1, 0.835294, 0, 0, 0.709804, 0.709804, 1, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_xttto"]
-gradient = SubResource("Gradient_gl0kj")
-fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(0, 0)
-metadata/_snap_enabled = true
-
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_qb3tc"]
 radius = 20.0
 height = 70.0
@@ -67,10 +41,9 @@ height = 70.0
 radius = 22.0
 height = 62.0
 
-[node name="Plane" type="CharacterBody2D" node_paths=PackedStringArray("spirte", "ui_fuel_bar", "jet_sound", "shut_sound") groups=["plane"]]
+[node name="Plane" type="CharacterBody2D" node_paths=PackedStringArray("spirte", "jet_sound", "shut_sound") groups=["plane"]]
 script = ExtResource("1_ia32l")
 spirte = NodePath("AnimatedSprite2D")
-ui_fuel_bar = NodePath("CanvasLayer/剩余燃料")
 explosion = ExtResource("2_mqny0")
 jet_sound = NodePath("Node/jet")
 shut_sound = NodePath("Node/shut_down")
@@ -91,43 +64,6 @@ visible = false
 offset_right = 40.0
 offset_bottom = 23.0
 
-[node name="CanvasLayer" type="CanvasLayer" parent="."]
-
-[node name="剩余燃料" type="TextureProgressBar" parent="CanvasLayer"]
-offset_left = 960.0
-offset_top = 25.0
-offset_right = 1101.0
-offset_bottom = 166.0
-value = 33.0
-fill_mode = 4
-nine_patch_stretch = true
-texture_under = SubResource("GradientTexture2D_glt24")
-texture_progress = SubResource("GradientTexture2D_xttto")
-
-[node name="Label" type="Label" parent="CanvasLayer/剩余燃料"]
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 1.359
-anchor_top = -0.186
-anchor_right = 1.359
-anchor_bottom = -0.186
-offset_left = -434.619
-offset_top = 59.226
-offset_right = -200.619
-offset_bottom = 136.226
-theme_override_fonts/font = ExtResource("3_tugf3")
-theme_override_font_sizes/font_size = 36
-text = "剩余燃料：60%"
-
-[node name="当前速度" type="Label" parent="CanvasLayer"]
-offset_left = 718.0
-offset_top = 106.0
-offset_right = 934.0
-offset_bottom = 143.0
-theme_override_fonts/font = ExtResource("3_tugf3")
-theme_override_font_sizes/font_size = 36
-text = "当前速率: 50"
-
 [node name="Node" type="Node" parent="."]
 
 [node name="jet" type="AudioStreamPlayer" parent="Node"]
@@ -138,8 +74,6 @@ parameters/looping = true
 [node name="shut_down" type="AudioStreamPlayer" parent="Node"]
 stream = ExtResource("6_7s3lf")
 volume_db = -27.31
-
-[node name="MiniMap" parent="." instance=ExtResource("7_t71ky")]
 
 [node name="Area2D" type="Area2D" parent="."]
 
