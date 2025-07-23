@@ -14,5 +14,5 @@ scale = Vector2(4.445, 4.445)
 text = "test"
 
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
-_spawnable_scenes = PackedStringArray("uid://doy8kaynsa6fm")
+_spawnable_scenes = PackedStringArray("uid://doy8kaynsa6fm", "uid://bjg26v7wbjs5p")
 spawn_path = NodePath("..")
