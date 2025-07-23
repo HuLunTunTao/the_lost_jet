@@ -1,7 +1,15 @@
-[gd_scene load_steps=4 format=3 uid="uid://bjg26v7wbjs5p"]
+[gd_scene load_steps=5 format=3 uid="uid://bjg26v7wbjs5p"]
 
 [ext_resource type="Script" uid="uid://x5w7o7cryn1t" path="res://scripts/obstacle/fuel.gd" id="1_ug408"]
 [ext_resource type="Texture2D" uid="uid://bknlxo2nfuwti" path="res://resource/img/fuel.jpg" id="2_ug408"]
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_ug408"]
+properties/0/path = NodePath(".:rotation")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:global_position")
+properties/1/spawn = true
+properties/1/replication_mode = 2
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_t1ppf"]
 size = Vector2(24, 34)
@@ -9,6 +17,9 @@ size = Vector2(24, 34)
 [node name="Fuel" type="RigidBody2D"]
 gravity_scale = 0.0
 script = ExtResource("1_ug408")
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_ug408")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 scale = Vector2(0.5, 0.5)

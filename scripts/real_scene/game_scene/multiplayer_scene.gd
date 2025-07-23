@@ -15,6 +15,7 @@ var max_y=300
 var player_scene:PackedScene=preload("res://scene/plane/multiplayer_plane.tscn")
 
 var rock_scene:PackedScene=preload("res://scene/obstacle/rock.tscn")
+var fuel_scene:PackedScene=preload("res://scene/obstacle/fuel.tscn")
 
 func _ready():
 	
@@ -37,6 +38,7 @@ func _ready():
 
 	if multiplayer.get_unique_id()==1:
 		generate(30,rock_scene)
+		generate(10,fuel_scene)
 
 	
 
