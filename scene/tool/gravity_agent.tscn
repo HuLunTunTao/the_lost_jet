@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://b8axxlkxagmp7"]
+
+[ext_resource type="Script" uid="uid://py5lpc6okyhu" path="res://scripts/tool/gravity_agent.gd" id="1_a7q2s"]
+
+[node name="GravityAgent" type="Node"]
+script = ExtResource("1_a7q2s")

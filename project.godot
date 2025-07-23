@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="project_3_the_lost_jet_plane"
-run/main_scene="uid://nq3vb2ly4qw3"
+run/main_scene="uid://c6ye212emnlpe"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.svg"
 
