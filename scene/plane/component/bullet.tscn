@@ -1,7 +1,8 @@
-[gd_scene load_steps=12 format=3 uid="uid://d2mh31wu1vnh8"]
+[gd_scene load_steps=13 format=3 uid="uid://d2mh31wu1vnh8"]
 
 [ext_resource type="Texture2D" uid="uid://dyaifngtm8ysg" path="res://resource/img/blue bullet sprite sheet .png" id="1_fgfq6"]
 [ext_resource type="Script" uid="uid://dqk7cn3ni815m" path="res://scripts/plane/component/bullet.gd" id="1_fqbpu"]
+[ext_resource type="PackedScene" uid="uid://b8axxlkxagmp7" path="res://scene/tool/gravity_agent.tscn" id="3_svlhx"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_fqbpu"]
 atlas = ExtResource("1_fgfq6")
@@ -59,15 +60,15 @@ size = Vector2(13, 9)
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_fqbpu"]
 properties/0/path = NodePath(".:direction")
 properties/0/spawn = true
-properties/0/replication_mode = 0
+properties/0/replication_mode = 2
 properties/1/path = NodePath(".:rotation")
 properties/1/spawn = true
-properties/1/replication_mode = 0
+properties/1/replication_mode = 2
 properties/2/path = NodePath(".:global_position")
 properties/2/spawn = true
-properties/2/replication_mode = 0
+properties/2/replication_mode = 2
 
-[node name="Bullet" type="Area2D"]
+[node name="Bullet" type="CharacterBody2D"]
 script = ExtResource("1_fqbpu")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
@@ -82,3 +83,7 @@ shape = SubResource("RectangleShape2D_fgfq6")
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_fqbpu")
+
+[node name="GravityAgent" parent="." node_paths=PackedStringArray("target_node") instance=ExtResource("3_svlhx")]
+mass = 3000.0
+target_node = NodePath("..")
