@@ -99,17 +99,11 @@ func game_over() -> void:
 		
 #实现指向鼠标
 func toward_mouse(delta: float) -> void:
-	#实现指向鼠标
-	#获取鼠标位置
-	# var mouse_position = get_global_mouse_position()
-	# #计算相对位置
-	# var direction = mouse_position - global_position
-	# var angle = direction.angle()
-	
+
 	var angle = toward_direction.angle()
-	rotation = lerp_angle(rotation, angle, rotation_speed * delta)
-	#rotation = angle - get_parent().rotation
-	#rotation=lerp_angle(rotation,angle - get_parent().rotation,rotation_speed*delta)
+	var max_step = rotation_speed * delta
+	var delta_angle = wrapf(angle - rotation, -PI, PI)
+	rotation += clamp(delta_angle, -max_step, max_step)
 
 #用于控制一次停止后，只发出一次熄火声音
 var has_shut_sound_played: bool = true
