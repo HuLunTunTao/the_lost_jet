@@ -60,7 +60,9 @@ rotation = 1.5708
 sprite_frames = SubResource("SpriteFrames_ny7kx")
 animation = &"moving"
 
-[node name="Gun" parent="." instance=ExtResource("7_qb3tc")]
+[node name="Gun" parent="." node_paths=PackedStringArray("bullet_owner") instance=ExtResource("7_qb3tc")]
+position = Vector2(33, 0)
+bullet_owner = NodePath("..")
 
 [node name="Label" type="Label" parent="."]
 visible = false

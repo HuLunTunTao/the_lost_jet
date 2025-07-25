@@ -6,4 +6,7 @@ func _process(delta):
 	else:
 		move_and_slide()
 
-	
+func hit():
+	if multiplayer.get_unique_id()==1:
+		print("rock %s was hit"%name)
+		queue_free()
