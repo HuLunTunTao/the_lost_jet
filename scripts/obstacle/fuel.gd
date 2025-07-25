@@ -1,4 +1,4 @@
-extends RigidBody2D
+class_name fuel extends RigidBody2D
 
 signal fuel_touched(sign: Signal)
 
