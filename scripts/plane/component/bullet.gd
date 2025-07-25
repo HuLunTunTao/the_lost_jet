@@ -25,6 +25,6 @@ func _process(delta):
 		var collider=collision.get_collider()
 		if collider != owner and collider is CharacterBody2D:
 			if collider.has_method("hit"): # 命中目标，调用目标函数
-				collider.hit()  
+				collider.hit(30) #  
 			queue_free()
 	
