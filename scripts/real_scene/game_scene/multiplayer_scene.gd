@@ -4,9 +4,9 @@ extends Node2D
 
 
 # 地图范围
-var min_x=0
+var min_x=50
 var max_x=300
-var min_y=0
+var min_y=50
 var max_y=300
 
 
@@ -14,7 +14,10 @@ var max_y=300
 
 var player_scene:PackedScene=preload("res://scene/plane/multiplayer_plane.tscn")
 
-var rock_scene:PackedScene=preload("res://scene/obstacle/rock.tscn")
+# var rock_scene:PackedScene=preload("res://scene/obstacle/rock.tscn")
+# var fuel_scene:PackedScene=preload("res://scene/obstacle/fuel.tscn")
+
+var rock_scene:PackedScene=preload("res://scene/obstacle/rock_with_gravity.tscn")
 var fuel_scene:PackedScene=preload("res://scene/obstacle/fuel.tscn")
 
 func _ready():
@@ -56,3 +59,6 @@ func generate(num: int, what: PackedScene)->void:
 		var random_y=randf_range(min_y,max_y)
 		node.position=Vector2(random_x,random_y)
 		add_child(node,true)
+
+func get_black_holes():
+	return $BlackHoles.get_children()

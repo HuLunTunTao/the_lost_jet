@@ -1,6 +1,7 @@
 extends MultiplayerSynchronizer
 
 var is_thrusting:bool
+var is_player_firing:bool 
 var toward_direction:Vector2=Vector2.ZERO
 
 func _process(_delta: float) -> void:
@@ -16,3 +17,7 @@ func gather_input():
 			is_thrusting=true
 		else:
 			is_thrusting=false
+		if Input.is_action_just_pressed("fire"):
+			is_player_firing=true
+		else:
+			is_player_firing=false

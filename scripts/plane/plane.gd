@@ -4,7 +4,7 @@ signal got_fuel(size: float)
 
 @export var spirte: AnimatedSprite2D
 @export var explosion: PackedScene
-
+@export var weapon:Node2D
 
 # @export var ui_fuel_bar : TextureProgressBar
 
@@ -35,6 +35,7 @@ var toward_direction:Vector2=Vector2.ZERO
 var is_thrusting:bool=false
 # var move_direction:Vector2=Vector2.ZERO
 
+var is_player_firing:bool=false #玩家是否在按下开火键
 func handle_input()->void:
 
 	if get_window().has_focus(): # 只有在窗口聚焦时
@@ -49,6 +50,11 @@ func handle_input()->void:
 			is_thrusting=true
 		else:
 			is_thrusting=false
+
+		if Input.is_action_just_pressed("fire"):
+			is_player_firing=true
+		else:
+			is_player_firing=false
 	
 	
 
@@ -61,7 +67,8 @@ func _process(delta: float) -> void:
 		Global.hud.show_speed(speed())
 	
 	if not is_game_over and is_game_started:
-		toward_mouse(delta) 
+		toward_mouse(delta)
+		weapon_fire()
 		move(delta) 
 		damp(delta) 
 
@@ -153,6 +160,10 @@ func show_info() -> void:
 	label.text = pos_str + '\n' + fuel_str
 	label.rotation = - rotation
 
+
+func weapon_fire():
+	if weapon!=null and is_player_firing:
+		weapon.weapon_fire(Vector2.from_angle(rotation))
 
 func speed() -> float: # 获取速率的函数
 	return velocity.length()
