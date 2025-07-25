@@ -69,6 +69,8 @@ properties/2/spawn = true
 properties/2/replication_mode = 2
 
 [node name="Bullet" type="CharacterBody2D"]
+collision_layer = 16
+collision_mask = 6
 script = ExtResource("1_fqbpu")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]

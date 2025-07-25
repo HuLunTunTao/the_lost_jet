@@ -44,6 +44,8 @@ radius = 22.0
 height = 62.0
 
 [node name="Plane" type="CharacterBody2D" node_paths=PackedStringArray("spirte", "weapon", "jet_sound", "shut_sound") groups=["plane"]]
+collision_layer = 2
+collision_mask = 30
 script = ExtResource("1_ia32l")
 spirte = NodePath("AnimatedSprite2D")
 explosion = ExtResource("2_mqny0")
@@ -81,6 +83,8 @@ stream = ExtResource("6_7s3lf")
 volume_db = -27.31
 
 [node name="Area2D" type="Area2D" parent="."]
+collision_layer = 2
+collision_mask = 30
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
 rotation = 1.5708
