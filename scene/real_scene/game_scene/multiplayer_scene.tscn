@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3 uid="uid://bfv1alslnhwh0"]
+[gd_scene load_steps=3 format=3 uid="uid://bfv1alslnhwh0"]
 
 [ext_resource type="Script" uid="uid://dkmvvdpuvdpnf" path="res://scripts/real_scene/game_scene/multiplayer_scene.gd" id="1_geqlu"]
+[ext_resource type="PackedScene" uid="uid://dx371aoa0xyus" path="res://scene/obstacle/black_hole.tscn" id="2_uedv1"]
 
 [node name="MultiplayerScene" type="Node2D"]
 script = ExtResource("1_geqlu")
@@ -14,5 +15,10 @@ scale = Vector2(4.445, 4.445)
 text = "test"
 
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
-_spawnable_scenes = PackedStringArray("uid://doy8kaynsa6fm", "uid://bjg26v7wbjs5p")
+_spawnable_scenes = PackedStringArray("uid://pinuu1abdjdk", "uid://bjg26v7wbjs5p", "uid://d2mh31wu1vnh8")
 spawn_path = NodePath("..")
+
+[node name="BlackHoles" type="Node2D" parent="."]
+
+[node name="BlackHole" parent="BlackHoles" instance=ExtResource("2_uedv1")]
+position = Vector2(890, 152)
