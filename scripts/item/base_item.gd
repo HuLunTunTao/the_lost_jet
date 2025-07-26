@@ -13,3 +13,5 @@ func _process(delta):
 func server_process(_delta:float):pass
 
 func local_process(_delta:float):pass
+
+func player_touch(_body:CharacterBody2D):pass

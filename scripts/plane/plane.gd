@@ -26,6 +26,8 @@ var zeta: float = 25 # 飞行中的阻尼的加速度
 var is_game_started: bool = false
 var is_game_over: bool = false
 
+var exp_value:int=0 # 经验值
+
 
 func _ready() -> void:
 	var camera=Camera2D.new()
@@ -65,6 +67,7 @@ func _process(delta: float) -> void:
 	if Global.hud is PlaneHud:
 		Global.hud.show_fuel(fuel_amount_max, fuel_amount, delta)
 		Global.hud.show_speed(speed())
+		Global.Hud.show_exp_value(exp_value)
 	
 	if not is_game_over and is_game_started:
 		toward_mouse(delta)
@@ -175,5 +178,11 @@ func _on_got_fuel(size: float) -> void:
 	# ui_fuel_bar.value = fuel_amount # 防止因为插值导致燃料条涨不上去 #TODO: 待处理
 
 func _on_area_2d_body_entered(body: Node2D) -> void:
+	if body is exp_orb:
+		body.player_touch(self)
+
 	if body.get("fuel_touched") is not Signal: return
 	body.fuel_touched.emit(got_fuel)
+
+func add_exp_value(size:int):
+	exp_value+=size

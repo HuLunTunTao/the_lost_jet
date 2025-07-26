@@ -58,20 +58,29 @@ anchor_top = -0.186
 anchor_right = 1.359
 anchor_bottom = -0.186
 offset_left = -434.619
-offset_top = 59.226
+offset_top = 37.226
 offset_right = -200.619
-offset_bottom = 136.226
+offset_bottom = 114.226
 theme_override_fonts/font = ExtResource("2_2b46i")
 theme_override_font_sizes/font_size = 36
 text = "剩余燃料：60%"
 
 [node name="当前速度" type="Label" parent="CanvasLayer"]
 offset_left = 718.0
-offset_top = 106.0
+offset_top = 81.0
 offset_right = 934.0
-offset_bottom = 143.0
+offset_bottom = 118.0
 theme_override_fonts/font = ExtResource("2_2b46i")
 theme_override_font_sizes/font_size = 36
 text = "当前速率: 50"
+
+[node name="当前经验" type="Label" parent="CanvasLayer"]
+offset_left = 718.0
+offset_top = 124.0
+offset_right = 934.0
+offset_bottom = 161.0
+theme_override_fonts/font = ExtResource("2_2b46i")
+theme_override_font_sizes/font_size = 36
+text = "当前经验: 0"
 
 [node name="MiniMap" parent="." instance=ExtResource("3_0clfr")]

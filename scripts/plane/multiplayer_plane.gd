@@ -28,6 +28,7 @@ func _process(delta: float) -> void:
 		if Global.hud is PlaneHud:
 			Global.hud.show_fuel(fuel_amount_max, fuel_amount, delta)
 			Global.hud.show_speed(speed())
+			Global.hud.show_exp_value(exp_value)
 	
 	if is_multiplayer_authority(): # 服务器处理
 		toward_direction=player_input_multiplayer_synchronizer.toward_direction
