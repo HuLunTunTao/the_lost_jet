@@ -14,19 +14,16 @@ func _ready():
 	randomize()
 	t=randf()
 
+	mat = mat.duplicate() as ShaderMaterial #确保不同经验球不共享同一材质 以避免所有经验球颜色一样
+	$TextureRect.material = mat
+
 func color_change(delta:float):
 	t += delta * 0.1
 	mat.set_shader_parameter("time", t)
 	
 func server_process(delta:float):
 	pass
-	# var collision=move_and_collide(velocity*delta)
-	# if collision:
-	# 	var collider=collision.get_collider()
-	# 	print("collision %s"%collider.name)
-	# 	if collider is Plane:
-	# 		collider.add_exp_value(add_exp_value)
-	# 		queue_free()
+	
 	
 func player_touch(player:CharacterBody2D):
 	player.add_exp_value(add_exp_value)
