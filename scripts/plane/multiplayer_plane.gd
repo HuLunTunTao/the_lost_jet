@@ -8,7 +8,7 @@ extends "res://scripts/plane/plane.gd"
 var camera:Camera2D
 
 var owner_peer_id: int = -1
-var input_multiplayer_authority:int
+# var input_multiplayer_authority:int
 
 
 func _ready() -> void:
@@ -28,6 +28,9 @@ func _process(delta: float) -> void:
 		if Global.hud is PlaneHud:
 			Global.hud.show_fuel(fuel_amount_max, fuel_amount, delta)
 			Global.hud.set_speed(speed())
+			
+			
+			Global.hud.set_fuel_value(fuel_amount)
 			# Global.hud.show_exp_value(exp_value)
 	
 	if is_multiplayer_authority(): # 服务器处理

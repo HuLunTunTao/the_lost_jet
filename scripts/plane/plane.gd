@@ -6,7 +6,7 @@ signal got_fuel(size: float)
 @export var explosion: PackedScene
 @export var weapon:Node2D
 
-# @export var ui_fuel_bar : TextureProgressBar
+
 
 
 @export var jet_sound: AudioStreamPlayer
@@ -14,19 +14,39 @@ signal got_fuel(size: float)
 
 var rotation_speed: float = 10.0 # 转向速度
 
+var input_multiplayer_authority:int=1
 
 
-
+# 飞行
+var propulsion_acceleration: float = 100 # 推进的加速度
 @export var fuel_amount_max: float = 100 # 最大燃油总量
 @onready var fuel_amount: float = fuel_amount_max # 燃油总量
 var fuel_usage_rate: float = 2 # 每秒消耗量
-var propulsion_acceleration: float = 100 # 推进的加速度
 var zeta: float = 25 # 飞行中的阻尼的加速度
 
+
+# 游戏
 var is_game_started: bool = false
 var is_game_over: bool = false
 
-var exp_value:int=0 # 经验值
+
+# 经验和等级
+var level:int=0
+var level_exp:Array[int]=[0,30, 50, 80, 120, 160, 200, 250, 300, 360, 420, 500, 600, 700, 850, 1000] #等级升级所需经验值 level_exp[i]表示从i-1升级到i所需经验值
+var level_total_exp:Array[int]=[0,30, 80, 160, 280, 440, 640, 890, 1190, 1550, 1970, 2470, 3070, 3770, 4620, 5620] # 等级累计经验值 level_total_exp[i]表示到i级时总共的经验值
+
+var exp_value:int=0 # 累计总经验值
+var exp_value_left:int=0 #升级后消耗剩余的经验值
+
+var hp_level:int=0
+var power_level:int=0
+var engine_level:int=0
+
+# HP
+var hp:int
+var hp_max:int
+
+# 
 
 
 func _ready() -> void:
@@ -67,7 +87,9 @@ func _process(delta: float) -> void:
 	if Global.hud is PlaneHud:
 		Global.hud.show_fuel(fuel_amount_max, fuel_amount, delta)
 		Global.hud.set_speed(speed())
-		Global.Hud.set_exp_value(exp_value)
+
+		
+		Global.hud.set_fuel_value(fuel_amount)
 	
 	if not is_game_over and is_game_started:
 		toward_mouse(delta)
@@ -75,10 +97,7 @@ func _process(delta: float) -> void:
 		move(delta) 
 		damp(delta) 
 
-func _physics_process(delta: float) -> void:
-	pass
 	
-
 func game_over() -> void:
 	if is_game_over == false:
 		is_game_over = true
@@ -96,8 +115,6 @@ func game_over() -> void:
 		get_tree().current_scene.add_child(explosion_effect_node)
 		await get_tree().create_timer(0.6).timeout
 		explosion_effect_node.queue_free()
-
-
 
 		
 #实现指向鼠标
@@ -166,29 +183,51 @@ func speed() -> float: # 获取速率的函数
 	return velocity.length()
 
 
-func check(delta: float) -> void:
-	pass
-
-
-
-func _on_got_fuel(size: float) -> void:
-	fuel_amount = min(fuel_amount_max, fuel_amount + size)
-	if Global.hud is PlaneHud:
-		Global.hud.set_fuel_value(fuel_amount)
-
 func _on_area_2d_body_entered(body: Node2D) -> void:
 
 	if body is item:
 		body.player_touch(self)
 
 
-
 func add_exp_value(size:int):
+	on_exp_value_add.rpc_id(input_multiplayer_authority)
 	exp_value+=size
-	if Global.hud is PlaneHud:
-		Global.hud.set_exp_value(exp_value)
+	exp_value_left+=size
+
+	if level+1<level_exp.size() and exp_value_left>=level_exp[level+1]:
+		exp_value_left-=level_exp[level+1]
+		level+=1
+		print("level up input_multiplayer_authority%s"%str(input_multiplayer_authority))
+		on_level_up.rpc_id(input_multiplayer_authority)
+		
+
+@rpc("authority","call_local","reliable")
+func on_exp_value_add():
+	Global.hud.set_exp_value(exp_value)
+
+
+@rpc("authority","call_local","reliable")
+func on_level_up():
+	Global.hud.set_level(level)
+
+	var level_up_scene=preload("uid://b7y7vaxkmghmi")
+	var level_up_node=level_up_scene.instantiate()
+	level_up_node.level_up_choice.connect(on_level_up_choice)
+	get_tree().current_scene.add_child(level_up_node)
+
+func on_level_up_choice(choice:String):
+	
+	match choice:
+		"hp":
+			hp_level+=1
+			Global.hud.set_hp_level(hp_level)
+		"power":
+			power_level+=1
+			Global.hud.set_power_level(power_level)
+		"engine":
+			engine_level+=1
+			Global.hud.set_engine_level(engine_level)
+
 
 func add_fuel_value(size:int):
 	fuel_amount= min(fuel_amount_max, fuel_amount + size)
-	if Global.hud is PlaneHud:
-		Global.hud.set_fuel_value(fuel_amount)

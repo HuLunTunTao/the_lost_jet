@@ -29,6 +29,9 @@ properties/6/replication_mode = 1
 properties/7/path = NodePath(".:exp_value")
 properties/7/spawn = true
 properties/7/replication_mode = 1
+properties/8/path = NodePath(".:level")
+properties/8/spawn = true
+properties/8/replication_mode = 1
 
 [node name="Plane" instance=ExtResource("1_awunl")]
 script = ExtResource("2_5h8sy")
