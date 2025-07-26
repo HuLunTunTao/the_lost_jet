@@ -40,3 +40,6 @@ func _process(delta: float) -> void:
 			move(delta) 
 			damp(delta)
 			
+func _on_area_2d_body_entered(body: Node2D) -> void:
+	if multiplayer.get_unique_id()==1:
+		super._on_area_2d_body_entered(body)

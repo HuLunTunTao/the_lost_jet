@@ -1,7 +1,6 @@
-[gd_scene load_steps=3 format=3 uid="uid://bfv1alslnhwh0"]
+[gd_scene load_steps=2 format=3 uid="uid://bfv1alslnhwh0"]
 
 [ext_resource type="Script" uid="uid://dkmvvdpuvdpnf" path="res://scripts/real_scene/game_scene/multiplayer_scene.gd" id="1_geqlu"]
-[ext_resource type="PackedScene" uid="uid://caycrfmlouyk" path="res://scene/item/ExpOrb.tscn" id="2_uedv1"]
 
 [node name="MultiplayerScene" type="Node2D"]
 script = ExtResource("1_geqlu")
@@ -19,21 +18,3 @@ _spawnable_scenes = PackedStringArray("uid://pinuu1abdjdk", "uid://bjg26v7wbjs5p
 spawn_path = NodePath("..")
 
 [node name="BlackHoles" type="Node2D" parent="."]
-
-[node name="ExpOrb" parent="." instance=ExtResource("2_uedv1")]
-position = Vector2(224, 185)
-
-[node name="ExpOrb2" parent="." instance=ExtResource("2_uedv1")]
-position = Vector2(279, 281)
-
-[node name="ExpOrb3" parent="." instance=ExtResource("2_uedv1")]
-position = Vector2(219, 266)
-
-[node name="ExpOrb4" parent="." instance=ExtResource("2_uedv1")]
-position = Vector2(345, 225)
-
-[node name="ExpOrb5" parent="." instance=ExtResource("2_uedv1")]
-position = Vector2(276, 225)
-
-[node name="ExpOrb6" parent="." instance=ExtResource("2_uedv1")]
-position = Vector2(326, 169)
