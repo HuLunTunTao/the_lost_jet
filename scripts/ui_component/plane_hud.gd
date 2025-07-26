@@ -29,3 +29,15 @@ func set_speed(speed)->void:
 
 func set_exp_value(exp_value)->void:
 	$"CanvasLayer/当前经验".text="当前经验: "+str(int(exp_value))
+
+func set_level(level:int):
+	$"CanvasLayer/状态/level".text="lv%s"%str(level)
+
+func set_hp_level(level:int):
+	$"CanvasLayer/状态/hp/level".text=str(level)
+
+func set_power_level(level:int):
+	$"CanvasLayer/状态/power/level".text=str(level)
+
+func set_engine_level(level:int):
+	$"CanvasLayer/状态/engine/level".text=str(level)
