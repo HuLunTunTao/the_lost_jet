@@ -178,6 +178,7 @@ func _on_got_fuel(size: float) -> void:
 	# ui_fuel_bar.value = fuel_amount # 防止因为插值导致燃料条涨不上去 #TODO: 待处理
 
 func _on_area_2d_body_entered(body: Node2D) -> void:
+
 	if body is exp_orb:
 		body.player_touch(self)
 
