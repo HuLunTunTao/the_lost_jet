@@ -19,6 +19,10 @@ func _ready() -> void:
 		add_child(camera)
 
 
+	await get_tree().process_frame
+	Global.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
+
+
 
 func _process(delta: float) -> void:
 	

@@ -2,7 +2,7 @@ class_name plane extends CharacterBody2D
 
 signal got_fuel(size: float)
 
-@onready var spirte: AnimatedSprite2D = $RotationNode/AnimatedSprite2D
+@onready var sprite: AnimatedSprite2D = $RotationNode/AnimatedSprite2D
 @onready var rotation_node: Node2D = $RotationNode
 
 
@@ -56,6 +56,9 @@ var hp_max:int
 func _ready() -> void:
 	var camera=Camera2D.new()
 	add_child(camera)
+
+	await get_tree().process_frame
+	Global.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
 
 var toward_direction:Vector2=Vector2.ZERO
 var is_thrusting:bool=false
@@ -111,7 +114,7 @@ func game_over() -> void:
 		shut_sound.stop()
 		
 		#隐藏飞机精灵
-		spirte.visible = false
+		sprite.visible = false
 		
 		#产生爆炸效果
 		var explosion_effect_node = explosion.instantiate()
@@ -138,7 +141,8 @@ func move(delta: float) -> void:
 	#print(velocity.length())
 	if is_thrusting and fuel_amount > 0:
 		#print("moveing")
-		spirte.play("moving")
+		# sprite.play("moving")
+		sprite.frame = 1
 		fuel_amount -= fuel_usage_rate * delta
 
 		# var mouse_pos = get_global_mouse_position()
@@ -152,7 +156,8 @@ func move(delta: float) -> void:
 		if shut_sound.playing:
 			shut_sound.stop()
 	else:
-		spirte.play("idle")
+		# sprite.play("idle")
+		sprite.frame = 0
 		if jet_sound.playing:
 			jet_sound.stop()
 		
@@ -210,30 +215,44 @@ func add_exp_value(size:int):
 func on_exp_value_add():
 	Global.hud.set_exp_value(exp_value)
 
-var level_up_node
+var level_up_node_list:Array=[]
+var now_level_up_node=null
 @rpc("authority","call_local","reliable")
 func on_level_up():
 	Global.hud.set_level(level)
-
-	if level_up_node!=null:
-		await level_up_node.tree_exited
-	var level_up_scene=preload("uid://b7y7vaxkmghmi")
-	level_up_node=level_up_scene.instantiate()
-	level_up_node.level_up_choice.connect(on_level_up_choice)
-	get_tree().current_scene.add_child(level_up_node)
-
-func on_level_up_choice(choice:String):
+	Global.hud.level_up_choice_list.append(choice_to_show)
+	Global.hud.on_level_up()
 	
+
+
+var choice_to_show:String="111"
+func on_level_up_choice(choice:String):
+	print("on_level_up_choice")
 	match choice:
 		"hp":
 			hp_level+=1
 			Global.hud.set_hp_level(hp_level)
+			if hp_level>=5:
+				choice_to_show[0]="0"
 		"power":
 			power_level+=1
 			Global.hud.set_power_level(power_level)
+			if power_level>=5:
+				choice_to_show[1]="0"
 		"engine":
 			engine_level+=1
 			Global.hud.set_engine_level(engine_level)
+
+			if engine_level>=5:
+				choice_to_show[2]="0"
+
+			if engine_level==2:
+				sprite.animation="jet2"
+			elif engine_level==3:
+				sprite.animation="jet3"
+			elif engine_level==4:
+				sprite.animation="jet4"
+
 
 
 func add_fuel_value(size:int):
