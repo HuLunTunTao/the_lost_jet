@@ -7,6 +7,7 @@ var life_value:int=100
 @onready var sprite:Sprite2D=$Sprite2D
 
 
+@onready var exp_orb_scene:PackedScene=preload("uid://caycrfmlouyk")
 
 
 
@@ -31,6 +32,12 @@ func hit(damage:int):
 		life_value-=damage
 		life_progress_bar.value=life_value
 		if life_value<=0:
+			var num:int = randi_range(1, 2)
+			for i in range(num):
+				var exp_orb_node=exp_orb_scene.instantiate()
+				exp_orb_node.global_position=global_position
+				get_tree().current_scene.add_child(exp_orb_node,true)
+
 			queue_free()
 
 # 实现石头碰撞时旋转，但实际效果不好
