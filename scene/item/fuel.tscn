@@ -1,33 +1,22 @@
-[gd_scene load_steps=5 format=3 uid="uid://bjg26v7wbjs5p"]
+[gd_scene load_steps=5 format=3 uid="uid://dychwauin8shk"]
 
-[ext_resource type="Script" uid="uid://x5w7o7cryn1t" path="res://scripts/item/fuel.gd" id="1_ug408"]
+[ext_resource type="PackedScene" uid="uid://bvs0mib3inrv4" path="res://scene/item/base_item.tscn" id="1_q7nuh"]
+[ext_resource type="Script" uid="uid://eapve4g8q5xn" path="res://scripts/item/fuel.gd" id="1_ug408"]
 [ext_resource type="Texture2D" uid="uid://bknlxo2nfuwti" path="res://resource/img/fuel.jpg" id="2_ug408"]
 
-[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_ug408"]
-properties/0/path = NodePath(".:rotation")
-properties/0/spawn = true
-properties/0/replication_mode = 2
-properties/1/path = NodePath(".:global_position")
-properties/1/spawn = true
-properties/1/replication_mode = 2
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_t1ppf"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_pftm3"]
 size = Vector2(24, 34)
 
-[node name="Fuel" type="RigidBody2D"]
+[node name="Fuel" instance=ExtResource("1_q7nuh")]
 collision_layer = 8
-collision_mask = 12
-gravity_scale = 0.0
+collision_mask = 14
 script = ExtResource("1_ug408")
+size_min = 40
+size_max = 5
 
-[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
-replication_config = SubResource("SceneReplicationConfig_ug408")
-
-[node name="Sprite2D" type="Sprite2D" parent="."]
+[node name="Sprite2D" type="Sprite2D" parent="." index="1"]
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("2_ug408")
 
-[node name="Shape" type="CollisionShape2D" parent="."]
-shape = SubResource("RectangleShape2D_t1ppf")
-
-[connection signal="fuel_touched" from="." to="." method="_on_fuel_touched"]
+[node name="Shape" type="CollisionShape2D" parent="." index="2"]
+shape = SubResource("RectangleShape2D_pftm3")

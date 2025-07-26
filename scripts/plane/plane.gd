@@ -66,8 +66,8 @@ func _process(delta: float) -> void:
 	handle_input()
 	if Global.hud is PlaneHud:
 		Global.hud.show_fuel(fuel_amount_max, fuel_amount, delta)
-		Global.hud.show_speed(speed())
-		Global.Hud.show_exp_value(exp_value)
+		Global.hud.set_speed(speed())
+		Global.Hud.set_exp_value(exp_value)
 	
 	if not is_game_over and is_game_started:
 		toward_mouse(delta)
@@ -175,15 +175,20 @@ func _on_got_fuel(size: float) -> void:
 	fuel_amount = min(fuel_amount_max, fuel_amount + size)
 	if Global.hud is PlaneHud:
 		Global.hud.set_fuel_value(fuel_amount)
-	# ui_fuel_bar.value = fuel_amount # 防止因为插值导致燃料条涨不上去 #TODO: 待处理
 
 func _on_area_2d_body_entered(body: Node2D) -> void:
 
-	if body is exp_orb:
+	if body is item:
 		body.player_touch(self)
 
-	if body.get("fuel_touched") is not Signal: return
-	body.fuel_touched.emit(got_fuel)
+
 
 func add_exp_value(size:int):
 	exp_value+=size
+	if Global.hud is PlaneHud:
+		Global.hud.set_exp_value(exp_value)
+
+func add_fuel_value(size:int):
+	fuel_amount= min(fuel_amount_max, fuel_amount + size)
+	if Global.hud is PlaneHud:
+		Global.hud.set_fuel_value(fuel_amount)
