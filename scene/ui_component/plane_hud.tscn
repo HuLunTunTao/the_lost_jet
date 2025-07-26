@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3 uid="uid://bwltx2vi702wx"]
+[gd_scene load_steps=14 format=3 uid="uid://bwltx2vi702wx"]
 
 [ext_resource type="Script" uid="uid://d4ch34qvnyo3r" path="res://scripts/ui_component/plane_hud.gd" id="1_cgy86"]
 [ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="2_2b46i"]
@@ -7,6 +7,7 @@
 [ext_resource type="Shader" uid="uid://df25k8dv2xf1n" path="res://scene/pixelate.gdshader" id="4_c7adu"]
 [ext_resource type="Texture2D" uid="uid://cmegqf2b5dolh" path="res://resource/icon/Missile.png" id="5_61pnd"]
 [ext_resource type="Texture2D" uid="uid://cx3rkts0l86c2" path="res://resource/icon/icon_brush.png" id="6_61pnd"]
+[ext_resource type="PackedScene" uid="uid://b7y7vaxkmghmi" path="res://scene/ui_component/level_up.tscn" id="8_b23fm"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_b23fm"]
 shader = ExtResource("4_c7adu")
@@ -178,3 +179,6 @@ theme_override_font_sizes/font_size = 36
 text = "当前经验: 0"
 
 [node name="MiniMap" parent="." instance=ExtResource("3_0clfr")]
+
+[node name="LevelUp" parent="." instance=ExtResource("8_b23fm")]
+visible = false

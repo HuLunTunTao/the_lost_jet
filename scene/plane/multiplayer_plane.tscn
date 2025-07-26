@@ -32,6 +32,12 @@ properties/7/replication_mode = 2
 properties/8/path = NodePath("Sprite:rotation")
 properties/8/spawn = true
 properties/8/replication_mode = 2
+properties/9/path = NodePath("RotationNode/AnimatedSprite2D:animation")
+properties/9/spawn = true
+properties/9/replication_mode = 1
+properties/10/path = NodePath("RotationNode/AnimatedSprite2D:frame")
+properties/10/spawn = true
+properties/10/replication_mode = 1
 
 [node name="Plane" instance=ExtResource("1_awunl")]
 script = ExtResource("2_5h8sy")
