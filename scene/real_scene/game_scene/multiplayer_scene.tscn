@@ -14,7 +14,7 @@ scale = Vector2(4.445, 4.445)
 text = "test"
 
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
-_spawnable_scenes = PackedStringArray("uid://pinuu1abdjdk", "uid://bjg26v7wbjs5p", "uid://d2mh31wu1vnh8")
+_spawnable_scenes = PackedStringArray("uid://pinuu1abdjdk", "uid://bjg26v7wbjs5p", "uid://d2mh31wu1vnh8", "uid://caycrfmlouyk")
 spawn_path = NodePath("..")
 
 [node name="BlackHoles" type="Node2D" parent="."]
