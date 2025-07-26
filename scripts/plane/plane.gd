@@ -2,7 +2,10 @@ class_name plane extends CharacterBody2D
 
 signal got_fuel(size: float)
 
-@export var spirte: AnimatedSprite2D
+@onready var spirte: AnimatedSprite2D = $RotationNode/AnimatedSprite2D
+@onready var rotation_node: Node2D = $RotationNode
+
+
 @export var explosion: PackedScene
 @export var weapon:Node2D
 
@@ -123,8 +126,9 @@ func toward_mouse(delta: float) -> void:
 
 	var angle = toward_direction.angle()
 	var max_step = rotation_speed * delta
-	var delta_angle = wrapf(angle - rotation, -PI, PI)
-	rotation += clamp(delta_angle, -max_step, max_step)
+	var delta_angle = wrapf(angle - rotation_node.rotation, -PI, PI)
+	rotation_node.rotation += clamp(delta_angle, -max_step, max_step)
+	
 
 #用于控制一次停止后，只发出一次熄火声音
 var has_shut_sound_played: bool = true
@@ -178,7 +182,7 @@ func show_info() -> void:
 
 func weapon_fire():
 	if weapon!=null and is_player_firing:
-		weapon.weapon_fire(Vector2.from_angle(rotation))
+		weapon.weapon_fire(Vector2.from_angle(rotation_node.rotation))
 
 func speed() -> float: # 获取速率的函数
 	return velocity.length()
