@@ -202,7 +202,7 @@ func add_exp_value(size:int):
 	if level+1<level_exp.size() and exp_value_left>=level_exp[level+1]:
 		exp_value_left-=level_exp[level+1]
 		level+=1
-		print("level up input_multiplayer_authority%s"%str(input_multiplayer_authority))
+		# print("level up input_multiplayer_authority%s"%str(input_multiplayer_authority))
 		on_level_up.rpc_id(input_multiplayer_authority)
 		
 
