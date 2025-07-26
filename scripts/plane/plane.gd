@@ -1,4 +1,4 @@
-extends CharacterBody2D
+class_name plane extends CharacterBody2D
 
 signal got_fuel(size: float)
 
