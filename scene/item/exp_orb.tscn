@@ -1,13 +1,13 @@
 [gd_scene load_steps=6 format=3 uid="uid://caycrfmlouyk"]
 
-[ext_resource type="PackedScene" uid="uid://bvs0mib3inrv4" path="res://scene/item/base_item.tscn" id="1_6bbwc"]
-[ext_resource type="Script" uid="uid://grvecmn4cnyj" path="res://scripts/item/exp_orb.gd" id="2_umx8d"]
-[ext_resource type="Shader" uid="uid://b0kj7mmnvfq6" path="res://shader/item/ExpOrb.gdshader" id="3_1ehtc"]
+[ext_resource type="PackedScene" uid="uid://bvs0mib3inrv4" path="res://scene/item/base_item.tscn" id="1_k66at"]
+[ext_resource type="Script" uid="uid://grvecmn4cnyj" path="res://scripts/item/exp_orb.gd" id="2_xxmd0"]
+[ext_resource type="Shader" uid="uid://b0kj7mmnvfq6" path="res://shader/item/ExpOrb.gdshader" id="3_skf6g"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_6bbwc"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_1ehtc"]
-shader = ExtResource("3_1ehtc")
+shader = ExtResource("3_skf6g")
 shader_parameter/time = 0.0
 shader_parameter/saturation = 0.4
 shader_parameter/center = Vector2(0.5, 0.5)
@@ -16,10 +16,10 @@ shader_parameter/r_color_fade = 0.22
 shader_parameter/r_gray_start = 0.22
 shader_parameter/r_gray_ring = 0.4
 
-[node name="ExpOrb" instance=ExtResource("1_6bbwc")]
+[node name="ExpOrb" instance=ExtResource("1_k66at")]
 collision_layer = 8
 collision_mask = 14
-script = ExtResource("2_umx8d")
+script = ExtResource("2_xxmd0")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." index="1"]
 shape = SubResource("CircleShape2D_6bbwc")

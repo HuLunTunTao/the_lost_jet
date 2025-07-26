@@ -8,6 +8,9 @@
 [ext_resource type="AudioStream" uid="uid://y2fuirmji787" path="res://resource/sound/shut_down.mp3" id="6_7s3lf"]
 [ext_resource type="PackedScene" uid="uid://ixrummby66ru" path="res://scene/plane/component/gun.tscn" id="7_qb3tc"]
 
+[sub_resource type="CircleShape2D" id="CircleShape2D_ndxhx"]
+radius = 23.0
+
 [sub_resource type="AtlasTexture" id="AtlasTexture_lcrml"]
 atlas = ExtResource("2_3x44m")
 region = Rect2(0, 0, 64, 64)
@@ -35,36 +38,31 @@ animations = [{
 "speed": 5.0
 }]
 
-[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_qb3tc"]
-radius = 20.0
-height = 70.0
+[sub_resource type="CircleShape2D" id="CircleShape2D_qb3tc"]
+radius = 29.0172
 
-[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_ndxhx"]
-radius = 22.0
-height = 62.0
-
-[node name="Plane" type="CharacterBody2D" node_paths=PackedStringArray("spirte", "weapon", "jet_sound", "shut_sound") groups=["plane"]]
+[node name="Plane" type="CharacterBody2D" node_paths=PackedStringArray("weapon", "jet_sound", "shut_sound") groups=["plane"]]
 collision_layer = 2
 collision_mask = 30
 script = ExtResource("1_ia32l")
-spirte = NodePath("AnimatedSprite2D")
 explosion = ExtResource("2_mqny0")
-weapon = NodePath("Gun")
+weapon = NodePath("RotationNode/Gun")
 jet_sound = NodePath("Node/jet")
 shut_sound = NodePath("Node/shut_down")
 
-[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="."]
-rotation = 1.5708
-polygon = PackedVector2Array(-14, 22, -14, 18, -17, 18, -17, 16, -23, 16, -23, 6, -13, -5, -11, -5, -11, -17, -1, -27, 1, -27, 11, -17, 11, -5, 13, -5, 23, 6, 23, 16, 17, 16, 17, 18, 14, 18, 14, 22)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_ndxhx")
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+[node name="RotationNode" type="Node2D" parent="."]
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="RotationNode"]
 rotation = 1.5708
 sprite_frames = SubResource("SpriteFrames_ny7kx")
 animation = &"moving"
 
-[node name="Gun" parent="." node_paths=PackedStringArray("bullet_owner") instance=ExtResource("7_qb3tc")]
+[node name="Gun" parent="RotationNode" node_paths=PackedStringArray("bullet_owner") instance=ExtResource("7_qb3tc")]
 position = Vector2(33, 0)
-bullet_owner = NodePath("..")
+bullet_owner = NodePath("../..")
 
 [node name="Label" type="Label" parent="."]
 visible = false
@@ -87,12 +85,7 @@ collision_layer = 2
 collision_mask = 30
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
-rotation = 1.5708
-shape = SubResource("CapsuleShape2D_qb3tc")
-
-[node name="CollisionShape2D2" type="CollisionShape2D" parent="Area2D"]
-position = Vector2(-10, 0)
-shape = SubResource("CapsuleShape2D_ndxhx")
+shape = SubResource("CircleShape2D_qb3tc")
 
 [node name="GravityAgent" parent="." node_paths=PackedStringArray("target_node") instance=ExtResource("6_3qdih")]
 target_node = NodePath("..")
