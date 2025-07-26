@@ -23,9 +23,9 @@ func show_fuel(fuel_amount_max:float,fuel_amount:float,delta : float)->void:
 func set_fuel_value(value:float)->void:
 	ui_fuel_bar.value=min(ui_fuel_bar.max_value,value)
 
-func show_speed(speed)->void:
+func set_speed(speed)->void:
 	# $"CanvasLayer/当前速度".text="当前速率: "+str(int(speed()))
 	$"CanvasLayer/当前速度".text="当前速率: "+str(int(speed))
 
-func show_exp_value(exp_value)->void:
+func set_exp_value(exp_value)->void:
 	$"CanvasLayer/当前经验".text="当前经验: "+str(int(exp_value))

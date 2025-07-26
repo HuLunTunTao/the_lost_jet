@@ -1,8 +1,9 @@
-extends CharacterBody2D
+class_name item extends CharacterBody2D
 
 
 func _ready():
-	pass
+	if multiplayer.get_unique_id()!=1: # 非主机时 不处理物理
+		process_mode=PROCESS_MODE_DISABLED
 	
 
 func _process(delta):

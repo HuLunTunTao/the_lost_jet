@@ -1,0 +1,49 @@
+[gd_scene load_steps=5 format=3 uid="uid://dbs15p8p2iw77"]
+
+[ext_resource type="Texture2D" uid="uid://bknlxo2nfuwti" path="res://resource/img/fuel.jpg" id="2_hgjra"]
+
+[sub_resource type="GDScript" id="GDScript_c4lcv"]
+script/source = "class_name fuel extends RigidBody2D
+
+signal fuel_touched(sign: Signal)
+
+@export var size_min = 40
+@export var size_max = 5
+
+func _ready() -> void:
+	if multiplayer.get_unique_id()!=1: # 非主机时 不处理物理
+		process_mode=PROCESS_MODE_DISABLED
+
+func _on_fuel_touched(sign: Signal) -> void:
+	sign.emit(randf_range(size_min, size_max))
+	queue_free()
+"
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_ug408"]
+properties/0/path = NodePath(".:rotation")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:global_position")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_t1ppf"]
+size = Vector2(24, 34)
+
+[node name="Fuel" type="RigidBody2D"]
+collision_layer = 8
+collision_mask = 12
+gravity_scale = 0.0
+script = SubResource("GDScript_c4lcv")
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_ug408")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("2_hgjra")
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_t1ppf")
+
+[connection signal="fuel_touched" from="." to="." method="_on_fuel_touched"]
