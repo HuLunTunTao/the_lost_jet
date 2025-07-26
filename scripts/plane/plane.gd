@@ -32,7 +32,8 @@ var is_game_over: bool = false
 
 # 经验和等级
 var level:int=0
-var level_exp:Array[int]=[0,30, 50, 80, 120, 160, 200, 250, 300, 360, 420, 500, 600, 700, 850, 1000] #等级升级所需经验值 level_exp[i]表示从i-1升级到i所需经验值
+# var level_exp:Array[int]=[0,30, 50, 80, 120, 160, 200, 250, 300, 360, 420, 500, 600, 700, 850, 1000] #等级升级所需经验值 level_exp[i]表示从i-1升级到i所需经验值
+var level_exp:Array[int]=[0,10, 10,10,10,10,10,10,10,10,10,10,10,10,10,10]
 var level_total_exp:Array[int]=[0,30, 80, 160, 280, 440, 640, 890, 1190, 1550, 1970, 2470, 3070, 3770, 4620, 5620] # 等级累计经验值 level_total_exp[i]表示到i级时总共的经验值
 
 var exp_value:int=0 # 累计总经验值
@@ -205,13 +206,15 @@ func add_exp_value(size:int):
 func on_exp_value_add():
 	Global.hud.set_exp_value(exp_value)
 
-
+var level_up_node
 @rpc("authority","call_local","reliable")
 func on_level_up():
 	Global.hud.set_level(level)
 
+	if level_up_node!=null:
+		await level_up_node.tree_exited
 	var level_up_scene=preload("uid://b7y7vaxkmghmi")
-	var level_up_node=level_up_scene.instantiate()
+	level_up_node=level_up_scene.instantiate()
 	level_up_node.level_up_choice.connect(on_level_up_choice)
 	get_tree().current_scene.add_child(level_up_node)
 

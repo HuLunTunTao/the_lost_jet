@@ -2,7 +2,6 @@ extends Control
 
 signal level_up_choice(choice:String)
 
-# TODO:需要处理有人还没点升级就
 
 func _process(delta):
 	if Input.is_action_just_pressed("1"):
