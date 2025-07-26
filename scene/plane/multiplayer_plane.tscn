@@ -1,43 +1,143 @@
-[gd_scene load_steps=5 format=3 uid="uid://n4jnv1w844hq"]
+[gd_scene load_steps=18 format=3 uid="uid://n4jnv1w844hq"]
 
 [ext_resource type="PackedScene" uid="uid://bivacts15r12f" path="res://scene/plane/plane.tscn" id="1_awunl"]
 [ext_resource type="Script" uid="uid://tlyj81c6qeuu" path="res://scripts/plane/multiplayer_plane.gd" id="2_5h8sy"]
 [ext_resource type="PackedScene" uid="uid://dyjtywqyhjwnl" path="res://scene/plane/component/player_input_multiplayer_synchronizer.tscn" id="2_gleex"]
+[ext_resource type="Texture2D" uid="uid://dbc57ujuroopi" path="res://resource/img/plane.png" id="4_vr3o1"]
+[ext_resource type="Texture2D" uid="uid://d1doihkca2dfg" path="res://resource/sprite/plane/Spaceship_Asset.png" id="5_su1i3"]
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_5h8sy"]
-properties/0/path = NodePath("AnimatedSprite2D:animation")
+properties/0/path = NodePath(".:fuel_amount_max")
 properties/0/spawn = true
 properties/0/replication_mode = 2
-properties/1/path = NodePath("AnimatedSprite2D:frame")
+properties/1/path = NodePath(".:fuel_amount")
 properties/1/spawn = true
 properties/1/replication_mode = 2
-properties/2/path = NodePath(".:fuel_amount_max")
+properties/2/path = NodePath(".:velocity")
 properties/2/spawn = true
 properties/2/replication_mode = 2
-properties/3/path = NodePath(".:fuel_amount")
+properties/3/path = NodePath(".:global_position")
 properties/3/spawn = true
 properties/3/replication_mode = 2
-properties/4/path = NodePath(".:velocity")
+properties/4/path = NodePath(".:exp_value")
 properties/4/spawn = true
 properties/4/replication_mode = 2
-properties/5/path = NodePath(".:global_position")
+properties/5/path = NodePath(".:level")
 properties/5/spawn = true
 properties/5/replication_mode = 2
-properties/6/path = NodePath(".:exp_value")
+properties/6/path = NodePath("RotationNode/AnimatedSprite2D:frame")
 properties/6/spawn = true
 properties/6/replication_mode = 2
-properties/7/path = NodePath(".:level")
+properties/7/path = NodePath("RotationNode/AnimatedSprite2D:animation")
 properties/7/spawn = true
 properties/7/replication_mode = 2
-properties/8/path = NodePath("Sprite:rotation")
+properties/8/path = NodePath("RotationNode:rotation")
 properties/8/spawn = true
 properties/8/replication_mode = 2
-properties/9/path = NodePath("RotationNode/AnimatedSprite2D:animation")
-properties/9/spawn = true
-properties/9/replication_mode = 1
-properties/10/path = NodePath("RotationNode/AnimatedSprite2D:frame")
-properties/10/spawn = true
-properties/10/replication_mode = 1
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lcrml"]
+atlas = ExtResource("4_vr3o1")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yd4ly"]
+atlas = ExtResource("5_su1i3")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lnpqy"]
+atlas = ExtResource("5_su1i3")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ndxhx"]
+atlas = ExtResource("5_su1i3")
+region = Rect2(64, 64, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_j2nfb"]
+atlas = ExtResource("5_su1i3")
+region = Rect2(128, 64, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_w3slf"]
+atlas = ExtResource("5_su1i3")
+region = Rect2(64, 128, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6gfkc"]
+atlas = ExtResource("5_su1i3")
+region = Rect2(128, 128, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_evwhl"]
+atlas = ExtResource("5_su1i3")
+region = Rect2(64, 192, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_40ia3"]
+atlas = ExtResource("5_su1i3")
+region = Rect2(128, 192, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_y3ysj"]
+atlas = ExtResource("4_vr3o1")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_nhvv1"]
+resource_local_to_scene = true
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lcrml")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yd4ly")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lnpqy")
+}],
+"loop": true,
+"name": &"jet0",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ndxhx")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_j2nfb")
+}],
+"loop": true,
+"name": &"jet2",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_w3slf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6gfkc")
+}],
+"loop": true,
+"name": &"jet3",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_evwhl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_40ia3")
+}],
+"loop": true,
+"name": &"jet4",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_y3ysj")
+}],
+"loop": true,
+"name": &"moving",
+"speed": 5.0
+}]
 
 [node name="Plane" instance=ExtResource("1_awunl")]
 script = ExtResource("2_5h8sy")
@@ -47,3 +147,6 @@ explosion = null
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." index="1"]
 replication_config = SubResource("SceneReplicationConfig_5h8sy")
+
+[node name="AnimatedSprite2D" parent="RotationNode" index="0"]
+sprite_frames = SubResource("SpriteFrames_nhvv1")

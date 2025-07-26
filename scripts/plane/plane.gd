@@ -227,7 +227,6 @@ func on_level_up():
 
 var choice_to_show:String="111"
 func on_level_up_choice(choice:String):
-	print("on_level_up_choice")
 	match choice:
 		"hp":
 			hp_level+=1
@@ -246,12 +245,14 @@ func on_level_up_choice(choice:String):
 			if engine_level>=5:
 				choice_to_show[2]="0"
 
-			if engine_level==2:
-				sprite.animation="jet2"
-			elif engine_level==3:
-				sprite.animation="jet3"
-			elif engine_level==4:
-				sprite.animation="jet4"
+			if input_multiplayer_authority==multiplayer.get_unique_id():
+				
+				if engine_level==2:
+					sprite.animation="jet2"
+				elif engine_level==3:
+					sprite.animation="jet3"
+				elif engine_level==4:
+					sprite.animation="jet4"
 
 
 

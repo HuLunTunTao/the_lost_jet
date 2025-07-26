@@ -38,6 +38,7 @@ func _ready():
 	var plane_hud_scene=preload("res://scene/ui_component/plane_hud.tscn")
 	Global.hud=plane_hud_scene.instantiate()
 	get_tree().current_scene.add_child(Global.hud)
+	
 
 	if multiplayer.get_unique_id()==1:
 		generate(30,rock_scene)
