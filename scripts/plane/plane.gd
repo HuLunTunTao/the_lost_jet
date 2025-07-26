@@ -221,31 +221,20 @@ var now_level_up_node=null
 
 func get_level_upgrade_choice():
 	Global.hud.set_level(level)
-	Global.hud.level_up_choice_list.append(choice_to_show)
-	Global.hud.on_level_up()
+	Global.hud.level_to_upgrade+=1
+	Global.hud.on_level_up(self)
 	
 
-var choice_to_show:String="111"
 
 func on_level_up_choice(choice:String):
 	match choice:
 		"hp":
 			hp_level+=1
-			
-			if hp_level>=5:
-				choice_to_show[0]="0"
 		"power":
 			power_level+=1
-			
-			if power_level>=5:
-				choice_to_show[1]="0"
+
 		"engine":
 			engine_level+=1
-			
-			print("engine_level+=1")
-
-			if engine_level>=5:
-				choice_to_show[2]="0"
 				
 			if engine_level==2:
 				sprite.animation="jet2"
