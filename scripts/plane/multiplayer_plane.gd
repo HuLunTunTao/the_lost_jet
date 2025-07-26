@@ -19,8 +19,10 @@ func _ready() -> void:
 		add_child(camera)
 
 	sprite.sprite_frames=sprite.sprite_frames.duplicate()
-	await get_tree().process_frame
-	Global.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
+	if input_multiplayer_authority==multiplayer.get_unique_id(): # 在本机上
+		camera=Camera2D.new()
+		await get_tree().process_frame
+		Global.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
 
 
 
@@ -32,10 +34,14 @@ func _process(delta: float) -> void:
 		if Global.hud is PlaneHud:
 			Global.hud.show_fuel(fuel_amount_max, fuel_amount, delta)
 			Global.hud.set_speed(speed())
-			
-			
 			Global.hud.set_fuel_value(fuel_amount)
-			# Global.hud.show_exp_value(exp_value)
+			Global.hud.set_exp_value(exp_value)
+
+			Global.hud.set_level(level)
+			
+			Global.hud.set_hp_level(hp_level)		
+			Global.hud.set_power_level(power_level)		
+			Global.hud.set_engine_level(engine_level)
 	
 	if is_multiplayer_authority(): # 服务器处理
 		toward_direction=player_input_multiplayer_synchronizer.toward_direction
