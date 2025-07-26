@@ -18,7 +18,7 @@ func _ready() -> void:
 		camera=Camera2D.new()
 		add_child(camera)
 
-
+	sprite.sprite_frames=sprite.sprite_frames.duplicate()
 	await get_tree().process_frame
 	Global.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
 
