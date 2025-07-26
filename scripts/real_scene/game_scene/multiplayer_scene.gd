@@ -18,7 +18,7 @@ var player_scene:PackedScene=preload("res://scene/plane/multiplayer_plane.tscn")
 # var fuel_scene:PackedScene=preload("res://scene/obstacle/fuel.tscn")
 
 var rock_scene:PackedScene=preload("res://scene/obstacle/rock_with_gravity.tscn")
-var fuel_scene:PackedScene=preload("res://scene/obstacle/fuel.tscn")
+var fuel_scene:PackedScene=preload("res://scene/item/fuel.tscn")
 
 func _ready():
 	
