@@ -56,3 +56,48 @@ func _process(delta: float) -> void:
 func _on_area_2d_body_entered(body: Node2D) -> void:
 	if multiplayer.get_unique_id()==1:
 		super._on_area_2d_body_entered(body)
+
+
+func get_level_upgrade_choice():
+	on_level_up.rpc_id(input_multiplayer_authority) # 在client上获取升级方向
+
+# server 远程调用在 client上的
+@rpc("authority","call_local","reliable")
+func on_level_up():
+	Global.hud.set_level(level)
+	Global.hud.level_up_choice_list.append(choice_to_show)
+	Global.hud.on_level_up()
+
+# 在client上执行
+func on_level_up_choice(choice:String):
+	# print("on_level_up_choice %s %s %s"%[str(multiplayer.get_unique_id()),name,choice])
+	server_process_level_update.rpc_id(1,choice) #在主机上调用
+
+# server上运行
+@rpc("any_peer","call_local","reliable")
+func server_process_level_update(choice):
+	match choice:
+		"hp":
+			hp_level+=1
+			
+			if hp_level>=5:
+				choice_to_show[0]="0"
+		"power":
+			power_level+=1
+			
+			if power_level>=5:
+				choice_to_show[1]="0"
+		"engine":
+			engine_level+=1
+			
+			print("engine_level+=1")
+
+			if engine_level>=5:
+				choice_to_show[2]="0"
+				
+			if engine_level==2:
+				sprite.animation="jet2"
+			elif engine_level==3:
+				sprite.animation="jet3"
+			elif engine_level==4:
+				sprite.animation="jet4"

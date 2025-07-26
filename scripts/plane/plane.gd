@@ -209,66 +209,25 @@ func add_exp_value(size:int): # 在server上执行
 	if level+1<level_exp.size() and exp_value_left>=level_exp[level+1]: 
 		exp_value_left-=level_exp[level+1]
 		level+=1
-		# print("level up input_multiplayer_authority%s"%str(input_multiplayer_authority))
-		on_level_up.rpc_id(input_multiplayer_authority) # 在client上获取升级方向
 		
+		
+		get_level_upgrade_choice()
 
-# @rpc("authority","call_local","reliable")
-# func on_exp_value_add():
-# 	Global.hud.set_exp_value(exp_value)
+
 
 var level_up_node_list:Array=[]
 var now_level_up_node=null
 
-# server 远程调用在 client上的
-@rpc("authority","call_local","reliable")
-func on_level_up():
+
+func get_level_upgrade_choice():
 	Global.hud.set_level(level)
 	Global.hud.level_up_choice_list.append(choice_to_show)
 	Global.hud.on_level_up()
 	
 
-
 var choice_to_show:String="111"
 
-# 在client上执行
 func on_level_up_choice(choice:String):
-	print("on_level_up_choice %s %s %s"%[str(multiplayer.get_unique_id()),name,choice])
-	server_process_level_update.rpc_id(1,choice) #在主机上调用
-
-	
-
-
-	# match choice:
-	# 	"hp":
-	# 		hp_level+=1
-	# 		Global.hud.set_hp_level(hp_level)
-	# 		if hp_level>=5:
-	# 			choice_to_show[0]="0"
-	# 	"power":
-	# 		power_level+=1
-	# 		Global.hud.set_power_level(power_level)
-	# 		if power_level>=5:
-	# 			choice_to_show[1]="0"
-	# 	"engine":
-	# 		engine_level+=1
-	# 		Global.hud.set_engine_level(engine_level)
-
-	# 		if engine_level>=5:
-	# 			choice_to_show[2]="0"
-
-	# 		if input_multiplayer_authority==multiplayer.get_unique_id():
-				
-	# 			if engine_level==2:
-	# 				sprite.animation="jet2"
-	# 			elif engine_level==3:
-	# 				sprite.animation="jet3"
-	# 			elif engine_level==4:
-	# 				sprite.animation="jet4"
-
-# server上运行
-@rpc("any_peer","call_local","reliable")
-func server_process_level_update(choice):
 	match choice:
 		"hp":
 			hp_level+=1
@@ -294,19 +253,7 @@ func server_process_level_update(choice):
 				sprite.animation="jet3"
 			elif engine_level==4:
 				sprite.animation="jet4"
-	# 要求自己和所有client上更新
-	# update_choice_level.rpc()
 
-
-@rpc("authority","call_local","reliable")
-func update_choice_level(choice:String):
-	match choice:
-		"hp":
-			Global.hud.set_hp_level(hp_level)
-		"power":
-			Global.hud.set_power_level(power_level)
-		"engine":
-			Global.hud.set_engine_level(engine_level)
 
 func add_fuel_value(size:int):
 	fuel_amount= min(fuel_amount_max, fuel_amount + size)
