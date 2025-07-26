@@ -5,7 +5,7 @@ extends Control
 @onready var ui_fuel_bar:=$CanvasLayer/剩余燃料
 @onready var level_up_node:=$LevelUp
 
-var level_up_choice_list:Array[String]=[]
+var level_to_upgrade:int=0 # 可以进行升级的次数
 
 func _ready() -> void:
 	ui_fuel_bar.value=ui_fuel_bar.max_value
@@ -44,12 +44,24 @@ func set_engine_level(level:int):
 	$"CanvasLayer/状态/engine/level".text=str(level)
 
 var is_dealing_level_up:bool=false
-func on_level_up():
+func on_level_up(the_upgrading_plane:plane):
 	if is_dealing_level_up:return
 	is_dealing_level_up=true
-	while level_up_choice_list.size()>0:
-		level_up_node.choice_to_show=level_up_choice_list.pop_front()
+	while level_to_upgrade>0:
+		await get_tree().create_timer(0.1).timeout # 延迟0.1s 避免数据竞争 主要是飞机的细化等级升级等待choose_done 往往会在飞机处理完升级前 已经读了之前的旧值 类似脏读
+		# 同时也为了更好的视觉效果 点击升级后 消失0.1s 以让玩家得到反馈
+
+		level_to_upgrade-=1
+
+		var choice_to_show=[true,true,true]
+		if the_upgrading_plane.hp_level>=5:choice_to_show[0]=false
+		if the_upgrading_plane.power_level>=5:choice_to_show[1]=false
+		if the_upgrading_plane.engine_level>=5:choice_to_show[2]=false
+
+		level_up_node.choice_to_show=choice_to_show
 		level_up_node.visible=true
+		level_up_node.reset()
+
 		await level_up_node.choose_done
 		level_up_node.visible=false
 	is_dealing_level_up=false
