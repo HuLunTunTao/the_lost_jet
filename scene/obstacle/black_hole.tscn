@@ -20,6 +20,8 @@ radius = 74.3303
 
 [node name="BlackHole" type="Area2D" node_paths=PackedStringArray("sprite", "collisionshape")]
 z_index = 10
+collision_layer = 32
+collision_mask = 62
 script = ExtResource("1_wx45x")
 sprite = NodePath("Sprite2D")
 collisionshape = NodePath("CollisionShape2D")

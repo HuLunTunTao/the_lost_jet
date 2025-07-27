@@ -75,6 +75,7 @@ fire={
 2d_physics/layer_3="障碍物"
 2d_physics/layer_4="道具"
 2d_physics/layer_5="子弹"
+2d_physics/layer_6="黑洞"
 
 [rendering]
 
