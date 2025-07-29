@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://cj3liqd7vp7wk"]
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_oiprk"]
+
+[node name="VegSpaceshipInputMultiplayerSynchronizer" type="MultiplayerSynchronizer"]
+replication_config = SubResource("SceneReplicationConfig_oiprk")

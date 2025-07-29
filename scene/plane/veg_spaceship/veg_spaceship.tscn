@@ -1,0 +1,45 @@
+[gd_scene load_steps=6 format=3 uid="uid://y2ikxj7vnald"]
+
+[ext_resource type="Script" uid="uid://cqltov5pha32y" path="res://scripts/plane/veg_spaceship/veg_spaceship.gd" id="1_678kq"]
+[ext_resource type="PackedScene" uid="uid://cj3liqd7vp7wk" path="res://scripts/plane/veg_spaceship/component/veg_spaceship_input_multiplayer_synchronizer.tscn" id="2_vp51f"]
+[ext_resource type="Script" uid="uid://ktr3wkbxjhd8" path="res://scripts/plane/veg_spaceship/component/veg_spaceship_input_multiplayer_synchronizer.gd" id="3_f7k8j"]
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_vp51f"]
+properties/0/path = NodePath(".:rotation")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath("Spaceship:position")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_xeg3p"]
+
+[node name="VegSpaceship" type="Marker2D"]
+script = ExtResource("1_678kq")
+
+[node name="VegSpaceshipInputMultiplayerSynchronizer" parent="." instance=ExtResource("2_vp51f")]
+root_path = NodePath(".")
+script = ExtResource("3_f7k8j")
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_vp51f")
+
+[node name="Spaceship" type="Area2D" parent="."]
+position = Vector2(269, 0)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Spaceship"]
+shape = SubResource("RectangleShape2D_xeg3p")
+
+[node name="ColorRect" type="ColorRect" parent="Spaceship"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[connection signal="body_entered" from="Spaceship" to="." method="_on_area_2d_body_entered"]

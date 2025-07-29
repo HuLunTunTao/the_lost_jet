@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3 uid="uid://baneekih1jnj4"]
+
+[ext_resource type="Script" uid="uid://smls2ghlqh2h" path="res://scripts/real_scene/game_scene/veg_game_scene.gd" id="1_cmukl"]
+[ext_resource type="PackedScene" uid="uid://dx371aoa0xyus" path="res://scene/obstacle/black_hole.tscn" id="2_xbq5q"]
+
+[node name="VegGameScene" type="Node2D"]
+script = ExtResource("1_cmukl")
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
+spawn_path = NodePath("../BlackHole")
+
+[node name="BlackHole" parent="." instance=ExtResource("2_xbq5q")]
+position = Vector2(587, 317)
