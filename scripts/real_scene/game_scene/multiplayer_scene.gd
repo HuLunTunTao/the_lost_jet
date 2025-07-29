@@ -28,7 +28,6 @@ func _ready():
 		player.is_game_started=true
 		player.name=str(data.peer_id)
 		player.input_multiplayer_authority=data.peer_id
-		player.owner_peer_id=data.peer_id
 		return player
 
 	peer_ready.rpc_id(1)

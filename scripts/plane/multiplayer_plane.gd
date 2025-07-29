@@ -7,7 +7,6 @@ extends "res://scripts/plane/plane.gd"
 
 var camera:Camera2D
 
-var owner_peer_id: int = -1
 # var input_multiplayer_authority:int
 
 
