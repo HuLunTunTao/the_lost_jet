@@ -1,0 +1,46 @@
+[gd_scene load_steps=8 format=3 uid="uid://bwhsjyhw8qeci"]
+
+[ext_resource type="PackedScene" uid="uid://bvs0mib3inrv4" path="res://scene/item/base_item.tscn" id="1_y5bte"]
+[ext_resource type="Script" uid="uid://dhgg4rr1dbc2w" path="res://scripts/item/vegetable.gd" id="2_dhfom"]
+[ext_resource type="Texture2D" uid="uid://vk45uttioqvg" path="res://resource/sprite/Fruit+.png" id="3_31dh0"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_31dh0"]
+radius = 8.0
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4u6np"]
+atlas = ExtResource("3_31dh0")
+region = Rect2(288, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yq2f5"]
+atlas = ExtResource("3_31dh0")
+region = Rect2(368, 16, 16, 16)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_dhfom"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4u6np")
+}],
+"loop": true,
+"name": &"potato",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yq2f5")
+}],
+"loop": true,
+"name": &"tomato",
+"speed": 5.0
+}]
+
+[node name="VegItem" instance=ExtResource("1_y5bte")]
+script = ExtResource("2_dhfom")
+team_id = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." index="1"]
+shape = SubResource("CircleShape2D_31dh0")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." index="2"]
+sprite_frames = SubResource("SpriteFrames_dhfom")
+animation = &"potato"

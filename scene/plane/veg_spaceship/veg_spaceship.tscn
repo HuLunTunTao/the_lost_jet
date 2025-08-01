@@ -14,7 +14,7 @@ properties/1/replication_mode = 2
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_xeg3p"]
 
-[node name="VegSpaceship" type="Marker2D"]
+[node name="VegSpaceship" type="CharacterBody2D"]
 script = ExtResource("1_678kq")
 
 [node name="VegSpaceshipInputMultiplayerSynchronizer" parent="." instance=ExtResource("2_vp51f")]

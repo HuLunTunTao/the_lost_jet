@@ -2,6 +2,7 @@ extends Node2D
 
 var input_multiplayer_authority:int
 
+@export var team_id:int=0
 
 # 运动控制变量，同步自多人同步器
 var roat:int=0
@@ -12,6 +13,13 @@ var orbit_trans:int=0
 
 var orbital_radius:Array[float]=[120,160,200,240,280,320]
 var now_orbit_index:int=0
+
+# 变长和变短
+var sizes=[30,40,60,80,100,120,140,160,200]
+var now_size_index:int=1
+@onready var color_rect: ColorRect = $Spaceship/ColorRect
+@onready var collision_shape_2d: CollisionShape2D = $Spaceship/CollisionShape2D
+
 
 func _ready():
 	# veg_spaceship_input_multiplayer_synchronizer.set_multiplayer_authority(input_multiplayer_authority)
@@ -77,3 +85,28 @@ func _on_area_2d_body_entered(body: Node2D) -> void:
 
 	if body is item:
 		body.player_touch(self)
+
+func stretch_collision_shape(target_length: float, duration: float = 0.5):
+	var shape:=collision_shape_2d.shape
+	var new_size = Vector2(shape.size.x, target_length)
+	var tween = get_tree().create_tween()
+	tween.tween_property(shape, "size", new_size, duration)
+
+func stretch_visual(target_length: float, duration: float = 0.5):
+	var tween = get_tree().create_tween()
+	tween.tween_property(color_rect, "size:y", target_length, duration)
+	tween.tween_property(color_rect, "position:y", -(target_length/2), duration)
+
+func veg_touch(veg_team_id:int): #与蔬菜接触
+	if veg_team_id==team_id: 
+		# 变短
+		now_size_index=max(now_size_index-1,0)
+		stretch_collision_shape(sizes[now_size_index],0.2)
+		stretch_visual(sizes[now_size_index],0.2)
+	else:
+		# 变长
+		now_size_index=min(now_size_index+1,sizes.size()-1)
+		stretch_collision_shape(sizes[now_size_index],0.2)
+		stretch_visual(sizes[now_size_index],0.2)
+
+	
