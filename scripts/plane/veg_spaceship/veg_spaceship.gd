@@ -8,6 +8,11 @@ var input_multiplayer_authority:int
 var roat:int=0
 var orbit_trans:int=0
 
+
+# 开火控制
+var toward_direction:Vector2=Vector2.ZERO # 鼠标相对于自己的朝向
+var is_firing:bool=false
+
 @onready var veg_spaceship_input_multiplayer_synchronizer:MultiplayerSynchronizer=$VegSpaceshipInputMultiplayerSynchronizer
 @onready var spaceship:Node2D=$Spaceship
 
@@ -33,6 +38,7 @@ func server_process(delta:float):
 	synchronize_input()
 	move(delta)
 	damp(delta)
+	fire()
 	
 
 func local_process(delta:float):
@@ -49,6 +55,8 @@ func synchronize_input():
 	
 	roat=veg_spaceship_input_multiplayer_synchronizer.roat
 	orbit_trans=veg_spaceship_input_multiplayer_synchronizer.orbit_trans
+	toward_direction=veg_spaceship_input_multiplayer_synchronizer.toward_direction
+	is_firing=veg_spaceship_input_multiplayer_synchronizer.is_firing
 	# print("%s %s %d %d"%[multiplayer.get_unique_id(),name,veg_spaceship_input_multiplayer_synchronizer.roat,veg_spaceship_input_multiplayer_synchronizer.orbit_trans])
 
 
@@ -110,3 +118,19 @@ func veg_touch(veg_team_id:int): #与蔬菜接触
 		stretch_visual(sizes[now_size_index],0.2)
 
 	
+# 开火 发射
+var can_fire:bool=true
+var fire_cd:float=0.3
+var veg_scene:=preload("uid://bwhsjyhw8qeci") # vegetable.tscn
+func fire():
+	if veg_scene and is_firing:
+		var veg=veg_scene.instantiate() as Node2D
+		veg.start(toward_direction)
+		veg.global_position=collision_shape_2d.global_position
+		veg.team_id=team_id
+		# bullet.bullet_owner=bullet_owner
+		get_tree().current_scene.add_child(veg,true)
+
+		can_fire=false
+		await get_tree().create_timer(fire_cd).timeout
+		can_fire=true

@@ -3,8 +3,9 @@ extends MultiplayerSynchronizer
 var roat:int=0
 var orbit_trans:int=0
 var toward_direction:Vector2=Vector2(0,0)
+var is_firing:bool=false
 
-
+@export var position_node:Node2D # 确定鼠标相对方向的节点
 
 func _process(delta):
 	if is_multiplayer_authority():
@@ -14,8 +15,8 @@ func _process(delta):
 
 func handle_input():
 	if get_window().has_focus(): # 只有在窗口聚焦时执行
-		var mouse_pos = get_parent().get_global_mouse_position()
-		toward_direction = (mouse_pos - get_parent().position).normalized()
+		var mouse_pos = position_node.get_global_mouse_position()
+		toward_direction = (mouse_pos - position_node.global_position).normalized()
 
 		if Input.is_action_pressed("veg_spaceship_cw"):
 			roat=1
@@ -35,5 +36,4 @@ func handle_input():
 		else:
 			orbit_trans=0
 		
-		# if multiplayer.get_unique_id()!=1:
-		# 	print("aaa")
+		is_firing=Input.is_action_just_pressed("fire")

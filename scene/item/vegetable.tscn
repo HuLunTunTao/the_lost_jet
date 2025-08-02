@@ -1,8 +1,9 @@
-[gd_scene load_steps=8 format=3 uid="uid://bwhsjyhw8qeci"]
+[gd_scene load_steps=9 format=3 uid="uid://bwhsjyhw8qeci"]
 
 [ext_resource type="PackedScene" uid="uid://bvs0mib3inrv4" path="res://scene/item/base_item.tscn" id="1_y5bte"]
 [ext_resource type="Script" uid="uid://dhgg4rr1dbc2w" path="res://scripts/item/vegetable.gd" id="2_dhfom"]
 [ext_resource type="Texture2D" uid="uid://vk45uttioqvg" path="res://resource/sprite/Fruit+.png" id="3_31dh0"]
+[ext_resource type="PackedScene" uid="uid://b8axxlkxagmp7" path="res://scene/tool/gravity_agent.tscn" id="4_4u6np"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_31dh0"]
 radius = 8.0
@@ -44,3 +45,7 @@ shape = SubResource("CircleShape2D_31dh0")
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." index="2"]
 sprite_frames = SubResource("SpriteFrames_dhfom")
 animation = &"potato"
+
+[node name="GravityAgent" parent="." index="3" node_paths=PackedStringArray("target_node") instance=ExtResource("4_4u6np")]
+mass = 800.0
+target_node = NodePath("..")

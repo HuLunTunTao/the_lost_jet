@@ -26,4 +26,4 @@ func peer_ready():
 
 
 func get_black_holes():
-	return $BlackHoles.get_children()
+	return [$BlackHole]

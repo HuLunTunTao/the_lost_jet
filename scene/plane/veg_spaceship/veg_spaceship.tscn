@@ -11,15 +11,22 @@ properties/0/replication_mode = 2
 properties/1/path = NodePath("Spaceship:position")
 properties/1/spawn = true
 properties/1/replication_mode = 2
+properties/2/path = NodePath(".:toward_direction")
+properties/2/spawn = true
+properties/2/replication_mode = 2
+properties/3/path = NodePath(".:is_firing")
+properties/3/spawn = true
+properties/3/replication_mode = 2
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_xeg3p"]
 
 [node name="VegSpaceship" type="CharacterBody2D"]
 script = ExtResource("1_678kq")
 
-[node name="VegSpaceshipInputMultiplayerSynchronizer" parent="." instance=ExtResource("2_vp51f")]
+[node name="VegSpaceshipInputMultiplayerSynchronizer" parent="." node_paths=PackedStringArray("position_node") instance=ExtResource("2_vp51f")]
 root_path = NodePath(".")
 script = ExtResource("3_f7k8j")
+position_node = NodePath("../Spaceship/CollisionShape2D")
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_vp51f")

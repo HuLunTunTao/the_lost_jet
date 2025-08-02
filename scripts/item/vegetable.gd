@@ -3,14 +3,34 @@ extends "res://scripts/item/base_item.gd"
 @export var team_id:=0
 @onready var animated_sprite_2d: AnimatedSprite2D = $AnimatedSprite2D
 
+var direction:Vector2
+var is_ok_to_touch_player:bool=false
+
 func _ready():
 	super._ready()
 	set_sprite_by_id(team_id)
+	await get_tree().create_timer(0.5).timeout
+	is_ok_to_touch_player=true
 
+
+func start(new_direction:Vector2,speed:float=650):
+	direction=new_direction
+	rotation=new_direction.angle()
+	velocity+=new_direction*speed
+
+func _process(delta):
+	var collision=move_and_collide(velocity * delta)
+	# if collision:
+	# 	var collider=collision.get_collider()
+	# 	if collider != owner and collider is CharacterBody2D:
+	# 		if collider.has_method("hit"): # 命中目标，调用目标函数
+	# 			collider.hit(30) #  
+	# 		queue_free()
 
 func player_touch(player:CharacterBody2D):
-	player.veg_touch(team_id)
-	queue_free()
+	if is_ok_to_touch_player:
+		player.veg_touch(team_id)
+		queue_free()
 
 func set_sprite_by_name(sprite_name:String):
 	if sprite_name in ["potato","tomato"]:
