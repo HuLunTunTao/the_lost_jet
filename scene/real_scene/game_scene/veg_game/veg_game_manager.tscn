@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3 uid="uid://b4k1es5t2aweu"]
+
+[ext_resource type="Script" uid="uid://d2iiqvyfwim0j" path="res://scripts/real_scene/game_scene/veg_game/veg_game_manager.gd" id="1_oqsxt"]
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_u74hg"]
+
+[node name="VegGameManager" type="Node"]
+script = ExtResource("1_oqsxt")
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_u74hg")

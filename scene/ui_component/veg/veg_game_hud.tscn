@@ -1,0 +1,49 @@
+[gd_scene load_steps=3 format=3 uid="uid://bnit8j3rde8om"]
+
+[ext_resource type="Script" uid="uid://c76f02ejvxa75" path="res://scripts/ui_component/veg/veg_game_hud.gd" id="1_7jnbj"]
+[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="1_lqnmd"]
+
+[node name="VegGameHud" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_7jnbj")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="TimeLabel" type="Label" parent="CanvasLayer"]
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 275.0
+offset_bottom = 60.0
+theme_override_fonts/font = ExtResource("1_lqnmd")
+theme_override_font_sizes/font_size = 35
+text = "剩余时间  03:02"
+
+[node name="ScoreLabel" type="Label" parent="CanvasLayer"]
+offset_left = 16.0
+offset_top = 62.0
+offset_right = 403.0
+offset_bottom = 139.0
+scale = Vector2(0.785, 0.785)
+theme_override_fonts/font = ExtResource("1_lqnmd")
+theme_override_font_sizes/font_size = 35
+text = "得分 土豆 08 : 番茄 02"
+
+[node name="TeamLabel" type="Label" parent="CanvasLayer"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -195.0
+offset_top = 18.0
+offset_right = -24.0
+offset_bottom = 95.0
+grow_horizontal = 0
+scale = Vector2(0.875, 0.875)
+theme_override_fonts/font = ExtResource("1_lqnmd")
+theme_override_font_sizes/font_size = 35
+text = "当前队伍
+土豆队"

@@ -10,7 +10,7 @@ var multiplayer_sceen = preload("res://scene/real_scene/game_scene/multiplayer_s
 
 var plane_hud_scene=preload("res://scene/ui_component/plane_hud.tscn")
 
-var veg_game_scene=preload("res://scene/real_scene/game_scene/veg_game_scene.tscn")
+var veg_game_scene=preload("res://scene/real_scene/game_scene/veg_game/veg_game_scene.tscn")
 
 func change_scene(scene_name:String) ->void:
 	var scene_to_load

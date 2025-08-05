@@ -1,0 +1,131 @@
+[gd_scene load_steps=3 format=3 uid="uid://7t4yqho0p32a"]
+
+[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="1_g5txs"]
+[ext_resource type="Script" uid="uid://3shgqskxudjx" path="res://scripts/real_scene/game_scene/veg_game/waiting_scene.gd" id="1_ihx8o"]
+
+[node name="WaitingScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ihx8o")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="WaitingLabel" type="Label" parent="CanvasLayer"]
+anchors_preset = -1
+anchor_left = 1.359
+anchor_top = -0.186
+anchor_right = 1.359
+anchor_bottom = -0.186
+offset_left = -1508.57
+offset_top = 191.528
+offset_right = -1274.57
+offset_bottom = 268.528
+theme_override_fonts/font = ExtResource("1_g5txs")
+theme_override_font_sizes/font_size = 35
+text = "等待开始中.."
+
+[node name="WaitingLabel2" type="Label" parent="CanvasLayer"]
+anchors_preset = -1
+anchor_left = 1.359
+anchor_top = -0.186
+anchor_right = 1.359
+anchor_bottom = -0.186
+offset_left = -1509.57
+offset_top = 274.528
+offset_right = -1275.57
+offset_bottom = 351.528
+theme_override_fonts/font = ExtResource("1_g5txs")
+theme_override_font_sizes/font_size = 35
+text = "当前房间人数: "
+
+[node name="WaitingLabel3" type="Label" parent="CanvasLayer"]
+anchors_preset = -1
+anchor_left = 1.359
+anchor_top = -0.186
+anchor_right = 1.359
+anchor_bottom = -0.186
+offset_left = -1220.57
+offset_top = 376.528
+offset_right = -714.568
+offset_bottom = 453.528
+theme_override_fonts/font = ExtResource("1_g5txs")
+theme_override_font_sizes/font_size = 35
+text = "土豆队                番茄队"
+
+[node name="TeamMemberNumLabel" type="Label" parent="CanvasLayer"]
+anchors_preset = -1
+anchor_left = 1.359
+anchor_top = -0.186
+anchor_right = 1.359
+anchor_bottom = -0.186
+offset_left = -1184.57
+offset_top = 434.528
+offset_right = -716.568
+offset_bottom = 485.528
+theme_override_fonts/font = ExtResource("1_g5txs")
+theme_override_font_sizes/font_size = 35
+text = "01                    02"
+
+[node name="ReadyLabel" type="Label" parent="CanvasLayer"]
+anchors_preset = -1
+anchor_left = 1.359
+anchor_top = -0.186
+anchor_right = 1.359
+anchor_bottom = -0.186
+offset_left = -1116.57
+offset_top = 674.528
+offset_right = -831.568
+offset_bottom = 738.528
+theme_override_fonts/font = ExtResource("1_g5txs")
+theme_override_font_sizes/font_size = 35
+text = "已准备人数: 1/2"
+
+[node name="ChooseTeamButton0" type="Button" parent="CanvasLayer"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -248.0
+offset_top = 39.0
+offset_right = -114.0
+offset_bottom = 90.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "选择"
+
+[node name="ChooseTeamButton1" type="Button" parent="CanvasLayer"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 153.0
+offset_top = 39.0
+offset_right = 287.0
+offset_bottom = 90.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "选择"
+
+[node name="ReadyButton" type="Button" parent="CanvasLayer"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -67.0
+offset_top = 112.0
+offset_right = 67.0
+offset_bottom = 193.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "准备"
+
+[connection signal="pressed" from="CanvasLayer/ChooseTeamButton0" to="." method="_on_choose_team_button_0_pressed"]
+[connection signal="pressed" from="CanvasLayer/ChooseTeamButton1" to="." method="_on_choose_team_button_1_pressed"]
+[connection signal="pressed" from="CanvasLayer/ReadyButton" to="." method="_on_ready_button_pressed"]

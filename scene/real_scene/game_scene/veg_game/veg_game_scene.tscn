@@ -1,0 +1,32 @@
+[gd_scene load_steps=4 format=3 uid="uid://baneekih1jnj4"]
+
+[ext_resource type="Script" uid="uid://smls2ghlqh2h" path="res://scripts/real_scene/game_scene/veg_game/veg_game_scene.gd" id="1_bqrxw"]
+[ext_resource type="PackedScene" uid="uid://dx371aoa0xyus" path="res://scene/obstacle/black_hole.tscn" id="2_gwedo"]
+[ext_resource type="PackedScene" uid="uid://bwhsjyhw8qeci" path="res://scene/item/vegetable.tscn" id="3_1qpw1"]
+
+[node name="VegGameScene" type="Node2D"]
+script = ExtResource("1_bqrxw")
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
+spawn_path = NodePath("../BlackHole")
+
+[node name="BlackHole" parent="." instance=ExtResource("2_gwedo")]
+position = Vector2(587, 317)
+
+[node name="VegItem" parent="." instance=ExtResource("3_1qpw1")]
+position = Vector2(340, 307)
+team_id = 1
+
+[node name="VegItem2" parent="." instance=ExtResource("3_1qpw1")]
+position = Vector2(426, 299)
+
+[node name="VegItem3" parent="." instance=ExtResource("3_1qpw1")]
+position = Vector2(406, 363)
+team_id = 1
+
+[node name="VegItem4" parent="." instance=ExtResource("3_1qpw1")]
+position = Vector2(359, 240)
+
+[node name="VegItem5" parent="." instance=ExtResource("3_1qpw1")]
+position = Vector2(402, 445)
+team_id = 1
