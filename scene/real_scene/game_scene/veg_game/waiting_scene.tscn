@@ -1,7 +1,9 @@
-[gd_scene load_steps=3 format=3 uid="uid://7t4yqho0p32a"]
+[gd_scene load_steps=4 format=3 uid="uid://7t4yqho0p32a"]
 
 [ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="1_g5txs"]
 [ext_resource type="Script" uid="uid://3shgqskxudjx" path="res://scripts/real_scene/game_scene/veg_game/waiting_scene.gd" id="1_ihx8o"]
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_ihx8o"]
 
 [node name="WaitingScene" type="Control"]
 layout_mode = 3
@@ -28,7 +30,7 @@ theme_override_fonts/font = ExtResource("1_g5txs")
 theme_override_font_sizes/font_size = 35
 text = "等待开始中.."
 
-[node name="WaitingLabel2" type="Label" parent="CanvasLayer"]
+[node name="CurrentTNumOfPeopleLabel" type="Label" parent="CanvasLayer"]
 anchors_preset = -1
 anchor_left = 1.359
 anchor_top = -0.186
@@ -42,7 +44,7 @@ theme_override_fonts/font = ExtResource("1_g5txs")
 theme_override_font_sizes/font_size = 35
 text = "当前房间人数: "
 
-[node name="WaitingLabel3" type="Label" parent="CanvasLayer"]
+[node name="TeamLabel" type="Label" parent="CanvasLayer"]
 anchors_preset = -1
 anchor_left = 1.359
 anchor_top = -0.186
@@ -56,7 +58,21 @@ theme_override_fonts/font = ExtResource("1_g5txs")
 theme_override_font_sizes/font_size = 35
 text = "土豆队                番茄队"
 
-[node name="TeamMemberNumLabel" type="Label" parent="CanvasLayer"]
+[node name="CurrentTeamLabel" type="Label" parent="CanvasLayer"]
+anchors_preset = -1
+anchor_left = 1.359
+anchor_top = -0.186
+anchor_right = 1.359
+anchor_bottom = -0.186
+offset_left = -713.568
+offset_top = 192.528
+offset_right = -428.568
+offset_bottom = 269.528
+theme_override_fonts/font = ExtResource("1_g5txs")
+theme_override_font_sizes/font_size = 35
+text = "当前队伍: 土豆队"
+
+[node name="LeftTeamMemberNumLabel" type="Label" parent="CanvasLayer"]
 anchors_preset = -1
 anchor_left = 1.359
 anchor_top = -0.186
@@ -64,11 +80,25 @@ anchor_right = 1.359
 anchor_bottom = -0.186
 offset_left = -1184.57
 offset_top = 434.528
-offset_right = -716.568
+offset_right = -1146.57
 offset_bottom = 485.528
 theme_override_fonts/font = ExtResource("1_g5txs")
 theme_override_font_sizes/font_size = 35
-text = "01                    02"
+text = "01"
+
+[node name="RightTeamMemberNumLabel" type="Label" parent="CanvasLayer"]
+anchors_preset = -1
+anchor_left = 1.359
+anchor_top = -0.186
+anchor_right = 1.359
+anchor_bottom = -0.186
+offset_left = -795.568
+offset_top = 435.528
+offset_right = -744.568
+offset_bottom = 486.528
+theme_override_fonts/font = ExtResource("1_g5txs")
+theme_override_font_sizes/font_size = 35
+text = "02"
 
 [node name="ReadyLabel" type="Label" parent="CanvasLayer"]
 anchors_preset = -1
@@ -125,6 +155,9 @@ offset_bottom = 193.0
 grow_horizontal = 2
 grow_vertical = 2
 text = "准备"
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_ihx8o")
 
 [connection signal="pressed" from="CanvasLayer/ChooseTeamButton0" to="." method="_on_choose_team_button_0_pressed"]
 [connection signal="pressed" from="CanvasLayer/ChooseTeamButton1" to="." method="_on_choose_team_button_1_pressed"]
