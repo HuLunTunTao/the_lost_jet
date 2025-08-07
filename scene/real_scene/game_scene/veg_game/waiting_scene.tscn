@@ -4,6 +4,18 @@
 [ext_resource type="Script" uid="uid://3shgqskxudjx" path="res://scripts/real_scene/game_scene/veg_game/waiting_scene.gd" id="1_ihx8o"]
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_ihx8o"]
+properties/0/path = NodePath(".:left_team_num")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:right_team_num")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+properties/2/path = NodePath(".:current_tnum_of_people")
+properties/2/spawn = true
+properties/2/replication_mode = 2
+properties/3/path = NodePath(".:ready_num")
+properties/3/spawn = true
+properties/3/replication_mode = 2
 
 [node name="WaitingScene" type="Control"]
 layout_mode = 3
@@ -156,9 +168,24 @@ grow_horizontal = 2
 grow_vertical = 2
 text = "准备"
 
+[node name="StartGameButton" type="Button" parent="CanvasLayer"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 224.0
+offset_top = 205.0
+offset_right = 358.0
+offset_bottom = 286.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "开始"
+
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_ihx8o")
 
 [connection signal="pressed" from="CanvasLayer/ChooseTeamButton0" to="." method="_on_choose_team_button_0_pressed"]
 [connection signal="pressed" from="CanvasLayer/ChooseTeamButton1" to="." method="_on_choose_team_button_1_pressed"]
 [connection signal="pressed" from="CanvasLayer/ReadyButton" to="." method="_on_ready_button_pressed"]
+[connection signal="pressed" from="CanvasLayer/StartGameButton" to="." method="_on_start_game_button_pressed"]

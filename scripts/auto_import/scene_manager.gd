@@ -12,6 +12,8 @@ var plane_hud_scene=preload("res://scene/ui_component/plane_hud.tscn")
 
 var veg_game_scene=preload("res://scene/real_scene/game_scene/veg_game/veg_game_scene.tscn")
 
+var waiting_scene=preload("uid://7t4yqho0p32a") # waiting_scene.tscn
+
 func change_scene(scene_name:String) ->void:
 	var scene_to_load
 	match scene_name:
@@ -25,6 +27,8 @@ func change_scene(scene_name:String) ->void:
 			scene_to_load=multiplayer_sceen
 		"veg_game_scene":
 			scene_to_load=veg_game_scene
+		"waiting_scene":
+			scene_to_load=waiting_scene
 
 	if scene_to_load != null :
 		get_tree().change_scene_to_packed(scene_to_load)
