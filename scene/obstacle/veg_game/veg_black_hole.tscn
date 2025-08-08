@@ -1,0 +1,7 @@
+[gd_scene load_steps=3 format=3 uid="uid://cao8ifw0h8swf"]
+
+[ext_resource type="PackedScene" uid="uid://dx371aoa0xyus" path="res://scene/obstacle/black_hole.tscn" id="1_myvuh"]
+[ext_resource type="Script" uid="uid://b1kjnnfnne6ia" path="res://scene/obstacle/veg_game/veg_black_hole.gd" id="2_berf0"]
+
+[node name="BlackHole" instance=ExtResource("1_myvuh")]
+script = ExtResource("2_berf0")
