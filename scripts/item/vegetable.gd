@@ -6,19 +6,25 @@ extends "res://scripts/item/base_item.gd"
 var direction:Vector2
 var is_ok_to_touch_player:bool=false
 
+@onready var multiplayer_synchronizer: MultiplayerSynchronizer = $MultiplayerSynchronizer
+
 func _ready():
 	super._ready()
 	set_sprite_by_id(team_id)
 	await get_tree().create_timer(0.5).timeout
 	is_ok_to_touch_player=true
+	multiplayer_synchronizer.synchronized.connect(_on_multiplayer_synchronizer_synchronized)
 
+
+func _on_multiplayer_synchronizer_synchronized():
+	set_sprite_by_id(team_id)
 
 func start(new_direction:Vector2,speed:float=650):
 	direction=new_direction
 	rotation=new_direction.angle()
 	velocity+=new_direction*speed
 
-func _process(delta):
+func server_process(delta):
 	var collision=move_and_collide(velocity * delta)
 	# if collision:
 	# 	var collider=collision.get_collider()

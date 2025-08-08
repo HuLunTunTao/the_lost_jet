@@ -31,6 +31,7 @@ save_resource_path_in_sorted_order=true
 [global_group]
 
 plane="所有的飞机都放这里"
+veg="这是蔬菜物品 触发黑洞加分"
 
 [input]
 

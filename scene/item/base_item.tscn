@@ -13,5 +13,5 @@ properties/1/replication_mode = 2
 [node name="BaseItem" type="CharacterBody2D"]
 script = ExtResource("1_nb4f0")
 
-[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+[node name="BaseItemMultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_3kiib")

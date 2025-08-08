@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://bwhsjyhw8qeci"]
+[gd_scene load_steps=10 format=3 uid="uid://bwhsjyhw8qeci"]
 
 [ext_resource type="PackedScene" uid="uid://bvs0mib3inrv4" path="res://scene/item/base_item.tscn" id="1_y5bte"]
 [ext_resource type="Script" uid="uid://dhgg4rr1dbc2w" path="res://scripts/item/vegetable.gd" id="2_dhfom"]
@@ -35,7 +35,12 @@ animations = [{
 "speed": 5.0
 }]
 
-[node name="VegItem" instance=ExtResource("1_y5bte")]
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_4u6np"]
+properties/0/path = NodePath("AnimatedSprite2D:animation")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+
+[node name="VegItem" groups=["veg"] instance=ExtResource("1_y5bte")]
 script = ExtResource("2_dhfom")
 team_id = 0
 
@@ -49,3 +54,6 @@ animation = &"potato"
 [node name="GravityAgent" parent="." index="3" node_paths=PackedStringArray("target_node") instance=ExtResource("4_4u6np")]
 mass = 800.0
 target_node = NodePath("..")
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." index="4"]
+replication_config = SubResource("SceneReplicationConfig_4u6np")
