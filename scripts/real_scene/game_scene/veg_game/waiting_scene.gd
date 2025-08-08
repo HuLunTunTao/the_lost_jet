@@ -148,6 +148,7 @@ func start_game():
 	# self.hide()
 	game_started.emit()
 	print("game start!")
+	Global.multiplayer_game_players_info=players_info.duplicate()
 	SceneManager.change_scene("veg_game_scene")
 
 #==============================================================================

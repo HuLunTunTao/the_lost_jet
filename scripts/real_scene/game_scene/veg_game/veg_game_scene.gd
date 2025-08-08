@@ -5,6 +5,7 @@ extends Node2D
 @onready var player_multiplayer_spawner: MultiplayerSpawner = $PlayerMultiplayerSpawner
 var player_scene:PackedScene=preload("uid://y2ikxj7vnald") # veg_spaceship.tscn
 
+@onready var players_info:Dictionary=Global.multiplayer_game_players_info
 
 func _ready():
 	
@@ -14,11 +15,12 @@ func _ready():
 		player.name=str(data.peer_id)
 		player.input_multiplayer_authority=data.peer_id
 		player.set_multiplayer_authority(1)
+		player.team_id=players_info[data.peer_id]["team"]
 		return player
 
 	# peer_ready.rpc_id(1)
 
-
+	
 	# 只有服务器执行生成逻辑
 	if not multiplayer.is_server():
 		return # 如果不是服务器，下面的代码不执行

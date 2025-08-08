@@ -25,13 +25,15 @@ var now_size_index:int=1
 @onready var color_rect: ColorRect = $Spaceship/ColorRect
 @onready var collision_shape_2d: CollisionShape2D = $Spaceship/CollisionShape2D
 
-
 func _ready():
 	veg_spaceship_input_multiplayer_synchronizer.set_multiplayer_authority(input_multiplayer_authority)
 	spaceship.position.x=orbital_radius[now_orbit_index]
 	# print("%s input_multiplayer_authority=%s"%[name , input_multiplayer_authority])
 
-	
+	if team_id==0:
+		color_rect.color=Color(1,1,0.1,1) #yellow
+	elif team_id==1:
+		color_rect.color=Color(0.78,0.06,0,1) #red
 
 
 func server_process(delta:float):
@@ -46,7 +48,8 @@ func local_process(delta:float):
 
 func _process(delta:float):
 
-	if is_multiplayer_authority():
+	# if is_multiplayer_authority():
+	if multiplayer.is_server():
 		server_process(delta)
 	local_process(delta)
 	

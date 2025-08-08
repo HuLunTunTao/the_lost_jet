@@ -10,3 +10,5 @@ var mode_dic={
 }
 
 var hud
+
+var multiplayer_game_players_info:Dictionary
