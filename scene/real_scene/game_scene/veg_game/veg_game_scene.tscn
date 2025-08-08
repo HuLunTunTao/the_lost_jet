@@ -6,9 +6,12 @@
 [node name="VegGameScene" type="Node2D"]
 script = ExtResource("1_bqrxw")
 
+[node name="PlayerMultiplayerSpawner" type="MultiplayerSpawner" parent="."]
+spawn_path = NodePath("../BlackHole")
+
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
 _spawnable_scenes = PackedStringArray("uid://bwhsjyhw8qeci")
-spawn_path = NodePath("../BlackHole")
+spawn_path = NodePath("..")
 
 [node name="BlackHole" parent="." instance=ExtResource("2_gwedo")]
 position = Vector2(587, 317)

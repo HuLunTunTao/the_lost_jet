@@ -1,15 +1,15 @@
 extends Node2D
 
-@onready var multiplayer_spawner:MultiplayerSpawner=$MultiplayerSpawner
 
 
+@onready var player_multiplayer_spawner: MultiplayerSpawner = $PlayerMultiplayerSpawner
 var player_scene:PackedScene=preload("uid://y2ikxj7vnald") # veg_spaceship.tscn
 
 
 func _ready():
 	
 
-	multiplayer_spawner.spawn_function=func(data):
+	player_multiplayer_spawner.spawn_function=func(data):
 		var player=player_scene.instantiate()
 		player.name=str(data.peer_id)
 		player.input_multiplayer_authority=data.peer_id
@@ -27,16 +27,16 @@ func _ready():
 	# 服务器为所有已连接的客户端生成玩家
 	for peer_id in multiplayer.get_peers():
 		# get_peers() 返回所有其他已连接的对等体ID
-		multiplayer_spawner.spawn({"peer_id": peer_id})
+		player_multiplayer_spawner.spawn({"peer_id": peer_id})
 
 	# 服务器为自己生成玩家
-	multiplayer_spawner.spawn({"peer_id": multiplayer.get_unique_id()})
+	player_multiplayer_spawner.spawn({"peer_id": multiplayer.get_unique_id()})
 
 
 # @rpc("any_peer","call_local","reliable") #call_local表示可在本地或远程调用
 # func peer_ready():
 # 	var sender_id=multiplayer.get_remote_sender_id()
-# 	multiplayer_spawner.spawn({"peer_id":sender_id})
+# 	player_multiplayer_spawner.spawn({"peer_id":sender_id})
 
 
 func get_black_holes():
