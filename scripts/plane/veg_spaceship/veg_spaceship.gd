@@ -27,7 +27,7 @@ var now_size_index:int=1
 
 
 func _ready():
-	# veg_spaceship_input_multiplayer_synchronizer.set_multiplayer_authority(input_multiplayer_authority)
+	veg_spaceship_input_multiplayer_synchronizer.set_multiplayer_authority(input_multiplayer_authority)
 	spaceship.position.x=orbital_radius[now_orbit_index]
 	# print("%s input_multiplayer_authority=%s"%[name , input_multiplayer_authority])
 
