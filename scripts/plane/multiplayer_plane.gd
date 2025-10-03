@@ -18,7 +18,7 @@ func _ready() -> void:
 		camera=Camera2D.new()
 		add_child(camera)
 
-	sprite.sprite_frames=sprite.sprite_frames.duplicate()
+
 	if input_multiplayer_authority==multiplayer.get_unique_id(): # 在本机上
 		camera=Camera2D.new()
 		await get_tree().process_frame
