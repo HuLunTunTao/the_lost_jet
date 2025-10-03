@@ -4,7 +4,7 @@
 [ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="2_2b46i"]
 [ext_resource type="PackedScene" uid="uid://14agiro00qpk" path="res://scene/ui_component/mini_map.tscn" id="3_0clfr"]
 [ext_resource type="Texture2D" uid="uid://ckuyt4etq2odh" path="res://resource/icon/icon_heart.png" id="3_2b46i"]
-[ext_resource type="Shader" uid="uid://df25k8dv2xf1n" path="res://scene/pixelate.gdshader" id="4_c7adu"]
+[ext_resource type="Shader" path="res://scene/pixelate.gdshader" id="4_c7adu"]
 [ext_resource type="Texture2D" uid="uid://cmegqf2b5dolh" path="res://resource/icon/Missile.png" id="5_61pnd"]
 [ext_resource type="Texture2D" uid="uid://cx3rkts0l86c2" path="res://resource/icon/icon_brush.png" id="6_61pnd"]
 [ext_resource type="PackedScene" uid="uid://b7y7vaxkmghmi" path="res://scene/ui_component/level_up.tscn" id="8_b23fm"]
@@ -59,7 +59,12 @@ offset_right = -393.0
 offset_bottom = 210.0
 grow_horizontal = 0
 
-[node name="level" type="Label" parent="CanvasLayer/状态"]
+[node name="Level" type="Control" parent="CanvasLayer/状态"]
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="level" type="Label" parent="CanvasLayer/状态/Level"]
 layout_mode = 0
 offset_right = 216.0
 offset_bottom = 37.0
@@ -67,19 +72,19 @@ theme_override_fonts/font = ExtResource("2_2b46i")
 theme_override_font_sizes/font_size = 36
 text = "lv0"
 
-[node name="hp" type="Control" parent="CanvasLayer/状态"]
+[node name="hp" type="Control" parent="CanvasLayer/状态/Level"]
 anchors_preset = 0
 offset_left = 85.0
 offset_top = 19.0
 offset_right = 125.0
 offset_bottom = 59.0
 
-[node name="IconSprite2D" type="Sprite2D" parent="CanvasLayer/状态/hp"]
+[node name="IconSprite2D" type="Sprite2D" parent="CanvasLayer/状态/Level/hp"]
 position = Vector2(3, 1)
 scale = Vector2(1.56, 1.56)
 texture = ExtResource("3_2b46i")
 
-[node name="level" type="Label" parent="CanvasLayer/状态/hp"]
+[node name="level" type="Label" parent="CanvasLayer/状态/Level/hp"]
 layout_mode = 0
 offset_left = 27.0
 offset_top = -19.0
@@ -89,20 +94,20 @@ theme_override_fonts/font = ExtResource("2_2b46i")
 theme_override_font_sizes/font_size = 36
 text = "0"
 
-[node name="power" type="Control" parent="CanvasLayer/状态"]
+[node name="power" type="Control" parent="CanvasLayer/状态/Level"]
 anchors_preset = 0
 offset_left = 156.0
 offset_top = 19.0
 offset_right = 196.0
 offset_bottom = 59.0
 
-[node name="IconSprite2D" type="Sprite2D" parent="CanvasLayer/状态/power"]
+[node name="IconSprite2D" type="Sprite2D" parent="CanvasLayer/状态/Level/power"]
 material = SubResource("ShaderMaterial_b23fm")
 position = Vector2(3, 1)
 scale = Vector2(0.135, 0.135)
 texture = ExtResource("5_61pnd")
 
-[node name="level" type="Label" parent="CanvasLayer/状态/power"]
+[node name="level" type="Label" parent="CanvasLayer/状态/Level/power"]
 layout_mode = 0
 offset_left = 27.0
 offset_top = -19.0
@@ -112,19 +117,19 @@ theme_override_fonts/font = ExtResource("2_2b46i")
 theme_override_font_sizes/font_size = 36
 text = "0"
 
-[node name="engine" type="Control" parent="CanvasLayer/状态"]
+[node name="engine" type="Control" parent="CanvasLayer/状态/Level"]
 anchors_preset = 0
 offset_left = 225.0
 offset_top = 19.0
 offset_right = 265.0
 offset_bottom = 59.0
 
-[node name="IconSprite2D" type="Sprite2D" parent="CanvasLayer/状态/engine"]
+[node name="IconSprite2D" type="Sprite2D" parent="CanvasLayer/状态/Level/engine"]
 position = Vector2(3, 1)
 scale = Vector2(1.56, 1.56)
 texture = ExtResource("6_61pnd")
 
-[node name="level" type="Label" parent="CanvasLayer/状态/engine"]
+[node name="level" type="Label" parent="CanvasLayer/状态/Level/engine"]
 layout_mode = 0
 offset_left = 27.0
 offset_top = -19.0
@@ -134,7 +139,7 @@ theme_override_fonts/font = ExtResource("2_2b46i")
 theme_override_font_sizes/font_size = 36
 text = "0"
 
-[node name="剩余燃料" type="TextureProgressBar" parent="CanvasLayer"]
+[node name="剩余燃料ProgressBar" type="TextureProgressBar" parent="CanvasLayer"]
 offset_left = 960.0
 offset_top = 25.0
 offset_right = 1101.0
@@ -145,17 +150,16 @@ nine_patch_stretch = true
 texture_under = SubResource("GradientTexture2D_c7adu")
 texture_progress = SubResource("GradientTexture2D_61pnd")
 
-[node name="Label" type="Label" parent="CanvasLayer/剩余燃料"]
-layout_mode = 1
+[node name="剩余燃料" type="Label" parent="CanvasLayer"]
 anchors_preset = -1
 anchor_left = 1.359
 anchor_top = -0.186
 anchor_right = 1.359
 anchor_bottom = -0.186
-offset_left = -434.619
-offset_top = 26.226
-offset_right = -200.619
-offset_bottom = 103.226
+offset_left = -848.568
+offset_top = 145.528
+offset_right = -614.568
+offset_bottom = 222.528
 theme_override_fonts/font = ExtResource("2_2b46i")
 theme_override_font_sizes/font_size = 35
 text = "剩余燃料：60%"

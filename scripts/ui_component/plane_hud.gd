@@ -2,7 +2,7 @@ class_name PlaneHud
 
 extends Control
 
-@onready var ui_fuel_bar:=$CanvasLayer/剩余燃料
+@onready var ui_fuel_bar:=$CanvasLayer/剩余燃料ProgressBar
 @onready var level_up_node:=$LevelUp
 
 var level_to_upgrade:int=0 # 可以进行升级的次数
@@ -17,7 +17,7 @@ func show_fuel(fuel_amount_max:float,fuel_amount:float,delta : float)->void:
 
 	ui_fuel_bar.value=lerp(fuel_amount,ui_fuel_bar.value,delta*5) # 必须确保fuel_amount和ui_fuel_bar.value的顺序 否则初始ui_fuel_bar.value会卡在195
 
-	$"CanvasLayer/剩余燃料/Label".text="剩余燃料: "+str(int(100*fuel_amount/ui_fuel_bar.max_value))+"%"
+	$"CanvasLayer/剩余燃料".text="剩余燃料: "+str(int(100*fuel_amount/ui_fuel_bar.max_value))+"%"
 	if fuel_amount<=0:
 		ui_fuel_bar.value=0 #修复有时上面的燃料进度条不能显示0的bug
 
@@ -32,16 +32,16 @@ func set_exp_value(exp_value)->void:
 	$"CanvasLayer/当前经验".text="当前经验: "+str(int(exp_value))
 
 func set_level(level:int):
-	$"CanvasLayer/状态/level".text="lv%s"%str(level)
+	$"CanvasLayer/状态/Level/level".text="lv%s"%str(level)
 
 func set_hp_level(level:int):
-	$"CanvasLayer/状态/hp/level".text=str(level)
+	$"CanvasLayer/状态/Level/hp/level".text=str(level)
 
 func set_power_level(level:int):
-	$"CanvasLayer/状态/power/level".text=str(level)
+	$"CanvasLayer/状态/Level/power/level".text=str(level)
 
 func set_engine_level(level:int):
-	$"CanvasLayer/状态/engine/level".text=str(level)
+	$"CanvasLayer/状态/Level/engine/level".text=str(level)
 
 var is_dealing_level_up:bool=false
 func on_level_up(the_upgrading_plane:plane):
