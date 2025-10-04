@@ -4,6 +4,25 @@ extends Control
 
 @onready var ui_fuel_bar:=$CanvasLayer/剩余燃料ProgressBar
 @onready var level_up_node:=$LevelUp
+@onready var fuel_and_hp_progress_bar:ColorRect=$CanvasLayer/FuelAndHpProgressBar
+
+var progress_bar_fuel_max:float
+# var progress_bar_fuel_value:float
+var progress_bar_hp_max:float
+# var progress_bar_hp_value:float
+
+func set_progress_bar_value(type:String,value:float):
+	if type=="fuel":
+		fuel_and_hp_progress_bar.material.set("shader_parameter/left_ratio",value/progress_bar_fuel_max)
+	elif type=="hp":
+		fuel_and_hp_progress_bar.material.set("shader_parameter/right_ratio",value/progress_bar_hp_max)
+
+func get_progress_bar_progress(type:String):
+	if type=="fuel":
+		return fuel_and_hp_progress_bar.material.get_shader_parameter("left_ratio")
+	elif type=="hp":
+		return fuel_and_hp_progress_bar.material.get_shader_parameter("right_ratio")
+
 
 var level_to_upgrade:int=0 # 可以进行升级的次数
 
@@ -13,16 +32,20 @@ func _ready() -> void:
 	
 	
 func show_fuel(fuel_amount_max:float,fuel_amount:float,delta : float)->void:
-	ui_fuel_bar.max_value=fuel_amount_max
+	# ui_fuel_bar.max_value=fuel_amount_max
 
-	ui_fuel_bar.value=lerp(fuel_amount,ui_fuel_bar.value,delta*5) # 必须确保fuel_amount和ui_fuel_bar.value的顺序 否则初始ui_fuel_bar.value会卡在195
+	# ui_fuel_bar.value=lerp(fuel_amount,ui_fuel_bar.value,delta*5) # 必须确保fuel_amount和ui_fuel_bar.value的顺序 否则初始ui_fuel_bar.value会卡在195
+
+	progress_bar_fuel_max=fuel_amount_max
+	set_progress_bar_value("fuel",lerp(fuel_amount,get_progress_bar_progress("fuel")*progress_bar_fuel_max,delta*5))
 
 	$"CanvasLayer/剩余燃料".text="剩余燃料: "+str(int(100*fuel_amount/ui_fuel_bar.max_value))+"%"
 	if fuel_amount<=0:
 		ui_fuel_bar.value=0 #修复有时上面的燃料进度条不能显示0的bug
 
 func set_fuel_value(value:float)->void:
-	ui_fuel_bar.value=min(ui_fuel_bar.max_value,value)
+	# ui_fuel_bar.value=min(ui_fuel_bar.max_value,value)
+	set_progress_bar_value("fuel",min(progress_bar_fuel_max,value))
 
 func set_speed(speed)->void:
 	# $"CanvasLayer/当前速度".text="当前速率: "+str(int(speed()))
