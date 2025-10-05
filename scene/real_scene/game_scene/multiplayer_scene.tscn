@@ -1,7 +1,8 @@
-[gd_scene load_steps=4 format=3 uid="uid://bfv1alslnhwh0"]
+[gd_scene load_steps=7 format=3 uid="uid://bfv1alslnhwh0"]
 
 [ext_resource type="Script" uid="uid://dkmvvdpuvdpnf" path="res://scripts/real_scene/game_scene/multiplayer_scene.gd" id="1_geqlu"]
 [ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space_background.gdshader" id="2_uedv1"]
+[ext_resource type="Shader" uid="uid://c5qht2xdbso8x" path="res://resource/shader/electric_area.gdshader" id="3_8s1oc"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_8s1oc"]
 shader = ExtResource("2_uedv1")
@@ -14,13 +15,54 @@ shader_parameter/smallStarAmount = 0.002
 shader_parameter/mediumStarAmount = 0.01
 shader_parameter/bigStarAmount = 0.02
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_dsymq"]
+shader = ExtResource("3_8s1oc")
+shader_parameter/color = Color(0.38, 0.57, 1, 1)
+shader_parameter/frequency = 3.0
+shader_parameter/compress = 1.0
+shader_parameter/add_light = 0.0
+shader_parameter/scale = 1.3299999702718401
+shader_parameter/speed = 1.0
+shader_parameter/x_angle = -0.4100000783804101
+shader_parameter/y_angle = -0.2200000826272901
+shader_parameter/base_alpha = 0.8
+shader_parameter/refraction_ratio = 99.9999955296
+shader_parameter/clear = 0.0
+shader_parameter/surf_sinpowder = 1.0
+shader_parameter/surf_speed = 1.0
+shader_parameter/surf_angle = 1.57
+shader_parameter/surf_magnitude = 0.8999999798832
+shader_parameter/s11 = 9.999999552959999
+shader_parameter/sinpowder = 8.0
+shader_parameter/colorrect_global_pos = Vector2(-1000, -1000)
+shader_parameter/colorrect_size = Vector2(12000, 12000)
+shader_parameter/rect_global_pos = Vector2(0, 0)
+shader_parameter/rect_global_size = Vector2(10000, 10000)
+shader_parameter/border_width = 1.946
+shader_parameter/lightning_density = 0.25600000890012
+shader_parameter/lightning_speed = 2.3470001114825
+shader_parameter/lightning_strength = 1.706000081035
+shader_parameter/lightning_scale = 1.0600000470901199
+shader_parameter/pattern_scale = 0.92400004063012
+
+[sub_resource type="WorldBoundaryShape2D" id="WorldBoundaryShape2D_uedv1"]
+
 [node name="MultiplayerScene" type="Node2D"]
 script = ExtResource("1_geqlu")
 
-[node name="ColorRect" type="ColorRect" parent="."]
+[node name="SpaceBackground" type="ColorRect" parent="."]
 material = SubResource("ShaderMaterial_8s1oc")
-offset_right = 3981.0
-offset_bottom = 1792.0
+offset_left = -1000.0
+offset_top = -1000.0
+offset_right = 11000.0
+offset_bottom = 11000.0
+
+[node name="DangerArea" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_dsymq")
+offset_left = -1000.0
+offset_top = -1000.0
+offset_right = 11000.0
+offset_bottom = 11000.0
 
 [node name="Label" type="Label" parent="."]
 offset_left = 454.0
@@ -35,3 +77,24 @@ _spawnable_scenes = PackedStringArray("uid://pinuu1abdjdk", "uid://dychwauin8shk
 spawn_path = NodePath("..")
 
 [node name="BlackHoles" type="Node2D" parent="."]
+
+[node name="GroundBoundary" type="StaticBody2D" parent="."]
+collision_layer = 4
+collision_mask = 2
+
+[node name="UpCollisionShape2D" type="CollisionShape2D" parent="GroundBoundary"]
+rotation = -3.1415925
+shape = SubResource("WorldBoundaryShape2D_uedv1")
+
+[node name="LeftCollisionShape2D" type="CollisionShape2D" parent="GroundBoundary"]
+rotation = 1.5707964
+shape = SubResource("WorldBoundaryShape2D_uedv1")
+
+[node name="DownCollisionShape2D" type="CollisionShape2D" parent="GroundBoundary"]
+position = Vector2(10000, 10000)
+shape = SubResource("WorldBoundaryShape2D_uedv1")
+
+[node name="RightCollisionShape2D" type="CollisionShape2D" parent="GroundBoundary"]
+position = Vector2(10000, 10000)
+rotation = -1.5707964
+shape = SubResource("WorldBoundaryShape2D_uedv1")
