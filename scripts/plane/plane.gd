@@ -31,6 +31,7 @@ var zeta: float = 25 # 飞行中的阻尼的加速度
 # 游戏
 var is_game_started: bool = false
 var is_game_over: bool = false
+var team_id:int=1
 
 
 # 经验和等级
@@ -47,9 +48,13 @@ var power_level:int=0
 var engine_level:int=0
 
 # HP
-var hp:int
-var hp_max:int
-
+# var hp:int
+var hp_max:int=500
+var hp:int=500:
+	get:
+		return hp
+	set(value):
+		hp=value
 # 
 
 
@@ -59,6 +64,8 @@ func _ready() -> void:
 
 	await get_tree().process_frame
 	Global.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
+
+	weapon.setup(1)
 
 var toward_direction:Vector2=Vector2.ZERO
 var is_thrusting:bool=false
@@ -246,3 +253,6 @@ func on_level_up_choice(choice:String):
 
 func add_fuel_value(size:int):
 	fuel_amount= min(fuel_amount_max, fuel_amount + size)
+
+func hit(value):
+	hp=max(0,hp-value)

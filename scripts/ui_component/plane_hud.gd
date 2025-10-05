@@ -37,15 +37,28 @@ func show_fuel(fuel_amount_max:float,fuel_amount:float,delta : float)->void:
 	# ui_fuel_bar.value=lerp(fuel_amount,ui_fuel_bar.value,delta*5) # 必须确保fuel_amount和ui_fuel_bar.value的顺序 否则初始ui_fuel_bar.value会卡在195
 
 	progress_bar_fuel_max=fuel_amount_max
-	set_progress_bar_value("fuel",lerp(fuel_amount,get_progress_bar_progress("fuel")*progress_bar_fuel_max,delta*5))
+	set_progress_bar_value("fuel",lerp(get_progress_bar_progress("fuel")*progress_bar_fuel_max,fuel_amount,delta*5))
 
 	$"CanvasLayer/剩余燃料".text="剩余燃料: "+str(int(100*fuel_amount/ui_fuel_bar.max_value))+"%"
-	if fuel_amount<=0:
-		ui_fuel_bar.value=0 #修复有时上面的燃料进度条不能显示0的bug
+	# if fuel_amount<=0:
+	# 	ui_fuel_bar.value=0 #修复有时上面的燃料进度条不能显示0的bug
+
+func show_hp(hp_amount_max:float,hp_amount:float,delta : float)->void:
+
+	progress_bar_hp_max=hp_amount_max
+	set_progress_bar_value("hp",lerp(get_progress_bar_progress("hp")*progress_bar_hp_max,hp_amount,delta*5))
+
+	$CanvasLayer/当前HP.text="HP: "+str(int(hp_amount))+"/"+str(int(hp_amount_max))
+	if hp_amount<=0:
+		set_progress_bar_value("hp",0)
 
 func set_fuel_value(value:float)->void:
 	# ui_fuel_bar.value=min(ui_fuel_bar.max_value,value)
 	set_progress_bar_value("fuel",min(progress_bar_fuel_max,value))
+
+func set_hp_value(value:float)->void:
+
+	set_progress_bar_value("hp",min(progress_bar_hp_max,value))
 
 func set_speed(speed)->void:
 	# $"CanvasLayer/当前速度".text="当前速率: "+str(int(speed()))

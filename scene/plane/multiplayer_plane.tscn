@@ -43,6 +43,9 @@ properties/10/replication_mode = 2
 properties/11/path = NodePath(".:engine_level")
 properties/11/spawn = true
 properties/11/replication_mode = 2
+properties/12/path = NodePath(".:hp")
+properties/12/spawn = true
+properties/12/replication_mode = 1
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_lcrml"]
 atlas = ExtResource("4_vr3o1")
