@@ -1,9 +1,26 @@
-[gd_scene load_steps=2 format=3 uid="uid://bfv1alslnhwh0"]
+[gd_scene load_steps=4 format=3 uid="uid://bfv1alslnhwh0"]
 
 [ext_resource type="Script" uid="uid://dkmvvdpuvdpnf" path="res://scripts/real_scene/game_scene/multiplayer_scene.gd" id="1_geqlu"]
+[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://scene/real_scene/game_scene/multiplayer_scene.gdshader" id="2_uedv1"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_8s1oc"]
+shader = ExtResource("2_uedv1")
+shader_parameter/bg_color = Color(0, 0, 0, 1)
+shader_parameter/offset = Vector2(0, 0)
+shader_parameter/bigStarSlow = 2.0
+shader_parameter/mediumStarSlow = 6.0
+shader_parameter/smallStarSlow = 8.0
+shader_parameter/smallStarAmount = 0.002
+shader_parameter/mediumStarAmount = 0.01
+shader_parameter/bigStarAmount = 0.02
 
 [node name="MultiplayerScene" type="Node2D"]
 script = ExtResource("1_geqlu")
+
+[node name="ColorRect" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_8s1oc")
+offset_right = 3981.0
+offset_bottom = 1792.0
 
 [node name="Label" type="Label" parent="."]
 offset_left = 454.0
