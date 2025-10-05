@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3 uid="uid://bivacts15r12f"]
+[gd_scene load_steps=24 format=3 uid="uid://bivacts15r12f"]
 
 [ext_resource type="Script" uid="uid://bftfjveqjln5p" path="res://scripts/plane/plane.gd" id="1_ia32l"]
 [ext_resource type="Texture2D" uid="uid://dbc57ujuroopi" path="res://resource/img/plane.png" id="2_3x44m"]
@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" uid="uid://b8axxlkxagmp7" path="res://scene/tool/gravity_agent.tscn" id="6_3qdih"]
 [ext_resource type="AudioStream" uid="uid://y2fuirmji787" path="res://resource/sound/shut_down.mp3" id="6_7s3lf"]
 [ext_resource type="PackedScene" uid="uid://ixrummby66ru" path="res://scene/plane/component/gun.tscn" id="7_qb3tc"]
+[ext_resource type="Shader" uid="uid://citj0sqf13cpm" path="res://resource/shader/hit_flash.gdshader" id="9_yd4ly"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ndxhx"]
 radius = 23.0
@@ -119,6 +120,14 @@ animations = [{
 [sub_resource type="CircleShape2D" id="CircleShape2D_qb3tc"]
 radius = 29.0172
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lnpqy"]
+shader = ExtResource("9_yd4ly")
+shader_parameter/flash_color = Color(1, 0, 0, 1)
+shader_parameter/intensity = 0.0
+shader_parameter/edge_power = 2.99500013900262
+shader_parameter/inner_ratio = 0.6550000311125
+shader_parameter/feather = 0.54400002514148
+
 [node name="Plane" type="CharacterBody2D" node_paths=PackedStringArray("weapon", "jet_sound", "shut_sound") groups=["plane"]]
 collision_layer = 2
 collision_mask = 30
@@ -138,9 +147,8 @@ rotation = 1.5708
 sprite_frames = SubResource("SpriteFrames_ny7kx")
 animation = &"jet0"
 
-[node name="Gun" parent="RotationNode" node_paths=PackedStringArray("bullet_owner") instance=ExtResource("7_qb3tc")]
+[node name="Gun" parent="RotationNode" instance=ExtResource("7_qb3tc")]
 position = Vector2(33, 0)
-bullet_owner = NodePath("../..")
 
 [node name="Label" type="Label" parent="."]
 visible = false
@@ -167,6 +175,14 @@ shape = SubResource("CircleShape2D_qb3tc")
 
 [node name="GravityAgent" parent="." node_paths=PackedStringArray("target_node") instance=ExtResource("6_3qdih")]
 target_node = NodePath("..")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="HitFlash" type="ColorRect" parent="CanvasLayer"]
+visible = false
+material = SubResource("ShaderMaterial_lnpqy")
+offset_right = 1152.0
+offset_bottom = 650.0
 
 [connection signal="got_fuel" from="." to="." method="_on_got_fuel"]
 [connection signal="body_entered" from="Area2D" to="." method="_on_area_2d_body_entered"]

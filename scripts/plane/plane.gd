@@ -56,10 +56,10 @@ var hp:int=500:
 	set(value):
 		hp=value
 # 
-
+var camera:Camera2D
 
 func _ready() -> void:
-	var camera=Camera2D.new()
+	camera=Camera2D.new()
 	add_child(camera)
 
 	await get_tree().process_frame
@@ -256,3 +256,18 @@ func add_fuel_value(size:int):
 
 func hit(value):
 	hp=max(0,hp-value)
+	start_flash()
+
+func start_flash():
+	var hit_falsh:=$CanvasLayer/HitFlash
+	var shader_mat=hit_falsh.material as ShaderMaterial
+	hit_falsh.visible = true
+	shader_mat.set_shader_parameter("intensity", 0.0)
+	var tween := create_tween()
+
+	# 快速闪到 1 再回 0
+	tween.kill() # 清除旧动画
+	tween = create_tween()
+	tween.tween_property(shader_mat, "shader_parameter/intensity", 1.0, 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(shader_mat, "shader_parameter/intensity", 0.0, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tween.tween_callback(Callable(func():hit_falsh.visible=false))
