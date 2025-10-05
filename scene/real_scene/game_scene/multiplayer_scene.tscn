@@ -1,7 +1,7 @@
 [gd_scene load_steps=4 format=3 uid="uid://bfv1alslnhwh0"]
 
 [ext_resource type="Script" uid="uid://dkmvvdpuvdpnf" path="res://scripts/real_scene/game_scene/multiplayer_scene.gd" id="1_geqlu"]
-[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://scene/real_scene/game_scene/multiplayer_scene.gdshader" id="2_uedv1"]
+[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space_background.gdshader" id="2_uedv1"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_8s1oc"]
 shader = ExtResource("2_uedv1")

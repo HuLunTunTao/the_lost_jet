@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3 uid="uid://001x0xtkgfg8"]
+
+[ext_resource type="Shader" uid="uid://citj0sqf13cpm" path="res://resource/shader/hit_flash.gdshader" id="1_aavmf"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sd4b3"]
+shader = ExtResource("1_aavmf")
+shader_parameter/flash_color = Color(1, 0, 0, 1)
+shader_parameter/intensity = 1.0
+shader_parameter/edge_power = 2.50000011549012
+shader_parameter/inner_ratio = 0.750000035625
+shader_parameter/feather = 0.40000001830148
+
+[node name="Test" type="Node2D"]
+
+[node name="ColorRect" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_sd4b3")
+offset_right = 1151.0
+offset_bottom = 649.0
