@@ -6,7 +6,7 @@ extends "res://scripts/plane/plane.gd"
 
 
 
-var camera:Camera2D
+# var camera:Camera2D
 
 var owner_peer_id: int = -1
 # var input_multiplayer_authority:int
@@ -96,6 +96,14 @@ func server_process_level_update(choice):
 				sprite.animation="jet3"
 			elif engine_level==4:
 				sprite.animation="jet4"
+
+@rpc("authority","call_local")
+func start_flash_rpc():
+	start_flash()
+
+func hit(value):
+	hp=max(0,hp-value)
+	start_flash_rpc.rpc_id(input_multiplayer_authority)
 
 # func set_hp(value):
 # 	hp=value
