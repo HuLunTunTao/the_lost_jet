@@ -1,3 +1,4 @@
+class_name multiplayer_plane 
 extends "res://scripts/plane/plane.gd"
 
 
@@ -23,6 +24,10 @@ func _ready() -> void:
 		camera=Camera2D.new()
 		await get_tree().process_frame
 		Global.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
+	
+	team_id=owner_peer_id #设定team_id
+
+	weapon.setup(owner_peer_id) # 初始化武器的team_id 暂时以owener_peer_id作为team_id
 
 
 
@@ -33,6 +38,7 @@ func _process(delta: float) -> void:
 		show_info()
 		if Global.hud is PlaneHud:
 			Global.hud.show_fuel(fuel_amount_max, fuel_amount, delta)
+			Global.hud.show_hp(hp_max,hp,delta)
 			Global.hud.set_speed(speed())
 			Global.hud.set_fuel_value(fuel_amount)
 			Global.hud.set_exp_value(exp_value)
@@ -90,3 +96,8 @@ func server_process_level_update(choice):
 				sprite.animation="jet3"
 			elif engine_level==4:
 				sprite.animation="jet4"
+
+# func set_hp(value):
+# 	hp=value
+# 	if input_multiplayer_authority==multiplayer.get_unique_id() and Global.hud:
+# 		Global.hud.show_hp(hp_max,hp)

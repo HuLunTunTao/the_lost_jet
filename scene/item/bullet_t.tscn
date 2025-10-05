@@ -1,0 +1,91 @@
+[gd_scene load_steps=13 format=3 uid="uid://bcomhkle3ar6u"]
+
+[ext_resource type="Script" uid="uid://bhg6acp6phacu" path="res://scripts/item/bullet.gd" id="1_n3kex"]
+[ext_resource type="Texture2D" uid="uid://dyaifngtm8ysg" path="res://resource/img/blue bullet sprite sheet .png" id="2_mmcqp"]
+[ext_resource type="PackedScene" uid="uid://b8axxlkxagmp7" path="res://scene/tool/gravity_agent.tscn" id="3_vou88"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fqbpu"]
+atlas = ExtResource("2_mmcqp")
+region = Rect2(0, 0, 64, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_svlhx"]
+atlas = ExtResource("2_mmcqp")
+region = Rect2(64, 0, 64, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ty0v3"]
+atlas = ExtResource("2_mmcqp")
+region = Rect2(128, 0, 64, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yugfb"]
+atlas = ExtResource("2_mmcqp")
+region = Rect2(192, 0, 64, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f5bfg"]
+atlas = ExtResource("2_mmcqp")
+region = Rect2(0, 64, 64, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dtwe2"]
+atlas = ExtResource("2_mmcqp")
+region = Rect2(64, 64, 64, 32)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_3x8fy"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fqbpu")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_svlhx")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ty0v3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yugfb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_f5bfg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dtwe2")
+}],
+"loop": true,
+"name": &"default",
+"speed": 14.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_fgfq6"]
+size = Vector2(13, 9)
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_fqbpu"]
+properties/0/path = NodePath(".:direction")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:rotation")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+properties/2/path = NodePath(".:global_position")
+properties/2/spawn = true
+properties/2/replication_mode = 2
+
+[node name="Bullet" type="CharacterBody2D"]
+collision_layer = 16
+collision_mask = 6
+script = ExtResource("1_n3kex")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+position = Vector2(23, 0.5)
+sprite_frames = SubResource("SpriteFrames_3x8fy")
+autoplay = "default"
+frame_progress = 0.172136
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(8, 0)
+shape = SubResource("RectangleShape2D_fgfq6")
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_fqbpu")
+
+[node name="GravityAgent" parent="." node_paths=PackedStringArray("target_node") instance=ExtResource("3_vou88")]
+mass = 3000.0
+target_node = NodePath("..")
