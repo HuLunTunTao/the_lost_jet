@@ -1,7 +1,7 @@
 [gd_scene load_steps=4 format=3 uid="uid://nq3vb2ly4qw3"]
 
 [ext_resource type="Script" uid="uid://cchpjxmo7s2tt" path="res://scripts/real_scene/page/multiplayer_connect_page.gd" id="1_or4kv"]
-[ext_resource type="Shader" uid="uid://b1gobtiss2i8t" path="res://scene/real_scene/page/multiplayer_connect_page.gdshader" id="2_mm0ap"]
+[ext_resource type="Shader" uid="uid://b1gobtiss2i8t" path="res://resource/shader/abstract3D.gdshader" id="2_mm0ap"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_6d1gk"]
 shader = ExtResource("2_mm0ap")
