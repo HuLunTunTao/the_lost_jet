@@ -76,17 +76,6 @@ func get_black_holes():
 	return $BlackHoles.get_children()
 
 
-# var target_safe_area_pos:Vector2:
-# 	get:
-# 		return target_safe_area.material.get("shader_parameter/rect_global_pos")
-# 	set(value):
-# 		target_safe_area.material.set("shader_parameter/rect_global_pos",value)
-
-# var target_safe_area_size:Vector2:
-# 	get:
-# 		return target_safe_area.material.get("shader_parameter/rect_global_size")
-# 	set(value):
-# 		target_safe_area.material.set("shader_parameter/rect_global_size",value)
 
 
 @rpc("authority","call_local")
@@ -94,40 +83,10 @@ func adjust_target_safe_area(new_pos:Vector2,new_size:Vector2,total_time:float):
 	# if !is_multiplayer_authority():return
 
 	var tween=get_tree().create_tween()
-	# tween.parallel().tween_property(self,"target_safe_area_pos",new_pos,total_time)
-	# tween.parallel().tween_property(self,"target_safe_area_size",new_size,total_time)
 	tween.parallel().tween_property(target_safe_area.material,"shader_parameter/rect_global_pos",new_pos,total_time)
 	tween.parallel().tween_property(target_safe_area.material,"shader_parameter/rect_global_size",new_size,total_time)
-	# return tween.finished
 
 
-
-# func adjust_safe_area_rect(new_pos: Vector2, new_size: Vector2, total_time: float):
-# 	if !is_multiplayer_authority():return
-
-# 	var tween = get_tree().create_tween()
-# 	var shape := safe_area_collision_shape.shape as RectangleShape2D
-# 	if shape:
-# 		var current_size = shape.extents * 2.0
-# 		var current_pos = safe_area_collision_shape.position - current_size * 0.5
-
-# 		tween.parallel().tween_method(
-# 			func(p):
-# 				safe_area_collision_shape.position = p + current_size * 0.5,
-# 			current_pos, new_pos, total_time
-# 		)
-
-# 		tween.parallel().tween_method(
-# 			func(s):
-# 				shape.extents = s * 0.5
-# 				safe_area_collision_shape.position = new_pos + s * 0.5,
-# 			current_size, new_size, total_time
-# 		)
-
-# 		tween.parallel().tween_property(danger_area.material, "shader_parameter/rect_global_pos", new_pos, total_time)
-# 		tween.parallel().tween_property(danger_area.material, "shader_parameter/rect_global_size", new_size, total_time)
-
-# 	await tween.finished
 
 @rpc("authority","call_local")
 func adjust_safe_area_rect(new_pos: Vector2, new_size: Vector2, total_time: float):
