@@ -7,7 +7,7 @@
 
 图像、图片、精灵
 
-| 资源名                       | 描述           | 作者     | 发布网站                                  | 协议/许可                                                    |
+| 资源名                       | 描述           | 作者     | 发布页地址                                | 协议/许可                                                    |
 | ---------------------------- | -------------- | -------- | ----------------------------------------- | ------------------------------------------------------------ |
 | Black/Yellow Spaceship Asset | 黄黑色飞船素材 | Guardian | https://guardian5.itch.io/spaceship-asset | This assets is for personal and commercial use. The asset can be edited. This asset cannot be resold or distributed. |
 |                              |                |          |                                           |                                                              |
@@ -16,15 +16,15 @@
 
 
 音频、音乐、音效
-| 资源名 | 描述 | 作者 | 发布网站 | 协议/许可 |
-| ------ | ---- | ---- | -------- | --------- |
-|        |      |      |          |           |
-|        |      |      |          |           |
-|        |      |      |          |           |
+| 资源名 | 描述 | 作者 | 发布页地址 | 协议/许可 |
+| ------ | ---- | ---- | ---------- | --------- |
+|        |      |      |            |           |
+|        |      |      |            |           |
+|        |      |      |            |           |
 
 着色器
-| 资源名                    | 描述                               | 作者           | 发布网站                                                   | 协议/许可 |
-| ------------------------- | ---------------------------------- | -------------- | ---------------------------------------------------------- | --------- |
-| Space Background Parallax | 太空背景着色器                     | Bruno Dalagnol | https://godotshaders.com/shader/space-background-parallax/ | CC0       |
-| Abstract 3D               | 一个抽象的不断变化的三维色块着色器 | Gerardo LCDF   | https://godotshaders.com/shader/abstract-3d/               | MIT       |
-|                           |                                    |                |                                                            |           |
+| 资源名                                                       | 描述                               | 作者           | 发布页地址                                                   | 协议/许可 |
+| ------------------------------------------------------------ | ---------------------------------- | -------------- | ------------------------------------------------------------ | --------- |
+| Space Background Parallax                                    | 太空背景着色器                     | Bruno Dalagnol | https://godotshaders.com/shader/space-background-parallax/   | CC0       |
+| Abstract 3D                                                  | 一个抽象的不断变化的三维色块着色器 | Gerardo LCDF   | https://godotshaders.com/shader/abstract-3d/                 | MIT       |
+| [2D]Water reflection and distortion simulation shader ver1.2 | 水面效果着色器                     | xcv145336      | https://godotshaders.com/shader/2dwater-reflection-and-distortion-simulation-shader/ | CC0       |

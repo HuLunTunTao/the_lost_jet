@@ -1,3 +1,6 @@
+//修改自 https://godotshaders.com/shader/2dwater-reflection-and-distortion-simulation-shader/
+//原作者：xcv145336 原名称：[2D]Water reflection and distortion simulation shader ver1.2
+
 shader_type canvas_item;
 
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
