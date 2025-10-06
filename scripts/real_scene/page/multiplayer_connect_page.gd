@@ -2,7 +2,7 @@ extends Control
 
 @export var ip_text_edit:TextEdit
 
-const PORT:int=3000
+const PORT:int=20010
 
 func _ready():
 	multiplayer.connected_to_server.connect(_on_connected_to_server) # 作为客户端连接到服务器时发出的信号
