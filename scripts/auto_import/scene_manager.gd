@@ -6,7 +6,7 @@ var base_scene = preload("res://scene/real_scene/game_scene/base_scene.tscn")
 
 var rock_scene = preload("res://scene/real_scene/game_scene/rock_scene.tscn")
 
-var multiplayer_sceen = preload("res://scene/real_scene/game_scene/multiplayer_scene.tscn")
+var multiplayer_sceen = preload("res://scene/real_scene/game_scene/multiplayer_ground.tscn")
 
 var plane_hud_scene=preload("res://scene/ui_component/plane_hud.tscn")
 
