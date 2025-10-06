@@ -109,3 +109,12 @@ func hit(value):
 # 	hp=value
 # 	if input_multiplayer_authority==multiplayer.get_unique_id() and Global.hud:
 # 		Global.hud.show_hp(hp_max,hp)
+
+
+var on_safe_area:bool=true
+
+func danger_area_hit(value):
+	while !on_safe_area:
+		hit(value)
+		await get_tree().create_timer(0.3).timeout
+

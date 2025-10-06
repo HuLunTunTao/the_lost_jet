@@ -1,8 +1,9 @@
-[gd_scene load_steps=7 format=3 uid="uid://bfv1alslnhwh0"]
+[gd_scene load_steps=10 format=3 uid="uid://bfv1alslnhwh0"]
 
 [ext_resource type="Script" uid="uid://dkmvvdpuvdpnf" path="res://scripts/real_scene/game_scene/multiplayer_ground.gd" id="1_mgust"]
 [ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space_background.gdshader" id="2_aj0ka"]
 [ext_resource type="Shader" uid="uid://c5qht2xdbso8x" path="res://resource/shader/electric_area.gdshader" id="3_c5he2"]
+[ext_resource type="Shader" uid="uid://isq123w3ju1c" path="res://resource/shader/safe_area.gdshader" id="4_aj0ka"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_8s1oc"]
 shader = ExtResource("2_aj0ka")
@@ -45,7 +46,20 @@ shader_parameter/lightning_strength = 1.706000081035
 shader_parameter/lightning_scale = 1.06000004709012
 shader_parameter/pattern_scale = 0.92400004063012
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_c5he2"]
+shader = ExtResource("4_aj0ka")
+shader_parameter/border_color = Color(0.2, 0.8, 1, 1)
+shader_parameter/border_width = 17.30000024288956
+shader_parameter/glow_softness = 0.85999998077728
+shader_parameter/colorrect_global_pos = Vector2(-1000, -1000)
+shader_parameter/colorrect_size = Vector2(12000, 12000)
+shader_parameter/rect_global_pos = Vector2(0, 0)
+shader_parameter/rect_global_size = Vector2(1000, 1000)
+
 [sub_resource type="WorldBoundaryShape2D" id="WorldBoundaryShape2D_uedv1"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_aj0ka"]
+size = Vector2(10000, 10000)
 
 [node name="MultiplayerGround" type="Node2D"]
 script = ExtResource("1_mgust")
@@ -59,6 +73,13 @@ offset_bottom = 11000.0
 
 [node name="DangerArea" type="ColorRect" parent="."]
 material = SubResource("ShaderMaterial_dsymq")
+offset_left = -1000.0
+offset_top = -1000.0
+offset_right = 11000.0
+offset_bottom = 11000.0
+
+[node name="TargetSafeArea" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_c5he2")
 offset_left = -1000.0
 offset_top = -1000.0
 offset_right = 11000.0
@@ -98,3 +119,15 @@ shape = SubResource("WorldBoundaryShape2D_uedv1")
 position = Vector2(10000, 10000)
 rotation = -1.5707964
 shape = SubResource("WorldBoundaryShape2D_uedv1")
+
+[node name="SafeArea" type="Area2D" parent="."]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SafeArea"]
+visible = false
+position = Vector2(5000, 5000)
+shape = SubResource("RectangleShape2D_aj0ka")
+
+[connection signal="body_entered" from="SafeArea" to="." method="_on_safe_area_body_entered"]
+[connection signal="body_exited" from="SafeArea" to="." method="_on_safe_area_body_exited"]

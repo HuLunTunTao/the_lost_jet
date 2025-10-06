@@ -58,6 +58,8 @@ var hp:int=500:
 # 
 var camera:Camera2D
 
+
+
 func _ready() -> void:
 	camera=Camera2D.new()
 	add_child(camera)
