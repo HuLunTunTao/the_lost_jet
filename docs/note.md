@@ -50,16 +50,16 @@ multiplayer_plane::on_level_up_choice会使用rpc在主机的该飞机上调用m
 
 ```mermaid
 flowchart TD
-    A[经验球exp_orb 碰撞 multiplayer_plane] --> B[主机执行plane::add_exp_value]
-    B --> C{检测是否升级?}
-    C -- 否 --> Z[结束]
-    C -- 是 --> D["multiplayer_plane::get_level_upgrade_choice"]
-    D --> E["控制端multiplayer_plane::on_level_up\nHUD 显示 level_up 节点"]
-    E --> F["控制端HUD::level_up_choice(choice)\nsignal 发出选择"]
-    F --> G["控制端multiplayer_plane::on_level_up_choice(choice)"]
-    G --> H["主机multiplayer_plane::server_process_level_update(choice)\n主机执行升级逻辑"]
+	A[经验球exp_orb 碰撞 multiplayer_plane] --> B[主机执行plane::add_exp_value]
+	B --> C{检测是否升级?}
+	C -- 否 --> Z[结束]
+	C -- 是 --> D["multiplayer_plane::get_level_upgrade_choice"]
+	D --> E["控制端multiplayer_plane::on_level_up\nHUD 显示 level_up 节点"]
+	E --> F["控制端HUD::level_up_choice(choice)\nsignal 发出选择"]
+	F --> G["控制端multiplayer_plane::on_level_up_choice(choice)"]
+	G --> H["主机multiplayer_plane::server_process_level_update(choice)\n主机执行升级逻辑"]
 
-    H-->J["主机Multiplane下子节点MultiplayerSynchronizer同步属性\n更新到所有客户端"]
+	H-->J["主机Multiplane下子节点MultiplayerSynchronizer同步属性\n更新到所有客户端"]
 
 
 ```
