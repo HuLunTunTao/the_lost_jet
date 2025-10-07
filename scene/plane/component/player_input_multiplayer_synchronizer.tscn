@@ -15,5 +15,6 @@ properties/2/replication_mode = 2
 
 [node name="PlayerInputMultiplayerSynchronizer" type="MultiplayerSynchronizer"]
 root_path = NodePath(".")
+replication_interval = 0.05
 replication_config = SubResource("SceneReplicationConfig_hufy1")
 script = ExtResource("1_ca16a")

@@ -84,6 +84,7 @@ position = Vector2(8, 0)
 shape = SubResource("RectangleShape2D_fgfq6")
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.05
 replication_config = SubResource("SceneReplicationConfig_fqbpu")
 
 [node name="GravityAgent" parent="." node_paths=PackedStringArray("target_node") instance=ExtResource("3_svlhx")]
