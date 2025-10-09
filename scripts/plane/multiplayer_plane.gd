@@ -4,7 +4,7 @@ extends "res://scripts/plane/plane.gd"
 
 @onready var player_input_multiplayer_synchronizer:MultiplayerSynchronizer=$PlayerInputMultiplayerSynchronizer
 
-
+@onready var multiplauer_input_process_node: MultiplauerInputProcessNode = $MultiplauerInputProcessNode
 
 # var camera:Camera2D
 
@@ -48,17 +48,23 @@ func _process(delta: float) -> void:
 			Global.hud.set_hp_level(hp_level)		
 			Global.hud.set_power_level(power_level)		
 			Global.hud.set_engine_level(engine_level)
+		
+		
 	
 	if is_multiplayer_authority(): # 服务器处理
 		toward_direction=player_input_multiplayer_synchronizer.toward_direction
 		is_player_firing=player_input_multiplayer_synchronizer.is_player_firing
 		is_thrusting=player_input_multiplayer_synchronizer.is_thrusting
-		if not is_game_over and is_game_started:
-			toward_mouse(delta)
-			weapon_fire()
-			move(delta) 
-			damp(delta)
-			
+		# if not is_game_over and is_game_started:
+		# 	toward_mouse(delta)
+		# 	weapon_fire()
+		# 	move(delta) 
+		# 	damp(delta)
+
+func apply_input_locally(input_data:Dictionary,seq:int):
+	if input_data["is_input"]:
+		pass
+
 func _on_area_2d_body_entered(body: Node2D) -> void:
 	if multiplayer.get_unique_id()==1:
 		super._on_area_2d_body_entered(body)
@@ -117,4 +123,3 @@ func danger_area_hit(value):
 	while !on_safe_area:
 		hit(value)
 		await get_tree().create_timer(0.3).timeout
-

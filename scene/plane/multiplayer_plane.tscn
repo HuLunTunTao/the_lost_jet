@@ -2,9 +2,9 @@
 
 [ext_resource type="PackedScene" uid="uid://bivacts15r12f" path="res://scene/plane/plane.tscn" id="1_awunl"]
 [ext_resource type="Script" uid="uid://tlyj81c6qeuu" path="res://scripts/plane/multiplayer_plane.gd" id="2_5h8sy"]
-[ext_resource type="PackedScene" uid="uid://dyjtywqyhjwnl" path="res://scene/plane/component/player_input_multiplayer_synchronizer.tscn" id="2_gleex"]
 [ext_resource type="Texture2D" uid="uid://dbc57ujuroopi" path="res://resource/img/plane.png" id="4_vr3o1"]
 [ext_resource type="Texture2D" uid="uid://d1doihkca2dfg" path="res://resource/sprite/plane/Spaceship_Asset.png" id="5_su1i3"]
+[ext_resource type="PackedScene" uid="uid://j1eyjfb014ug" path="res://scene/plane/component/multiplauer_input_process_node.tscn" id="5_vr3o1"]
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_5h8sy"]
 properties/0/path = NodePath(".:fuel_amount_max")
@@ -13,39 +13,30 @@ properties/0/replication_mode = 2
 properties/1/path = NodePath(".:fuel_amount")
 properties/1/spawn = true
 properties/1/replication_mode = 2
-properties/2/path = NodePath(".:velocity")
+properties/2/path = NodePath(".:exp_value")
 properties/2/spawn = true
 properties/2/replication_mode = 2
-properties/3/path = NodePath(".:global_position")
+properties/3/path = NodePath(".:level")
 properties/3/spawn = true
 properties/3/replication_mode = 2
-properties/4/path = NodePath(".:exp_value")
+properties/4/path = NodePath("RotationNode/AnimatedSprite2D:frame")
 properties/4/spawn = true
 properties/4/replication_mode = 2
-properties/5/path = NodePath(".:level")
+properties/5/path = NodePath("RotationNode/AnimatedSprite2D:animation")
 properties/5/spawn = true
 properties/5/replication_mode = 2
-properties/6/path = NodePath("RotationNode/AnimatedSprite2D:frame")
+properties/6/path = NodePath(".:hp_level")
 properties/6/spawn = true
 properties/6/replication_mode = 2
-properties/7/path = NodePath("RotationNode/AnimatedSprite2D:animation")
+properties/7/path = NodePath(".:power_level")
 properties/7/spawn = true
 properties/7/replication_mode = 2
-properties/8/path = NodePath("RotationNode:rotation")
+properties/8/path = NodePath(".:engine_level")
 properties/8/spawn = true
 properties/8/replication_mode = 2
-properties/9/path = NodePath(".:hp_level")
+properties/9/path = NodePath(".:hp")
 properties/9/spawn = true
-properties/9/replication_mode = 2
-properties/10/path = NodePath(".:power_level")
-properties/10/spawn = true
-properties/10/replication_mode = 2
-properties/11/path = NodePath(".:engine_level")
-properties/11/spawn = true
-properties/11/replication_mode = 2
-properties/12/path = NodePath(".:hp")
-properties/12/spawn = true
-properties/12/replication_mode = 1
+properties/9/replication_mode = 1
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_lcrml"]
 atlas = ExtResource("4_vr3o1")
@@ -155,12 +146,12 @@ animations = [{
 script = ExtResource("2_5h8sy")
 explosion = null
 
-[node name="PlayerInputMultiplayerSynchronizer" parent="." index="0" instance=ExtResource("2_gleex")]
-replication_interval = 0.05
-
-[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." index="1"]
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." index="0"]
 replication_interval = 0.05
 replication_config = SubResource("SceneReplicationConfig_5h8sy")
 
 [node name="AnimatedSprite2D" parent="RotationNode" index="0"]
 sprite_frames = SubResource("SpriteFrames_nhvv1")
+
+[node name="MultiplauerInputProcessNode" parent="." index="8" node_paths=PackedStringArray("plane") instance=ExtResource("5_vr3o1")]
+plane = NodePath("..")

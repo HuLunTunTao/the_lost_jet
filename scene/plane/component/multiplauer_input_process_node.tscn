@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://j1eyjfb014ug"]
+
+[ext_resource type="Script" uid="uid://c6138tl18wsg3" path="res://scripts/plane/component/multiplauer_input_process_node.gd" id="1_nqfqg"]
+
+[node name="MultiplauerInputProcessNode" type="Node"]
+script = ExtResource("1_nqfqg")
