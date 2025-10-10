@@ -33,6 +33,7 @@ var is_game_started: bool = false
 var is_game_over: bool = false
 var team_id:int=1
 
+var is_in_black_hole:bool=false
 
 # 经验和等级
 var level:int=0
@@ -49,8 +50,8 @@ var engine_level:int=0
 
 # HP
 # var hp:int
-var hp_max:int=100
-var hp:int=100:
+var hp_max:int=150
+var hp:int=150:
 	get:
 		return hp
 	set(value):
@@ -260,6 +261,9 @@ func hit(value):
 	hp=max(0,hp-value)
 	start_flash()
 
+func add_hp(value):
+	hp=min(hp_max,hp+value)
+
 func start_flash():
 	var hit_falsh:=$CanvasLayer/HitFlash
 	var shader_mat=hit_falsh.material as ShaderMaterial
@@ -273,3 +277,8 @@ func start_flash():
 	tween.tween_property(shader_mat, "shader_parameter/intensity", 1.0, 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.tween_property(shader_mat, "shader_parameter/intensity", 0.0, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tween.tween_callback(Callable(func():hit_falsh.visible=false))
+
+func enter_black_hole():
+	while is_in_black_hole:
+		hit(5)
+		await get_tree().create_timer(0.5).timeout

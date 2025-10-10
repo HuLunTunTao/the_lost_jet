@@ -1,42 +1,42 @@
 extends Node2D
 
-@onready var multiplayer_spawner:MultiplayerSpawner=$MultiplayerSpawner
+@onready var multiplayer_spawner: MultiplayerSpawner = $MultiplayerSpawner
 
+# ===================== 🌍 地图参数 =====================
+var min_x = 0
+var max_x = 1500
+var min_y = 0
+var max_y = 1500
 
-# 地图范围
-var min_x=0
-var max_x=1000
-var min_y=0
-var max_y=1000
+# ===================== ⚫ 黑洞与区域配置 =====================
+const BLACK_HOLE_COUNT := 2  # 黑洞数量
+const BLACK_HOLE_MASS:float=0.3
+const REGION_MIN_SIZE := Vector2(200, 200)
+const REGION_MAX_SIZE := Vector2(300, 300)
 
-
+# 区域列表（前几个用于黑洞，后两个用于玩家）
+var regions: Array[Rect2] = []
 var region_1: Rect2
 var region_2: Rect2
 var player_regions = {}
 
-# 可以自定义区域大小范围
-const REGION_MIN_SIZE = Vector2(200, 200)
-const REGION_MAX_SIZE = Vector2(300, 300)
-
+# ===================== 🌌 节点引用 =====================
 @onready var danger_area: ColorRect = $DangerArea
 @onready var target_safe_area: ColorRect = $TargetSafeArea
-
 @onready var safe_area: Area2D = $SafeArea
-@onready var safe_area_collision_shape=$SafeArea/CollisionShape2D
+@onready var safe_area_collision_shape = $SafeArea/CollisionShape2D
 
+# ===================== 📦 场景资源 =====================
+var player_scene: PackedScene = preload("res://scene/plane/multiplayer_plane.tscn")
+var rock_scene: PackedScene = preload("res://scene/obstacle/rock_with_gravity.tscn")
+var fuel_scene: PackedScene = preload("res://scene/item/fuel.tscn")
+var black_hole: PackedScene = preload("res://scene/obstacle/black_hole.tscn")
 
-var player_scene:PackedScene=preload("res://scene/plane/multiplayer_plane.tscn")
-
-# var rock_scene:PackedScene=preload("res://scene/obstacle/rock.tscn")
-# var fuel_scene:PackedScene=preload("res://scene/obstacle/fuel.tscn")
-
-var rock_scene:PackedScene=preload("res://scene/obstacle/rock_with_gravity.tscn")
-var fuel_scene:PackedScene=preload("res://scene/item/fuel.tscn")
-
+# ===================== 🚀 初始化 =====================
 func _ready():
-	adjust_safe_area_instant(Vector2(0,0),Vector2(1000,1000))
+	adjust_safe_area_instant(Vector2(min_x, min_y), Vector2(max_x, max_y))
 	
-	# 🎲 随机生成两个不重叠区域
+	# 🎲 随机生成多个不重叠区域（黑洞 + 玩家）
 	generate_random_regions()
 
 	multiplayer_spawner.spawn_function = func(data):
@@ -63,21 +63,40 @@ func _ready():
 		generate(10, fuel_scene)
 
 
-# 随机生成两个不重叠矩形区域
+# ===================== 🌀 随机区域生成逻辑 =====================
 func generate_random_regions():
 	var all_map = Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y))
+	regions.clear()
 
-	region_1 = random_region_in(all_map)
-	while true:
-		region_2 = random_region_in(all_map)
-		if !region_1.intersects(region_2): # 不重叠就退出
-			break
+	# 生成 BLACK_HOLE_COUNT + 2 个区域
+	while regions.size() < BLACK_HOLE_COUNT + 2:
+		var candidate = random_region_in(all_map)
+		var overlaps = false
 
-	print("✅ 区域1:", region_1)
-	print("✅ 区域2:", region_2)
+		# 检查是否与已有区域重叠
+		for r in regions:
+			if r.intersects(candidate):
+				overlaps = true
+				break
+		if !overlaps:
+			regions.append(candidate)
+
+	# 区域输出调试
+	for i in range(regions.size()):
+		print("✅ 区域%d: %s" % [i + 1, regions[i]])
+
+	# 生成黑洞
+	for i in range(BLACK_HOLE_COUNT):
+		var r = regions[i]
+		var center = r.position + r.size / 2
+		generate_black_hole(center)
+
+	# 设置玩家出生区域
+	region_1 = regions[BLACK_HOLE_COUNT]
+	region_2 = regions[BLACK_HOLE_COUNT + 1]
 
 
-# 在地图范围内随机生成一个矩形
+# 🎲 在地图范围内随机生成一个矩形
 func random_region_in(area: Rect2) -> Rect2:
 	var size = Vector2(
 		randf_range(REGION_MIN_SIZE.x, REGION_MAX_SIZE.x),
@@ -90,7 +109,7 @@ func random_region_in(area: Rect2) -> Rect2:
 	return Rect2(pos, size)
 
 
-# 生成物体时避开两个区域
+# ===================== 🪨 生成物体（避开所有区域） =====================
 func generate(num: int, what: PackedScene) -> void:
 	for i in range(num):
 		var pos: Vector2
@@ -98,14 +117,36 @@ func generate(num: int, what: PackedScene) -> void:
 			var random_x = randf_range(min_x, max_x)
 			var random_y = randf_range(min_y, max_y)
 			pos = Vector2(random_x, random_y)
-			if !region_1.has_point(pos) and !region_2.has_point(pos):
+
+			var in_region = false
+			for r in regions:
+				if r.has_point(pos):
+					in_region = true
+					break
+
+			if !in_region:
 				break
+
 		var node = what.instantiate()
 		node.position = pos
 		add_child(node, true)
 
+		# 🌀 随机初速度逻辑
+		var random_dir = Vector2(randf_range(-1, 1), randf_range(-1, 1)).normalized()
+		var random_speed = randf_range(50.0, 200.0)  # 可调节速度范围
+		var velocity = random_dir * random_speed
 
-# 给玩家分配出生点
+		# 根据节点类型设置速度
+		if node is RigidBody2D:
+			node.linear_velocity = velocity
+		elif node.has_method("set_velocity"):
+			node.set_velocity(velocity)
+		elif node.has_variable("velocity"):
+			node.velocity = velocity
+
+
+
+# ===================== 🚀 玩家出生 =====================
 func assign_spawn_position(peer_id: int) -> Vector2:
 	var region = region_1 if peer_id == 1 else region_2
 	player_regions[peer_id] = region
@@ -114,6 +155,27 @@ func assign_spawn_position(peer_id: int) -> Vector2:
 		randf_range(region.position.y, region.position.y + region.size.y)
 	)
 	return rand_pos
+
+
+# ===================== ⚫ 黑洞生成 =====================
+func get_black_holes():
+	return $BlackHoles.get_children()
+
+func generate_black_hole(pos: Vector2):
+	var black_hole_node = black_hole.instantiate()
+	black_hole_node.global_position = pos
+	black_hole_node.black_hole_mass=BLACK_HOLE_MASS
+	$BlackHoles.add_child(black_hole_node)
+
+
+# ===================== 🔧 区域调整 =====================
+func adjust_safe_area_instant(new_pos: Vector2, new_size: Vector2) -> void:
+	if target_safe_area and target_safe_area.material:
+		target_safe_area.material.set_shader_parameter("rect_global_pos", new_pos)
+		target_safe_area.material.set_shader_parameter("rect_global_size", new_size)
+
+	safe_area_pos = new_pos
+	safe_area_size = new_size
 
 func _process(delta):
 	if Input.is_action_just_pressed("p"):
@@ -130,18 +192,7 @@ func peer_ready():
 	multiplayer_spawner.spawn({"peer_id":sender_id})
 
 
-func get_black_holes():
-	return $BlackHoles.get_children()
 
-
-func adjust_safe_area_instant(new_pos: Vector2, new_size: Vector2) -> void:
-	# 直接修改 Shader 参数
-	if target_safe_area and target_safe_area.material:
-		target_safe_area.material.set_shader_parameter("rect_global_pos", new_pos)
-		target_safe_area.material.set_shader_parameter("rect_global_size", new_size)
-
-	safe_area_pos = new_pos
-	safe_area_size = new_size
 
 
 @rpc("authority","call_local")
