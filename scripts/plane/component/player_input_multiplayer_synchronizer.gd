@@ -1,54 +1,76 @@
 extends MultiplayerSynchronizer
 
+# === 缓存结构 ===
 var stick_cache: Dictionary[int, Vector2] = {}
-var trigger_cache: Dictionary[int, Dictionary] = {}  # {id: {"lt": float, "rt": float}}
+var trigger_cache: Dictionary[int, Dictionary] = {}  # { id: { "lt": float, "rt": float } }
 
+# === 网络同步变量 ===
 @export var toward_direction: Vector2 = Vector2.RIGHT
 @export var is_thrusting: bool = false
 @export var is_player_firing: bool = false
 
+# === 参数设置 ===
 const DEADZONE: float = 0.20
 const TURN_SMOOTH: float = 0.25
 const FIRE_THRESHOLD: float = 0.5
+const RELEASE_THRESHOLD: float = 0.15  # 小于此认为松开
 const AXIS_X_INVERT: float = 1.0
-const AXIS_Y_INVERT: float = -1.0
+const AXIS_Y_INVERT: float = 1.0
 
-var prev_fire_state: bool = false
+# 内部状态
+var prev_rt_val: float = 0.0
 
 
 func _ready() -> void:
-	var did: int = Global.joy_id
-	stick_cache[did] = Vector2.ZERO
-	trigger_cache[did] = {"lt": 0.0, "rt": 0.0}
+	_initialize_device(Global.joy_id)
+
+
+func _initialize_device(did: int) -> void:
+	if not stick_cache.has(did):
+		stick_cache[did] = Vector2.ZERO
+	if not trigger_cache.has(did):
+		trigger_cache[did] = {"lt": 0.0, "rt": 0.0}
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadMotion:
-		var did: int = event.device
-		match event.axis:
-			JOY_AXIS_LEFT_X:
-				var prev: Vector2 = stick_cache.get(did, Vector2.ZERO)
-				stick_cache[did] = Vector2(event.axis_value, prev.y)
-			JOY_AXIS_LEFT_Y:
-				var prev: Vector2 = stick_cache.get(did, Vector2.ZERO)
-				stick_cache[did] = Vector2(prev.x, event.axis_value)
-			JOY_AXIS_TRIGGER_LEFT:
-				# Xbox: LT/RT 共轴模式
-				trigger_cache[did]["lt"] = clampf(-event.axis_value, 0.0, 1.0)
-				trigger_cache[did]["rt"] = clampf(event.axis_value, 0.0, 1.0)
-			JOY_AXIS_TRIGGER_RIGHT:
-				# 分轴模式
-				trigger_cache[did]["rt"] = clampf(event.axis_value, 0.0, 1.0)
-			_:
-				pass
+	# 🚫 仅响应当前玩家的手柄输入
+	if not (event is InputEventJoypadMotion):
+		return
+	if event.device != Global.joy_id:
+		return
+
+	var did: int = event.device
+	_initialize_device(did)
+
+	match event.axis:
+		JOY_AXIS_LEFT_X:
+			var prev: Vector2 = stick_cache[did]
+			stick_cache[did] = Vector2(event.axis_value, prev.y)
+		JOY_AXIS_LEFT_Y:
+			var prev: Vector2 = stick_cache[did]
+			stick_cache[did] = Vector2(prev.x, event.axis_value)
+
+		# XInput 共轴模式：LT = -1，RT = +1
+		JOY_AXIS_TRIGGER_LEFT:
+			trigger_cache[did]["lt"] = clampf(-event.axis_value, 0.0, 1.0)
+			trigger_cache[did]["rt"] = clampf(event.axis_value, 0.0, 1.0)
+
+		# 分轴模式：某些驱动下 RT = 5
+		JOY_AXIS_TRIGGER_RIGHT:
+			trigger_cache[did]["rt"] = clampf(event.axis_value, 0.0, 1.0)
 
 
 func _process(_delta: float) -> void:
-	var did: int = Global.joy_id
+	# 🚫 非本机 authority 的对象不处理输入
+	if not is_multiplayer_authority():
+		return
 
-	# === 方向输入 ===
+	var did: int = Global.joy_id
+	_initialize_device(did)
+
+	# === 左摇杆方向 ===
 	var raw: Vector2 = stick_cache.get(did, Vector2.ZERO)
-	var stick: Vector2 = Vector2(raw.x * AXIS_X_INVERT, -raw.y * AXIS_Y_INVERT)
+	var stick: Vector2 = Vector2(raw.x * AXIS_X_INVERT, raw.y * AXIS_Y_INVERT)
 
 	if stick.length() < DEADZONE:
 		stick = Vector2.ZERO
@@ -61,16 +83,16 @@ func _process(_delta: float) -> void:
 	else:
 		is_thrusting = false
 
-	# === 触发器输入 ===
+	# === 触发器处理 ===
 	var lt_val: float = trigger_cache[did]["lt"]
 	var rt_val: float = trigger_cache[did]["rt"]
 
-	# 若 RT 卡住高值，则逐帧衰减
-	if rt_val > 0.05 and Input.get_joy_axis(did, JOY_AXIS_TRIGGER_RIGHT) == 0.0:
-		rt_val = lerpf(rt_val, 0.0, 0.2)
+	# ⏬ 修正：若RT卡住高值，自动衰减
+	if rt_val > RELEASE_THRESHOLD and Input.get_joy_axis(did, JOY_AXIS_TRIGGER_RIGHT) == 0.0:
+		rt_val = lerpf(rt_val, 0.0, 0.15)
 		trigger_cache[did]["rt"] = rt_val
 
-	var fire_now: bool = rt_val > FIRE_THRESHOLD
+	# === 发射逻辑 ===
+	is_player_firing = rt_val > FIRE_THRESHOLD
 
-	# === 持续射击模式（松开立即停） ===
-	is_player_firing = fire_now
+	prev_rt_val = rt_val
