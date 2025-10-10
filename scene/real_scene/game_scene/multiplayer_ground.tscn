@@ -85,13 +85,38 @@ offset_top = -1000.0
 offset_right = 11000.0
 offset_bottom = 11000.0
 
-[node name="Label" type="Label" parent="."]
+[node name="Labels" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Label" type="Label" parent="Labels"]
+layout_mode = 0
 offset_left = 454.0
 offset_top = 263.0
 offset_right = 494.0
 offset_bottom = 286.0
 scale = Vector2(4.445, 4.445)
 text = "test"
+
+[node name="Label2" type="Label" parent="Labels"]
+layout_mode = 0
+offset_left = 701.0
+offset_top = 636.0
+offset_right = 741.0
+offset_bottom = 659.0
+scale = Vector2(4.445, 4.445)
+text = "CAUIS"
+
+[node name="Label3" type="Label" parent="Labels"]
+layout_mode = 0
+offset_left = 108.00012
+offset_top = 512.00006
+offset_right = 155.00012
+offset_bottom = 535.00006
+scale = Vector2(4.445, 4.445)
+text = "HI"
 
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
 _spawnable_scenes = PackedStringArray("uid://pinuu1abdjdk", "uid://dychwauin8shk", "uid://d2mh31wu1vnh8", "uid://caycrfmlouyk", "uid://dx371aoa0xyus")
