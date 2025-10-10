@@ -8,6 +8,8 @@ var rock_scene = preload("res://scene/real_scene/game_scene/rock_scene.tscn")
 
 var multiplayer_sceen = preload("res://scene/real_scene/game_scene/multiplayer_ground.tscn")
 
+var multiplayer_connect_page=preload("res://scene/real_scene/page/multiplayer_connect_page.tscn")
+
 var plane_hud_scene=preload("res://scene/ui_component/plane_hud.tscn")
 
 func change_scene(scene_name:String) ->void:
@@ -21,6 +23,8 @@ func change_scene(scene_name:String) ->void:
 			scene_to_load=rock_scene
 		"multiplayer_sceen":
 			scene_to_load=multiplayer_sceen
+		"multiplayer_connect_page":
+			scene_to_load=multiplayer_connect_page
 
 	if scene_to_load != null :
 		get_tree().change_scene_to_packed(scene_to_load)
@@ -38,6 +42,8 @@ func scene_init(scene_name:String):
 			# Global.hud=plane_hud_scene.instantiate()
 			# get_tree().current_scene.add_child(Global.hud)
 		"multiplayer_sceen":
+			pass
+		"multiplayer_connect_page":
 			pass
 
 

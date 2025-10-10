@@ -49,8 +49,8 @@ var engine_level:int=0
 
 # HP
 # var hp:int
-var hp_max:int=500
-var hp:int=500:
+var hp_max:int=100
+var hp:int=100:
 	get:
 		return hp
 	set(value):
