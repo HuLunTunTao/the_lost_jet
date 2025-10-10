@@ -15,6 +15,11 @@ var owner_peer_id: int = -1
 func _ready() -> void:
 	player_input_multiplayer_synchronizer.set_multiplayer_authority(input_multiplayer_authority)
 
+	if input_multiplayer_authority==1:
+		$RotationNode/AnimatedSprite2D.sprite_frames=preload("uid://cna4b53cqi0ix")
+	else:
+		$RotationNode/AnimatedSprite2D.sprite_frames=preload("uid://dao7gprobt8b3")
+
 	if input_multiplayer_authority==multiplayer.get_unique_id(): # 在本机上
 		camera=Camera2D.new()
 		add_child(camera)

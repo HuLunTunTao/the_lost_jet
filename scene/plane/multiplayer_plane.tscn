@@ -1,10 +1,12 @@
-[gd_scene load_steps=18 format=3 uid="uid://n4jnv1w844hq"]
+[gd_scene load_steps=20 format=3 uid="uid://n4jnv1w844hq"]
 
 [ext_resource type="PackedScene" uid="uid://bivacts15r12f" path="res://scene/plane/plane.tscn" id="1_awunl"]
 [ext_resource type="Script" uid="uid://tlyj81c6qeuu" path="res://scripts/plane/multiplayer_plane.gd" id="2_5h8sy"]
 [ext_resource type="PackedScene" uid="uid://dyjtywqyhjwnl" path="res://scene/plane/component/player_input_multiplayer_synchronizer.tscn" id="2_gleex"]
 [ext_resource type="Texture2D" uid="uid://dbc57ujuroopi" path="res://resource/img/plane.png" id="4_vr3o1"]
 [ext_resource type="Texture2D" uid="uid://d1doihkca2dfg" path="res://resource/sprite/plane/Spaceship_Asset.png" id="5_su1i3"]
+[ext_resource type="SpriteFrames" uid="uid://dao7gprobt8b3" path="res://resource/double_plane_sprite_frame/red_plane_sprite_frame.tres" id="6_nhvv1"]
+[ext_resource type="SpriteFrames" uid="uid://cna4b53cqi0ix" path="res://resource/double_plane_sprite_frame/blue_plane_sprite_frame.tres" id="7_fs1fw"]
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_5h8sy"]
 properties/0/path = NodePath(".:fuel_amount_max")
@@ -87,7 +89,7 @@ region = Rect2(128, 192, 64, 64)
 atlas = ExtResource("4_vr3o1")
 region = Rect2(64, 0, 64, 64)
 
-[sub_resource type="SpriteFrames" id="SpriteFrames_nhvv1"]
+[sub_resource type="SpriteFrames" id="SpriteFrames_vr3o1"]
 resource_local_to_scene = true
 animations = [{
 "frames": [{
@@ -154,13 +156,25 @@ animations = [{
 [node name="Plane" instance=ExtResource("1_awunl")]
 script = ExtResource("2_5h8sy")
 explosion = null
+fuel_amount_max = null
 
 [node name="PlayerInputMultiplayerSynchronizer" parent="." index="0" instance=ExtResource("2_gleex")]
-replication_interval = 0.05
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." index="1"]
 replication_interval = 0.05
 replication_config = SubResource("SceneReplicationConfig_5h8sy")
 
 [node name="AnimatedSprite2D" parent="RotationNode" index="0"]
-sprite_frames = SubResource("SpriteFrames_nhvv1")
+sprite_frames = SubResource("SpriteFrames_vr3o1")
+
+[node name="AnimatedSprite2D_red" type="AnimatedSprite2D" parent="RotationNode" index="1"]
+visible = false
+rotation = 1.5708
+sprite_frames = ExtResource("6_nhvv1")
+animation = &"jet0"
+
+[node name="AnimatedSprite2D_blue" type="AnimatedSprite2D" parent="RotationNode" index="2"]
+visible = false
+rotation = 1.5708
+sprite_frames = ExtResource("7_fs1fw")
+animation = &"jet0"
