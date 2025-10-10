@@ -21,6 +21,7 @@ script = ExtResource("1_or4kv")
 ip_text_edit = NodePath("ipTextEdit")
 
 [node name="ColorRect" type="ColorRect" parent="."]
+visible = false
 material = SubResource("ShaderMaterial_6d1gk")
 layout_mode = 0
 offset_right = 1145.0
