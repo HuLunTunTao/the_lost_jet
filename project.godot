@@ -22,7 +22,7 @@ SceneManager="*res://scripts/auto_import/scene_manager.gd"
 
 [display]
 
-window/stretch/mode="canvas_items"
+window/stretch/mode="viewport"
 
 [editor]
 
