@@ -105,10 +105,12 @@ func server_process_level_update(choice):
 @rpc("authority","call_local")
 func start_flash_rpc():
 	start_flash()
+	Input.start_joy_vibration(Global.joy_id, 0.8, 0.8, 0.5)
 
 func hit(value):
 	hp=max(0,hp-value)
 	start_flash_rpc.rpc_id(input_multiplayer_authority)
+	# print("I am hit! I am %d and my input_multiplayer_authority=%d"%[multiplayer.get_unique_id(),input_multiplayer_authority])
 
 # func set_hp(value):
 # 	hp=value
