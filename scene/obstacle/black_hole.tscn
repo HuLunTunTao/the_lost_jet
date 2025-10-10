@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3 uid="uid://dx371aoa0xyus"]
+[gd_scene load_steps=6 format=3 uid="uid://dx371aoa0xyus"]
 
 [ext_resource type="Script" uid="uid://cgiuxtck87po1" path="res://scripts/obstacle/black_hole.gd" id="1_wx45x"]
 
@@ -17,6 +17,11 @@ metadata/_snap_enabled = true
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_n7yhg"]
 radius = 74.3303
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_wx45x"]
+properties/0/path = NodePath(".:global_position")
+properties/0/spawn = true
+properties/0/replication_mode = 2
 
 [node name="BlackHole" type="Area2D" node_paths=PackedStringArray("sprite", "collisionshape")]
 z_index = 10
@@ -37,4 +42,8 @@ offset_right = 40.0
 offset_bottom = 23.0
 text = "黑洞"
 
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_wx45x")
+
 [connection signal="body_entered" from="." to="." method="_on_body_entered"]
+[connection signal="body_exited" from="." to="." method="_on_body_exited"]
