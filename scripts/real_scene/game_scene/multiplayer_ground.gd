@@ -25,7 +25,7 @@ var rock_scene:PackedScene=preload("res://scene/obstacle/rock_with_gravity.tscn"
 var fuel_scene:PackedScene=preload("res://scene/item/fuel.tscn")
 
 func _ready():
-	
+	adjust_safe_area_instant(Vector2(0,0),Vector2(1000,1000))
 
 	multiplayer_spawner.spawn_function=func(data):
 		var player=player_scene.instantiate()
@@ -76,6 +76,14 @@ func get_black_holes():
 	return $BlackHoles.get_children()
 
 
+func adjust_safe_area_instant(new_pos: Vector2, new_size: Vector2) -> void:
+	# 直接修改 Shader 参数
+	if target_safe_area and target_safe_area.material:
+		target_safe_area.material.set_shader_parameter("rect_global_pos", new_pos)
+		target_safe_area.material.set_shader_parameter("rect_global_size", new_size)
+
+	safe_area_pos = new_pos
+	safe_area_size = new_size
 
 
 @rpc("authority","call_local")

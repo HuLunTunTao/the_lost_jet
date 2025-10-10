@@ -107,10 +107,30 @@ func start_flash_rpc():
 	start_flash()
 	Input.start_joy_vibration(Global.joy_id, 0.8, 0.8, 0.5)
 
+@rpc("authority","call_local")
+func multiplayer_game_over(is_win:bool):
+	Global.is_last_game_win=is_win
+	Global.win_or_lose(is_win)
+	
+
 func hit(value):
 	hp=max(0,hp-value)
 	start_flash_rpc.rpc_id(input_multiplayer_authority)
 	# print("I am hit! I am %d and my input_multiplayer_authority=%d"%[multiplayer.get_unique_id(),input_multiplayer_authority])
+
+	if hp<=0:
+		multiplayer_game_over.rpc_id(get_other_peer_id(),true)
+		multiplayer_game_over.rpc_id(input_multiplayer_authority,false)
+		# print("someone lose")
+
+
+func get_other_peer_id() -> int:
+	var all_peers := multiplayer.get_peers()  # 获取所有客户端ID
+	# 若本机是服务器，也包含服务器ID
+	for id in all_peers:
+		if id != input_multiplayer_authority:
+			return id
+	return 1  # 或返回默认值（例如服务器ID=1）
 
 # func set_hp(value):
 # 	hp=value
