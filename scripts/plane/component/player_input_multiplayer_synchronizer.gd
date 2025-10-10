@@ -1,74 +1,82 @@
 extends MultiplayerSynchronizer
+# --- 类型显式声明 ---
+var stick_cache: Dictionary = {}        # { int: Vector2 }
+var trigger_cache: Dictionary = {}      # { int: float }
 
-var is_thrusting:bool
-var is_player_firing:bool 
-var toward_direction:Vector2=Vector2.ZERO
+var toward_direction: Vector2 = Vector2.RIGHT
+var is_thrusting: bool = false
+var is_player_firing: bool = false
 
-func _ready():
-	joy_check()
+const DEADZONE: float = 0.20
+const TURN_SMOOTH: float = 0.25
+const FIRE_THRESHOLD: float = 0.5
 
-func joy_check():
-	print("连接的手柄：", Input.get_connected_joypads())
-	for id in Input.get_connected_joypads():
-		print("手柄ID:", id, " 名称:", Input.get_joy_name(id))
 
-func _process(_delta: float) -> void:
-	if is_multiplayer_authority():
-		gather_input()
+func _ready() -> void:
+	# 初始化缓存，确保Global.joy_id已存在
+	if not stick_cache.has(Global.joy_id):
+		stick_cache[Global.joy_id] = Vector2.ZERO
+	if not trigger_cache.has(Global.joy_id):
+		trigger_cache[Global.joy_id] = 0.0
 
-	var joy_id = 0  # 先用0，确认你的Global.joy_id是否有效之后再改
-	for i in range(8): # Xbox 通常有0~7
-		var val = Input.get_joy_axis(joy_id, i)
-		if abs(val) > 0.05:
-			print("Axis", i, "=", val)
 
-func gather_input():
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion:
+		var did: int = event.device
 
-	if get_window().has_focus(): # 只有在窗口聚焦时执行
-		var mouse_pos = get_parent().get_global_mouse_position()
-		toward_direction = (mouse_pos - get_parent().position).normalized()
-		if Input.is_action_pressed("move_forward"):
-			is_thrusting=true
-		else:
-			is_thrusting=false
-		if Input.is_action_just_pressed("fire"):
-			is_player_firing=true
-		else:
-			is_player_firing=false
+		# 左摇杆 X/Y
+		if event.axis == JOY_AXIS_LEFT_X:
+			var prev: Vector2 = stick_cache.get(did, Vector2.ZERO)
+			stick_cache[did] = Vector2(event.axis_value, prev.y)
+		elif event.axis == JOY_AXIS_LEFT_Y:
+			var prev: Vector2 = stick_cache.get(did, Vector2.ZERO)
+			# 注意Godot坐标系：Y轴向下，这里取反保持“上正下负”
+			stick_cache[did] = Vector2(prev.x, -event.axis_value)
 
-	var joy_id = Global.joy_id  # 读取全局保存的手柄ID
-	# === 读取玩家ID ===
+		# 触发器（LT/RT）
+		elif event.axis == JOY_AXIS_TRIGGER_LEFT:
+			trigger_cache[did] = event.axis_value
+		elif event.axis == JOY_AXIS_TRIGGER_RIGHT:
+			var v: float = event.axis_value
+			var old: float = trigger_cache.get(did, 0.0)
+			if absf(v) > absf(old):
+				trigger_cache[did] = v
 
-	var player_suffix = str(joy_id)  # 如 "0" / "1" / "2"
-	
-	# === 初始化状态 ===
-	is_thrusting = false
-	is_player_firing = false
-	
-	# === 手柄或键盘方向 ===
-	var dir = Vector2.ZERO
 
-	# 使用 InputMap 中的映射动作，例如 left_0、right_0
-	if Input.is_action_pressed("left_" + player_suffix):
-		dir.x -= 1
-	if Input.is_action_pressed("right_" + player_suffix):
-		dir.x += 1
-	if Input.is_action_pressed("up_" + player_suffix):
-		dir.y -= 1
-	if Input.is_action_pressed("down_" + player_suffix):
-		dir.y += 1
+func _process(_dt: float) -> void:
+	var did: int = Global.joy_id
+	var player_suffix: String = str(did)
 
-	if dir != Vector2.ZERO:
-		toward_direction = dir.normalized()
+	# 手柄方向
+	var stick: Vector2 = stick_cache.get(did, Vector2.ZERO)
+	if stick.length() < DEADZONE:
+		stick = Vector2.ZERO
+
+	if stick != Vector2.ZERO:
+		var target: Vector2 = stick.normalized()
+		toward_direction = toward_direction.lerp(target, TURN_SMOOTH)
 		is_thrusting = true
 	else:
-		# 备用：键鼠输入逻辑
-		var mouse_pos = get_parent().get_global_mouse_position()
-		toward_direction = (mouse_pos - get_parent().position).normalized()
-		is_thrusting = Input.is_action_pressed("move_forward")
+		is_thrusting = false
 
-	# === 发射逻辑（fire_0 / fire_1 或键盘 fire） ===
-	if Input.is_action_pressed("fire_" + player_suffix) or Input.is_action_pressed("fire"):
-		is_player_firing = true
+	# 手柄开火
+	var tval: float = trigger_cache.get(did, 0.0)
+	var fire_from_trigger: bool = absf(tval) > FIRE_THRESHOLD
+
+	# 保留键鼠逻辑，但仅在窗口聚焦时生效
+	if get_window().has_focus():
+		if stick == Vector2.ZERO:
+			# 鼠标朝向
+			var mouse_pos: Vector2 = get_parent().get_global_mouse_position()
+			toward_direction = (mouse_pos - get_parent().position).normalized()
+
+			# 键盘推进
+			is_thrusting = Input.is_action_pressed("move_forward")
+
+		# 键鼠开火
+		var fire_from_mouse: bool = Input.is_action_pressed("fire")
+		var fire_from_keymap: bool = Input.is_action_pressed("fire_" + player_suffix)
+		is_player_firing = fire_from_trigger or fire_from_mouse or fire_from_keymap
 	else:
-		is_player_firing = false
+		# 窗口失焦时，仅响应手柄输入
+		is_player_firing = fire_from_trigger
