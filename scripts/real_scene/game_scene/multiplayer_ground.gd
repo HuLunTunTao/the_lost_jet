@@ -26,6 +26,9 @@ var player_regions = {}
 @onready var safe_area: Area2D = $SafeArea
 @onready var safe_area_collision_shape = $SafeArea/CollisionShape2D
 
+@onready var down_collision_shape_2d: CollisionShape2D = $GroundBoundary/DownCollisionShape2D
+@onready var right_collision_shape_2d: CollisionShape2D = $GroundBoundary/RightCollisionShape2D
+
 # ===================== 📦 场景资源 =====================
 var player_scene: PackedScene = preload("res://scene/plane/multiplayer_plane.tscn")
 var rock_scene: PackedScene = preload("res://scene/obstacle/rock_with_gravity.tscn")
@@ -176,6 +179,9 @@ func adjust_safe_area_instant(new_pos: Vector2, new_size: Vector2) -> void:
 
 	safe_area_pos = new_pos
 	safe_area_size = new_size
+
+	down_collision_shape_2d.position=new_pos+new_size
+	right_collision_shape_2d.position=new_pos+new_size
 
 func _process(delta):
 	if Input.is_action_just_pressed("p"):
