@@ -36,4 +36,6 @@ func _process(delta):
 			if collider.has_method("hit"): # 命中目标，调用目标函数
 				collider.hit(30) #  
 			queue_free()
+		if collider is StaticBody2D:
+			queue_free()
 	
