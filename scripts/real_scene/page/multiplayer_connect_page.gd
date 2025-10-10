@@ -1,6 +1,7 @@
 extends Control
 
 @export var ip_text_edit:TextEdit
+@export var joy_id_text_edit:TextEdit
 
 const PORT:int=43003
 
@@ -8,13 +9,19 @@ func _ready():
 	multiplayer.connected_to_server.connect(_on_connected_to_server) # 作为客户端连接到服务器时发出的信号
 
 func _on_host_button_pressed() -> void:
+	Global.joy_id=int(joy_id_text_edit.text)
+
+
 	var server_peer:=ENetMultiplayerPeer.new()
 	server_peer.create_server(PORT)
 	multiplayer.multiplayer_peer=server_peer
+	
 
 	SceneManager.change_scene("multiplayer_sceen")
 
 func _on_join_button_pressed() -> void:
+	Global.joy_id=int(joy_id_text_edit.text)
+
 	var client_peer := ENetMultiplayerPeer.new()
 	client_peer.create_client(ip_text_edit.text,PORT)
 	multiplayer.multiplayer_peer=client_peer

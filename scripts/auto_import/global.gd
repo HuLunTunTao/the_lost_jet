@@ -10,3 +10,5 @@ var mode_dic={
 }
 
 var hud
+
+var joy_id:int=0

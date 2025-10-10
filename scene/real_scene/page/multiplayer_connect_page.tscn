@@ -10,7 +10,7 @@ shader_parameter/movement_scale = 2.0
 shader_parameter/color_1 = Color(1.540184e-06, 0.5884957, 0.77653515, 1)
 shader_parameter/color_2 = Color(0.16, 0.16, 0.16, 1)
 
-[node name="MultiplayerConnectPage" type="Control" node_paths=PackedStringArray("ip_text_edit")]
+[node name="MultiplayerConnectPage" type="Control" node_paths=PackedStringArray("ip_text_edit", "joy_id_text_edit")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,6 +19,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_or4kv")
 ip_text_edit = NodePath("ipTextEdit")
+joy_id_text_edit = NodePath("JoyIdTextEdit")
 
 [node name="ColorRect" type="ColorRect" parent="."]
 visible = false
@@ -53,6 +54,33 @@ offset_right = 858.0
 offset_bottom = 520.0
 theme_override_font_sizes/font_size = 31
 text = "127.0.0.1"
+
+[node name="JoyIdTextEdit" type="TextEdit" parent="."]
+layout_mode = 0
+offset_left = 298.0
+offset_top = 461.0
+offset_right = 459.0
+offset_bottom = 520.0
+theme_override_font_sizes/font_size = 31
+text = "0"
+
+[node name="JoyIdLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 153.00002
+offset_top = 464.99997
+offset_right = 202.00002
+offset_bottom = 487.99997
+scale = Vector2(2.345, 2.345)
+text = "手柄ID"
+
+[node name="IpLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 528.0
+offset_top = 464.99997
+offset_right = 592.0
+offset_bottom = 487.99997
+scale = Vector2(2.345, 2.345)
+text = "主机地址"
 
 [connection signal="pressed" from="HostButton" to="." method="_on_host_button_pressed"]
 [connection signal="pressed" from="JoinButton" to="." method="_on_join_button_pressed"]
