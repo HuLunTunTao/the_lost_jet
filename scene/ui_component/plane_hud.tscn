@@ -1,6 +1,6 @@
 [gd_scene load_steps=20 format=3 uid="uid://bwltx2vi702wx"]
 
-[ext_resource type="Script" uid="uid://d4ch34qvnyo3r" path="res://scripts/ui_component/plane_hud.gd" id="1_cgy86"]
+[ext_resource type="Script" path="res://scripts/ui_component/plane_hud.gd" id="1_cgy86"]
 [ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="2_2b46i"]
 [ext_resource type="PackedScene" uid="uid://14agiro00qpk" path="res://scene/ui_component/mini_map.tscn" id="3_0clfr"]
 [ext_resource type="Texture2D" uid="uid://ckuyt4etq2odh" path="res://resource/icon/icon_heart.png" id="3_2b46i"]
@@ -98,6 +98,7 @@ offset_bottom = 210.0
 grow_horizontal = 0
 
 [node name="Level" type="Control" parent="CanvasLayer/状态"]
+visible = false
 anchors_preset = 0
 offset_left = -13.0
 offset_top = 15.0
@@ -241,6 +242,7 @@ theme_override_font_sizes/font_size = 36
 text = "当前速率: 50"
 
 [node name="当前经验" type="Label" parent="CanvasLayer"]
+visible = false
 offset_left = 704.0
 offset_top = 148.0
 offset_right = 920.0
