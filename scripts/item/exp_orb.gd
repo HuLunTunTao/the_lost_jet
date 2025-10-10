@@ -26,5 +26,6 @@ func server_process(delta:float):
 	
 	
 func player_touch(player:CharacterBody2D):
-	player.add_exp_value(add_exp_value)
+	# player.add_exp_value(add_exp_value)
+	player.add_hp(20)
 	queue_free()
