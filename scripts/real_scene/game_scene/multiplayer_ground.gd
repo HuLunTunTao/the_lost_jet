@@ -4,10 +4,19 @@ extends Node2D
 
 
 # 地图范围
-var min_x=50
-var max_x=300
-var min_y=50
-var max_y=300
+var min_x=0
+var max_x=1000
+var min_y=0
+var max_y=1000
+
+
+var region_1: Rect2
+var region_2: Rect2
+var player_regions = {}
+
+# 可以自定义区域大小范围
+const REGION_MIN_SIZE = Vector2(200, 200)
+const REGION_MAX_SIZE = Vector2(300, 300)
 
 @onready var danger_area: ColorRect = $DangerArea
 @onready var target_safe_area: ColorRect = $TargetSafeArea
@@ -26,27 +35,85 @@ var fuel_scene:PackedScene=preload("res://scene/item/fuel.tscn")
 
 func _ready():
 	adjust_safe_area_instant(Vector2(0,0),Vector2(1000,1000))
+	
+	# 🎲 随机生成两个不重叠区域
+	generate_random_regions()
 
-	multiplayer_spawner.spawn_function=func(data):
-		var player=player_scene.instantiate()
-		player.is_game_started=true
-		player.name=str(data.peer_id)
-		player.input_multiplayer_authority=data.peer_id
-		player.owner_peer_id=data.peer_id
+	multiplayer_spawner.spawn_function = func(data):
+		var player = player_scene.instantiate()
+		player.is_game_started = true
+		player.name = str(data.peer_id)
+		player.input_multiplayer_authority = data.peer_id
+		player.owner_peer_id = data.peer_id
+
+		# 在对应区域随机出生
+		player.position = assign_spawn_position(data.peer_id)
 		return player
 
 	peer_ready.rpc_id(1)
 
-	# 初始化HUD
-
-	var plane_hud_scene=preload("res://scene/ui_component/plane_hud.tscn")
-	Global.hud=plane_hud_scene.instantiate()
+	# 初始化 HUD
+	var plane_hud_scene = preload("res://scene/ui_component/plane_hud.tscn")
+	Global.hud = plane_hud_scene.instantiate()
 	get_tree().current_scene.add_child(Global.hud)
-	
 
-	# if multiplayer.get_unique_id()==1:
-	# 	generate(30,rock_scene)
-	# 	generate(10,fuel_scene)
+	# 仅服务器生成物体
+	if multiplayer.get_unique_id() == 1:
+		generate(30, rock_scene)
+		generate(10, fuel_scene)
+
+
+# 随机生成两个不重叠矩形区域
+func generate_random_regions():
+	var all_map = Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y))
+
+	region_1 = random_region_in(all_map)
+	while true:
+		region_2 = random_region_in(all_map)
+		if !region_1.intersects(region_2): # 不重叠就退出
+			break
+
+	print("✅ 区域1:", region_1)
+	print("✅ 区域2:", region_2)
+
+
+# 在地图范围内随机生成一个矩形
+func random_region_in(area: Rect2) -> Rect2:
+	var size = Vector2(
+		randf_range(REGION_MIN_SIZE.x, REGION_MAX_SIZE.x),
+		randf_range(REGION_MIN_SIZE.y, REGION_MAX_SIZE.y)
+	)
+	var pos = Vector2(
+		randf_range(area.position.x, area.position.x + area.size.x - size.x),
+		randf_range(area.position.y, area.position.y + area.size.y - size.y)
+	)
+	return Rect2(pos, size)
+
+
+# 生成物体时避开两个区域
+func generate(num: int, what: PackedScene) -> void:
+	for i in range(num):
+		var pos: Vector2
+		while true:
+			var random_x = randf_range(min_x, max_x)
+			var random_y = randf_range(min_y, max_y)
+			pos = Vector2(random_x, random_y)
+			if !region_1.has_point(pos) and !region_2.has_point(pos):
+				break
+		var node = what.instantiate()
+		node.position = pos
+		add_child(node, true)
+
+
+# 给玩家分配出生点
+func assign_spawn_position(peer_id: int) -> Vector2:
+	var region = region_1 if peer_id == 1 else region_2
+	player_regions[peer_id] = region
+	var rand_pos = Vector2(
+		randf_range(region.position.x, region.position.x + region.size.x),
+		randf_range(region.position.y, region.position.y + region.size.y)
+	)
+	return rand_pos
 
 func _process(delta):
 	if Input.is_action_just_pressed("p"):
@@ -62,15 +129,6 @@ func peer_ready():
 	var sender_id=multiplayer.get_remote_sender_id()
 	multiplayer_spawner.spawn({"peer_id":sender_id})
 
-
-
-func generate(num: int, what: PackedScene)->void:
-	for i in range(num):
-		var node=what.instantiate()
-		var random_x=randf_range(min_x,max_x)
-		var random_y=randf_range(min_y,max_y)
-		node.position=Vector2(random_x,random_y)
-		add_child(node,true)
 
 func get_black_holes():
 	return $BlackHoles.get_children()
