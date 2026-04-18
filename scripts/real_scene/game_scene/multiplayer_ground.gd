@@ -43,14 +43,22 @@ func _ready():
 	generate_random_regions()
 
 	multiplayer_spawner.spawn_function = func(data):
-		var player = player_scene.instantiate()
+		var player = player_scene.instantiate() as multiplayer_plane
 		player.is_game_started = true
 		player.name = str(data.peer_id)
 		player.input_multiplayer_authority = data.peer_id
 		player.owner_peer_id = data.peer_id
+		player.team_id=data.team_id
 
 		# 在对应区域随机出生
 		player.position = assign_spawn_position(data.peer_id)
+		
+
+		if !team_player_id_dict.has(data.team_id):
+			team_player_id_dict[data.team_id]={}
+		team_player_id_dict[data.team_id][data.peer_id]=true
+
+
 		return player
 
 	peer_ready.rpc_id(1)
@@ -195,7 +203,8 @@ func _process(delta):
 @rpc("any_peer","call_local","reliable") #call_local表示可在本地或远程调用
 func peer_ready():
 	var sender_id=multiplayer.get_remote_sender_id()
-	multiplayer_spawner.spawn({"peer_id":sender_id})
+	var team_id=Global.team_id
+	multiplayer_spawner.spawn({"peer_id":sender_id,"team_id":team_id})
 
 
 
@@ -265,3 +274,12 @@ func _on_safe_area_body_entered(body: Node2D) -> void:
 	if !is_multiplayer_authority():return
 	if body is multiplayer_plane:
 		body.on_safe_area=true
+		
+
+var team_player_id_dict:Dictionary={}
+
+# {
+# 	team_id:{
+# 		player_id:is_alive:bool
+# 	}
+# }
