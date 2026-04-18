@@ -2,4 +2,12 @@
 .godot/
 /android/
 build/
+
+# IDE
 /.vscode/
+/.idea/
+
+# AI Agents
+/.codex/
+/.claude/
+/.trae/
