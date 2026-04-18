@@ -47,6 +47,15 @@ offset_bottom = 421.0
 theme_override_font_sizes/font_size = 41
 text = "Join"
 
+[node name="IpLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 528.0
+offset_top = 464.99997
+offset_right = 592.0
+offset_bottom = 487.99997
+scale = Vector2(2.345, 2.345)
+text = "主机地址"
+
 [node name="ipTextEdit" type="TextEdit" parent="."]
 layout_mode = 0
 offset_left = 697.0
@@ -55,15 +64,6 @@ offset_right = 858.0
 offset_bottom = 520.0
 theme_override_font_sizes/font_size = 31
 text = "127.0.0.1"
-
-[node name="JoyIdTextEdit" type="TextEdit" parent="."]
-layout_mode = 0
-offset_left = 298.0
-offset_top = 461.0
-offset_right = 459.0
-offset_bottom = 520.0
-theme_override_font_sizes/font_size = 31
-text = "0"
 
 [node name="JoyIdLabel" type="Label" parent="."]
 layout_mode = 0
@@ -74,14 +74,50 @@ offset_bottom = 487.99997
 scale = Vector2(2.345, 2.345)
 text = "手柄ID"
 
-[node name="IpLabel" type="Label" parent="."]
+[node name="JoyIdTextEdit" type="TextEdit" parent="."]
+layout_mode = 0
+offset_left = 298.0
+offset_top = 461.0
+offset_right = 459.0
+offset_bottom = 520.0
+theme_override_font_sizes/font_size = 31
+text = "0"
+
+[node name="TeamIdLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 153.00002
+offset_top = 543.99994
+offset_right = 202.00002
+offset_bottom = 566.99994
+scale = Vector2(2.345, 2.345)
+text = "队伍ID"
+
+[node name="TeamIdTextEdit" type="TextEdit" parent="."]
+layout_mode = 0
+offset_left = 298.0
+offset_top = 540.0
+offset_right = 459.0
+offset_bottom = 599.0
+theme_override_font_sizes/font_size = 31
+text = "0"
+
+[node name="PortLabel" type="Label" parent="."]
 layout_mode = 0
 offset_left = 528.0
-offset_top = 464.99997
+offset_top = 543.99994
 offset_right = 592.0
-offset_bottom = 487.99997
+offset_bottom = 566.99994
 scale = Vector2(2.345, 2.345)
-text = "主机地址"
+text = "端口号"
+
+[node name="PortTextEdit" type="TextEdit" parent="."]
+layout_mode = 0
+offset_left = 697.0
+offset_top = 540.0
+offset_right = 858.0
+offset_bottom = 599.0
+theme_override_font_sizes/font_size = 31
+text = "43003"
 
 [connection signal="pressed" from="HostButton" to="." method="_on_host_button_pressed"]
 [connection signal="pressed" from="JoinButton" to="." method="_on_join_button_pressed"]

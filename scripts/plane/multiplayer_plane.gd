@@ -15,7 +15,7 @@ var owner_peer_id: int = -1
 func _ready() -> void:
 	player_input_multiplayer_synchronizer.set_multiplayer_authority(input_multiplayer_authority)
 
-	if input_multiplayer_authority==1:
+	if team_id==0:
 		$RotationNode/AnimatedSprite2D.sprite_frames=preload("uid://cna4b53cqi0ix")
 	else:
 		$RotationNode/AnimatedSprite2D.sprite_frames=preload("uid://dao7gprobt8b3")
@@ -30,9 +30,9 @@ func _ready() -> void:
 		await get_tree().process_frame
 		Global.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
 	
-	team_id=owner_peer_id #设定team_id
+	# team_id=owner_peer_id #设定team_id
 
-	weapon.setup(owner_peer_id) # 初始化武器的team_id 暂时以owener_peer_id作为team_id
+	weapon.setup(team_id) # 初始化武器的team_id 暂时以owener_peer_id作为team_id
 
 
 
@@ -107,11 +107,23 @@ func start_flash_rpc():
 	start_flash()
 	Input.start_joy_vibration(Global.joy_id, 0.8, 0.8, 0.5)
 
+# @rpc("authority","call_local")
+# func multiplayer_game_over(is_win:bool):
+# 	Global.is_last_game_win=is_win
+# 	Global.win_or_lose(is_win)
+
+var has_multiplayer_game_over_called:bool=false
 @rpc("authority","call_local")
-func multiplayer_game_over(is_win:bool):
-	Global.is_last_game_win=is_win
-	Global.win_or_lose(is_win)
-	
+func multiplayer_game_over(win_team_id:int):
+	# Global.is_last_game_win=is_win
+	# Global.win_or_lose(is_win)
+	if !has_multiplayer_game_over_called:
+		has_multiplayer_game_over_called=true
+		Global.is_last_game_win=(team_id==win_team_id)
+		Global.win_or_lose(team_id==win_team_id)
+
+
+var num_of_team_player:Dictionary={}
 
 func hit(value):
 	hp=max(0,hp-value)
