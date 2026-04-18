@@ -3,6 +3,9 @@ extends Control
 @onready var address_edit: LineEdit = $Panel/VBox/AddressRow/AddressEdit
 @onready var port_edit: LineEdit = $Panel/VBox/PortRow/PortEdit
 @onready var nickname_edit: LineEdit = $Panel/VBox/NicknameRow/NicknameEdit
+@onready var input_kb_button: Button = $Panel/VBox/InputRow/KbButton
+@onready var input_pad_button: Button = $Panel/VBox/InputRow/PadButton
+@onready var joy_id_edit: LineEdit = $Panel/VBox/InputRow/JoyIdEdit
 @onready var connect_button: Button = $Panel/VBox/ButtonRow/ConnectButton
 @onready var back_button: Button = $Panel/VBox/ButtonRow/BackButton
 @onready var status_label: Label = $Panel/VBox/StatusLabel
@@ -16,12 +19,39 @@ func _ready() -> void:
 	nickname_edit.text = Session.nickname if Session.nickname != "" else "Player"
 	status_label.text = ""
 
+	joy_id_edit.text = "%d" % Session.joy_id
+	input_kb_button.toggle_mode = true
+	input_pad_button.toggle_mode = true
+	if Session.input_method == Session.InputMethod.KEYBOARD_MOUSE:
+		input_kb_button.button_pressed = true
+	else:
+		input_pad_button.button_pressed = true
+	_update_joy_id_visibility()
+
+	input_kb_button.toggled.connect(_on_kb_toggled)
+	input_pad_button.toggled.connect(_on_pad_toggled)
 	connect_button.pressed.connect(_on_connect_pressed)
 	back_button.pressed.connect(_on_back_pressed)
 
 	LobbyClient.welcome_received.connect(_on_welcome)
 	LobbyClient.connection_failed_signal.connect(_on_connection_failed)
 	LobbyClient.server_disconnected_signal.connect(_on_server_disconnected)
+
+
+func _on_kb_toggled(pressed: bool) -> void:
+	if pressed:
+		Session.input_method = Session.InputMethod.KEYBOARD_MOUSE
+		_update_joy_id_visibility()
+
+
+func _on_pad_toggled(pressed: bool) -> void:
+	if pressed:
+		Session.input_method = Session.InputMethod.GAMEPAD
+		_update_joy_id_visibility()
+
+
+func _update_joy_id_visibility() -> void:
+	joy_id_edit.visible = (Session.input_method == Session.InputMethod.GAMEPAD)
 
 
 func _on_connect_pressed() -> void:
@@ -31,6 +61,11 @@ func _on_connect_pressed() -> void:
 	if addr.is_empty() or port <= 0 or port > 65535:
 		status_label.text = "地址或端口无效"
 		return
+	# 固化输入方式 / 手柄 id 到 Session
+	if Session.input_method == Session.InputMethod.GAMEPAD:
+		Session.joy_id = int(joy_id_edit.text)
+	else:
+		Session.joy_id = -1
 	_set_enabled(false)
 	status_label.text = "连接中..."
 	_connecting = true
@@ -82,6 +117,9 @@ func _set_enabled(on: bool) -> void:
 	address_edit.editable = on
 	port_edit.editable = on
 	nickname_edit.editable = on
+	joy_id_edit.editable = on
+	input_kb_button.disabled = not on
+	input_pad_button.disabled = not on
 
 
 func _disconnect_peer() -> void:

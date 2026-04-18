@@ -15,24 +15,26 @@ var owner_peer_id: int = -1
 func _ready() -> void:
 	player_input_multiplayer_synchronizer.set_multiplayer_authority(input_multiplayer_authority)
 
-	if team_id==0:
-		$RotationNode/AnimatedSprite2D.sprite_frames=preload("uid://cna4b53cqi0ix")
-	else:
-		$RotationNode/AnimatedSprite2D.sprite_frames=preload("uid://dao7gprobt8b3")
+	_apply_team_color(team_id)
 
 	if input_multiplayer_authority==multiplayer.get_unique_id(): # 在本机上
 		camera=Camera2D.new()
 		add_child(camera)
-
-
-	if input_multiplayer_authority==multiplayer.get_unique_id(): # 在本机上
-		camera=Camera2D.new()
 		await get_tree().process_frame
-		Global.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
-	
-	# team_id=owner_peer_id #设定team_id
+		if Session.hud != null and Session.hud.has_node("LevelUp"):
+			Session.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
+		elif Global.hud != null:
+			# Legacy 单机 / 旧多人通道
+			Global.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
 
-	weapon.setup(team_id) # 初始化武器的team_id 暂时以owener_peer_id作为team_id
+	weapon.setup(team_id) # 初始化武器的team_id
+
+
+func _apply_team_color(tid: int) -> void:
+	var sprite_node: AnimatedSprite2D = $RotationNode/AnimatedSprite2D
+	if sprite_node.material is ShaderMaterial:
+		var mat: ShaderMaterial = sprite_node.material
+		mat.set_shader_parameter("team_color", NetConstants.team_color(tid))
 
 
 
@@ -105,8 +107,8 @@ func server_process_level_update(choice):
 @rpc("authority","call_local")
 func start_flash_rpc():
 	start_flash()
-	if Global.input_method == Global.InputMethod.GAMEPAD:
-		Input.start_joy_vibration(Global.joy_id, 0.8, 0.8, 0.5)
+	if Session.input_method == Session.InputMethod.GAMEPAD:
+		Input.start_joy_vibration(Session.joy_id, 0.8, 0.8, 0.5)
 
 # @rpc("authority","call_local")
 # func multiplayer_game_over(is_win:bool):

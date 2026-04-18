@@ -100,6 +100,34 @@ size_flags_horizontal = 3
 text = "Player"
 max_length = 24
 
+[node name="InputRow" type="HBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="InputLabel" type="Label" parent="Panel/VBox/InputRow"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "操作方式"
+
+[node name="KbButton" type="Button" parent="Panel/VBox/InputRow"]
+layout_mode = 2
+toggle_mode = true
+theme_override_font_sizes/font_size = 14
+text = "键鼠"
+
+[node name="PadButton" type="Button" parent="Panel/VBox/InputRow"]
+layout_mode = 2
+toggle_mode = true
+theme_override_font_sizes/font_size = 14
+text = "手柄"
+
+[node name="JoyIdEdit" type="LineEdit" parent="Panel/VBox/InputRow"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+placeholder_text = "手柄 id"
+text = "0"
+
 [node name="ButtonRow" type="HBoxContainer" parent="Panel/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 12

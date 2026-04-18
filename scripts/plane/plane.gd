@@ -129,7 +129,12 @@ func game_over() -> void:
 		#产生爆炸效果
 		var explosion_effect_node = explosion.instantiate()
 		explosion_effect_node.position = position
-		get_tree().current_scene.add_child(explosion_effect_node)
+		var parent_node: Node = self
+		while parent_node != null and not parent_node.has_method("get_black_holes"):
+			parent_node = parent_node.get_parent()
+		if parent_node == null:
+			parent_node = get_tree().current_scene
+		parent_node.add_child(explosion_effect_node)
 		await get_tree().create_timer(0.6).timeout
 		explosion_effect_node.queue_free()
 

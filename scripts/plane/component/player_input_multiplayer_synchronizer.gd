@@ -22,7 +22,7 @@ var prev_rt_val: float = 0.0
 
 
 func _ready() -> void:
-	_initialize_device(Global.joy_id)
+	_initialize_device(Session.joy_id)
 
 
 func _initialize_device(did: int) -> void:
@@ -34,13 +34,13 @@ func _initialize_device(did: int) -> void:
 
 func _input(event: InputEvent) -> void:
 	# 键鼠模式由 _process 轮询，不走事件通道
-	if Global.input_method != Global.InputMethod.GAMEPAD:
+	if Session.input_method != Session.InputMethod.GAMEPAD:
 		return
 
 	# 🚫 仅响应当前玩家的手柄输入
 	if not (event is InputEventJoypadMotion):
 		return
-	if event.device != Global.joy_id:
+	if event.device != Session.joy_id:
 		return
 
 	var did: int = event.device
@@ -54,12 +54,10 @@ func _input(event: InputEvent) -> void:
 			var prev: Vector2 = stick_cache[did]
 			stick_cache[did] = Vector2(prev.x, event.axis_value)
 
-		# XInput 共轴模式：LT = -1，RT = +1
 		JOY_AXIS_TRIGGER_LEFT:
 			trigger_cache[did]["lt"] = clampf(-event.axis_value, 0.0, 1.0)
 			trigger_cache[did]["rt"] = clampf(event.axis_value, 0.0, 1.0)
 
-		# 分轴模式：某些驱动下 RT = 5
 		JOY_AXIS_TRIGGER_RIGHT:
 			trigger_cache[did]["rt"] = clampf(event.axis_value, 0.0, 1.0)
 
@@ -69,15 +67,15 @@ func _process(_delta: float) -> void:
 	if not is_multiplayer_authority():
 		return
 
-	match Global.input_method:
-		Global.InputMethod.KEYBOARD_MOUSE:
+	match Session.input_method:
+		Session.InputMethod.KEYBOARD_MOUSE:
 			_process_keyboard_mouse()
 		_:
 			_process_gamepad()
 
 
 func _process_gamepad() -> void:
-	var did: int = Global.joy_id
+	var did: int = Session.joy_id
 	_initialize_device(did)
 
 	# === 左摇杆方向 ===

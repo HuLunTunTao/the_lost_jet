@@ -28,6 +28,7 @@ func _on_host_button_pressed() -> void:
 	else:
 		Global.joy_id=-1
 	Global.team_id=int(team_id_text_edit.text)
+	_sync_to_session()
 
 
 	var server_peer:=ENetMultiplayerPeer.new()
@@ -45,11 +46,19 @@ func _on_join_button_pressed() -> void:
 	else:
 		Global.joy_id=-1
 	Global.team_id=int(team_id_text_edit.text)
+	_sync_to_session()
 
 	var client_peer := ENetMultiplayerPeer.new()
 	var port=int(port_text_edit.text)
 	client_peer.create_client(ip_text_edit.text,port)
 	multiplayer.multiplayer_peer=client_peer
+
+
+func _sync_to_session() -> void:
+	# 把 legacy Global 值复制到 Session，让新的同步器/飞机脚本能读到
+	Session.joy_id = Global.joy_id
+	Session.input_method = Global.input_method
+	Session.team_id = Global.team_id
 
 
 

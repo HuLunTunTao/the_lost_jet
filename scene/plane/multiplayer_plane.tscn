@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3 uid="uid://n4jnv1w844hq"]
+[gd_scene load_steps=22 format=3 uid="uid://n4jnv1w844hq"]
 
 [ext_resource type="PackedScene" uid="uid://bivacts15r12f" path="res://scene/plane/plane.tscn" id="1_awunl"]
 [ext_resource type="Script" uid="uid://tlyj81c6qeuu" path="res://scripts/plane/multiplayer_plane.gd" id="2_5h8sy"]
@@ -7,6 +7,14 @@
 [ext_resource type="Texture2D" uid="uid://d1doihkca2dfg" path="res://resource/sprite/plane/Spaceship_Asset.png" id="5_su1i3"]
 [ext_resource type="SpriteFrames" uid="uid://dao7gprobt8b3" path="res://resource/double_plane_sprite_frame/red_plane_sprite_frame.tres" id="6_nhvv1"]
 [ext_resource type="SpriteFrames" uid="uid://cna4b53cqi0ix" path="res://resource/double_plane_sprite_frame/blue_plane_sprite_frame.tres" id="7_fs1fw"]
+[ext_resource type="Shader" path="res://resource/shader/team_tint.gdshader" id="8_tint"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_team_tint"]
+resource_local_to_scene = true
+shader = ExtResource("8_tint")
+shader_parameter/team_color = Color(1, 1, 1, 1)
+shader_parameter/tint_strength = 1.0
+shader_parameter/preserve_white = 0.15
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_5h8sy"]
 properties/0/path = NodePath(".:fuel_amount_max")
@@ -165,6 +173,7 @@ replication_interval = 0.05
 replication_config = SubResource("SceneReplicationConfig_5h8sy")
 
 [node name="AnimatedSprite2D" parent="RotationNode" index="0"]
+material = SubResource("ShaderMaterial_team_tint")
 sprite_frames = SubResource("SpriteFrames_vr3o1")
 
 [node name="AnimatedSprite2D_red" type="AnimatedSprite2D" parent="RotationNode" index="1"]

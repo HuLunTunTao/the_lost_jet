@@ -15,6 +15,7 @@ var multiplayer_connect_page=preload("res://scene/real_scene/page/multiplayer_co
 const multiplayer_login_page_scene = preload("res://scene/real_scene/page/multiplayer/multiplayer_login_page.tscn")
 const multiplayer_lobby_page_scene = preload("res://scene/real_scene/page/multiplayer/multiplayer_lobby_page.tscn")
 const multiplayer_room_page_scene = preload("res://scene/real_scene/page/multiplayer/multiplayer_room_page.tscn")
+const multiplayer_in_game_page_scene = preload("res://scene/real_scene/page/multiplayer/multiplayer_in_game_page.tscn")
 
 var plane_hud_scene=preload("res://scene/ui_component/plane_hud.tscn")
 
@@ -39,6 +40,8 @@ func change_scene(scene_name:String) ->void:
 			scene_to_load=multiplayer_lobby_page_scene
 		"multiplayer_room_page":
 			scene_to_load=multiplayer_room_page_scene
+		"multiplayer_in_game_page":
+			scene_to_load=multiplayer_in_game_page_scene
 
 	if scene_to_load != null :
 		get_tree().change_scene_to_packed(scene_to_load)
@@ -66,6 +69,8 @@ func scene_init(scene_name:String):
 		"multiplayer_lobby_page":
 			pass
 		"multiplayer_room_page":
+			pass
+		"multiplayer_in_game_page":
 			pass
 
 

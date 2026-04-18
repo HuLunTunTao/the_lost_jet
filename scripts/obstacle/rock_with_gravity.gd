@@ -36,9 +36,19 @@ func hit(damage:int):
 			for i in range(num):
 				var exp_orb_node=exp_orb_scene.instantiate()
 				exp_orb_node.global_position=global_position
-				get_tree().current_scene.add_child(exp_orb_node,true)
+				var parent_node: Node = _find_world_parent()
+				parent_node.add_child(exp_orb_node,true)
 
 			queue_free()
+
+
+func _find_world_parent() -> Node:
+	var n: Node = self
+	while n != null:
+		if n.has_method("get_black_holes"):
+			return n
+		n = n.get_parent()
+	return get_tree().current_scene
 
 # 实现石头碰撞时旋转，但实际效果不好
 # 为了避免碰撞过于激烈，只旋转sprite
