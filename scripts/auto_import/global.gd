@@ -11,6 +11,9 @@ var mode_dic={
 
 var hud
 
+enum InputMethod { KEYBOARD_MOUSE, GAMEPAD }
+var input_method:int = InputMethod.GAMEPAD
+
 var joy_id:int=0
 var team_id:int=0
 

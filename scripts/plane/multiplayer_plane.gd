@@ -105,7 +105,8 @@ func server_process_level_update(choice):
 @rpc("authority","call_local")
 func start_flash_rpc():
 	start_flash()
-	Input.start_joy_vibration(Global.joy_id, 0.8, 0.8, 0.5)
+	if Global.input_method == Global.InputMethod.GAMEPAD:
+		Input.start_joy_vibration(Global.joy_id, 0.8, 0.8, 0.5)
 
 # @rpc("authority","call_local")
 # func multiplayer_game_over(is_win:bool):

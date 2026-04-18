@@ -1,4 +1,4 @@
-[gd_scene load_steps=4 format=3 uid="uid://nq3vb2ly4qw3"]
+[gd_scene load_steps=5 format=3 uid="uid://nq3vb2ly4qw3"]
 
 [ext_resource type="Script" uid="uid://cchpjxmo7s2tt" path="res://scripts/real_scene/page/multiplayer_connect_page.gd" id="1_or4kv"]
 [ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space_background.gdshader" id="2_mm0ap"]
@@ -13,6 +13,8 @@ shader_parameter/smallStarSlow = 8.0
 shader_parameter/smallStarAmount = 0.002
 shader_parameter/mediumStarAmount = 0.01
 shader_parameter/bigStarAmount = 0.02
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_input"]
 
 [node name="MultiplayerConnectPage" type="Control"]
 layout_mode = 3
@@ -119,5 +121,39 @@ offset_bottom = 599.0
 theme_override_font_sizes/font_size = 31
 text = "43003"
 
+[node name="InputMethodLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 153.00002
+offset_top = 263.0
+offset_right = 202.00002
+offset_bottom = 286.0
+scale = Vector2(2.345, 2.345)
+text = "操作方式"
+
+[node name="KeyboardMouseButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 298.0
+offset_top = 260.0
+offset_right = 459.0
+offset_bottom = 320.0
+theme_override_font_sizes/font_size = 31
+toggle_mode = true
+button_group = SubResource("ButtonGroup_input")
+text = "键鼠"
+
+[node name="GamepadButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 697.0
+offset_top = 260.0
+offset_right = 858.0
+offset_bottom = 320.0
+theme_override_font_sizes/font_size = 31
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_input")
+text = "手柄"
+
 [connection signal="pressed" from="HostButton" to="." method="_on_host_button_pressed"]
 [connection signal="pressed" from="JoinButton" to="." method="_on_join_button_pressed"]
+[connection signal="toggled" from="KeyboardMouseButton" to="." method="_on_keyboard_mouse_button_toggled"]
+[connection signal="toggled" from="GamepadButton" to="." method="_on_gamepad_button_toggled"]

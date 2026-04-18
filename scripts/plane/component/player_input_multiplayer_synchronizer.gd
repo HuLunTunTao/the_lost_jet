@@ -33,6 +33,10 @@ func _initialize_device(did: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# 键鼠模式由 _process 轮询，不走事件通道
+	if Global.input_method != Global.InputMethod.GAMEPAD:
+		return
+
 	# 🚫 仅响应当前玩家的手柄输入
 	if not (event is InputEventJoypadMotion):
 		return
@@ -65,6 +69,14 @@ func _process(_delta: float) -> void:
 	if not is_multiplayer_authority():
 		return
 
+	match Global.input_method:
+		Global.InputMethod.KEYBOARD_MOUSE:
+			_process_keyboard_mouse()
+		_:
+			_process_gamepad()
+
+
+func _process_gamepad() -> void:
 	var did: int = Global.joy_id
 	_initialize_device(did)
 
@@ -96,3 +108,20 @@ func _process(_delta: float) -> void:
 	is_player_firing = rt_val > FIRE_THRESHOLD
 
 	prev_rt_val = rt_val
+
+
+func _process_keyboard_mouse() -> void:
+	# 窗口失焦时停止推进与开火，避免后台乱操作
+	if not get_window().has_focus():
+		is_thrusting = false
+		is_player_firing = false
+		return
+
+	var plane := get_parent() as Node2D
+	if plane != null:
+		var dir: Vector2 = plane.get_global_mouse_position() - plane.global_position
+		if dir.length() > 0.0:
+			toward_direction = dir.normalized()
+
+	is_thrusting = Input.is_action_pressed("move_forward")
+	is_player_firing = Input.is_action_pressed("fire")
