@@ -61,7 +61,7 @@ func _ready():
 
 		return player
 
-	peer_ready.rpc_id(1)
+	peer_ready.rpc_id(1, Global.team_id)
 
 	# 初始化 HUD
 	var plane_hud_scene = preload("res://scene/ui_component/plane_hud.tscn")
@@ -201,9 +201,8 @@ func _process(delta):
 	
 
 @rpc("any_peer","call_local","reliable") #call_local表示可在本地或远程调用
-func peer_ready():
+func peer_ready(team_id:int):
 	var sender_id=multiplayer.get_remote_sender_id()
-	var team_id=Global.team_id
 	multiplayer_spawner.spawn({"peer_id":sender_id,"team_id":team_id})
 
 

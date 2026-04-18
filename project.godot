@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="project_3_the_lost_jet_plane"
-run/main_scene="uid://nq3vb2ly4qw3"
+run/main_scene="res://scene/boot/boot.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -23,6 +23,11 @@ config/icon="res://icon.svg"
 
 Global="*res://scripts/auto_import/global.gd"
 SceneManager="*res://scripts/auto_import/scene_manager.gd"
+GameLog="*res://scripts/auto_import/logger.gd"
+Session="*res://scripts/auto_import/session.gd"
+LobbyServer="*res://scripts/net/lobby_server.gd"
+LobbyClient="*res://scripts/net/lobby_client.gd"
+TestBridge="*uid://iorf7f2xmkmt"
 
 [display]
 
@@ -31,6 +36,10 @@ window/stretch/mode="viewport"
 [editor]
 
 save_resource_path_in_sorted_order=true
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_test_bridge/plugin.cfg")
 
 [global_group]
 

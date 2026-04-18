@@ -1,4 +1,4 @@
-[gd_resource type="TileSet" load_steps=3 format=3 uid="uid://da2fmkcsbnamy"]
+[gd_resource type="TileSet" format=3 uid="uid://da2fmkcsbnamy"]
 
 [ext_resource type="Texture2D" uid="uid://b2pdv66qxut81" path="res://resource/img/star_bg_8x8.png" id="1_6e1f1"]
 

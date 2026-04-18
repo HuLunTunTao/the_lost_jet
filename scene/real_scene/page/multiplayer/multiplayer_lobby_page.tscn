@@ -1,4 +1,18 @@
-[gd_scene format=3 uid="uid://ccn0sbaqj28py"]
+[gd_scene load_steps=4 format=3 uid="uid://ccn0sbaqj28py"]
+
+[ext_resource type="Script" path="res://scripts/real_scene/page/multiplayer/multiplayer_lobby_page.gd" id="1_script"]
+[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space_background.gdshader" id="2_bg"]
+
+[sub_resource type="ShaderMaterial" id="SM_bg"]
+shader = ExtResource("2_bg")
+shader_parameter/bg_color = Color(0, 0, 0, 1)
+shader_parameter/offset = Vector2(0, 0)
+shader_parameter/bigStarSlow = 2.0
+shader_parameter/mediumStarSlow = 6.0
+shader_parameter/smallStarSlow = 8.0
+shader_parameter/smallStarAmount = 0.002
+shader_parameter/mediumStarAmount = 0.01
+shader_parameter/bigStarAmount = 0.02
 
 [node name="MultiplayerLobbyPage" type="Control"]
 layout_mode = 3
@@ -7,3 +21,128 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="Background" type="ColorRect" parent="."]
+material = SubResource("SM_bg")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="TopBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 10.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = 64.0
+
+[node name="HBox" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NicknameLabel" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "昵称: -"
+
+[node name="PeerIdLabel" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "peer -"
+
+[node name="Spacer" type="Control" parent="TopBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RefreshButton" type="Button" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "刷新"
+
+[node name="CreateButton" type="Button" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "创建房间"
+
+[node name="LeaveButton" type="Button" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "断开"
+
+[node name="Rooms" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 78.0
+offset_right = -10.0
+offset_bottom = -50.0
+
+[node name="ScrollContainer" type="ScrollContainer" parent="Rooms"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="RoomsVBox" type="VBoxContainer" parent="Rooms/ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="StatusBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -40.0
+offset_right = -10.0
+offset_bottom = -10.0
+
+[node name="StatusLabel" type="Label" parent="StatusBar"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.72, 0.3, 1)
+
+[node name="CreateDialog" type="AcceptDialog" parent="."]
+title = "创建房间"
+size = Vector2i(360, 220)
+ok_button_text = "创建"
+
+[node name="VBox" type="VBoxContainer" parent="CreateDialog"]
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 352.0
+offset_bottom = 170.0
+theme_override_constants/separation = 10
+
+[node name="NameLabel" type="Label" parent="CreateDialog/VBox"]
+layout_mode = 2
+text = "房间名"
+
+[node name="NameEdit" type="LineEdit" parent="CreateDialog/VBox"]
+layout_mode = 2
+max_length = 40
+
+[node name="MaxPlayersLabel" type="Label" parent="CreateDialog/VBox"]
+layout_mode = 2
+text = "房间人数上限 (2..16)"
+
+[node name="MaxPlayersSpin" type="SpinBox" parent="CreateDialog/VBox"]
+layout_mode = 2
+min_value = 2.0
+max_value = 16.0
+value = 4.0
+
+[node name="MaxTeamsLabel" type="Label" parent="CreateDialog/VBox"]
+layout_mode = 2
+text = "队伍数上限 (2..8)"
+
+[node name="MaxTeamsSpin" type="SpinBox" parent="CreateDialog/VBox"]
+layout_mode = 2
+min_value = 2.0
+max_value = 8.0
+value = 2.0

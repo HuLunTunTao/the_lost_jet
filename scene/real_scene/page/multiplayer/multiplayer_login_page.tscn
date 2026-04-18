@@ -1,6 +1,18 @@
-[gd_scene load_steps=2 format=3 uid="uid://djiwst0hxebqc"]
+[gd_scene load_steps=4 format=3 uid="uid://djiwst0hxebqc"]
 
-[ext_resource type="Script" uid="uid://cmf7ri6ps85og" path="res://scripts/real_scene/page/multiplayer/multiplayer_login_page.gd" id="1_jujbv"]
+[ext_resource type="Script" path="res://scripts/real_scene/page/multiplayer/multiplayer_login_page.gd" id="1_script"]
+[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space_background.gdshader" id="2_bg"]
+
+[sub_resource type="ShaderMaterial" id="SM_bg"]
+shader = ExtResource("2_bg")
+shader_parameter/bg_color = Color(0, 0, 0, 1)
+shader_parameter/offset = Vector2(0, 0)
+shader_parameter/bigStarSlow = 2.0
+shader_parameter/mediumStarSlow = 6.0
+shader_parameter/smallStarSlow = 8.0
+shader_parameter/smallStarAmount = 0.002
+shader_parameter/mediumStarAmount = 0.01
+shader_parameter/bigStarAmount = 0.02
 
 [node name="MultiplayerLoginPage" type="Control"]
 layout_mode = 3
@@ -9,76 +21,104 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("1_jujbv")
+script = ExtResource("1_script")
 
-[node name="ServerAdressLabel" type="Label" parent="."]
-layout_mode = 0
-offset_left = 378.0
-offset_top = 193.0
-offset_right = 489.0
-offset_bottom = 217.0
-text = "输入服务器地址"
-
-[node name="ServerAdressTextEdit" type="TextEdit" parent="."]
+[node name="Background" type="ColorRect" parent="."]
+material = SubResource("SM_bg")
 layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -202.5
-offset_top = 229.0
-offset_right = 202.5
-offset_bottom = 273.0
-grow_horizontal = 2
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 
-[node name="NameLabel" type="Label" parent="."]
-layout_mode = 0
-offset_left = 378.0
-offset_top = 290.0
-offset_right = 489.0
-offset_bottom = 314.0
-text = "输入你的Name"
-
-[node name="NameTextEdit" type="TextEdit" parent="."]
+[node name="Panel" type="PanelContainer" parent="."]
 layout_mode = 1
-anchors_preset = 5
+anchors_preset = 8
 anchor_left = 0.5
+anchor_top = 0.5
 anchor_right = 0.5
-offset_left = -202.5
-offset_top = 326.0
-offset_right = 202.5
-offset_bottom = 370.0
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -220.0
+offset_right = 260.0
+offset_bottom = 220.0
 grow_horizontal = 2
+grow_vertical = 2
 
-[node name="IdLabel" type="Label" parent="."]
-layout_mode = 0
-offset_left = 378.0
-offset_top = 380.0
-offset_right = 489.0
-offset_bottom = 430.0
-text = "输入你的Id
-"
+[node name="VBox" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 16
 
-[node name="IdTextEdit" type="TextEdit" parent="."]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -202.5
-offset_top = 414.0
-offset_right = 202.5
-offset_bottom = 458.0
-grow_horizontal = 2
-
-[node name="ConnectButton" type="Button" parent="."]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -52.0
-offset_top = 520.0
-offset_right = 52.0
-offset_bottom = 560.0
-grow_horizontal = 2
+[node name="TitleLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
 text = "连接到服务器"
+horizontal_alignment = 1
 
-[connection signal="pressed" from="ConnectButton" to="." method="_on_connect_button_pressed"]
+[node name="AddressRow" type="HBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="AddressLabel" type="Label" parent="Panel/VBox/AddressRow"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "服务器地址"
+
+[node name="AddressEdit" type="LineEdit" parent="Panel/VBox/AddressRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "127.0.0.1"
+
+[node name="PortRow" type="HBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PortLabel" type="Label" parent="Panel/VBox/PortRow"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "端口"
+
+[node name="PortEdit" type="LineEdit" parent="Panel/VBox/PortRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "43003"
+
+[node name="NicknameRow" type="HBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NicknameLabel" type="Label" parent="Panel/VBox/NicknameRow"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "昵称"
+
+[node name="NicknameEdit" type="LineEdit" parent="Panel/VBox/NicknameRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Player"
+max_length = 24
+
+[node name="ButtonRow" type="HBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="BackButton" type="Button" parent="Panel/VBox/ButtonRow"]
+custom_minimum_size = Vector2(120, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "返回"
+
+[node name="ConnectButton" type="Button" parent="Panel/VBox/ButtonRow"]
+custom_minimum_size = Vector2(160, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "连接"
+
+[node name="StatusLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(1, 0.72, 0.3, 1)
+horizontal_alignment = 1

@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3 uid="uid://nq3vb2ly4qw3"]
+[gd_scene format=3 uid="uid://nq3vb2ly4qw3"]
 
 [ext_resource type="Script" uid="uid://cchpjxmo7s2tt" path="res://scripts/real_scene/page/multiplayer_connect_page.gd" id="1_or4kv"]
 [ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space_background.gdshader" id="2_mm0ap"]
@@ -16,7 +16,7 @@ shader_parameter/bigStarAmount = 0.02
 
 [sub_resource type="ButtonGroup" id="ButtonGroup_input"]
 
-[node name="MultiplayerConnectPage" type="Control"]
+[node name="MultiplayerConnectPage" type="Control" unique_id=31294950]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -25,13 +25,13 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_or4kv")
 
-[node name="ColorRect" type="ColorRect" parent="."]
+[node name="ColorRect" type="ColorRect" parent="." unique_id=1740631188]
 material = SubResource("ShaderMaterial_6d1gk")
 layout_mode = 0
 offset_right = 1145.0
 offset_bottom = 643.0
 
-[node name="HostButton" type="Button" parent="."]
+[node name="HostButton" type="Button" parent="." unique_id=166630480]
 layout_mode = 0
 offset_left = 307.0
 offset_top = 356.0
@@ -40,7 +40,7 @@ offset_bottom = 421.0
 theme_override_font_sizes/font_size = 41
 text = "Host"
 
-[node name="JoinButton" type="Button" parent="."]
+[node name="JoinButton" type="Button" parent="." unique_id=167042229]
 layout_mode = 0
 offset_left = 702.0
 offset_top = 356.0
@@ -49,7 +49,7 @@ offset_bottom = 421.0
 theme_override_font_sizes/font_size = 41
 text = "Join"
 
-[node name="IpLabel" type="Label" parent="."]
+[node name="IpLabel" type="Label" parent="." unique_id=530256986]
 layout_mode = 0
 offset_left = 528.0
 offset_top = 464.99997
@@ -58,7 +58,7 @@ offset_bottom = 487.99997
 scale = Vector2(2.345, 2.345)
 text = "主机地址"
 
-[node name="ipTextEdit" type="TextEdit" parent="."]
+[node name="ipTextEdit" type="TextEdit" parent="." unique_id=254663029]
 layout_mode = 0
 offset_left = 697.0
 offset_top = 461.0
@@ -67,7 +67,7 @@ offset_bottom = 520.0
 theme_override_font_sizes/font_size = 31
 text = "127.0.0.1"
 
-[node name="JoyIdLabel" type="Label" parent="."]
+[node name="JoyIdLabel" type="Label" parent="." unique_id=820643117]
 layout_mode = 0
 offset_left = 153.00002
 offset_top = 464.99997
@@ -76,7 +76,7 @@ offset_bottom = 487.99997
 scale = Vector2(2.345, 2.345)
 text = "手柄ID"
 
-[node name="JoyIdTextEdit" type="TextEdit" parent="."]
+[node name="JoyIdTextEdit" type="TextEdit" parent="." unique_id=726358032]
 layout_mode = 0
 offset_left = 298.0
 offset_top = 461.0
@@ -85,7 +85,7 @@ offset_bottom = 520.0
 theme_override_font_sizes/font_size = 31
 text = "0"
 
-[node name="TeamIdLabel" type="Label" parent="."]
+[node name="TeamIdLabel" type="Label" parent="." unique_id=1270369732]
 layout_mode = 0
 offset_left = 153.00002
 offset_top = 543.99994
@@ -94,7 +94,7 @@ offset_bottom = 566.99994
 scale = Vector2(2.345, 2.345)
 text = "队伍ID"
 
-[node name="TeamIdTextEdit" type="TextEdit" parent="."]
+[node name="TeamIdTextEdit" type="TextEdit" parent="." unique_id=365012476]
 layout_mode = 0
 offset_left = 298.0
 offset_top = 540.0
@@ -103,7 +103,7 @@ offset_bottom = 599.0
 theme_override_font_sizes/font_size = 31
 text = "0"
 
-[node name="PortLabel" type="Label" parent="."]
+[node name="PortLabel" type="Label" parent="." unique_id=1771309533]
 layout_mode = 0
 offset_left = 528.0
 offset_top = 543.99994
@@ -112,7 +112,7 @@ offset_bottom = 566.99994
 scale = Vector2(2.345, 2.345)
 text = "端口号"
 
-[node name="PortTextEdit" type="TextEdit" parent="."]
+[node name="PortTextEdit" type="TextEdit" parent="." unique_id=780299203]
 layout_mode = 0
 offset_left = 697.0
 offset_top = 540.0
@@ -121,7 +121,7 @@ offset_bottom = 599.0
 theme_override_font_sizes/font_size = 31
 text = "43003"
 
-[node name="InputMethodLabel" type="Label" parent="."]
+[node name="InputMethodLabel" type="Label" parent="." unique_id=1278155222]
 layout_mode = 0
 offset_left = 153.00002
 offset_top = 263.0
@@ -130,7 +130,7 @@ offset_bottom = 286.0
 scale = Vector2(2.345, 2.345)
 text = "操作方式"
 
-[node name="KeyboardMouseButton" type="Button" parent="."]
+[node name="KeyboardMouseButton" type="Button" parent="." unique_id=1747933152]
 layout_mode = 0
 offset_left = 298.0
 offset_top = 260.0
@@ -141,7 +141,7 @@ toggle_mode = true
 button_group = SubResource("ButtonGroup_input")
 text = "键鼠"
 
-[node name="GamepadButton" type="Button" parent="."]
+[node name="GamepadButton" type="Button" parent="." unique_id=1234837496]
 layout_mode = 0
 offset_left = 697.0
 offset_top = 260.0
