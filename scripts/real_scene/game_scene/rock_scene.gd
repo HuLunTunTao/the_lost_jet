@@ -27,9 +27,9 @@ func _ready() -> void:
 
 	# 初始化HUD
 	var plane_hud_scene=preload("res://scene/ui_component/plane_hud.tscn")
-	Global.hud=plane_hud_scene.instantiate()
+	Session.hud=plane_hud_scene.instantiate()
 
-	get_tree().current_scene.add_child(Global.hud)
+	get_tree().current_scene.add_child(Session.hud)
 	
 func _process(delta: float) -> void:
 	if is_game_over==false:

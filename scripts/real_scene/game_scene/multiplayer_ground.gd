@@ -15,14 +15,14 @@ const REGION_MIN_SIZE := Vector2(200, 200)
 const REGION_MAX_SIZE := Vector2(300, 300)
 const REGION_PLACEMENT_MAX_ATTEMPTS := 200
 
-# 队伍数量（由 Room 在 instantiate 后设置；legacy 两人模式沿用默认 8）
+# 队伍数量（由 Room 在 instantiate 后设置）
 @export var max_team_size: int = 8
 
-# 是否沿用旧的 Host/Join 2 人流程（client 主动 peer_ready）
-@export var is_legacy_flow: bool = true
-
-# Phase 3：new flow 下服务器会延迟手动调 spawn_room_players()，避免 client 世界未建好
+# 服务器默认开局就 spawn；LobbyServer 新流程会把它置 false，自己延时调 spawn_room_players()
 @export var auto_spawn_on_ready: bool = true
+
+# 世界随机种子——服务器 / 客户端在 add_child 前一致设定，保证黑洞 / 区域一样
+@export var world_seed: int = 0
 
 # 所有分配出来的矩形（前 BLACK_HOLE_COUNT 个给黑洞，剩下给队伍）
 var regions: Array[Rect2] = []
@@ -52,6 +52,10 @@ var team_player_id_dict: Dictionary = {}
 
 # ===================== 🚀 初始化 =====================
 func _ready():
+	# 先确保随机数一致
+	if world_seed != 0:
+		seed(world_seed)
+
 	adjust_safe_area_instant(Vector2(min_x, min_y), Vector2(max_x, max_y))
 
 	# 🎲 随机生成队伍 + 黑洞出生区
@@ -72,35 +76,23 @@ func _ready():
 		team_player_id_dict[data.team_id][data.peer_id] = true
 		return player
 
-	# HUD：客户端 / 非独立服务器进程才需要。
-	# Phase 3 新流程下 room_players 非空 + 服务器进程 == dedicated，不挂 HUD。
-	var is_dedicated_server := multiplayer.is_server() and not is_legacy_flow
+	# HUD：独立服务器进程不需要渲染；其它情况（客户端 / 单人测试）都挂。
+	var is_dedicated_server := multiplayer.is_server()
 	if not is_dedicated_server:
 		var plane_hud_scene = preload("res://scene/ui_component/plane_hud.tscn")
 		var hud = plane_hud_scene.instantiate()
 		add_child(hud)
 		Session.hud = hud
-		Global.hud = hud
 
-	if multiplayer.is_server() and not is_legacy_flow:
-		# Phase 3：环境物体立即生成；玩家 spawn 等 LobbyServer 调 spawn_room_players() 再触发
+	if multiplayer.is_server():
+		# 环境物体立即生成；玩家 spawn 等 LobbyServer 调 spawn_room_players() 再触发
 		generate(30, rock_scene)
 		generate(10, fuel_scene)
 		if auto_spawn_on_ready:
 			spawn_room_players()
-	elif multiplayer.is_server() and is_legacy_flow:
-		# Legacy Host：服务器自己也生成环境物体，并作为玩家 spawn
-		generate(30, rock_scene)
-		generate(10, fuel_scene)
-		if Global.team_id >= 0:
-			peer_ready(Global.team_id)
-
-	# Legacy 客户端：通知服务器为自己 spawn
-	if is_legacy_flow and not multiplayer.is_server():
-		peer_ready.rpc_id(1, Global.team_id)
 
 
-# Phase 3：由 LobbyServer.start_game 延时调用，以确保 client 的 world 已 instantiate
+# 由 LobbyServer.start_game 延时调用，以确保 client 的 world 已 instantiate
 func spawn_room_players() -> void:
 	if not multiplayer.is_server(): return
 	for entry in room_players:
@@ -134,11 +126,11 @@ func generate_random_regions() -> void:
 		regions.clear()
 		_fill_regions_grid(all_map, needed)
 
-	# 黑洞
+	# 黑洞（名字显式指定，保证服务器 / 客户端 NodePath 一致）
 	for i in range(BLACK_HOLE_COUNT):
 		var r = regions[i]
 		var center = r.position + r.size / 2
-		generate_black_hole(center)
+		generate_black_hole(center, i)
 
 	# 队伍出生区
 	for t in range(max_team_size):
@@ -224,8 +216,9 @@ func get_black_holes():
 	return $BlackHoles.get_children()
 
 
-func generate_black_hole(pos: Vector2):
+func generate_black_hole(pos: Vector2, idx: int = 0):
 	var black_hole_node = black_hole.instantiate()
+	black_hole_node.name = "BlackHole_%d" % idx
 	black_hole_node.global_position = pos
 	black_hole_node.black_hole_mass = BLACK_HOLE_MASS
 	$BlackHoles.add_child(black_hole_node)
@@ -251,17 +244,6 @@ func _process(_delta):
 		adjust_safe_area_rect.rpc(Vector2(10, 10), Vector2(500, 500), 5)
 		await get_tree().create_timer(5).timeout
 		print("finished")
-
-
-# ===================== 🔀 Legacy RPC：仅 2 人 Host/Join 路径保留 =====================
-@rpc("any_peer", "call_local", "reliable")
-func peer_ready(team_id: int):
-	if not multiplayer.is_server():
-		return
-	var sender_id = multiplayer.get_remote_sender_id()
-	if sender_id == 0:
-		sender_id = multiplayer.get_unique_id()
-	multiplayer_spawner.spawn({"peer_id": sender_id, "team_id": team_id})
 
 
 @rpc("authority", "call_local")

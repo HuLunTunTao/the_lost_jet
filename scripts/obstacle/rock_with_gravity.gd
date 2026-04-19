@@ -19,14 +19,14 @@ func _ready():
 func _process(_delta):
 
 
-	if multiplayer.get_unique_id()!=1: # 非主机时 不处理物理
+	if not multiplayer.is_server(): # 非服务器不跑物理
 			process_mode=PROCESS_MODE_DISABLED
 	else:
 		move_and_slide()
 
 
 func hit(damage:int):
-	if multiplayer.get_unique_id()==1:
+	if multiplayer.is_server():
 		# print("rock %s was hit"%name)
 		life_progress_bar.visible=true
 		life_value-=damage

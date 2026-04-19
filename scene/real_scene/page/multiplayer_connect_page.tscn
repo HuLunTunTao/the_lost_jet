@@ -1,6 +1,6 @@
-[gd_scene format=3 uid="uid://nq3vb2ly4qw3"]
+[gd_scene format=3 uid="uid://c4ptbo8bgjtpe"]
 
-[ext_resource type="Script" uid="uid://cchpjxmo7s2tt" path="res://scripts/real_scene/page/multiplayer_connect_page.gd" id="1_or4kv"]
+[ext_resource type="Script" path="res://scripts/real_scene/page/multiplayer_connect_page.gd" id="1_or4kv"]
 [ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space_background.gdshader" id="2_mm0ap"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_6d1gk"]

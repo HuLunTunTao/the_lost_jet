@@ -66,7 +66,8 @@ func _ready() -> void:
 	add_child(camera)
 
 	await get_tree().process_frame
-	Global.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
+	if Session.hud != null:
+		Session.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
 
 	weapon.setup(1)
 
@@ -101,12 +102,12 @@ func handle_input()->void:
 func _process(delta: float) -> void:
 	show_info()
 	handle_input()
-	if Global.hud is PlaneHud:
-		Global.hud.show_fuel(fuel_amount_max, fuel_amount, delta)
-		Global.hud.set_speed(speed())
+	if Session.hud is PlaneHud:
+		Session.hud.show_fuel(fuel_amount_max, fuel_amount, delta)
+		Session.hud.set_speed(speed())
 
-		
-		Global.hud.set_fuel_value(fuel_amount)
+
+		Session.hud.set_fuel_value(fuel_amount)
 	
 	if not is_game_over and is_game_started:
 		toward_mouse(delta)
@@ -235,9 +236,10 @@ var now_level_up_node=null
 
 
 func get_level_upgrade_choice():
-	Global.hud.set_level(level)
-	Global.hud.level_to_upgrade+=1
-	Global.hud.on_level_up(self)
+	if Session.hud == null: return
+	Session.hud.set_level(level)
+	Session.hud.level_to_upgrade+=1
+	Session.hud.on_level_up(self)
 	
 
 

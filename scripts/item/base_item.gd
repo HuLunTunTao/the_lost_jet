@@ -2,12 +2,12 @@ class_name item extends CharacterBody2D
 
 
 func _ready():
-	if multiplayer.get_unique_id()!=1: # 非主机时 不处理物理
+	if not multiplayer.is_server(): # 非服务器不跑物理
 		process_mode=PROCESS_MODE_DISABLED
-	
+
 
 func _process(delta):
-	if multiplayer.get_unique_id()==1:
+	if multiplayer.is_server():
 		server_process(delta)
 	local_process(delta)
 

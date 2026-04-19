@@ -1,0 +1,76 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/boot/launch_menu.gd" id="1_lm"]
+[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space_background.gdshader" id="2_bg"]
+
+[sub_resource type="ShaderMaterial" id="SM_bg"]
+shader = ExtResource("2_bg")
+shader_parameter/bg_color = Color(0, 0, 0, 1)
+shader_parameter/offset = Vector2(0, 0)
+shader_parameter/bigStarSlow = 2.0
+shader_parameter/mediumStarSlow = 6.0
+shader_parameter/smallStarSlow = 8.0
+shader_parameter/smallStarAmount = 0.002
+shader_parameter/mediumStarAmount = 0.01
+shader_parameter/bigStarAmount = 0.02
+
+[node name="LaunchMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_lm")
+
+[node name="Background" type="ColorRect" parent="."]
+material = SubResource("SM_bg")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -180.0
+offset_top = -180.0
+offset_right = 180.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 20
+
+[node name="TitleLabel" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 40
+text = "The Lost Jet Jet"
+horizontal_alignment = 1
+
+[node name="ServerButton" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(360, 60)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "作为服务器启动"
+
+[node name="ClientButton" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(360, 60)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "作为客户端启动"
+
+[node name="SingleplayerButton" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(360, 60)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "单机"
+
+[node name="HintLabel" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(1, 0.72, 0.3, 1)
+horizontal_alignment = 1

@@ -9,7 +9,7 @@ var bullet_owner:Node2D = null
 var team_id:int
 
 func _ready():
-	if multiplayer.get_unique_id()!=1:
+	if not multiplayer.is_server():
 		set_process(false)
 	await get_tree().create_timer(5).timeout
 	queue_free()

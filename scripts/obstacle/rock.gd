@@ -3,7 +3,7 @@ extends RigidBody2D
 var max_impact_speed : float = 100 #最大撞击速率
 
 func _ready():
-	if multiplayer.get_unique_id()!=1: # 非主机时 不处理物理
+	if not multiplayer.is_server(): # 非服务器不跑物理
 		process_mode=PROCESS_MODE_DISABLED
 
 
