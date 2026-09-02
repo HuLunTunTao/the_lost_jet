@@ -28,13 +28,13 @@ func _on_body_entered(body:Node2D) -> void:
 	if body.is_in_group("balls"):
 		add_mass(body.ball_mass)
 		body.queue_free()
-	if body is JetPlane:
-		body.is_in_black_hole=true
+	if body.has_method("enter_black_hole"):
+		body.set("is_in_black_hole", true)
 		body.enter_black_hole()
 
 
 
 func _on_body_exited(body: Node2D) -> void:
 	if !is_multiplayer_authority():return
-	if body is JetPlane:
-		body.is_in_black_hole=false
+	if body.has_method("enter_black_hole"):
+		body.set("is_in_black_hole", false)

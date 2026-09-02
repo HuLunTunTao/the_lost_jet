@@ -31,7 +31,17 @@ func get_player_ship() -> Node:
 		var exported_plane: Variant = get("plane")
 		if exported_plane is Node:
 			return exported_plane
+	if multiplayer.multiplayer_peer != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		var by_peer := get_node_or_null(str(multiplayer.get_unique_id()))
+		if by_peer:
+			return by_peer
 	return null
+
+
+func bind_player_hud_to(player: Node) -> void:
+	if player:
+		player_path = player.get_path()
+	bind_player_hud()
 
 
 func bind_player_hud() -> void:

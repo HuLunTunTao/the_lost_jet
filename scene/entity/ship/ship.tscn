@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://k5v3h8p0l6n1w"]
+[gd_scene load_steps=11 format=3 uid="uid://k5v3h8p0l6n1w"]
 
 [ext_resource type="Script" uid="uid://h1q8n3b7f6w2y" path="res://scripts/entity/ship/ship.gd" id="1_ship"]
 [ext_resource type="PackedScene" uid="uid://3owm1bforxoy" path="res://scene/vfx/explosion/Explosion.tscn" id="2_boom"]
@@ -12,6 +12,9 @@
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_hull"]
 radius = 23.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_pickup"]
+radius = 29.0
 
 [node name="Ship" type="CharacterBody2D" node_paths=PackedStringArray("jet_sound", "shut_sound") groups=["plane"]]
 collision_layer = 2
@@ -64,3 +67,12 @@ parameters/looping = true
 [node name="shut_down" type="AudioStreamPlayer" parent="Sounds"]
 stream = ExtResource("6_shut")
 volume_db = -27.31
+
+[node name="Area2D" type="Area2D" parent="."]
+collision_layer = 2
+collision_mask = 30
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
+shape = SubResource("CircleShape2D_pickup")
+
+[connection signal="body_entered" from="Area2D" to="." method="_on_area_2d_body_entered"]

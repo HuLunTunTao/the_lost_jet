@@ -30,13 +30,14 @@ var player_regions = {}
 @onready var right_collision_shape_2d: CollisionShape2D = $GroundBoundary/RightCollisionShape2D
 
 # 场景资源
-var player_scene: PackedScene = preload("res://scene/entity/plane/multiplayer_plane.tscn")
+var player_scene: PackedScene = preload("res://scene/entity/ship/multiplayer_ship.tscn")
 var rock_scene: PackedScene = preload("res://scene/entity/obstacle/rock_with_gravity.tscn")
 var fuel_scene: PackedScene = preload("res://scene/entity/item/fuel.tscn")
 var black_hole: PackedScene = preload("res://scene/entity/obstacle/black_hole.tscn")
+var ship_loadout: ShipLoadout = preload("res://resource/ship/default_ship_loadout.tres")
 
 func _init() -> void:
-	player_hud_scene = PLANE_HUD_SCENE
+	player_hud_scene = PLAYER_HUD_SCENE
 
 
 # 初始化
@@ -47,22 +48,23 @@ func _ready():
 	# 随机生成多个不重叠区域（黑洞 + 玩家）
 	generate_random_regions()
 
+	multiplayer_spawner.spawned.connect(_on_ship_spawned)
 	multiplayer_spawner.spawn_function = func(data):
-		var player = player_scene.instantiate() as MultiplayerPlane
-		player.is_game_started = true
+		var player := player_scene.instantiate() as MultiplayerShip
 		player.name = str(data.peer_id)
 		player.input_multiplayer_authority = data.peer_id
 		player.owner_peer_id = data.peer_id
-		player.team_id=data.team_id
-
-		# 在对应区域随机出生
-		player.position = assign_spawn_position(data.peer_id)
-		
+		player.team_id = data.team_id
+		player.loadout = ship_loadout
+		player.use_player_pilot = false
+		player.position = data.position
+		var input_sync := player.get_node_or_null("PlayerInputMultiplayerSynchronizer")
+		if input_sync:
+			input_sync.set_multiplayer_authority(data.peer_id)
 
 		if !team_player_id_dict.has(data.team_id):
 			team_player_id_dict[data.team_id]={}
 		team_player_id_dict[data.team_id][data.peer_id]=true
-
 
 		return player
 
@@ -200,10 +202,22 @@ func _process(delta):
 		print("finished")
 	
 
+func _on_ship_spawned(node: Node) -> void:
+	if node is MultiplayerShip and node.input_multiplayer_authority == multiplayer.get_unique_id():
+		bind_player_hud_to(node)
+
+
 @rpc("any_peer","call_local","reliable") #call_local表示可在本地或远程调用
 func peer_ready(peer_team_id: int):
 	var sender_id=multiplayer.get_remote_sender_id()
-	multiplayer_spawner.spawn({"peer_id":sender_id,"team_id":peer_team_id})
+	if sender_id == 0:
+		sender_id = multiplayer.get_unique_id()
+	var spawn_pos := assign_spawn_position(sender_id)
+	multiplayer_spawner.spawn({
+		"peer_id": sender_id,
+		"team_id": peer_team_id,
+		"position": spawn_pos,
+	})
 
 
 @rpc("authority","call_local")
@@ -256,13 +270,13 @@ var safe_area_size: Vector2:
 
 func _on_safe_area_body_exited(body: Node2D) -> void:
 	if !is_multiplayer_authority():return
-	if body is MultiplayerPlane:
+	if body is Ship:
 		body.on_safe_area=false
 		body.danger_area_hit(5)
 
 func _on_safe_area_body_entered(body: Node2D) -> void:
 	if !is_multiplayer_authority():return
-	if body is MultiplayerPlane:
+	if body is Ship:
 		body.on_safe_area=true
 		
 

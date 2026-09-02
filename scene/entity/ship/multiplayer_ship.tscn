@@ -1,0 +1,53 @@
+[gd_scene format=3 uid="uid://c4mpshipk8n2q"]
+
+[ext_resource type="PackedScene" uid="uid://k5v3h8p0l6n1w" path="res://scene/entity/ship/ship.tscn" id="1_ship"]
+[ext_resource type="Script" uid="uid://b6v4c8d0e2g5h" path="res://scripts/entity/ship/multiplayer_ship.gd" id="2_mp"]
+[ext_resource type="PackedScene" uid="uid://dyjtywqyhjwnl" path="res://scene/entity/plane/component/player_input_multiplayer_synchronizer.tscn" id="3_input"]
+[ext_resource type="PackedScene" uid="uid://b8axxlkxagmp7" path="res://scene/tool/gravity_agent.tscn" id="4_grav"]
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_ship"]
+properties/0/path = NodePath(".:fuel_amount")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:velocity")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+properties/2/path = NodePath(".:global_position")
+properties/2/spawn = true
+properties/2/replication_mode = 2
+properties/3/path = NodePath("RotationNode/AnimatedSprite2D:frame")
+properties/3/spawn = true
+properties/3/replication_mode = 2
+properties/4/path = NodePath("RotationNode:rotation")
+properties/4/spawn = true
+properties/4/replication_mode = 2
+properties/5/path = NodePath(".:hp")
+properties/5/spawn = true
+properties/5/replication_mode = 1
+properties/6/path = NodePath("RotationNode/WeaponSlot0:ammo")
+properties/6/spawn = true
+properties/6/replication_mode = 2
+properties/7/path = NodePath("RotationNode/WeaponSlot1:ammo")
+properties/7/spawn = true
+properties/7/replication_mode = 2
+properties/8/path = NodePath("RotationNode/WeaponSlot2:ammo")
+properties/8/spawn = true
+properties/8/replication_mode = 2
+properties/9/path = NodePath("RotationNode/WeaponSlot3:ammo")
+properties/9/spawn = true
+properties/9/replication_mode = 2
+properties/10/path = NodePath(".:is_dead")
+properties/10/spawn = true
+properties/10/replication_mode = 2
+
+[node name="Ship" instance=ExtResource("1_ship")]
+script = ExtResource("2_mp")
+
+[node name="PlayerInputMultiplayerSynchronizer" parent="." index="0" instance=ExtResource("3_input")]
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." index="1"]
+replication_interval = 0.05
+replication_config = SubResource("SceneReplicationConfig_ship")
+
+[node name="GravityAgent" parent="." index="2" node_paths=PackedStringArray("target_node") instance=ExtResource("4_grav")]
+target_node = NodePath("..")

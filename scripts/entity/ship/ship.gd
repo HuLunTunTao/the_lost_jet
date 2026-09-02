@@ -33,6 +33,9 @@ var has_shut_sound_played: bool = true
 var weapon_slots: Array[WeaponSlot] = []
 var _pilot: Pilot
 
+var is_in_black_hole: bool = false
+var on_safe_area: bool = true
+
 
 func _ready() -> void:
 	add_to_group("plane")
@@ -156,6 +159,35 @@ func hit(value) -> void:
 	_flash()
 	if hp <= 0:
 		_die()
+
+
+func add_hp(value) -> void:
+	if is_dead:
+		return
+	hp = mini(hp_max, hp + int(value))
+
+
+func add_fuel_value(size) -> void:
+	fuel_amount = minf(fuel_amount_max, fuel_amount + float(size))
+
+
+func enter_black_hole() -> void:
+	while is_in_black_hole and not is_dead:
+		hit(5)
+		await get_tree().create_timer(0.5).timeout
+
+
+func danger_area_hit(value) -> void:
+	while not on_safe_area and not is_dead:
+		hit(value)
+		await get_tree().create_timer(0.3).timeout
+
+
+func _on_area_2d_body_entered(body: Node2D) -> void:
+	if not is_multiplayer_authority():
+		return
+	if body is Item:
+		body.player_touch(self)
 
 
 func _flash() -> void:

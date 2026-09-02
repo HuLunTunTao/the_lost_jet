@@ -4,7 +4,7 @@ extends Node2D
 @export var bullet_scene: PackedScene
 
 var max_ammo: int = 30
-var ammo: int = 30
+@export var ammo: int = 30
 var damage: int = 30
 var cooldown: float = 0.5
 var bullet_speed: int = 600
@@ -41,9 +41,9 @@ func try_fire(direction: Vector2, team_id: int) -> bool:
 		bullet.setup(global_position, direction, team_id, damage, color, bullet_speed)
 	var host := get_tree().current_scene
 	if host:
-		host.add_child(bullet)
+		host.add_child(bullet, true)
 	else:
-		get_tree().root.add_child(bullet)
+		get_tree().root.add_child(bullet, true)
 	ammo -= 1
 	can_fire = false
 	cooldown_left = cooldown

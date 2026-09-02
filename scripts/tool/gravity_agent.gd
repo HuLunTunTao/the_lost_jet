@@ -29,6 +29,8 @@ func move(delta:float):
 	# target_node.move_and_slide()
 
 func _physics_process(delta: float) -> void:
+	if target_node == null or not target_node.is_multiplayer_authority():
+		return
 	adjust_acceleration()
 	if acceleration == Vector2.ZERO:
 		return

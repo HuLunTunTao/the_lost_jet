@@ -1,10 +1,9 @@
-[gd_scene load_steps=11 format=3 uid="uid://bfv1alslnhwh0"]
+[gd_scene load_steps=10 format=3 uid="uid://bfv1alslnhwh0"]
 
 [ext_resource type="Script" uid="uid://dkmvvdpuvdpnf" path="res://scripts/ground/multiplayer_ground.gd" id="1_mgust"]
 [ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space/space_background.gdshader" id="2_aj0ka"]
 [ext_resource type="Shader" uid="uid://c5qht2xdbso8x" path="res://resource/shader/fx/electric_area.gdshader" id="3_c5he2"]
 [ext_resource type="Shader" uid="uid://isq123w3ju1c" path="res://resource/shader/fx/safe_area.gdshader" id="4_aj0ka"]
-[ext_resource type="PackedScene" uid="uid://bwltx2vi702wx" path="res://scene/ui/hud/plane_hud.tscn" id="5_planehud"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_8s1oc"]
 shader = ExtResource("2_aj0ka")
@@ -64,7 +63,6 @@ size = Vector2(10000, 10000)
 
 [node name="MultiplayerGround" type="Node2D"]
 script = ExtResource("1_mgust")
-player_hud_scene = ExtResource("5_planehud")
 
 [node name="SpaceBackground" type="ColorRect" parent="."]
 material = SubResource("ShaderMaterial_8s1oc")
