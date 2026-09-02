@@ -5,9 +5,28 @@ extends SceneTree
 
 const _Profile := preload("res://scripts/entity/ship/npc/npc_profile.gd")
 const _WeaponPolicy := preload("res://scripts/entity/ship/npc/npc_weapon_policy.gd")
+const DUEL_HP := 8000
+const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 
 
 var _duel_root: Node
+var _aim_prev: Dictionary = {}
+var _aim_dprev: Dictionary = {}
+var _aim_samples: int = 0
+var _aim_flips: int = 0
+var _aim_reversals: int = 0
+var _aim_sum_deg: float = 0.0
+var _aim_max_deg: float = 0.0
+var _thrust_prev: Dictionary = {}
+var _thrust_flips: int = 0
+var _warmup_left: int = 40
+var _sample_left: int = 120
+var _scene_failures: PackedStringArray = []
+var _pos_start: Dictionary = {}
+var _max_moved: float = 0.0
+var _thrust_on_samples: int = 0
+var _speed_sum: float = 0.0
+var _speed_n: int = 0
 
 
 func _initialize() -> void:
@@ -140,17 +159,66 @@ func _check_bold_range() -> PackedStringArray:
 	return failures
 
 
+func _check_hp_apply() -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var duel_lo = load("res://resource/ship/npc_ai_duel_loadout.tres")
+	if duel_lo == null or duel_lo.hp_max != DUEL_HP:
+		failures.append(
+			"npc_ai_duel_loadout hp_max=%s, expected %s"
+			% [duel_lo.hp_max if duel_lo else "null", DUEL_HP]
+		)
+	var default_ship := SHIP_SCENE.instantiate() as Ship
+	root.add_child(default_ship)
+	print("npc_pilot_check default ship HP: %s/%s slots=%s" % [
+		default_ship.hp, default_ship.hp_max, default_ship.weapon_slots.size()
+	])
+	if default_ship.weapon_slots.size() < 4:
+		failures.append("default ship _ready did not apply weapons during hp probe")
+	if default_ship.hp != 150 or default_ship.hp_max != 150:
+		failures.append(
+			"default ship HP %s/%s, expected 150/150 (loadout_test must stay glass-cannon)"
+			% [default_ship.hp, default_ship.hp_max]
+		)
+	default_ship.free()
+
+	var duel_ship := SHIP_SCENE.instantiate() as Ship
+	duel_ship.loadout = duel_lo
+	root.add_child(duel_ship)
+	print("npc_pilot_check duel loadout ship HP: %s/%s" % [duel_ship.hp, duel_ship.hp_max])
+	if duel_ship.hp != DUEL_HP or duel_ship.hp_max != DUEL_HP:
+		failures.append(
+			"duel loadout ship HP %s/%s, expected %s/%s from npc_ai_duel_loadout"
+			% [duel_ship.hp, duel_ship.hp_max, DUEL_HP, DUEL_HP]
+		)
+	duel_ship.free()
+	return failures
+
+
 func _check_duel_runtime() -> void:
 	var failures: PackedStringArray = []
 	var team0_normal := 0
 	var team1_aggro := 0
 	var player_pilots := 0
+	var duel_lo = load("res://resource/ship/npc_ai_duel_loadout.tres")
 	for node in root.get_tree().get_nodes_in_group("plane"):
 		if not (node is Ship):
 			continue
 		if _duel_root != null and not _duel_root.is_ancestor_of(node):
 			continue
 		var ship: Ship = node
+		print("npc_pilot_check duel HP %s: %s/%s loadout.hp_max=%s" % [
+			ship.name,
+			ship.hp,
+			ship.hp_max,
+			ship.loadout.hp_max if ship.loadout else "null",
+		])
+		if ship.hp != DUEL_HP or ship.hp_max != DUEL_HP:
+			failures.append(
+				"duel ship %s spawned hp=%s/%s, expected %s/%s from npc_ai_duel_loadout"
+				% [ship.name, ship.hp, ship.hp_max, DUEL_HP, DUEL_HP]
+			)
+		if duel_lo != null and ship.loadout != duel_lo:
+			failures.append("duel ship %s should use npc_ai_duel_loadout" % ship.name)
 		if ship.use_player_pilot:
 			player_pilots += 1
 		if ship.team_id == 0 and ship.npc_profile != null and ship.npc_profile.personality == _Profile.Personality.NORMAL:
@@ -163,7 +231,91 @@ func _check_duel_runtime() -> void:
 		failures.append("duel scene expected 3 team1 BOLD aggressive, got %s" % team1_aggro)
 	if player_pilots != 0:
 		failures.append("duel scene should not use player pilots, got %s" % player_pilots)
+	failures.append_array(_check_hp_apply())
+	_scene_failures = failures
+	process_frame.connect(_sample_steering, CONNECT_ONE_SHOT)
+
+
+func _sample_steering() -> void:
+	if _warmup_left > 0:
+		_warmup_left -= 1
+		_record_aim(false)
+		process_frame.connect(_sample_steering, CONNECT_ONE_SHOT)
+		return
+	_record_aim(true)
+	_sample_left -= 1
+	if _sample_left > 0:
+		process_frame.connect(_sample_steering, CONNECT_ONE_SHOT)
+		return
+	var failures := _scene_failures
+	var mean := _aim_sum_deg / float(maxi(_aim_samples, 1))
+	var flip_ratio := float(_aim_flips) / float(maxi(_aim_samples, 1))
+	var reversal_ratio := float(_aim_reversals) / float(maxi(_aim_samples, 1))
+	var thrust_on_ratio := float(_thrust_on_samples) / float(maxi(_aim_samples, 1))
+	var mean_speed := _speed_sum / float(maxi(_speed_n, 1))
+	print(
+		"npc_pilot_check aim jitter: samples=%s mean_ddeg=%.2f max_ddeg=%.2f flips>40=%s reversals=%.3f thrust_flips=%s thrust_on=%.3f mean_speed=%.1f max_moved=%.1f"
+		% [_aim_samples, mean, _aim_max_deg, _aim_flips, reversal_ratio, _thrust_flips, thrust_on_ratio, mean_speed, _max_moved]
+	)
+	# 玩家鼠标是平滑的；每帧独立噪声会让机头左右对打，模式切换会 180° 甩头。
+	if _aim_max_deg > 85.0:
+		failures.append("max frame-to-frame facing change %.2f deg, expected <= 85" % _aim_max_deg)
+	if reversal_ratio > 0.33:
+		failures.append("facing delta reversed on %.1f%% of samples, expected <= 33%%" % (reversal_ratio * 100.0))
+	if flip_ratio > 0.08:
+		failures.append("facing flips >40deg on %.1f%% of samples, expected <= 8%%" % (flip_ratio * 100.0))
+	if _thrust_flips > 36:
+		failures.append("thrust on/off flipped %s times in 120 frames, expected <= 36" % _thrust_flips)
+	if _max_moved < 24.0:
+		failures.append("ships barely moved (max %.1f px); steering should still fly" % _max_moved)
+	if thrust_on_ratio < 0.05:
+		failures.append("thrust held on %.1f%% of samples, expected some flying" % (thrust_on_ratio * 100.0))
 	_finish(failures)
+
+
+func _record_aim(count: bool) -> void:
+	if _duel_root == null:
+		return
+	for node in root.get_tree().get_nodes_in_group("plane"):
+		if not (node is Ship) or not _duel_root.is_ancestor_of(node):
+			continue
+		var ship: Ship = node
+		var pilot := ship.get_node_or_null("Pilot")
+		if pilot == null or not ("command" in pilot):
+			continue
+		var cmd: ShipCommand = pilot.command
+		# 玩家看见的是船体朝向，不是未限速的 command.aim。
+		var facing: Vector2 = ship.facing_direction()
+		var id := ship.get_instance_id()
+		if count and _aim_prev.has(id):
+			var prev: Vector2 = _aim_prev[id]
+			if prev.length_squared() > 0.0001 and facing.length_squared() > 0.0001:
+				var dsigned := rad_to_deg(prev.angle_to(facing))
+				var ddeg := absf(dsigned)
+				_aim_samples += 1
+				_aim_sum_deg += ddeg
+				if ddeg > _aim_max_deg:
+					_aim_max_deg = ddeg
+				if ddeg > 40.0:
+					_aim_flips += 1
+				if _aim_dprev.has(id):
+					var prev_d: float = _aim_dprev[id]
+					if absf(dsigned) > 0.45 and absf(prev_d) > 0.45 and signf(dsigned) != signf(prev_d):
+						_aim_reversals += 1
+				_aim_dprev[id] = dsigned
+			var was_thrust: bool = bool(_thrust_prev.get(id, cmd.thrusting))
+			if was_thrust != cmd.thrusting:
+				_thrust_flips += 1
+			if cmd.thrusting:
+				_thrust_on_samples += 1
+			_speed_sum += ship.velocity.length()
+			_speed_n += 1
+		_aim_prev[id] = facing
+		_thrust_prev[id] = cmd.thrusting
+		if not _pos_start.has(id):
+			_pos_start[id] = ship.global_position
+		else:
+			_max_moved = maxf(_max_moved, ship.global_position.distance_to(_pos_start[id]))
 
 
 func _finish(failures: PackedStringArray) -> void:

@@ -25,6 +25,7 @@ var fuel_amount: float = 100.0
 var fuel_usage_rate: float = 2.0
 var zeta: float = 25.0
 var hp_max: int = 150
+## 运行时 HP。改血量上限请改 loadout.hp_max（或换一份 ShipLoadout），不要改节点上的 hp。
 var hp: int = 150
 var is_dead: bool = false
 

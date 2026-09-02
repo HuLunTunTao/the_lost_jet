@@ -6,6 +6,7 @@ extends RefCounted
 const PROJECTILE_ALIGN_DEG := 6.0
 const LASER_ALIGN_DEG := 3.0
 const SHIP_LAYER_MASK := 2
+const STICKY_SCORE_MARGIN := 35.0
 
 var desired_range: float = 450.0
 var max_range: float = 900.0
@@ -14,6 +15,7 @@ var primary_slot: int = 0
 var aim_point: Vector2 = Vector2.ZERO
 var can_fire_primary: bool = false
 var is_primary_laser: bool = false
+var _sticky_slot: int = -1
 
 
 func evaluate(ship: Ship, profile: NpcProfile, target: Ship, use_bold: bool) -> void:
@@ -114,22 +116,35 @@ func _choose_primary(ship: Ship, slot_count: int, dist: float, use_bold: bool, p
 func _best_by_score(ship: Ship, candidates: Array[int], dist: float, use_bold: bool, _profile: NpcProfile) -> int:
 	var best_i := candidates[0] if not candidates.is_empty() else 0
 	var best_s := -INF
+	var sticky_s := -INF
+	var sticky_ok := false
 	for i in candidates:
-		var ranges := _slot_ranges(ship, i)
-		var score := 0.0
-		if use_bold:
-			score = -ranges.x
-			if _is_laser(ship, i):
-				score += 80.0
-		else:
-			score = -absf(ranges.x - dist)
-			var weapon := _weapon_at(ship, i)
-			if weapon and weapon.max_ammo > 0:
-				score += 40.0 * (float(weapon.ammo) / float(weapon.max_ammo))
+		var score := _slot_score(ship, i, dist, use_bold)
+		if i == _sticky_slot:
+			sticky_s = score
+			sticky_ok = true
 		if score > best_s:
 			best_s = score
 			best_i = i
+	# 槽位切换会跳变 desired_range / 预判点；需要明显更好才换。
+	if sticky_ok and best_i != _sticky_slot and best_s < sticky_s + STICKY_SCORE_MARGIN:
+		best_i = _sticky_slot
+	_sticky_slot = best_i
 	return best_i
+
+
+func _slot_score(ship: Ship, index: int, dist: float, use_bold: bool) -> float:
+	var ranges := _slot_ranges(ship, index)
+	if use_bold:
+		var score := -ranges.x
+		if _is_laser(ship, index):
+			score += 80.0
+		return score
+	var score := -absf(ranges.x - dist)
+	var weapon := _weapon_at(ship, index)
+	if weapon and weapon.max_ammo > 0:
+		score += 40.0 * (float(weapon.ammo) / float(weapon.max_ammo))
+	return score
 
 
 func _is_close_weapon(ship: Ship, index: int) -> bool:
