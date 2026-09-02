@@ -1,9 +1,10 @@
-[gd_scene load_steps=22 format=3 uid="uid://3owm1bforxoy"]
+[gd_scene load_steps=23 format=3 uid="uid://3owm1bforxoy"]
 
 [ext_resource type="Texture2D" uid="uid://b7vl1i8pop2y0" path="res://resource/img/sparkle.png" id="1"]
 [ext_resource type="Texture2D" uid="uid://oyawupmwqn3i" path="res://scene/vfx/explosion/explosion_gradient.tres" id="2"]
 [ext_resource type="PackedScene" uid="uid://f5l8qog5qdbm" path="res://scene/vfx/explosion/FireTrails.tscn" id="2_u51ya"]
 [ext_resource type="Texture2D" uid="uid://d2qp1x2dafuw7" path="res://resource/img/puff.png" id="3"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_prewarm_entry.gd" id="prewarm_entry"]
 
 [sub_resource type="Gradient" id="1"]
 offsets = PackedFloat32Array(0.0494297, 0.913043, 1)
@@ -435,3 +436,6 @@ process_material = SubResource("16")
 libraries = {
 &"": SubResource("AnimationLibrary_e5rm6")
 }
+
+[node name="VfxPrewarmEntry" type="Node" parent="."]
+script = ExtResource("prewarm_entry")

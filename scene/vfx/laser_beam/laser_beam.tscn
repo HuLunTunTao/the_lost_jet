@@ -1,7 +1,8 @@
-[gd_scene load_steps=12 format=3 uid="uid://dlksrlwpu1heh"]
+[gd_scene load_steps=13 format=3 uid="uid://dlksrlwpu1heh"]
 
 [ext_resource type="Script" uid="uid://c8gdqstlsrbeam" path="res://scene/vfx/laser_beam/laser_beam.gd" id="1"]
 [ext_resource type="Texture2D" uid="uid://hxgijmy8uqyx" path="res://scene/vfx/laser_beam/glowing_circle.png" id="2"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_prewarm_entry.gd" id="prewarm_entry"]
 
 [sub_resource type="Gradient" id="1"]
 offsets = PackedFloat32Array(0.582915, 1)
@@ -102,3 +103,6 @@ process_material = SubResource("9")
 texture = ExtResource("2")
 lifetime = 0.3
 visibility_rect = Rect2(-2500, -2500, 5000, 5000)
+
+[node name="VfxPrewarmEntry" type="Node" parent="."]
+script = ExtResource("prewarm_entry")

@@ -1,0 +1,120 @@
+extends Node
+
+## Discovers packed scenes that contain `VfxPrewarmEntry`, then instantiates
+## them into an off-screen SubViewport so GPUParticles shaders compile before
+## the first on-screen use.
+@export var scan_roots: PackedStringArray = PackedStringArray(["res://scene"])
+@export var extra_scenes: Array[PackedScene] = []
+
+const ENTRY_SCRIPT_PATH := "res://scripts/vfx/vfx_prewarm_entry.gd"
+
+var _done: bool = false
+
+
+func _ready() -> void:
+	get_tree().node_added.connect(_on_node_added)
+	await _prewarm_registered()
+
+
+func _on_node_added(node: Node) -> void:
+	if _done:
+		return
+	if node is Ground:
+		_prewarm_registered()
+
+
+func _prewarm_registered() -> void:
+	if _done:
+		return
+	_done = true
+	if get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.disconnect(_on_node_added)
+	var packed_scenes := _discover_scenes()
+	for extra in extra_scenes:
+		if extra != null and extra not in packed_scenes:
+			packed_scenes.append(extra)
+	if packed_scenes.is_empty():
+		return
+	await _prewarm_scenes(packed_scenes)
+
+
+func _discover_scenes() -> Array[PackedScene]:
+	var found: Array[PackedScene] = []
+	for root_path in scan_roots:
+		_scan_dir(root_path, found)
+	return found
+
+
+func _scan_dir(path: String, found: Array[PackedScene]) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while file_name != "":
+		if dir.current_is_dir() and not file_name.begins_with("."):
+			_scan_dir(path.path_join(file_name), found)
+		elif file_name.ends_with(".tscn"):
+			var packed := load(path.path_join(file_name)) as PackedScene
+			if packed != null and _packed_wants_prewarm(packed):
+				found.append(packed)
+		file_name = dir.get_next()
+
+
+func _packed_wants_prewarm(packed: PackedScene) -> bool:
+	var state := packed.get_state()
+	for node_idx in state.get_node_count():
+		var is_entry := false
+		var enabled := true
+		for prop_idx in state.get_node_property_count(node_idx):
+			var prop_name := state.get_node_property_name(node_idx, prop_idx)
+			var prop_value: Variant = state.get_node_property_value(node_idx, prop_idx)
+			if prop_name == "script" and prop_value is Script:
+				var script := prop_value as Script
+				if script.resource_path == ENTRY_SCRIPT_PATH:
+					is_entry = true
+			elif prop_name == "prewarm_on_scene_load":
+				enabled = bool(prop_value)
+		if is_entry and enabled:
+			return true
+	return false
+
+
+func _prewarm_scenes(packed_scenes: Array[PackedScene]) -> void:
+	var vp := SubViewport.new()
+	vp.name = "VfxPrewarmViewport"
+	vp.size = Vector2i(64, 64)
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+
+	var instances: Array[Node] = []
+	for packed in packed_scenes:
+		var instance := packed.instantiate()
+		vp.add_child(instance)
+		instances.append(instance)
+		_kick_particles(instance)
+		var anim := instance.get_node_or_null("AnimationPlayer") as AnimationPlayer
+		if anim == null:
+			anim = instance.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if anim and anim.has_animation(&"Explode"):
+			anim.play(&"Explode")
+			anim.seek(0.05, true)
+
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(vp):
+		vp.queue_free()
+
+
+func _kick_particles(root: Node) -> void:
+	for node in root.find_children("*", "GPUParticles2D", true, false):
+		var particles := node as GPUParticles2D
+		particles.emitting = true
+		particles.restart()
+	for node in root.find_children("*", "CPUParticles2D", true, false):
+		var particles := node as CPUParticles2D
+		particles.emitting = true
+		particles.restart()

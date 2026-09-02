@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://880wncmtaxu6"]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_prewarm.gd" id="1_prewarm"]
+
+[node name="VfxPrewarm" type="Node"]
+script = ExtResource("1_prewarm")
+scan_roots = PackedStringArray("res://scene")
