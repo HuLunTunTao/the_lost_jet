@@ -3,3 +3,7 @@
 /android/
 build/
 /.vscode/
+
+# IDE / editor local config
+/.idea/
+/.claude/
