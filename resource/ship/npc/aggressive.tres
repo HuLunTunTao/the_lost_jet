@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NpcProfile" format=3 uid="uid://snpcaggres001"]
+
+[ext_resource type="Script" uid="uid://bnpcprfile001" path="res://scripts/entity/ship/npc/npc_profile.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+personality = 1
+attack_style = 1
+duty = 0
+engage_radius = 1200.0
+leash_radius = 400.0
+flee_hp_ratio = 0.05
+flee_exit_hp_ratio = 0.4
+flee_safe_seconds = 4.0
+low_fuel_ratio = 0.2
+max_speed = 380.0
+bold_range_multiplier = 0.65
+minimum_safe_range = 80.0
+aim_noise_deg = 2.5
+decision_hz = 8.0
+guard_offset = 90.0

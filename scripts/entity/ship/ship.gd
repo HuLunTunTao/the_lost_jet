@@ -10,6 +10,8 @@ extends CharacterBody2D
 @export var shut_sound: AudioStreamPlayer
 @export var team_id: int = 0
 @export var use_player_pilot: bool = false
+@export var npc_profile: NpcProfile
+@export var guard_target_path: NodePath
 @export var player_frames: SpriteFrames
 @export var npc_frames: SpriteFrames
 
@@ -91,8 +93,14 @@ func _setup_weapon_slots() -> void:
 func _setup_pilot() -> void:
 	if use_player_pilot:
 		_pilot = PlayerMousePilot.new()
+	elif npc_profile != null:
+		var npc := NpcPilot.new()
+		npc.profile = npc_profile
+		if not guard_target_path.is_empty():
+			npc.set_guard_target(get_node_or_null(guard_target_path))
+		_pilot = npc
 	else:
-		_pilot = NpcPilot.new()
+		_pilot = IdlePilot.new()
 	_pilot.name = "Pilot"
 	add_child(_pilot)
 

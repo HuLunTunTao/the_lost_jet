@@ -20,23 +20,31 @@ static func make_default() -> ShipLoadout:
 	loadout.rotation_speed = 10.0
 	loadout.zeta = 25.0
 	loadout.weapons = [
-		_make_weapon(40, Color(0.35, 0.65, 1.0, 1.0)),
+		_make_weapon(40, Color(0.35, 0.65, 1.0, 1.0), 450.0, 900.0, 600),
 		_make_laser_weapon(),
-		_make_weapon(28, Color(0.3, 1.0, 0.4, 1.0)),
-		_make_weapon(20, Color(1.0, 0.92, 0.2, 1.0)),
+		_make_weapon(28, Color(0.3, 1.0, 0.4, 1.0), 450.0, 900.0, 600),
+		_make_weapon(20, Color(1.0, 0.92, 0.2, 1.0), 650.0, 1100.0, 900),
 	]
 	return loadout
 
 
-static func _make_weapon(max_ammo: int, color: Color) -> WeaponLoadout:
+static func _make_weapon(
+		max_ammo: int,
+		color: Color,
+		preferred_range: float = 450.0,
+		max_range: float = 900.0,
+		bullet_speed: int = 600
+	) -> WeaponLoadout:
 	var weapon := WeaponLoadout.new()
 	weapon.kind = WeaponLoadout.Kind.PROJECTILE
 	weapon.max_ammo = max_ammo
 	weapon.ammo_cost = 1
 	weapon.damage = 30
 	weapon.cooldown = 0.5
-	weapon.bullet_speed = 600
+	weapon.bullet_speed = bullet_speed
 	weapon.color = color
+	weapon.preferred_range = preferred_range
+	weapon.max_range = max_range
 	return weapon
 
 
@@ -49,4 +57,6 @@ static func _make_laser_weapon() -> WeaponLoadout:
 	weapon.damage = 300 # GDQuest laser_gun.tscn damage_per_second
 	weapon.cooldown = 2.0
 	weapon.color = Color(0.3, 0.65, 1.0, 1.0)
+	weapon.preferred_range = 250.0
+	weapon.max_range = 600.0
 	return weapon

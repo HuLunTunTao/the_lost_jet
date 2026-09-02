@@ -7,6 +7,11 @@
 [ext_resource type="PackedScene" uid="uid://hrlnuxd2n0vy" path="res://scene/ui/hud/player_hud.tscn" id="4_hud"]
 [ext_resource type="Texture2D" uid="uid://cxuvdaujlcxl" path="res://resource/sprite/plane/blue_plane.png" id="5_74k62"]
 [ext_resource type="Texture2D" uid="uid://dr8awvbnjea0p" path="res://resource/sprite/plane/red_plane.png" id="6_2d6q7"]
+[ext_resource type="Resource" uid="uid://rnpcnormal001" path="res://resource/ship/npc/normal.tres" id="7_normal"]
+[ext_resource type="Resource" uid="uid://snpcaggres001" path="res://resource/ship/npc/aggressive.tres" id="8_aggro"]
+[ext_resource type="Resource" uid="uid://tnpcdefens001" path="res://resource/ship/npc/defensive.tres" id="9_def"]
+[ext_resource type="Resource" uid="uid://unpccoward001" path="res://resource/ship/npc/coward.tres" id="10_cow"]
+[ext_resource type="Resource" uid="uid://vnpcguardr001" path="res://resource/ship/npc/guard.tres" id="11_grd"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
 shader = ExtResource("2_bg")
@@ -1024,36 +1029,43 @@ npc_frames = SubResource("SpriteFrames_skxf1")
 [node name="NpcShip1" parent="NpcShips" unique_id=1750211943 instance=ExtResource("3_ship")]
 position = Vector2(380, -60)
 team_id = 1
+npc_profile = ExtResource("7_normal")
 player_frames = SubResource("SpriteFrames_g2jm3")
 npc_frames = SubResource("SpriteFrames_cddhc")
 
 [node name="NpcShip2" parent="NpcShips" unique_id=1159995126 instance=ExtResource("3_ship")]
 position = Vector2(300, 220)
 team_id = 1
+npc_profile = ExtResource("8_aggro")
 player_frames = SubResource("SpriteFrames_yv3k0")
 npc_frames = SubResource("SpriteFrames_txb4p")
 
 [node name="NpcShip3" parent="NpcShips" unique_id=999286230 instance=ExtResource("3_ship")]
 position = Vector2(-340, 140)
 team_id = 1
+npc_profile = ExtResource("9_def")
 player_frames = SubResource("SpriteFrames_oha1h")
 npc_frames = SubResource("SpriteFrames_7rdsa")
 
 [node name="NpcShip4" parent="NpcShips" unique_id=490764662 instance=ExtResource("3_ship")]
 position = Vector2(-280, -210)
 team_id = 1
+npc_profile = ExtResource("10_cow")
 player_frames = SubResource("SpriteFrames_tnqip")
 npc_frames = SubResource("SpriteFrames_cmony")
 
 [node name="NpcShip5" parent="NpcShips" unique_id=307207656 instance=ExtResource("3_ship")]
-position = Vector2(120, 310)
+position = Vector2(220, 0)
 team_id = 1
+npc_profile = ExtResource("11_grd")
+guard_target_path = NodePath("../NpcShip6")
 player_frames = SubResource("SpriteFrames_8vyvj")
 npc_frames = SubResource("SpriteFrames_sv12d")
 
 [node name="NpcShip6" parent="NpcShips" unique_id=833292230 instance=ExtResource("3_ship")]
-position = Vector2(-150, 280)
+position = Vector2(420, 0)
 team_id = 1
+npc_profile = ExtResource("7_normal")
 player_frames = SubResource("SpriteFrames_bgmxc")
 npc_frames = SubResource("SpriteFrames_ymfce")
 

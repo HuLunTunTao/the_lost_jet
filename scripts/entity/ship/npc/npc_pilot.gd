@@ -1,0 +1,99 @@
+class_name NpcPilot
+extends Pilot
+
+## 战斗 NPC 驾驶员：组装感知、状态机、武器策略与转向，每帧写入 ShipCommand。
+
+@export var profile: NpcProfile
+
+var home_position: Vector2 = Vector2.ZERO
+var guard_target: Node2D
+var low_fuel: bool = false
+var perception: NpcPerception
+var state_machine: NpcStateMachine
+
+var _weapon_policy: NpcWeaponPolicy
+var _steering: NpcSteering
+var _rng: RandomNumberGenerator
+var _home_set: bool = false
+
+
+func _ready() -> void:
+	if profile == null:
+		profile = NpcProfile.new()
+	_rng = RandomNumberGenerator.new()
+	_rng.randomize()
+	perception = NpcPerception.new()
+	perception.setup(profile.decision_hz, _rng)
+	_weapon_policy = NpcWeaponPolicy.new()
+	_steering = NpcSteering.new()
+	_build_state_machine()
+
+
+func set_guard_target(node: Node) -> void:
+	guard_target = node as Node2D
+
+
+func _build_state_machine() -> void:
+	state_machine = NpcStateMachine.new()
+	state_machine.name = "StateMachine"
+	var idle := NpcIdleState.new()
+	idle.name = "Idle"
+	var attack := NpcAttackState.new()
+	attack.name = "Attack"
+	var flee := NpcFleeState.new()
+	flee.name = "Flee"
+	var guard := NpcGuardState.new()
+	guard.name = "Guard"
+	var ret := NpcReturnState.new()
+	ret.name = "Return"
+	state_machine.add_child(idle)
+	state_machine.add_child(attack)
+	state_machine.add_child(flee)
+	state_machine.add_child(guard)
+	state_machine.add_child(ret)
+	add_child(state_machine)
+	var initial := "Guard" if profile.duty == NpcProfile.Duty.GUARD else "Idle"
+	state_machine.setup(initial)
+
+
+func poll_command(ship: Node2D) -> ShipCommand:
+	if not (ship is Ship):
+		return command
+	var s: Ship = ship
+	var delta := get_process_delta_time()
+	if not _home_set:
+		home_position = s.global_position
+		_home_set = true
+		state_machine.start(self, s)
+	low_fuel = s.fuel_amount_max > 0.0 and (s.fuel_amount / s.fuel_amount_max) < profile.low_fuel_ratio
+	perception.update(s, profile, guard_target, home_position, delta)
+	state_machine.tick(self, s, delta)
+
+	var intent := NpcIntent.new()
+	var current := state_machine.current
+	var target: Ship = current.pick_target(self, s) if current else null
+	intent.target_ship = target
+	var use_bold := (
+		profile.attack_style == NpcProfile.AttackStyle.BOLD
+		and current != null
+		and current.name == "Attack"
+	)
+	_weapon_policy.evaluate(s, profile, target, use_bold)
+	intent.desired_range = _weapon_policy.desired_range
+	if current:
+		current.fill_intent(self, s, intent)
+	else:
+		intent.move_goal = s.global_position
+
+	_steering.compute(s, profile, intent, _weapon_policy, delta, _rng)
+	command.aim_direction = _steering.aim_direction
+	if command.aim_direction.length_squared() < 0.0001:
+		command.aim_direction = s.facing_direction()
+	else:
+		command.aim_direction = command.aim_direction.normalized()
+	command.thrusting = _steering.thrusting and intent.allow_thrust
+	if low_fuel and intent.mode != NpcIntent.Mode.FLEE:
+		command.thrusting = false
+	for i in 4:
+		command.fire_slots[i] = intent.allow_fire and i < _weapon_policy.fire_slots.size() and _weapon_policy.fire_slots[i]
+	return command
