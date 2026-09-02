@@ -1,14 +1,14 @@
-[gd_scene load_steps=11 format=3 uid="uid://k5v3h8p0l6n1w"]
+[gd_scene format=3 uid="uid://df3db4vihrwje"]
 
-[ext_resource type="Script" uid="uid://h1q8n3b7f6w2y" path="res://scripts/entity/ship/ship.gd" id="1_ship"]
+[ext_resource type="Script" uid="uid://bxihyhpbr6kg" path="res://scripts/entity/ship/ship.gd" id="1_ship"]
 [ext_resource type="PackedScene" uid="uid://3owm1bforxoy" path="res://scene/vfx/explosion/Explosion.tscn" id="2_boom"]
 [ext_resource type="SpriteFrames" uid="uid://cna4b53cqi0ix" path="res://resource/double_plane_sprite_frame/blue_plane_sprite_frame.tres" id="3_blue"]
 [ext_resource type="SpriteFrames" uid="uid://dao7gprobt8b3" path="res://resource/double_plane_sprite_frame/red_plane_sprite_frame.tres" id="4_red"]
 [ext_resource type="AudioStream" uid="uid://cecqfpkyd7vs5" path="res://resource/sound/jet.mp3" id="5_jet"]
 [ext_resource type="AudioStream" uid="uid://y2fuirmji787" path="res://resource/sound/shut_down.mp3" id="6_shut"]
-[ext_resource type="Script" uid="uid://g4p6s2x9j5l0r" path="res://scripts/entity/ship/weapon_slot.gd" id="7_slot"]
+[ext_resource type="Script" uid="uid://dacb7010yxp80" path="res://scripts/entity/ship/weapon_slot.gd" id="7_slot"]
 [ext_resource type="PackedScene" uid="uid://d2mh31wu1vnh8" path="res://scene/entity/plane/component/bullet.tscn" id="8_bullet"]
-[ext_resource type="Resource" uid="uid://n4g6k1x8t2p9d" path="res://resource/ship/default_ship_loadout.tres" id="9_loadout"]
+[ext_resource type="Resource" uid="uid://ci8ksu7h5g3y2" path="res://resource/ship/default_ship_loadout.tres" id="9_loadout"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_hull"]
 radius = 23.0
@@ -16,7 +16,7 @@ radius = 23.0
 [sub_resource type="CircleShape2D" id="CircleShape2D_pickup"]
 radius = 29.0
 
-[node name="Ship" type="CharacterBody2D" node_paths=PackedStringArray("jet_sound", "shut_sound") groups=["plane"]]
+[node name="Ship" type="CharacterBody2D" unique_id=1612427805 node_paths=PackedStringArray("jet_sound", "shut_sound") groups=["plane"]]
 collision_layer = 2
 collision_mask = 30
 script = ExtResource("1_ship")
@@ -27,52 +27,52 @@ shut_sound = NodePath("Sounds/shut_down")
 player_frames = ExtResource("3_blue")
 npc_frames = ExtResource("4_red")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=112389986]
 shape = SubResource("CircleShape2D_hull")
 
-[node name="RotationNode" type="Node2D" parent="."]
+[node name="RotationNode" type="Node2D" parent="." unique_id=1152005505]
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="RotationNode"]
+[node name="WeaponSlot0" type="Node2D" parent="RotationNode" unique_id=1183606655]
+position = Vector2(22, 0)
+script = ExtResource("7_slot")
+bullet_scene = ExtResource("8_bullet")
+
+[node name="WeaponSlot1" type="Node2D" parent="RotationNode" unique_id=759943392]
+position = Vector2(22, 0)
+script = ExtResource("7_slot")
+bullet_scene = ExtResource("8_bullet")
+
+[node name="WeaponSlot2" type="Node2D" parent="RotationNode" unique_id=431783420]
+position = Vector2(22, 0)
+script = ExtResource("7_slot")
+bullet_scene = ExtResource("8_bullet")
+
+[node name="WeaponSlot3" type="Node2D" parent="RotationNode" unique_id=683157664]
+position = Vector2(22, 0)
+script = ExtResource("7_slot")
+bullet_scene = ExtResource("8_bullet")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="RotationNode" unique_id=1137415165]
 rotation = 1.5708
 sprite_frames = ExtResource("3_blue")
 animation = &"jet0"
 
-[node name="WeaponSlot0" type="Node2D" parent="RotationNode"]
-position = Vector2(33, 0)
-script = ExtResource("7_slot")
-bullet_scene = ExtResource("8_bullet")
+[node name="Sounds" type="Node" parent="." unique_id=677082643]
 
-[node name="WeaponSlot1" type="Node2D" parent="RotationNode"]
-position = Vector2(33, 0)
-script = ExtResource("7_slot")
-bullet_scene = ExtResource("8_bullet")
-
-[node name="WeaponSlot2" type="Node2D" parent="RotationNode"]
-position = Vector2(33, 0)
-script = ExtResource("7_slot")
-bullet_scene = ExtResource("8_bullet")
-
-[node name="WeaponSlot3" type="Node2D" parent="RotationNode"]
-position = Vector2(33, 0)
-script = ExtResource("7_slot")
-bullet_scene = ExtResource("8_bullet")
-
-[node name="Sounds" type="Node" parent="."]
-
-[node name="jet" type="AudioStreamPlayer" parent="Sounds"]
+[node name="jet" type="AudioStreamPlayer" parent="Sounds" unique_id=1030844254]
 stream = ExtResource("5_jet")
 volume_db = -35.066
 parameters/looping = true
 
-[node name="shut_down" type="AudioStreamPlayer" parent="Sounds"]
+[node name="shut_down" type="AudioStreamPlayer" parent="Sounds" unique_id=1057148290]
 stream = ExtResource("6_shut")
 volume_db = -27.31
 
-[node name="Area2D" type="Area2D" parent="."]
+[node name="Area2D" type="Area2D" parent="." unique_id=1293127121]
 collision_layer = 2
 collision_mask = 30
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=1830621908]
 shape = SubResource("CircleShape2D_pickup")
 
 [connection signal="body_entered" from="Area2D" to="." method="_on_area_2d_body_entered"]

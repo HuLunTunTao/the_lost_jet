@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cdf4q1yyswlap" path="res://scripts/entity/ship/ship_loadout.gd" id="1_loadout"]
 [ext_resource type="Script" uid="uid://bbjffynw2ushj" path="res://scripts/entity/ship/weapon_loadout.gd" id="2_weapon"]
+[ext_resource type="PackedScene" uid="uid://b8wlaserwpn01" path="res://scene/entity/ship/laser_weapon.tscn" id="3_laser"]
 
 [sub_resource type="Resource" id="Weapon_q"]
 script = ExtResource("2_weapon")
@@ -9,8 +10,13 @@ max_ammo = 40
 
 [sub_resource type="Resource" id="Weapon_w"]
 script = ExtResource("2_weapon")
-max_ammo = 32
-color = Color(1, 0.25, 0.22, 1)
+kind = 1
+weapon_scene = ExtResource("3_laser")
+max_ammo = 100
+ammo_cost = 10
+damage = 300
+cooldown = 2.0
+color = Color(0.3, 0.65, 1, 1)
 
 [sub_resource type="Resource" id="Weapon_e"]
 script = ExtResource("2_weapon")

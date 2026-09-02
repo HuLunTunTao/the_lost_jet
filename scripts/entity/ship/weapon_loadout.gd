@@ -3,11 +3,15 @@ extends Resource
 
 enum Kind {
 	PROJECTILE,
+	LASER,
 }
 
 @export var kind: Kind = Kind.PROJECTILE
 @export var weapon_scene: PackedScene
 @export var max_ammo: int = 30
+## Units consumed per successful shot. Laser W uses 10 of 100 (10%).
+@export var ammo_cost: int = 1
+## Projectile hit damage, or laser damage-per-second (GDQuest laser_gun = 300).
 @export var damage: int = 30
 @export var cooldown: float = 0.5
 @export var bullet_speed: int = 600

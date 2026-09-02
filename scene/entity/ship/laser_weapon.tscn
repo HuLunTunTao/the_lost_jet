@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://b8wlaserwpn01"]
+
+[ext_resource type="Script" uid="uid://a7c2f9h4k6m8n" path="res://scripts/entity/ship/laser_weapon.gd" id="1_lw"]
+[ext_resource type="PackedScene" uid="uid://dlksrlwpu1heh" path="res://scene/vfx/laser_beam/laser_beam.tscn" id="2_beam"]
+
+[node name="LaserWeapon" type="Node2D"]
+script = ExtResource("1_lw")
+
+[node name="LaserBeam2D" parent="." instance=ExtResource("2_beam")]
+collision_mask = 6

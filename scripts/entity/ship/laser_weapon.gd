@@ -1,0 +1,131 @@
+class_name LaserWeapon
+extends Weapon
+
+## W-slot wrapper around the transplanted GDQuest Harvester LaserBeam2D.
+## Original LaserGun is hold-to-fire and deals damage_per_second every physics
+## frame (laser_gun.tscn = 300). One W press sustains that beam for 1.0s
+## (original has no shot length; 1s matches the requested 0.8–1.0s floor).
+## VFX: scene/vfx/laser_beam (MIT script/scene, CC-BY-NC-SA texture).
+
+const BEAM_SCENE: PackedScene = preload("res://scene/vfx/laser_beam/laser_beam.tscn")
+## Same mask as bullet.tscn / GDQuest player projectile_mask: ships + rocks.
+const HIT_MASK: int = 6
+const SUSTAIN_SECONDS: float = 1.0
+const DEFAULT_DAMAGE_PER_SECOND: float = 300.0
+
+var damage_per_second: float = DEFAULT_DAMAGE_PER_SECOND
+var color: Color = Color(0.3, 0.65, 1.0, 1.0)
+
+var _beam: LaserBeam2D
+var _firing_team_id: int = 0
+var _damage_accum: float = 0.0
+var _sustain_left: float = 0.0
+
+
+func configure_from_loadout(def: WeaponLoadout, fallback_bullet_scene: PackedScene = null) -> void:
+	super.configure_from_loadout(def, fallback_bullet_scene)
+	if def == null:
+		return
+	if def.damage > 0:
+		damage_per_second = float(def.damage)
+	color = def.color
+
+
+func _ready() -> void:
+	_ensure_beam()
+
+
+func _do_fire(owner_ship: Node, _direction: Vector2, team_id: int) -> void:
+	_firing_team_id = team_id
+	_damage_accum = 0.0
+	_sustain_left = SUSTAIN_SECONDS
+	_prepare_beam(owner_ship, team_id)
+	_broadcast_casting(true)
+
+
+func _physics_process(delta: float) -> void:
+	if _sustain_left <= 0.0:
+		return
+	_sustain_left -= delta
+	if _is_damage_authority() and _beam != null and _beam.is_casting:
+		_tick_damage(delta)
+	if _sustain_left <= 0.0:
+		_broadcast_casting(false)
+
+
+func _broadcast_casting(casting: bool) -> void:
+	if is_inside_tree() and multiplayer.multiplayer_peer != null:
+		_set_casting.rpc(casting, _firing_team_id)
+	else:
+		_set_casting(casting, _firing_team_id)
+
+
+@rpc("authority", "call_local", "reliable")
+func _set_casting(casting: bool, team_id: int = 0) -> void:
+	_ensure_beam()
+	if _beam == null:
+		return
+	_beam.skip_team_id = team_id
+	var ship := _find_owner_ship()
+	if casting:
+		_beam.clear_exceptions()
+		if ship is CollisionObject2D:
+			_beam.add_exception(ship)
+	_beam.is_casting = casting
+
+
+func _prepare_beam(owner_ship: Node, team_id: int) -> void:
+	_ensure_beam()
+	if _beam == null:
+		return
+	_beam.collision_mask = HIT_MASK
+	_beam.skip_team_id = team_id
+	_beam.clear_exceptions()
+	if owner_ship is CollisionObject2D:
+		_beam.add_exception(owner_ship)
+
+
+func _tick_damage(delta: float) -> void:
+	if _beam == null or not _beam.is_colliding():
+		return
+	var collider := _beam.get_collider()
+	if collider == null:
+		return
+	if collider.get("team_id") == _firing_team_id:
+		return
+	if not collider.has_method("hit"):
+		return
+	_damage_accum += damage_per_second * delta
+	var whole := int(_damage_accum)
+	if whole <= 0:
+		return
+	_damage_accum -= float(whole)
+	collider.hit(whole)
+
+
+func _ensure_beam() -> void:
+	if _beam != null:
+		return
+	_beam = get_node_or_null("LaserBeam2D") as LaserBeam2D
+	if _beam == null:
+		_beam = BEAM_SCENE.instantiate() as LaserBeam2D
+		_beam.name = "LaserBeam2D"
+		add_child(_beam)
+	_beam.collision_mask = HIT_MASK
+
+
+func _find_owner_ship() -> Node:
+	var node: Node = self
+	while node:
+		if node is Ship:
+			return node
+		node = node.get_parent()
+	return null
+
+
+func _is_damage_authority() -> bool:
+	if not is_inside_tree():
+		return true
+	if multiplayer.multiplayer_peer == null:
+		return true
+	return is_multiplayer_authority()

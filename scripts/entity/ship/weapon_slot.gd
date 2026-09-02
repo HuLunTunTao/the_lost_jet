@@ -63,8 +63,8 @@ func _instantiate_weapon(def: WeaponLoadout) -> Weapon:
 		if is_instance_valid(node):
 			node.free()
 	match def.kind:
-		WeaponLoadout.Kind.PROJECTILE:
-			return ProjectileWeapon.new()
+		WeaponLoadout.Kind.LASER:
+			return LaserWeapon.new()
 		_:
 			return ProjectileWeapon.new()
 
