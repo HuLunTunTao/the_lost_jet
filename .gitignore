@@ -7,3 +7,7 @@ build/
 # IDE / editor local config
 /.idea/
 /.claude/
+
+# Agents
+AGENTS.md
+CLAUDE.md
