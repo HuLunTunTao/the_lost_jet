@@ -9,9 +9,18 @@ var acceleration:Vector2
 func get_ground():
 	return get_tree().current_scene
 
+func get_black_holes():
+	var ground = get_ground()
+	if ground and ground.has_method("get_black_holes"):
+		return ground.get_black_holes()
+	return []
+
 func adjust_acceleration():
 	acceleration=Vector2.ZERO
-	for black_hole in get_ground().get_black_holes():
+	var black_holes = get_black_holes()
+	if black_holes.is_empty():
+		return
+	for black_hole in black_holes:
 		var t=black_hole.position-target_node.position
 		acceleration+=t*black_hole.black_hole_mass*mass/(t.length()*t.length())*gravity_coefficient
 
@@ -21,4 +30,6 @@ func move(delta:float):
 
 func _physics_process(delta: float) -> void:
 	adjust_acceleration()
+	if acceleration == Vector2.ZERO:
+		return
 	move(delta)

@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="ShipLoadout" load_steps=6 format=3 uid="uid://n4g6k1x8t2p9d"]
+
+[ext_resource type="Script" uid="uid://f7t0c3v8d4g1h" path="res://scripts/ship/ship_loadout.gd" id="1_loadout"]
+[ext_resource type="Script" uid="uid://e5w9z1k6m2n8b" path="res://scripts/ship/weapon_loadout.gd" id="2_weapon"]
+
+[sub_resource type="Resource" id="Weapon_q"]
+script = ExtResource("2_weapon")
+max_ammo = 40
+damage = 30
+cooldown = 0.5
+bullet_speed = 600
+color = Color(0.35, 0.65, 1, 1)
+
+[sub_resource type="Resource" id="Weapon_w"]
+script = ExtResource("2_weapon")
+max_ammo = 32
+damage = 30
+cooldown = 0.5
+bullet_speed = 600
+color = Color(1, 0.25, 0.22, 1)
+
+[sub_resource type="Resource" id="Weapon_e"]
+script = ExtResource("2_weapon")
+max_ammo = 28
+damage = 30
+cooldown = 0.5
+bullet_speed = 600
+color = Color(0.3, 1, 0.4, 1)
+
+[sub_resource type="Resource" id="Weapon_r"]
+script = ExtResource("2_weapon")
+max_ammo = 20
+damage = 30
+cooldown = 0.5
+bullet_speed = 600
+color = Color(1, 0.92, 0.2, 1)
+
+[resource]
+script = ExtResource("1_loadout")
+hp_max = 150
+fuel_amount_max = 100.0
+fuel_usage_rate = 2.0
+propulsion_acceleration = 100.0
+rotation_speed = 10.0
+zeta = 25.0
+weapons = Array[WeaponLoadout]([SubResource("Weapon_q"), SubResource("Weapon_w"), SubResource("Weapon_e"), SubResource("Weapon_r")])

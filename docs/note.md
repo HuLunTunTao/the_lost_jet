@@ -1,3 +1,5 @@
+舰船重构测试场景（F6）：`res://scene/test/ship_loadout_test.tscn`
+
 ### 部分变量名说明：
 
 hp_level:生命值等级，提升后生命值上限增加

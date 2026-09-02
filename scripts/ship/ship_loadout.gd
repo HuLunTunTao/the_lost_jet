@@ -1,0 +1,38 @@
+class_name ShipLoadout
+extends Resource
+
+## 对应旧 JetPlane 在 hp_level/power_level/engine_level 均为 0 时的数值。
+@export var hp_max: int = 150
+@export var fuel_amount_max: float = 100.0
+@export var fuel_usage_rate: float = 2.0
+@export var propulsion_acceleration: float = 100.0
+@export var rotation_speed: float = 10.0
+@export var zeta: float = 25.0
+@export var weapons: Array[WeaponLoadout] = []
+
+
+static func make_default() -> ShipLoadout:
+	var loadout := ShipLoadout.new()
+	loadout.hp_max = 150
+	loadout.fuel_amount_max = 100.0
+	loadout.fuel_usage_rate = 2.0
+	loadout.propulsion_acceleration = 100.0
+	loadout.rotation_speed = 10.0
+	loadout.zeta = 25.0
+	loadout.weapons = [
+		_make_weapon(40, Color(0.35, 0.65, 1.0, 1.0)),
+		_make_weapon(32, Color(1.0, 0.25, 0.22, 1.0)),
+		_make_weapon(28, Color(0.3, 1.0, 0.4, 1.0)),
+		_make_weapon(20, Color(1.0, 0.92, 0.2, 1.0)),
+	]
+	return loadout
+
+
+static func _make_weapon(max_ammo: int, color: Color) -> WeaponLoadout:
+	var weapon := WeaponLoadout.new()
+	weapon.max_ammo = max_ammo
+	weapon.damage = 30
+	weapon.cooldown = 0.5
+	weapon.bullet_speed = 600
+	weapon.color = color
+	return weapon

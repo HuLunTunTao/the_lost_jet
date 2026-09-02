@@ -1,0 +1,66 @@
+[gd_scene load_steps=5 format=3 uid="uid://m8c0w5e2z3b7s"]
+
+[ext_resource type="Script" uid="uid://j9d2r7t1s8c4x" path="res://scripts/test/ship_loadout_test.gd" id="1_test"]
+[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space_background.gdshader" id="2_bg"]
+[ext_resource type="PackedScene" uid="uid://k5v3h8p0l6n1w" path="res://scene/ship/ship.tscn" id="3_ship"]
+[ext_resource type="PackedScene" uid="uid://l2y7f1o4q9m6a" path="res://scene/test/ship_ammo_hud.tscn" id="4_hud"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
+shader = ExtResource("2_bg")
+shader_parameter/bg_color = Color(0, 0, 0, 1)
+shader_parameter/offset = Vector2(0, 0)
+shader_parameter/bigStarSlow = 2.0
+shader_parameter/mediumStarSlow = 6.0
+shader_parameter/smallStarSlow = 8.0
+shader_parameter/smallStarAmount = 0.002
+shader_parameter/mediumStarAmount = 0.01
+shader_parameter/bigStarAmount = 0.02
+
+[node name="ShipLoadoutTest" type="Node2D"]
+script = ExtResource("1_test")
+
+[node name="BackgroundLayer" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="SpaceBackground" type="ColorRect" parent="BackgroundLayer"]
+material = SubResource("ShaderMaterial_bg")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PlayerShip" parent="." instance=ExtResource("3_ship")]
+use_player_pilot = true
+team_id = 0
+
+[node name="Camera2D" type="Camera2D" parent="PlayerShip"]
+
+[node name="NpcShips" type="Node2D" parent="."]
+
+[node name="NpcShip1" parent="NpcShips" instance=ExtResource("3_ship")]
+position = Vector2(380, -60)
+team_id = 1
+
+[node name="NpcShip2" parent="NpcShips" instance=ExtResource("3_ship")]
+position = Vector2(300, 220)
+team_id = 1
+
+[node name="NpcShip3" parent="NpcShips" instance=ExtResource("3_ship")]
+position = Vector2(-340, 140)
+team_id = 1
+
+[node name="NpcShip4" parent="NpcShips" instance=ExtResource("3_ship")]
+position = Vector2(-280, -210)
+team_id = 1
+
+[node name="NpcShip5" parent="NpcShips" instance=ExtResource("3_ship")]
+position = Vector2(120, 310)
+team_id = 1
+
+[node name="NpcShip6" parent="NpcShips" instance=ExtResource("3_ship")]
+position = Vector2(-150, 280)
+team_id = 1
+
+[node name="ShipAmmoHud" parent="." instance=ExtResource("4_hud")]
