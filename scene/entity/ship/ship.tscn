@@ -17,8 +17,9 @@ radius = 23.0
 radius = 29.0
 
 [node name="Ship" type="CharacterBody2D" unique_id=1612427805 node_paths=PackedStringArray("jet_sound", "shut_sound") groups=["plane"]]
+motion_mode = 1
 collision_layer = 2
-collision_mask = 30
+collision_mask = 14
 script = ExtResource("1_ship")
 loadout = ExtResource("9_loadout")
 explosion = ExtResource("2_boom")
@@ -70,7 +71,7 @@ volume_db = -27.31
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1293127121]
 collision_layer = 2
-collision_mask = 30
+collision_mask = 14
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=1830621908]
 shape = SubResource("CircleShape2D_pickup")
