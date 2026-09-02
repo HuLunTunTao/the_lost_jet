@@ -1,4 +1,4 @@
-class_name plane extends CharacterBody2D
+class_name JetPlane extends CharacterBody2D
 
 signal got_fuel(size: float)
 
@@ -49,7 +49,6 @@ var power_level:int=0
 var engine_level:int=0
 
 # HP
-# var hp:int
 var hp_max:int=150
 var hp:int=150:
 	get:
@@ -72,7 +71,6 @@ func _ready() -> void:
 
 var toward_direction:Vector2=Vector2.ZERO
 var is_thrusting:bool=false
-# var move_direction:Vector2=Vector2.ZERO
 
 var is_player_firing:bool=false #玩家是否在按下开火键
 func handle_input()->void:
@@ -148,15 +146,9 @@ var has_shut_sound_played: bool = true
 
 #实现移动
 func move(delta: float) -> void:
-	#print(velocity.length())
 	if is_thrusting and fuel_amount > 0:
-		#print("moveing")
-		# sprite.play("moving")
 		sprite.frame = 1
 		fuel_amount -= fuel_usage_rate * delta
-
-		# var mouse_pos = get_global_mouse_position()
-		# var direction = (mouse_pos - position).normalized()
 
 		velocity += toward_direction * propulsion_acceleration * delta
 		
@@ -166,7 +158,6 @@ func move(delta: float) -> void:
 		if shut_sound.playing:
 			shut_sound.stop()
 	else:
-		# sprite.play("idle")
 		sprite.frame = 0
 		if jet_sound.playing:
 			jet_sound.stop()
@@ -205,15 +196,13 @@ func speed() -> float: # 获取速率的函数
 
 func _on_area_2d_body_entered(body: Node2D) -> void:
 
-	if body is item:
+	if body is Item:
 		body.player_touch(self)
 
 
 func add_exp_value(size:int): # 在server上执行
 	exp_value+=size
 	exp_value_left+=size
-
-	# on_exp_value_add.rpc_id(input_multiplayer_authority) # client更新经验显示
 
 	# 如果可以升级
 	if level+1<level_exp.size() and exp_value_left>=level_exp[level+1]: 
@@ -265,9 +254,9 @@ func add_hp(value):
 	hp=min(hp_max,hp+value)
 
 func start_flash():
-	var hit_falsh:=$CanvasLayer/HitFlash
-	var shader_mat=hit_falsh.material as ShaderMaterial
-	hit_falsh.visible = true
+	var hit_flash:=$CanvasLayer/HitFlash
+	var shader_mat=hit_flash.material as ShaderMaterial
+	hit_flash.visible = true
 	shader_mat.set_shader_parameter("intensity", 0.0)
 	var tween := create_tween()
 
@@ -276,7 +265,7 @@ func start_flash():
 	tween = create_tween()
 	tween.tween_property(shader_mat, "shader_parameter/intensity", 1.0, 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.tween_property(shader_mat, "shader_parameter/intensity", 0.0, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	tween.tween_callback(Callable(func():hit_falsh.visible=false))
+	tween.tween_callback(Callable(func():hit_flash.visible=false))
 
 func enter_black_hole():
 	while is_in_black_hole:

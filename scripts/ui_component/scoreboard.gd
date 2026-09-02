@@ -13,7 +13,6 @@ class ScoreStruct:
 #存储分数文件的位置
 var file_sub_path : String = "/data/score.csv0"
 var file_path : String = Global.pre_path + file_sub_path
-#var file_path : String = "./data/score.csv"
 
 var mode_show #显示模式的地方
 var scoreboard #显示分数榜的位置

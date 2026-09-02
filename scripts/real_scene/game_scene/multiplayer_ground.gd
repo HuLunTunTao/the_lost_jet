@@ -2,13 +2,13 @@ extends Node2D
 
 @onready var multiplayer_spawner: MultiplayerSpawner = $MultiplayerSpawner
 
-# ===================== 🌍 地图参数 =====================
+# 地图参数
 var min_x = 0
 var max_x = 1500
 var min_y = 0
 var max_y = 1500
 
-# ===================== ⚫ 黑洞与区域配置 =====================
+# 黑洞与区域配置
 const BLACK_HOLE_COUNT := 2  # 黑洞数量
 const BLACK_HOLE_MASS:float=0.3
 const REGION_MIN_SIZE := Vector2(200, 200)
@@ -20,7 +20,7 @@ var region_1: Rect2
 var region_2: Rect2
 var player_regions = {}
 
-# ===================== 🌌 节点引用 =====================
+# 节点引用
 @onready var danger_area: ColorRect = $DangerArea
 @onready var target_safe_area: ColorRect = $TargetSafeArea
 @onready var safe_area: Area2D = $SafeArea
@@ -29,21 +29,21 @@ var player_regions = {}
 @onready var down_collision_shape_2d: CollisionShape2D = $GroundBoundary/DownCollisionShape2D
 @onready var right_collision_shape_2d: CollisionShape2D = $GroundBoundary/RightCollisionShape2D
 
-# ===================== 📦 场景资源 =====================
+# 场景资源
 var player_scene: PackedScene = preload("res://scene/plane/multiplayer_plane.tscn")
 var rock_scene: PackedScene = preload("res://scene/obstacle/rock_with_gravity.tscn")
 var fuel_scene: PackedScene = preload("res://scene/item/fuel.tscn")
 var black_hole: PackedScene = preload("res://scene/obstacle/black_hole.tscn")
 
-# ===================== 🚀 初始化 =====================
+# 初始化
 func _ready():
 	adjust_safe_area_instant(Vector2(min_x, min_y), Vector2(max_x, max_y))
 	
-	# 🎲 随机生成多个不重叠区域（黑洞 + 玩家）
+	# 随机生成多个不重叠区域（黑洞 + 玩家）
 	generate_random_regions()
 
 	multiplayer_spawner.spawn_function = func(data):
-		var player = player_scene.instantiate() as multiplayer_plane
+		var player = player_scene.instantiate() as MultiplayerPlane
 		player.is_game_started = true
 		player.name = str(data.peer_id)
 		player.input_multiplayer_authority = data.peer_id
@@ -61,7 +61,7 @@ func _ready():
 
 		return player
 
-	peer_ready.rpc_id(1)
+	peer_ready.rpc_id(1, Global.team_id)
 
 	# 初始化 HUD
 	var plane_hud_scene = preload("res://scene/ui_component/plane_hud.tscn")
@@ -74,7 +74,7 @@ func _ready():
 		generate(10, fuel_scene)
 
 
-# ===================== 🌀 随机区域生成逻辑 =====================
+# 随机区域生成逻辑
 func generate_random_regions():
 	var all_map = Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y))
 	regions.clear()
@@ -94,7 +94,7 @@ func generate_random_regions():
 
 	# 区域输出调试
 	for i in range(regions.size()):
-		print("✅ 区域%d: %s" % [i + 1, regions[i]])
+		print("区域%d: %s" % [i + 1, regions[i]])
 
 	# 生成黑洞
 	for i in range(BLACK_HOLE_COUNT):
@@ -107,7 +107,7 @@ func generate_random_regions():
 	region_2 = regions[BLACK_HOLE_COUNT + 1]
 
 
-# 🎲 在地图范围内随机生成一个矩形
+# 在地图范围内随机生成一个矩形
 func random_region_in(area: Rect2) -> Rect2:
 	var size = Vector2(
 		randf_range(REGION_MIN_SIZE.x, REGION_MAX_SIZE.x),
@@ -120,7 +120,7 @@ func random_region_in(area: Rect2) -> Rect2:
 	return Rect2(pos, size)
 
 
-# ===================== 🪨 生成物体（避开所有区域） =====================
+# 生成物体（避开所有区域）
 func generate(num: int, what: PackedScene) -> void:
 	for i in range(num):
 		var pos: Vector2
@@ -142,7 +142,7 @@ func generate(num: int, what: PackedScene) -> void:
 		node.position = pos
 		add_child(node, true)
 
-		# 🌀 随机初速度逻辑
+		# 随机初速度逻辑
 		var random_dir = Vector2(randf_range(-1, 1), randf_range(-1, 1)).normalized()
 		var random_speed = randf_range(50.0, 200.0)  # 可调节速度范围
 		var velocity = random_dir * random_speed
@@ -157,7 +157,7 @@ func generate(num: int, what: PackedScene) -> void:
 
 
 
-# ===================== 🚀 玩家出生 =====================
+# 玩家出生
 func assign_spawn_position(peer_id: int) -> Vector2:
 	var region = region_1 if peer_id == 1 else region_2
 	player_regions[peer_id] = region
@@ -168,7 +168,7 @@ func assign_spawn_position(peer_id: int) -> Vector2:
 	return rand_pos
 
 
-# ===================== ⚫ 黑洞生成 =====================
+# 黑洞生成
 func get_black_holes():
 	return $BlackHoles.get_children()
 
@@ -179,7 +179,7 @@ func generate_black_hole(pos: Vector2):
 	$BlackHoles.add_child(black_hole_node)
 
 
-# ===================== 🔧 区域调整 =====================
+# 区域调整
 func adjust_safe_area_instant(new_pos: Vector2, new_size: Vector2) -> void:
 	if target_safe_area and target_safe_area.material:
 		target_safe_area.material.set_shader_parameter("rect_global_pos", new_pos)
@@ -201,33 +201,23 @@ func _process(delta):
 	
 
 @rpc("any_peer","call_local","reliable") #call_local表示可在本地或远程调用
-func peer_ready():
+func peer_ready(peer_team_id: int):
 	var sender_id=multiplayer.get_remote_sender_id()
-	var team_id=Global.team_id
-	multiplayer_spawner.spawn({"peer_id":sender_id,"team_id":team_id})
-
-
-
+	multiplayer_spawner.spawn({"peer_id":sender_id,"team_id":peer_team_id})
 
 
 @rpc("authority","call_local")
 func adjust_target_safe_area(new_pos:Vector2,new_size:Vector2,total_time:float):
-	# if !is_multiplayer_authority():return
-
 	var tween=get_tree().create_tween()
 	tween.parallel().tween_property(target_safe_area.material,"shader_parameter/rect_global_pos",new_pos,total_time)
 	tween.parallel().tween_property(target_safe_area.material,"shader_parameter/rect_global_size",new_size,total_time)
 
 
-
 @rpc("authority","call_local")
 func adjust_safe_area_rect(new_pos: Vector2, new_size: Vector2, total_time: float):
-	# if !is_multiplayer_authority(): return
-	
 	var tween = get_tree().create_tween()
 	tween.parallel().tween_property(self, "safe_area_pos", new_pos, total_time)
 	tween.parallel().tween_property(self, "safe_area_size", new_size, total_time)
-	# await tween.finished
 
 
 
@@ -266,13 +256,13 @@ var safe_area_size: Vector2:
 
 func _on_safe_area_body_exited(body: Node2D) -> void:
 	if !is_multiplayer_authority():return
-	if body is multiplayer_plane:
+	if body is MultiplayerPlane:
 		body.on_safe_area=false
 		body.danger_area_hit(5)
 
 func _on_safe_area_body_entered(body: Node2D) -> void:
 	if !is_multiplayer_authority():return
-	if body is multiplayer_plane:
+	if body is MultiplayerPlane:
 		body.on_safe_area=true
 		
 

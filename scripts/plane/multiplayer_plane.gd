@@ -1,15 +1,10 @@
-class_name multiplayer_plane 
+class_name MultiplayerPlane
 extends "res://scripts/plane/plane.gd"
 
 
 @onready var player_input_multiplayer_synchronizer:MultiplayerSynchronizer=$PlayerInputMultiplayerSynchronizer
 
-
-
-# var camera:Camera2D
-
 var owner_peer_id: int = -1
-# var input_multiplayer_authority:int
 
 
 func _ready() -> void:
@@ -23,15 +18,9 @@ func _ready() -> void:
 	if input_multiplayer_authority==multiplayer.get_unique_id(): # 在本机上
 		camera=Camera2D.new()
 		add_child(camera)
-
-
-	if input_multiplayer_authority==multiplayer.get_unique_id(): # 在本机上
-		camera=Camera2D.new()
 		await get_tree().process_frame
 		Global.hud.level_up_node.level_up_choice.connect(on_level_up_choice)
 	
-	# team_id=owner_peer_id #设定team_id
-
 	weapon.setup(team_id) # 初始化武器的team_id 暂时以owener_peer_id作为team_id
 
 
@@ -107,16 +96,9 @@ func start_flash_rpc():
 	start_flash()
 	Input.start_joy_vibration(Global.joy_id, 0.8, 0.8, 0.5)
 
-# @rpc("authority","call_local")
-# func multiplayer_game_over(is_win:bool):
-# 	Global.is_last_game_win=is_win
-# 	Global.win_or_lose(is_win)
-
 var has_multiplayer_game_over_called:bool=false
 @rpc("authority","call_local")
 func multiplayer_game_over(win_team_id:int):
-	# Global.is_last_game_win=is_win
-	# Global.win_or_lose(is_win)
 	if !has_multiplayer_game_over_called:
 		has_multiplayer_game_over_called=true
 		Global.is_last_game_win=(team_id==win_team_id)
@@ -128,12 +110,10 @@ var num_of_team_player:Dictionary={}
 func hit(value):
 	hp=max(0,hp-value)
 	start_flash_rpc.rpc_id(input_multiplayer_authority)
-	# print("I am hit! I am %d and my input_multiplayer_authority=%d"%[multiplayer.get_unique_id(),input_multiplayer_authority])
 
 	if hp<=0:
 		multiplayer_game_over.rpc_id(get_other_peer_id(),true)
 		multiplayer_game_over.rpc_id(input_multiplayer_authority,false)
-		# print("someone lose")
 
 
 func get_other_peer_id() -> int:
@@ -144,11 +124,6 @@ func get_other_peer_id() -> int:
 			return id
 	return 1  # 或返回默认值（例如服务器ID=1）
 
-# func set_hp(value):
-# 	hp=value
-# 	if input_multiplayer_authority==multiplayer.get_unique_id() and Global.hud:
-# 		Global.hud.show_hp(hp_max,hp)
-
 
 var on_safe_area:bool=true
 
@@ -156,4 +131,3 @@ func danger_area_hit(value):
 	while !on_safe_area:
 		hit(value)
 		await get_tree().create_timer(0.3).timeout
-

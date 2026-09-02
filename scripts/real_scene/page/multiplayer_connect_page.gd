@@ -24,7 +24,7 @@ func _on_host_button_pressed() -> void:
 	multiplayer.multiplayer_peer=server_peer
 	
 
-	SceneManager.change_scene("multiplayer_sceen")
+	SceneManager.change_scene("multiplayer_scene")
 
 func _on_join_button_pressed() -> void:
 	Global.joy_id=int(joy_id_text_edit.text)
@@ -38,7 +38,7 @@ func _on_join_button_pressed() -> void:
 	
 
 func _on_connected_to_server(): #作为客户端连接到服务器时执行
-	SceneManager.change_scene("multiplayer_sceen")
+	SceneManager.change_scene("multiplayer_scene")
 
 func set_joy_id_label(joy_id:int):
 	joy_id_text_edit.text="%d"%joy_id

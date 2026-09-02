@@ -6,11 +6,9 @@ var base_scene = preload("res://scene/real_scene/game_scene/base_scene.tscn")
 
 var rock_scene = preload("res://scene/real_scene/game_scene/rock_scene.tscn")
 
-var multiplayer_sceen = preload("res://scene/real_scene/game_scene/multiplayer_ground.tscn")
+var multiplayer_scene = preload("res://scene/real_scene/game_scene/multiplayer_ground.tscn")
 
 var multiplayer_connect_page=preload("res://scene/real_scene/page/multiplayer_connect_page.tscn")
-
-var plane_hud_scene=preload("res://scene/ui_component/plane_hud.tscn")
 
 func change_scene(scene_name:String) ->void:
 	var scene_to_load
@@ -21,8 +19,8 @@ func change_scene(scene_name:String) ->void:
 			scene_to_load=base_scene	
 		"rock_scene":
 			scene_to_load=rock_scene
-		"multiplayer_sceen":
-			scene_to_load=multiplayer_sceen
+		"multiplayer_scene":
+			scene_to_load=multiplayer_scene
 		"multiplayer_connect_page":
 			scene_to_load=multiplayer_connect_page
 
@@ -38,25 +36,7 @@ func scene_init(scene_name:String):
 			pass
 		"rock_scene":
 			pass
-			# 处理hud初始化
-			# Global.hud=plane_hud_scene.instantiate()
-			# get_tree().current_scene.add_child(Global.hud)
-		"multiplayer_sceen":
+		"multiplayer_scene":
 			pass
 		"multiplayer_connect_page":
 			pass
-
-
-
-#func change_to_main(plane_name:String) -> void:
-	#var scene_to_load
-	#scene_to_load=main_scene.instantiate()
-	#
-	#match plane_name:
-		#"plane":
-			#Global.plane_scene=load("res://scene/plane/plane.tscn")
-		#"vip_plane":
-			#Global.plane_scene=load("res://scene/plane/vip_plane.tscn")
-		#"blue_plane":
-			#Global.plane_scene=load("res://scene/plane/blue_plane.tscn")
-	#change_scene("main")

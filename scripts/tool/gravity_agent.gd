@@ -6,14 +6,12 @@ var gravity_coefficient:float=120
 
 var acceleration:Vector2
 #获取当前的ground
-func get_gd():
+func get_ground():
 	return get_tree().current_scene
-# func target_node():
-#     return get_parent()
 
 func adjust_acceleration():
 	acceleration=Vector2.ZERO
-	for black_hole in get_gd().get_black_holes():
+	for black_hole in get_ground().get_black_holes():
 		var t=black_hole.position-target_node.position
 		acceleration+=t*black_hole.black_hole_mass*mass/(t.length()*t.length())*gravity_coefficient
 

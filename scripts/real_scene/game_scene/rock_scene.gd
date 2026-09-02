@@ -21,7 +21,7 @@ var game_time : int = 100 #本场游戏的时间 单位:s
 func _ready() -> void:
 	mode_name="陨石模式"
 	mode=1
-	startint_game()
+	starting_game()
 	generate(num_rock, rock) #生成石头
 	generate(num_fuel, fuel) #生成燃料
 
@@ -49,7 +49,7 @@ func generate(num: int, what: PackedScene)->void:
 		add_child(node)
 
 #开始游戏时的流程
-func startint_game()->void:
+func starting_game()->void:
 	$"CanvasLayer/时间内内逃离".text=str(game_time)+"s内逃离"
 	$"CanvasLayer/时间内内逃离".visible=true
 	await get_tree().create_timer(0.5).timeout

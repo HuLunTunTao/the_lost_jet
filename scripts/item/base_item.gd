@@ -1,4 +1,4 @@
-class_name item extends CharacterBody2D
+class_name Item extends CharacterBody2D
 
 
 func _ready():

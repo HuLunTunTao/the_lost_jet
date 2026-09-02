@@ -1,4 +1,4 @@
-class_name exp_orb extends "res://scripts/item/base_item.gd"
+class_name ExpOrb extends Item
 
 @onready var mat := $TextureRect.material as ShaderMaterial
 

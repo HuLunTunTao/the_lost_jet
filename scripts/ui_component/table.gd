@@ -62,7 +62,7 @@ func draw_x(paded_widths, width, height):
 		if border_x: draw_line(pos+Vector2(0,line_height * (l+1)),pos + Vector2(width,line_height * (l+1)),border_color,1)
 
 ## 绘制竖线
-func draw_bordor_y(paded_widths, width, height):
+func draw_border_y(paded_widths, width, height):
 	var width_now := 0.0
 	for i in paded_widths.size() + 1:
 		var a1 = pos +Vector2(width_now,0)
@@ -80,4 +80,4 @@ func _draw() -> void:
 		# 表头矩形
 		draw_rect(Rect2(pos,Vector2(width,line_height)),th_bg_color)
 	draw_x(paded_widths, width, height)
-	if border_y: draw_bordor_y(paded_widths, width, height)
+	if border_y: draw_border_y(paded_widths, width, height)

@@ -21,8 +21,8 @@ config/icon="res://icon.svg"
 
 [autoload]
 
-Global="*res://scripts/auto_import/global.gd"
-SceneManager="*res://scripts/auto_import/scene_manager.gd"
+Global="*res://scripts/autoload/global.gd"
+SceneManager="*res://scripts/autoload/scene_manager.gd"
 
 [display]
 
