@@ -3,57 +3,76 @@ extends Node2D
 
 @export var bullet_scene: PackedScene
 
-var max_ammo: int = 30
-@export var ammo: int = 30
-var damage: int = 30
-var cooldown: float = 0.5
-var bullet_speed: int = 600
-var color: Color = Color(0.35, 0.65, 1.0, 1.0)
+var weapon: Weapon
 
-var can_fire: bool = true
-var cooldown_left: float = 0.0
+var max_ammo: int:
+	get:
+		return weapon.max_ammo if is_instance_valid(weapon) else 0
+
+@export var ammo: int:
+	get:
+		return weapon.ammo if is_instance_valid(weapon) else 0
+	set(value):
+		if is_instance_valid(weapon):
+			weapon.ammo = value
 
 
 func apply_definition(def: WeaponLoadout) -> void:
 	if def == null:
 		return
-	max_ammo = def.max_ammo
-	ammo = def.max_ammo
-	damage = def.damage
-	cooldown = def.cooldown
-	bullet_speed = def.bullet_speed
-	color = def.color
-	if def.bullet_scene != null:
-		bullet_scene = def.bullet_scene
+	_ensure_weapon(def)
+	weapon.configure_from_loadout(def, bullet_scene)
 
 
 func ammo_percent() -> int:
-	if max_ammo <= 0:
+	if not is_instance_valid(weapon):
 		return 0
-	return int(100.0 * float(ammo) / float(max_ammo))
+	return weapon.ammo_percent()
 
 
 func try_fire(direction: Vector2, team_id: int) -> bool:
-	if not can_fire or ammo <= 0 or bullet_scene == null:
+	if not is_instance_valid(weapon):
 		return false
-	var bullet := bullet_scene.instantiate()
-	if bullet.has_method("setup"):
-		bullet.setup(global_position, direction, team_id, damage, color, bullet_speed)
-	var host := get_tree().current_scene
-	if host:
-		host.add_child(bullet, true)
-	else:
-		get_tree().root.add_child(bullet, true)
-	ammo -= 1
-	can_fire = false
-	cooldown_left = cooldown
-	return true
+	return weapon.try_fire(_owner_ship(), direction, team_id)
 
 
-func _process(delta: float) -> void:
-	if can_fire:
+func _ensure_weapon(def: WeaponLoadout) -> void:
+	if is_instance_valid(weapon):
 		return
-	cooldown_left -= delta
-	if cooldown_left <= 0.0:
-		can_fire = true
-		cooldown_left = 0.0
+	weapon = _find_weapon_child()
+	if weapon != null:
+		return
+	weapon = _instantiate_weapon(def)
+	weapon.name = "Weapon"
+	add_child(weapon)
+
+
+func _find_weapon_child() -> Weapon:
+	for child in get_children():
+		if child is Weapon:
+			return child
+	return null
+
+
+func _instantiate_weapon(def: WeaponLoadout) -> Weapon:
+	if def.weapon_scene != null:
+		var node := def.weapon_scene.instantiate()
+		if node is Weapon:
+			return node
+		push_error("WeaponLoadout.weapon_scene is not a Weapon")
+		if is_instance_valid(node):
+			node.free()
+	match def.kind:
+		WeaponLoadout.Kind.PROJECTILE:
+			return ProjectileWeapon.new()
+		_:
+			return ProjectileWeapon.new()
+
+
+func _owner_ship() -> Node:
+	var node: Node = self
+	while node:
+		if node is Ship:
+			return node
+		node = node.get_parent()
+	return null

@@ -16,8 +16,9 @@ func _process(_delta: float) -> void:
 		var pct := 0
 		if i < ship.weapon_slots.size():
 			var slot := ship.weapon_slots[i]
-			if slot.max_ammo > 0:
-				pct = int(100.0 * float(slot.ammo) / float(slot.max_ammo))
+			var w := slot.weapon
+			if w and w.max_ammo > 0:
+				pct = int(100.0 * float(w.ammo) / float(w.max_ammo))
 		_slot_labels[i].text = SLOT_KEYS[i] + " " + "%3d" % pct + "%"
 	var fuel_pct := 0
 	if ship.fuel_amount_max > 0.0:

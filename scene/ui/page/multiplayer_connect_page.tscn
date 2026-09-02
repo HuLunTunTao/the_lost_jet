@@ -1,4 +1,4 @@
-[gd_scene load_steps=4 format=3 uid="uid://nq3vb2ly4qw3"]
+[gd_scene format=3 uid="uid://nq3vb2ly4qw3"]
 
 [ext_resource type="Script" uid="uid://cchpjxmo7s2tt" path="res://scripts/ui/page/multiplayer_connect_page.gd" id="1_or4kv"]
 [ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space/space_background.gdshader" id="2_mm0ap"]
@@ -14,7 +14,7 @@ shader_parameter/smallStarAmount = 0.002
 shader_parameter/mediumStarAmount = 0.01
 shader_parameter/bigStarAmount = 0.02
 
-[node name="MultiplayerConnectPage" type="Control"]
+[node name="MultiplayerConnectPage" type="Control" unique_id=727328247]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -23,13 +23,13 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_or4kv")
 
-[node name="ColorRect" type="ColorRect" parent="."]
+[node name="ColorRect" type="ColorRect" parent="." unique_id=841433504]
 material = SubResource("ShaderMaterial_6d1gk")
 layout_mode = 0
 offset_right = 1145.0
 offset_bottom = 643.0
 
-[node name="HostButton" type="Button" parent="."]
+[node name="HostButton" type="Button" parent="." unique_id=1807881959]
 layout_mode = 0
 offset_left = 307.0
 offset_top = 356.0
@@ -38,7 +38,7 @@ offset_bottom = 421.0
 theme_override_font_sizes/font_size = 41
 text = "Host"
 
-[node name="JoinButton" type="Button" parent="."]
+[node name="JoinButton" type="Button" parent="." unique_id=939657056]
 layout_mode = 0
 offset_left = 702.0
 offset_top = 356.0
@@ -47,7 +47,7 @@ offset_bottom = 421.0
 theme_override_font_sizes/font_size = 41
 text = "Join"
 
-[node name="IpLabel" type="Label" parent="."]
+[node name="IpLabel" type="Label" parent="." unique_id=51743162]
 layout_mode = 0
 offset_left = 528.0
 offset_top = 464.99997
@@ -56,7 +56,7 @@ offset_bottom = 487.99997
 scale = Vector2(2.345, 2.345)
 text = "主机地址"
 
-[node name="ipTextEdit" type="TextEdit" parent="."]
+[node name="ipTextEdit" type="TextEdit" parent="." unique_id=310958616]
 layout_mode = 0
 offset_left = 697.0
 offset_top = 461.0
@@ -65,7 +65,7 @@ offset_bottom = 520.0
 theme_override_font_sizes/font_size = 31
 text = "127.0.0.1"
 
-[node name="JoyIdLabel" type="Label" parent="."]
+[node name="JoyIdLabel" type="Label" parent="." unique_id=1025660831]
 layout_mode = 0
 offset_left = 153.00002
 offset_top = 464.99997
@@ -74,7 +74,7 @@ offset_bottom = 487.99997
 scale = Vector2(2.345, 2.345)
 text = "手柄ID"
 
-[node name="JoyIdTextEdit" type="TextEdit" parent="."]
+[node name="JoyIdTextEdit" type="TextEdit" parent="." unique_id=850077892]
 layout_mode = 0
 offset_left = 298.0
 offset_top = 461.0
@@ -83,7 +83,7 @@ offset_bottom = 520.0
 theme_override_font_sizes/font_size = 31
 text = "0"
 
-[node name="TeamIdLabel" type="Label" parent="."]
+[node name="TeamIdLabel" type="Label" parent="." unique_id=825509163]
 layout_mode = 0
 offset_left = 153.00002
 offset_top = 543.99994
@@ -92,7 +92,7 @@ offset_bottom = 566.99994
 scale = Vector2(2.345, 2.345)
 text = "队伍ID"
 
-[node name="TeamIdTextEdit" type="TextEdit" parent="."]
+[node name="TeamIdTextEdit" type="TextEdit" parent="." unique_id=501519324]
 layout_mode = 0
 offset_left = 298.0
 offset_top = 540.0
@@ -101,7 +101,7 @@ offset_bottom = 599.0
 theme_override_font_sizes/font_size = 31
 text = "0"
 
-[node name="PortLabel" type="Label" parent="."]
+[node name="PortLabel" type="Label" parent="." unique_id=1187513167]
 layout_mode = 0
 offset_left = 528.0
 offset_top = 543.99994
@@ -110,7 +110,7 @@ offset_bottom = 566.99994
 scale = Vector2(2.345, 2.345)
 text = "端口号"
 
-[node name="PortTextEdit" type="TextEdit" parent="."]
+[node name="PortTextEdit" type="TextEdit" parent="." unique_id=2134667552]
 layout_mode = 0
 offset_left = 697.0
 offset_top = 540.0

@@ -1,0 +1,45 @@
+class_name Weapon
+extends Node2D
+
+var max_ammo: int = 30
+var ammo: int = 30
+var cooldown: float = 0.5
+var can_fire: bool = true
+var cooldown_left: float = 0.0
+
+
+func configure_from_loadout(def: WeaponLoadout, _fallback_bullet_scene: PackedScene = null) -> void:
+	if def == null:
+		return
+	max_ammo = def.max_ammo
+	ammo = def.max_ammo
+	cooldown = def.cooldown
+
+
+func ammo_percent() -> int:
+	if max_ammo <= 0:
+		return 0
+	return int(100.0 * float(ammo) / float(max_ammo))
+
+
+func try_fire(owner_ship: Node, direction: Vector2, team_id: int) -> bool:
+	if not can_fire or ammo <= 0:
+		return false
+	ammo -= 1
+	can_fire = false
+	cooldown_left = cooldown
+	_do_fire(owner_ship, direction, team_id)
+	return true
+
+
+func _do_fire(_owner_ship: Node, _direction: Vector2, _team_id: int) -> void:
+	push_error("not implemented")
+
+
+func _process(delta: float) -> void:
+	if can_fire:
+		return
+	cooldown_left -= delta
+	if cooldown_left <= 0.0:
+		can_fire = true
+		cooldown_left = 0.0
