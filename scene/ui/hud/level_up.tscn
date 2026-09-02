@@ -1,0 +1,128 @@
+[gd_scene load_steps=9 format=3 uid="uid://b7y7vaxkmghmi"]
+
+[ext_resource type="Script" uid="uid://cutr4jbtbr1d5" path="res://scripts/ui/hud/level_up.gd" id="1_4y8sh"]
+[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="1_ukwai"]
+[ext_resource type="Texture2D" uid="uid://bko85k2x8870j" path="res://resource/icon/Honeycomb_Blue.png" id="2_4y8sh"]
+[ext_resource type="Texture2D" uid="uid://ckuyt4etq2odh" path="res://resource/icon/icon_heart.png" id="3_ggmnu"]
+[ext_resource type="Shader" uid="uid://df25k8dv2xf1n" path="res://resource/shader/ui/pixelate.gdshader" id="4_hqutm"]
+[ext_resource type="Texture2D" uid="uid://cmegqf2b5dolh" path="res://resource/icon/Missile.png" id="5_47af4"]
+[ext_resource type="Texture2D" uid="uid://cx3rkts0l86c2" path="res://resource/icon/icon_brush.png" id="6_k7b5a"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lmrpg"]
+shader = ExtResource("4_hqutm")
+shader_parameter/pixel_size = 62.11
+
+[node name="LevelUp" type="CanvasLayer"]
+script = ExtResource("1_4y8sh")
+
+[node name="状态" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -254.0
+offset_top = 62.0
+offset_right = -214.0
+offset_bottom = 102.0
+grow_horizontal = 2
+
+[node name="level" type="Label" parent="状态"]
+offset_left = 43.0
+offset_top = -41.0
+offset_right = 331.0
+offset_bottom = -4.0
+theme_override_fonts/font = ExtResource("1_ukwai")
+theme_override_font_sizes/font_size = 36
+text = "选择一个升级方向"
+
+[node name="hp" type="Control" parent="状态"]
+anchors_preset = 0
+offset_left = 54.0
+offset_top = 29.0
+offset_right = 94.0
+offset_bottom = 69.0
+
+[node name="TextureRect" type="TextureRect" parent="状态/hp"]
+layout_mode = 0
+offset_left = -20.0
+offset_top = -21.0
+offset_right = 25.0
+offset_bottom = 24.0
+texture = ExtResource("2_4y8sh")
+expand_mode = 1
+
+[node name="IconSprite2D" type="Sprite2D" parent="状态/hp"]
+position = Vector2(2, 3)
+scale = Vector2(1.56, 1.56)
+texture = ExtResource("3_ggmnu")
+
+[node name="level" type="Label" parent="状态/hp"]
+offset_left = -21.0
+offset_top = 30.0
+offset_right = 195.0
+offset_bottom = 67.0
+theme_override_fonts/font = ExtResource("1_ukwai")
+theme_override_font_sizes/font_size = 36
+text = "生命
+按1"
+
+[node name="power" type="Control" parent="状态"]
+anchors_preset = 0
+offset_left = 180.0
+offset_top = 33.0
+offset_right = 220.0
+offset_bottom = 73.0
+
+[node name="TextureRect" type="TextureRect" parent="状态/power"]
+offset_left = -20.0
+offset_top = -21.0
+offset_right = 25.0
+offset_bottom = 24.0
+texture = ExtResource("2_4y8sh")
+expand_mode = 1
+
+[node name="IconSprite2D" type="Sprite2D" parent="状态/power"]
+material = SubResource("ShaderMaterial_lmrpg")
+position = Vector2(3, 1)
+scale = Vector2(0.135, 0.135)
+texture = ExtResource("5_47af4")
+
+[node name="level" type="Label" parent="状态/power"]
+offset_left = -20.0
+offset_top = 32.0
+offset_right = 196.0
+offset_bottom = 69.0
+theme_override_fonts/font = ExtResource("1_ukwai")
+theme_override_font_sizes/font_size = 36
+text = "武器
+按2"
+
+[node name="engine" type="Control" parent="状态"]
+anchors_preset = 0
+offset_left = 306.0
+offset_top = 29.0
+offset_right = 346.0
+offset_bottom = 69.0
+
+[node name="TextureRect" type="TextureRect" parent="状态/engine"]
+offset_left = -20.0
+offset_top = -21.0
+offset_right = 25.0
+offset_bottom = 24.0
+texture = ExtResource("2_4y8sh")
+expand_mode = 1
+
+[node name="IconSprite2D" type="Sprite2D" parent="状态/engine"]
+position = Vector2(3, 1)
+scale = Vector2(1.56, 1.56)
+texture = ExtResource("6_k7b5a")
+
+[node name="level" type="Label" parent="状态/engine"]
+offset_left = -14.0
+offset_top = 34.0
+offset_right = 202.0
+offset_bottom = 71.0
+theme_override_fonts/font = ExtResource("1_ukwai")
+theme_override_font_sizes/font_size = 36
+text = "引擎
+按3"

@@ -14,7 +14,7 @@ var hud
 var joy_id:int=0
 var team_id:int=0
 
-var back_to_home_page_button_scene:PackedScene=preload("res://scene/ui_component/back_to_home_page_button.tscn")
+var back_to_home_page_button_scene:PackedScene=preload("res://scene/ui/hud/back_to_home_page_button.tscn")
 
 var is_last_game_win:bool=true
 

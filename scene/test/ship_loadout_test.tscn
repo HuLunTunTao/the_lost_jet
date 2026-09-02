@@ -1,9 +1,9 @@
 [gd_scene load_steps=5 format=3 uid="uid://m8c0w5e2z3b7s"]
 
 [ext_resource type="Script" uid="uid://j9d2r7t1s8c4x" path="res://scripts/test/ship_loadout_test.gd" id="1_test"]
-[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space_background.gdshader" id="2_bg"]
-[ext_resource type="PackedScene" uid="uid://k5v3h8p0l6n1w" path="res://scene/ship/ship.tscn" id="3_ship"]
-[ext_resource type="PackedScene" uid="uid://l2y7f1o4q9m6a" path="res://scene/test/ship_ammo_hud.tscn" id="4_hud"]
+[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space/space_background.gdshader" id="2_bg"]
+[ext_resource type="PackedScene" uid="uid://k5v3h8p0l6n1w" path="res://scene/entity/ship/ship.tscn" id="3_ship"]
+[ext_resource type="PackedScene" uid="uid://l2y7f1o4q9m6a" path="res://scene/ui/hud/player_hud.tscn" id="4_hud"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
 shader = ExtResource("2_bg")
@@ -63,4 +63,4 @@ team_id = 1
 position = Vector2(-150, 280)
 team_id = 1
 
-[node name="ShipAmmoHud" parent="." instance=ExtResource("4_hud")]
+[node name="PlayerHud" parent="." instance=ExtResource("4_hud")]

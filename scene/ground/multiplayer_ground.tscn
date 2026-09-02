@@ -1,0 +1,158 @@
+[gd_scene load_steps=10 format=3 uid="uid://bfv1alslnhwh0"]
+
+[ext_resource type="Script" uid="uid://dkmvvdpuvdpnf" path="res://scripts/ground/multiplayer_ground.gd" id="1_mgust"]
+[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space/space_background.gdshader" id="2_aj0ka"]
+[ext_resource type="Shader" uid="uid://c5qht2xdbso8x" path="res://resource/shader/fx/electric_area.gdshader" id="3_c5he2"]
+[ext_resource type="Shader" uid="uid://isq123w3ju1c" path="res://resource/shader/fx/safe_area.gdshader" id="4_aj0ka"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_8s1oc"]
+shader = ExtResource("2_aj0ka")
+shader_parameter/bg_color = Color(0, 0, 0, 1)
+shader_parameter/offset = Vector2(0, 0)
+shader_parameter/bigStarSlow = 2.0
+shader_parameter/mediumStarSlow = 6.0
+shader_parameter/smallStarSlow = 8.0
+shader_parameter/smallStarAmount = 0.002
+shader_parameter/mediumStarAmount = 0.01
+shader_parameter/bigStarAmount = 0.02
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_dsymq"]
+shader = ExtResource("3_c5he2")
+shader_parameter/color = Color(0.38, 0.57, 1, 1)
+shader_parameter/frequency = 3.0
+shader_parameter/compress = 1.0
+shader_parameter/add_light = 0.0
+shader_parameter/scale = 1.32999997027184
+shader_parameter/speed = 1.0
+shader_parameter/x_angle = -0.4100000783804101
+shader_parameter/y_angle = -0.2200000826272901
+shader_parameter/base_alpha = 0.8
+shader_parameter/refraction_ratio = 99.9999955296
+shader_parameter/clear = 0.0
+shader_parameter/surf_sinpowder = 1.0
+shader_parameter/surf_speed = 1.0
+shader_parameter/surf_angle = 1.57
+shader_parameter/surf_magnitude = 0.8999999798832
+shader_parameter/s11 = 9.99999955296
+shader_parameter/sinpowder = 8.0
+shader_parameter/colorrect_global_pos = Vector2(-1000, -1000)
+shader_parameter/colorrect_size = Vector2(12000, 12000)
+shader_parameter/rect_global_pos = Vector2(0, 0)
+shader_parameter/rect_global_size = Vector2(10000, 10000)
+shader_parameter/border_width = 6.886
+shader_parameter/lightning_density = 0.25600000890012
+shader_parameter/lightning_speed = 2.3470001114825
+shader_parameter/lightning_strength = 1.706000081035
+shader_parameter/lightning_scale = 1.06000004709012
+shader_parameter/pattern_scale = 0.92400004063012
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_c5he2"]
+shader = ExtResource("4_aj0ka")
+shader_parameter/border_color = Color(0.2, 0.8, 1, 1)
+shader_parameter/border_width = 17.30000024288956
+shader_parameter/glow_softness = 0.85999998077728
+shader_parameter/colorrect_global_pos = Vector2(-1000, -1000)
+shader_parameter/colorrect_size = Vector2(12000, 12000)
+shader_parameter/rect_global_pos = Vector2(0, 0)
+shader_parameter/rect_global_size = Vector2(1000, 1000)
+
+[sub_resource type="WorldBoundaryShape2D" id="WorldBoundaryShape2D_uedv1"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_aj0ka"]
+size = Vector2(10000, 10000)
+
+[node name="MultiplayerGround" type="Node2D"]
+script = ExtResource("1_mgust")
+
+[node name="SpaceBackground" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_8s1oc")
+offset_left = -1000.0
+offset_top = -1000.0
+offset_right = 11000.0
+offset_bottom = 11000.0
+
+[node name="DangerArea" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_dsymq")
+offset_left = -1000.0
+offset_top = -1000.0
+offset_right = 11000.0
+offset_bottom = 11000.0
+
+[node name="TargetSafeArea" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_c5he2")
+offset_left = -1000.0
+offset_top = -1000.0
+offset_right = 11000.0
+offset_bottom = 11000.0
+
+[node name="Labels" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Label" type="Label" parent="Labels"]
+layout_mode = 0
+offset_left = 454.0
+offset_top = 263.0
+offset_right = 494.0
+offset_bottom = 286.0
+scale = Vector2(4.445, 4.445)
+text = "test"
+
+[node name="Label2" type="Label" parent="Labels"]
+layout_mode = 0
+offset_left = 701.0
+offset_top = 636.0
+offset_right = 741.0
+offset_bottom = 659.0
+scale = Vector2(4.445, 4.445)
+text = "CAUIS"
+
+[node name="Label3" type="Label" parent="Labels"]
+layout_mode = 0
+offset_left = 108.00012
+offset_top = 512.00006
+offset_right = 155.00012
+offset_bottom = 535.00006
+scale = Vector2(4.445, 4.445)
+text = "HI"
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
+_spawnable_scenes = PackedStringArray("uid://pinuu1abdjdk", "uid://dychwauin8shk", "uid://d2mh31wu1vnh8", "uid://caycrfmlouyk", "uid://dx371aoa0xyus")
+spawn_path = NodePath("..")
+
+[node name="BlackHoles" type="Node2D" parent="."]
+
+[node name="GroundBoundary" type="StaticBody2D" parent="."]
+collision_layer = 4
+collision_mask = 2
+
+[node name="UpCollisionShape2D" type="CollisionShape2D" parent="GroundBoundary"]
+rotation = -3.1415925
+shape = SubResource("WorldBoundaryShape2D_uedv1")
+
+[node name="LeftCollisionShape2D" type="CollisionShape2D" parent="GroundBoundary"]
+rotation = 1.5707964
+shape = SubResource("WorldBoundaryShape2D_uedv1")
+
+[node name="DownCollisionShape2D" type="CollisionShape2D" parent="GroundBoundary"]
+position = Vector2(10000, 10000)
+shape = SubResource("WorldBoundaryShape2D_uedv1")
+
+[node name="RightCollisionShape2D" type="CollisionShape2D" parent="GroundBoundary"]
+position = Vector2(10000, 10000)
+rotation = -1.5707964
+shape = SubResource("WorldBoundaryShape2D_uedv1")
+
+[node name="SafeArea" type="Area2D" parent="."]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SafeArea"]
+visible = false
+position = Vector2(5000, 5000)
+shape = SubResource("RectangleShape2D_aj0ka")
+
+[connection signal="body_entered" from="SafeArea" to="." method="_on_safe_area_body_entered"]
+[connection signal="body_exited" from="SafeArea" to="." method="_on_safe_area_body_exited"]

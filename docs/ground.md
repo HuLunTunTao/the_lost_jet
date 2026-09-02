@@ -1,4 +1,4 @@
-ground表示容纳玩家操控的角色、NPC的场景，如`res://scene/real_scene/game_scene/multiplayer_ground.tscn`
+ground表示容纳玩家操控的角色、NPC的场景，如`res://scene/ground/multiplayer_ground.tscn`
 
 multiplayer_ground的设计
 最大活动范围：(0,0)->(10000,10000)

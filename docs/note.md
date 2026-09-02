@@ -10,7 +10,7 @@ engine_level:引擎等级，提升后飞机的操纵性、加速度更快
 
 1. 使用godot的ENetMultiplayerPeer实现多人功能，其原理是主机将所有飞机、石头节点的位置、方向等信息同步给所有的从机，从机将部分按键的数据同步给主机（实际上是同步给所有的设备，这种做法可能会造成网络资源浪费，可能要换为使用rpc），以实现多人游戏。
 2. JetPlane/MultiplayerPlane即是玩家操纵的飞机。继承自单人模式下的飞机JetPlane。玩家的经验、hp、等级等飞机相关信息均存储于实例化后的MultiplayerPlane节点，并以在主机上的对等体为准
-3. 使用ui_component/plane_hud统一管理所有的抬头显示
+3. 使用ui/hud/plane_hud统一管理所有的抬头显示
 
 
 

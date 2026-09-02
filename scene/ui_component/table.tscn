@@ -1,6 +1,0 @@
-[gd_scene load_steps=2 format=3 uid="uid://bv8shy1cm156n"]
-
-[ext_resource type="Script" uid="uid://bw20h7n07rj1n" path="res://scripts/ui_component/table.gd" id="1_smrjs"]
-
-[node name="Table" type="Node2D"]
-script = ExtResource("1_smrjs")

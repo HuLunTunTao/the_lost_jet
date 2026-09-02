@@ -1,6 +1,6 @@
 extends Node2D
 
-@onready var _hud: ShipAmmoHud = $ShipAmmoHud
+@onready var _hud: ShipAmmoHud = $PlayerHud
 @onready var _player: Ship = $PlayerShip
 
 

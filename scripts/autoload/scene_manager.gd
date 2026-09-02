@@ -1,14 +1,14 @@
 extends Node
 
-const start_scene = preload("res://scene/real_scene/page/start_page.tscn")
+const start_scene = preload("res://scene/ui/page/start_page.tscn")
 
-var base_scene = preload("res://scene/real_scene/game_scene/base_scene.tscn")
+var base_scene = preload("res://scene/ground/base_scene.tscn")
 
-var rock_scene = preload("res://scene/real_scene/game_scene/rock_scene.tscn")
+var rock_scene = preload("res://scene/ground/rock_scene.tscn")
 
-var multiplayer_scene = preload("res://scene/real_scene/game_scene/multiplayer_ground.tscn")
+var multiplayer_scene = preload("res://scene/ground/multiplayer_ground.tscn")
 
-var multiplayer_connect_page=preload("res://scene/real_scene/page/multiplayer_connect_page.tscn")
+var multiplayer_connect_page=preload("res://scene/ui/page/multiplayer_connect_page.tscn")
 
 func change_scene(scene_name:String) ->void:
 	var scene_to_load
