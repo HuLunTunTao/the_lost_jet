@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=4 uid="uid://by8ox12r3u78f"]
+[gd_scene load_steps=10 format=4 uid="uid://by8ox12r3u78f"]
 
 [ext_resource type="Script" uid="uid://douknfpokn0xw" path="res://scripts/ground/base_scene.gd" id="1_t0rch"]
 [ext_resource type="TileSet" uid="uid://da2fmkcsbnamy" path="res://tileset/star_sky_tile_set.tres" id="2_3ny01"]
@@ -7,12 +7,15 @@
 [ext_resource type="PackedScene" uid="uid://bivacts15r12f" path="res://scene/entity/plane/plane.tscn" id="5_4ams2"]
 [ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="6_8glpd"]
 [ext_resource type="Texture2D" uid="uid://ckcjk45jjwwgg" path="res://resource/img/button_empty.png" id="7_yaikd"]
+[ext_resource type="PackedScene" uid="uid://bwltx2vi702wx" path="res://scene/ui/hud/plane_hud.tscn" id="8_planehud"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_v0j0x"]
 size = Vector2(63, 63)
 
-[node name="BaseScene" type="Node2D" node_paths=PackedStringArray("plane")]
+[node name="BaseScene" type="Node2D" node_paths=PackedStringArray("plane", "player_path")]
 script = ExtResource("1_t0rch")
+player_path = NodePath("Plane")
+player_hud_scene = ExtResource("8_planehud")
 plane = NodePath("Plane")
 
 [node name="TileMapLayers" type="Node2D" parent="."]

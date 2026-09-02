@@ -24,13 +24,9 @@ func _ready() -> void:
 	starting_game()
 	generate(num_rock, rock) #生成石头
 	generate(num_fuel, fuel) #生成燃料
+	# 不调用 super._ready()：base_scene 会在倒计时前把飞机设为已开始。
+	bind_player_hud()
 
-	# 初始化HUD
-	var plane_hud_scene=preload("res://scene/ui/hud/plane_hud.tscn")
-	Global.hud=plane_hud_scene.instantiate()
-
-	get_tree().current_scene.add_child(Global.hud)
-	
 func _process(delta: float) -> void:
 	if is_game_over==false:
 		update_time_label()

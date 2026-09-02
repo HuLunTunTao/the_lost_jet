@@ -1,12 +1,15 @@
-[gd_scene load_steps=5 format=3 uid="uid://c6ye212emnlpe"]
+[gd_scene load_steps=6 format=3 uid="uid://c6ye212emnlpe"]
 
 [ext_resource type="Script" uid="uid://csqk85gqu7mps" path="res://scripts/ground/black_hole_test_scene.gd" id="1_plpv3"]
 [ext_resource type="PackedScene" uid="uid://dx371aoa0xyus" path="res://scene/entity/obstacle/black_hole.tscn" id="2_8xjbq"]
 [ext_resource type="PackedScene" uid="uid://bivacts15r12f" path="res://scene/entity/plane/plane.tscn" id="3_xihy4"]
 [ext_resource type="PackedScene" uid="uid://pinuu1abdjdk" path="res://scene/entity/obstacle/rock_with_gravity.tscn" id="4_8xjbq"]
+[ext_resource type="PackedScene" uid="uid://bwltx2vi702wx" path="res://scene/ui/hud/plane_hud.tscn" id="5_planehud"]
 
-[node name="BlackHoleTestScene" type="Node2D"]
+[node name="BlackHoleTestScene" type="Node2D" node_paths=PackedStringArray("player_path")]
 script = ExtResource("1_plpv3")
+player_path = NodePath("Plane")
+player_hud_scene = ExtResource("5_planehud")
 
 [node name="Plane" parent="." instance=ExtResource("3_xihy4")]
 position = Vector2(316, 207)

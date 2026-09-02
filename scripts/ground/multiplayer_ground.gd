@@ -1,4 +1,4 @@
-extends Node2D
+extends Ground
 
 @onready var multiplayer_spawner: MultiplayerSpawner = $MultiplayerSpawner
 
@@ -35,8 +35,13 @@ var rock_scene: PackedScene = preload("res://scene/entity/obstacle/rock_with_gra
 var fuel_scene: PackedScene = preload("res://scene/entity/item/fuel.tscn")
 var black_hole: PackedScene = preload("res://scene/entity/obstacle/black_hole.tscn")
 
+func _init() -> void:
+	player_hud_scene = PLANE_HUD_SCENE
+
+
 # 初始化
 func _ready():
+	super._ready()
 	adjust_safe_area_instant(Vector2(min_x, min_y), Vector2(max_x, max_y))
 	
 	# 随机生成多个不重叠区域（黑洞 + 玩家）
@@ -62,11 +67,6 @@ func _ready():
 		return player
 
 	peer_ready.rpc_id(1, Global.team_id)
-
-	# 初始化 HUD
-	var plane_hud_scene = preload("res://scene/ui/hud/plane_hud.tscn")
-	Global.hud = plane_hud_scene.instantiate()
-	get_tree().current_scene.add_child(Global.hud)
 
 	# 仅服务器生成物体
 	if multiplayer.get_unique_id() == 1:

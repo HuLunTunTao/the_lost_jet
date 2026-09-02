@@ -1,0 +1,63 @@
+class_name Ground
+extends Node2D
+
+const PLAYER_HUD_SCENE: PackedScene = preload("res://scene/ui/hud/player_hud.tscn")
+const PLANE_HUD_SCENE: PackedScene = preload("res://scene/ui/hud/plane_hud.tscn")
+const PLAYER_HUD_SLOT_NAME := "PlayerHud"
+const PLAYER_HUD_LAYER := 10
+
+@export var player_path: NodePath
+@export var player_hud_scene: PackedScene = PLAYER_HUD_SCENE
+
+var player_hud: Node
+
+
+func _ready() -> void:
+	bind_player_hud()
+
+
+func get_player_ship() -> Node:
+	if not player_path.is_empty():
+		var from_path := get_node_or_null(player_path)
+		if from_path:
+			return from_path
+	var named := get_node_or_null("PlayerShip")
+	if named:
+		return named
+	named = get_node_or_null("Plane")
+	if named:
+		return named
+	if "plane" in self:
+		var exported_plane: Variant = get("plane")
+		if exported_plane is Node:
+			return exported_plane
+	return null
+
+
+func bind_player_hud() -> void:
+	if player_hud != null and is_instance_valid(player_hud):
+		_apply_hud_binding()
+		return
+
+	player_hud = get_node_or_null(PLAYER_HUD_SLOT_NAME)
+	if player_hud == null:
+		var scene := player_hud_scene
+		if scene == null:
+			scene = PLAYER_HUD_SCENE
+		player_hud = scene.instantiate()
+		player_hud.name = PLAYER_HUD_SLOT_NAME
+		add_child(player_hud)
+
+	_apply_hud_binding()
+
+
+func _apply_hud_binding() -> void:
+	if player_hud == null:
+		return
+	if player_hud is CanvasLayer:
+		(player_hud as CanvasLayer).layer = PLAYER_HUD_LAYER
+	Global.hud = player_hud
+	if player_hud is ShipAmmoHud:
+		var player := get_player_ship()
+		if player is Ship:
+			(player_hud as ShipAmmoHud).ship = player

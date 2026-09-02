@@ -1,15 +1,13 @@
-extends Node2D
+extends Ground
 
 var ground_property
 
+func _init() -> void:
+	player_hud_scene = PLANE_HUD_SCENE
+
+
 func _ready() -> void:
-
-	# 初始化uid
-	var plane_hud_scene=preload("res://scene/ui/hud/plane_hud.tscn")
-	Global.hud=plane_hud_scene.instantiate()
-	get_tree().current_scene.add_child(Global.hud)
-
-	# 初始化飞机
+	super._ready()
 	$Plane.is_game_started=true
 
 

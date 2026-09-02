@@ -1,4 +1,4 @@
-extends Node2D
+extends Ground
 
 @export var plane : CharacterBody2D
 
@@ -12,7 +12,12 @@ var mode:int=0
 var cost_time:int
 var score:int
 
+func _init() -> void:
+	player_hud_scene = PLANE_HUD_SCENE
+
+
 func _ready() -> void:
+	super._ready()
 	mode_name="普通模式"
 	plane.is_game_started=true
 	
