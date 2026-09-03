@@ -11,10 +11,10 @@ const ARROW_TEXTURE := preload("res://resource/icon/enemy_arrow.png")
 const _SHIP_GROUP := &"plane"
 
 @export var nearby_range: float = 2000.0
-## 远阈。最近敌人距离大于 max(a, b)：环全透明。
-@export var distance_a: float = 620.0
-## 近阈。最近敌人距离小于 min(a, b)：环达到警戒最大强度。
-@export var distance_b: float = 140.0
+## 远端起报距离：敌人大于此距离时环完全透明。
+@export var distance_a: float = 1200.0
+## 近端满报距离：敌人小于此距离时环达到警戒最大强度。
+@export var distance_b: float = 320.0
 @export var max_arrows: int = 8
 @export var ring_radius: float = 275.75
 @export var arrow_radius: float = 296.0
@@ -30,7 +30,7 @@ var _ring: Sprite2D
 var _arrows: Array[Sprite2D] = []
 var _flash_tween: Tween
 var _ring_material: ShaderMaterial
-var _max_proximity_intensity: float = 0.12
+var _base_proximity_intensity: float = 0.7
 var _proximity_intensity: float = 0.0
 var _flashing: bool = false
 
@@ -71,7 +71,7 @@ func _build_ring() -> void:
 	_ring.material = _ring_material
 	var raw_intensity: Variant = _ring_material.get_shader_parameter("intensity")
 	if raw_intensity != null:
-		_max_proximity_intensity = float(raw_intensity)
+		_base_proximity_intensity = float(raw_intensity)
 	add_child(_ring)
 	_layout_ring()
 
@@ -117,7 +117,7 @@ func _update_from_enemies() -> void:
 		return
 
 	var nearest_dist := float(enemies[0].distance)
-	_proximity_intensity = _max_proximity_intensity * _alert_factor(nearest_dist)
+	_proximity_intensity = _base_proximity_intensity * _alert_factor(nearest_dist)
 	if not _flashing:
 		_set_ring_intensity(_proximity_intensity)
 	visible = true
@@ -142,11 +142,14 @@ func _sync_screen_position() -> void:
 func _alert_factor(nearest_dist: float) -> float:
 	var near_max := minf(distance_a, distance_b)
 	var far_hide := maxf(distance_a, distance_b)
+	if far_hide <= near_max:
+		return 1.0 if nearest_dist <= near_max else 0.0
 	if nearest_dist >= far_hide:
 		return 0.0
 	if nearest_dist <= near_max:
 		return 1.0
-	return 1.0 - inverse_lerp(near_max, far_hide, nearest_dist)
+	var t := clampf((far_hide - nearest_dist) / (far_hide - near_max), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
 
 
 func _collect_nearby_enemies(origin: Vector2, scan_range: float) -> Array[Dictionary]:

@@ -18,7 +18,7 @@ script = ExtResource("1_preview")
 ring_radius = 275.75
 arrow_radius = 296.0
 arrow_height_px = 38.5
-intensity = 0.12
+intensity = 0.7
 arrow_count = 1
 arrow_color = Color(0.92, 0.18, 0.16, 0.61)
 

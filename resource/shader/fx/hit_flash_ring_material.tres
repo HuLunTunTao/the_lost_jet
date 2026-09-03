@@ -5,7 +5,7 @@
 [resource]
 shader = ExtResource("1_shader")
 shader_parameter/flash_color = Color(1, 0.12, 0.1, 1)
-shader_parameter/intensity = 0.1200000057
+shader_parameter/intensity = 0.3
 shader_parameter/edge_power = 2.5
 shader_parameter/inner_ratio = 0.72
 shader_parameter/feather = 0.22

@@ -22,7 +22,7 @@ const TEXTURE_FORWARD_OFFSET := PI * 0.5
 		arrow_height_px = maxf(4.0, value)
 		_refresh()
 
-@export_range(0.0, 1.0, 0.01) var intensity: float = 0.12:
+@export_range(0.0, 1.0, 0.01) var intensity: float = 0.7:
 	set(value):
 		intensity = value
 		_apply_intensity()
