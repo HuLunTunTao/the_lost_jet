@@ -21,9 +21,9 @@ func tick(_pilot, _ship: Ship, _delta: float) -> String:
 
 
 func pick_target(pilot, _ship: Ship) -> Ship:
-	if pilot.perception.primary_target != null and is_instance_valid(pilot.perception.primary_target):
-		return pilot.perception.primary_target
-	return null
+	var target: Ship = NpcPerception.live_ship(pilot.perception.primary_target)
+	pilot.perception.primary_target = target
+	return target
 
 
 func fill_intent(_pilot, ship: Ship, intent: NpcIntent) -> void:

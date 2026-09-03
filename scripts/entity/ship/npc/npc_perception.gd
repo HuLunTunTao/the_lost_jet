@@ -17,6 +17,22 @@ var _interval: float = 1.0 / 6.0
 var _built: bool = false
 
 
+## 未类型化入参：已 queue_free 的 Object 不能传给 `Ship` / `Node2D` 形参。
+static func live_ship(node) -> Ship:
+	if not is_instance_valid(node) or not (node is Ship):
+		return null
+	var ship: Ship = node
+	if ship.is_dead:
+		return null
+	return ship
+
+
+static func live_node2d(node) -> Node2D:
+	if not is_instance_valid(node):
+		return null
+	return node as Node2D
+
+
 func setup(decision_hz: float, rng: RandomNumberGenerator) -> void:
 	_interval = 1.0 / maxf(decision_hz, 0.5)
 	if rng:
@@ -25,7 +41,8 @@ func setup(decision_hz: float, rng: RandomNumberGenerator) -> void:
 		_cooldown = 0.0
 
 
-func update(ship: Ship, profile: NpcProfile, guard_target: Node2D, home: Vector2, delta: float) -> void:
+func update(ship: Ship, profile: NpcProfile, guard_target, home: Vector2, delta: float) -> void:
+	guard_target = live_node2d(guard_target)
 	_cooldown -= delta
 	if _built and _cooldown > 0.0:
 		_refresh_live_metrics(ship, profile, guard_target, home)
@@ -35,39 +52,36 @@ func update(ship: Ship, profile: NpcProfile, guard_target: Node2D, home: Vector2
 	_rebuild(ship, profile, guard_target, home)
 
 
-func _rebuild(ship: Ship, profile: NpcProfile, guard_target: Node2D, home: Vector2) -> void:
+func _rebuild(ship: Ship, profile: NpcProfile, guard_target, home: Vector2) -> void:
 	enemies.clear()
 	allies.clear()
-	if ship == null or not ship.is_inside_tree():
+	if not is_instance_valid(ship) or not ship.is_inside_tree():
 		primary_target = null
 		return
 	for node in ship.get_tree().get_nodes_in_group("plane"):
-		if not (node is Ship):
-			continue
-		var other: Ship = node
-		if other == ship or other.is_dead:
+		var other := live_ship(node)
+		if other == null or other == ship:
 			continue
 		if other.team_id == ship.team_id:
 			allies.append(other)
 		else:
 			enemies.append(other)
 	primary_target = _pick_target(ship, profile, guard_target)
-	if primary_target != null and is_instance_valid(primary_target):
+	if primary_target != null:
 		last_seen_pos = primary_target.global_position
 		last_seen_valid = true
 	_refresh_live_metrics(ship, profile, guard_target, home)
 
 
-func _refresh_live_metrics(ship: Ship, profile: NpcProfile, guard_target: Node2D, home: Vector2) -> void:
-	if primary_target != null and (not is_instance_valid(primary_target) or primary_target.is_dead):
-		primary_target = null
+func _refresh_live_metrics(ship: Ship, profile: NpcProfile, guard_target, home: Vector2) -> void:
+	primary_target = live_ship(primary_target)
 	nearest_enemy_distance = INF
 	var flee_acc := Vector2.ZERO
-	var live_enemies: Array[Ship] = []
+	enemies = _live_ships(enemies)
+	allies = _live_ships(allies)
+	if not is_instance_valid(ship):
+		return
 	for enemy in enemies:
-		if not is_instance_valid(enemy) or enemy.is_dead:
-			continue
-		live_enemies.append(enemy)
 		var offset := ship.global_position - enemy.global_position
 		var dist := offset.length()
 		if dist < nearest_enemy_distance:
@@ -76,14 +90,11 @@ func _refresh_live_metrics(ship: Ship, profile: NpcProfile, guard_target: Node2D
 			flee_acc += Vector2.RIGHT
 		else:
 			flee_acc += offset / (dist * dist)
-	enemies = live_enemies
 	if home != ship.global_position:
 		var to_home := home - ship.global_position
 		if to_home.length_squared() > 1.0:
 			flee_acc += to_home.normalized() * 0.35
 	for ally in allies:
-		if not is_instance_valid(ally) or ally.is_dead:
-			continue
 		var to_ally := ally.global_position - ship.global_position
 		if to_ally.length_squared() > 1.0:
 			flee_acc += to_ally.normalized() * 0.2
@@ -92,35 +103,49 @@ func _refresh_live_metrics(ship: Ship, profile: NpcProfile, guard_target: Node2D
 	else:
 		flee_direction = flee_acc.normalized()
 	threat_near_protectee = false
-	if guard_target != null and is_instance_valid(guard_target):
-		var radius := profile.effective_engage_radius() if profile else 900.0
-		for enemy in enemies:
-			if enemy.global_position.distance_to(guard_target.global_position) <= radius:
-				threat_near_protectee = true
-				break
+	var protectee := live_node2d(guard_target)
+	if protectee == null:
+		return
+	var radius := profile.effective_engage_radius() if profile else 900.0
+	for enemy in enemies:
+		if enemy.global_position.distance_to(protectee.global_position) <= radius:
+			threat_near_protectee = true
+			break
 
 
-func _pick_target(ship: Ship, profile: NpcProfile, guard_target: Node2D) -> Ship:
-	if enemies.is_empty():
+func _pick_target(ship: Ship, profile: NpcProfile, guard_target) -> Ship:
+	if enemies.is_empty() or not is_instance_valid(ship):
 		return null
 	var origin := ship.global_position
-	if profile and profile.duty == NpcProfile.Duty.GUARD and guard_target != null and is_instance_valid(guard_target):
-		origin = guard_target.global_position
+	var protectee := live_node2d(guard_target)
+	if profile and profile.duty == NpcProfile.Duty.GUARD and protectee != null:
+		origin = protectee.global_position
 	var best: Ship = null
 	var best_d := INF
 	for enemy in enemies:
-		if not is_instance_valid(enemy) or enemy.is_dead:
+		var live := live_ship(enemy)
+		if live == null:
 			continue
-		var d := enemy.global_position.distance_squared_to(origin)
+		var d := live.global_position.distance_squared_to(origin)
 		if d < best_d:
 			best_d = d
-			best = enemy
+			best = live
 	return best
 
 
 func has_engageable_enemy(ship: Ship, profile: NpcProfile) -> bool:
-	if ship == null or profile == null or primary_target == null:
+	var target := live_ship(primary_target)
+	primary_target = target
+	if not is_instance_valid(ship) or profile == null or target == null:
 		return false
-	if not is_instance_valid(primary_target) or primary_target.is_dead:
-		return false
-	return ship.global_position.distance_to(primary_target.global_position) <= profile.effective_engage_radius()
+	return ship.global_position.distance_to(target.global_position) <= profile.effective_engage_radius()
+
+
+func _live_ships(ships: Array) -> Array[Ship]:
+	var live: Array[Ship] = []
+	# 无类型遍历：Array[Ship] 里的已释放对象不能再赋给 `Ship` 循环变量。
+	for item in ships:
+		var ship := live_ship(item)
+		if ship:
+			live.append(ship)
+	return live

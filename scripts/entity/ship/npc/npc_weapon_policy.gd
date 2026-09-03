@@ -18,7 +18,8 @@ var is_primary_laser: bool = false
 var _sticky_slot: int = -1
 
 
-func evaluate(ship: Ship, profile: NpcProfile, target: Ship, use_bold: bool) -> void:
+func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
+	target = NpcPerception.live_ship(target)
 	for i in 4:
 		if i < fire_slots.size():
 			fire_slots[i] = false
@@ -36,7 +37,7 @@ func evaluate(ship: Ship, profile: NpcProfile, target: Ship, use_bold: bool) -> 
 	if slot_count <= 0:
 		return
 	var dist := 0.0
-	if target != null and is_instance_valid(target):
+	if target != null:
 		dist = ship.global_position.distance_to(target.global_position)
 	primary_slot = _choose_primary(ship, slot_count, dist, use_bold, profile)
 	var pref_max := _slot_ranges(ship, primary_slot)
@@ -47,7 +48,7 @@ func evaluate(ship: Ship, profile: NpcProfile, target: Ship, use_bold: bool) -> 
 		desired_range *= profile.bold_range_multiplier
 	if profile:
 		desired_range = maxf(profile.minimum_safe_range, desired_range)
-	if target == null or not is_instance_valid(target):
+	if target == null:
 		return
 	var muzzle := _muzzle_of(ship, primary_slot)
 	var bullet_speed := _bullet_speed(ship, primary_slot)

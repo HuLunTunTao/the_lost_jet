@@ -28,8 +28,10 @@ func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
 	intent.allow_fire = intent.target_ship != null
 	intent.allow_thrust = not pilot.low_fuel
 	var range_keep: float = maxf(float(pilot.profile.minimum_safe_range), intent.desired_range)
-	if intent.target_ship != null and is_instance_valid(intent.target_ship):
-		intent.move_goal = _hold_point(ship.global_position, intent.target_ship.global_position, range_keep)
+	var target: Ship = NpcPerception.live_ship(intent.target_ship)
+	intent.target_ship = target
+	if target != null:
+		intent.move_goal = _hold_point(ship.global_position, target.global_position, range_keep)
 	elif pilot.perception.last_seen_valid:
 		intent.move_goal = pilot.perception.last_seen_pos
 		intent.allow_fire = false
@@ -46,8 +48,4 @@ static func _hold_point(self_pos: Vector2, target_pos: Vector2, desired_range: f
 
 
 func _protectee_alive(pilot) -> bool:
-	if pilot.guard_target == null or not is_instance_valid(pilot.guard_target):
-		return false
-	if pilot.guard_target is Ship and (pilot.guard_target as Ship).is_dead:
-		return false
-	return true
+	return pilot.live_guard_target() != null

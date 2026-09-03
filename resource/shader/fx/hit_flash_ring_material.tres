@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bl4g4qax02bm6"]
+
+[ext_resource type="Shader" uid="uid://ds1v8q8f24log" path="res://resource/shader/fx/hit_flash_ring.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/flash_color = Color(1, 0.12, 0.1, 1)
+shader_parameter/intensity = 0.1200000057
+shader_parameter/edge_power = 2.5
+shader_parameter/inner_ratio = 0.72
+shader_parameter/feather = 0.22

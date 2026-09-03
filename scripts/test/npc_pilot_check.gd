@@ -5,6 +5,8 @@ extends SceneTree
 
 const _Profile := preload("res://scripts/entity/ship/npc/npc_profile.gd")
 const _WeaponPolicy := preload("res://scripts/entity/ship/npc/npc_weapon_policy.gd")
+const _Pilot := preload("res://scripts/entity/ship/npc/npc_pilot.gd")
+const _Perception := preload("res://scripts/entity/ship/npc/npc_perception.gd")
 const DUEL_HP := 8000
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 
@@ -159,6 +161,49 @@ func _check_bold_range() -> PackedStringArray:
 	return failures
 
 
+func _check_freed_ship_refs() -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var protectee := SHIP_SCENE.instantiate() as Ship
+	protectee.name = "FreedProtectee"
+	root.add_child(protectee)
+	var guard := SHIP_SCENE.instantiate() as Ship
+	guard.name = "GuardAfterFree"
+	root.add_child(guard)
+	var profile = _Profile.new()
+	profile.duty = _Profile.Duty.GUARD
+	var npc = _Pilot.new()
+	npc.set_guard_target(protectee)
+	protectee.free()
+	if npc.live_guard_target() != null or npc.guard_target != null:
+		failures.append("guard_target should be cleared after protectee is freed")
+	var perception = npc.perception
+	if perception == null:
+		perception = _Perception.new()
+		perception.setup(6.0, null)
+	var enemy := SHIP_SCENE.instantiate() as Ship
+	enemy.name = "FreedEnemy"
+	enemy.team_id = 1
+	root.add_child(enemy)
+	perception.primary_target = enemy
+	perception.enemies.append(enemy)
+	perception._built = true
+	perception._cooldown = 99.0
+	var dangling_enemy = enemy
+	enemy.free()
+	perception.update(guard, profile, dangling_enemy, guard.global_position, 0.016)
+	if perception.primary_target != null:
+		failures.append("primary_target should be cleared after enemy is freed")
+	var dangling_host := SHIP_SCENE.instantiate() as Ship
+	root.add_child(dangling_host)
+	var dangling = dangling_host
+	dangling_host.free()
+	perception.update(guard, profile, dangling, guard.global_position, 0.016)
+	npc.free()
+	guard.free()
+	print("npc_pilot_check freed ship refs: OK")
+	return failures
+
+
 func _check_hp_apply() -> PackedStringArray:
 	var failures: PackedStringArray = []
 	var duel_lo = load("res://resource/ship/npc_ai_duel_loadout.tres")
@@ -196,6 +241,7 @@ func _check_hp_apply() -> PackedStringArray:
 
 func _check_duel_runtime() -> void:
 	var failures: PackedStringArray = []
+	failures.append_array(_check_freed_ship_refs())
 	var team0_normal := 0
 	var team1_aggro := 0
 	var player_pilots := 0

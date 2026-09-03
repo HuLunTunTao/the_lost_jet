@@ -25,4 +25,4 @@ func fill_intent(_pilot, ship: Ship, intent: NpcIntent) -> void:
 
 
 func _protectee_alive(pilot) -> bool:
-	return pilot.guard_target != null and is_instance_valid(pilot.guard_target)
+	return pilot.live_guard_target() != null

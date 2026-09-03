@@ -29,8 +29,22 @@ func _ready() -> void:
 	_build_state_machine()
 
 
-func set_guard_target(node: Node) -> void:
+func set_guard_target(node) -> void:
+	if not is_instance_valid(node):
+		guard_target = null
+		return
 	guard_target = node as Node2D
+
+
+## 保护对象死后 queue_free，必须清掉，否则下一帧会把已释放 Object 传给类型形参。
+func live_guard_target() -> Node2D:
+	if not is_instance_valid(guard_target):
+		guard_target = null
+		return null
+	if guard_target is Ship and (guard_target as Ship).is_dead:
+		guard_target = null
+		return null
+	return guard_target
 
 
 func _build_state_machine() -> void:
@@ -66,12 +80,12 @@ func poll_command(ship: Node2D) -> ShipCommand:
 		_home_set = true
 		state_machine.start(self, s)
 	low_fuel = s.fuel_amount_max > 0.0 and (s.fuel_amount / s.fuel_amount_max) < profile.low_fuel_ratio
-	perception.update(s, profile, guard_target, home_position, delta)
+	perception.update(s, profile, live_guard_target(), home_position, delta)
 	state_machine.tick(self, s, delta)
 
 	var intent := NpcIntent.new()
 	var current := state_machine.current
-	var target: Ship = current.pick_target(self, s) if current else null
+	var target: Ship = NpcPerception.live_ship(current.pick_target(self, s) if current else null)
 	intent.target_ship = target
 	var use_bold := (
 		profile.attack_style == NpcProfile.AttackStyle.BOLD

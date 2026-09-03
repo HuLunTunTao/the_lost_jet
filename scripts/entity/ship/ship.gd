@@ -39,6 +39,8 @@ var _pilot: Pilot
 var is_in_black_hole: bool = false
 var on_safe_area: bool = true
 
+signal took_hit
+
 
 func _ready() -> void:
 	add_to_group("plane")
@@ -200,6 +202,7 @@ func _on_area_2d_body_entered(body: Node2D) -> void:
 
 
 func _flash() -> void:
+	took_hit.emit()
 	if sprite == null:
 		return
 	sprite.modulate = Color(1.0, 0.45, 0.45, 1.0)

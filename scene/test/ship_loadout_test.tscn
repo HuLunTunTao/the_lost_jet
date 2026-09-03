@@ -3,15 +3,18 @@
 [ext_resource type="Script" uid="uid://cjkcl30jotlmf" path="res://scripts/test/ship_loadout_test.gd" id="1_test"]
 [ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space/space_background.gdshader" id="2_bg"]
 [ext_resource type="PackedScene" uid="uid://df3db4vihrwje" path="res://scene/entity/ship/ship.tscn" id="3_ship"]
+[ext_resource type="Script" uid="uid://cdf4q1yyswlap" path="res://scripts/entity/ship/ship_loadout.gd" id="4_cddhc"]
 [ext_resource type="Texture2D" uid="uid://dbc57ujuroopi" path="res://resource/img/plane.png" id="4_de6bd"]
 [ext_resource type="PackedScene" uid="uid://hrlnuxd2n0vy" path="res://scene/ui/hud/player_hud.tscn" id="4_hud"]
 [ext_resource type="Texture2D" uid="uid://cxuvdaujlcxl" path="res://resource/sprite/plane/blue_plane.png" id="5_74k62"]
+[ext_resource type="Script" uid="uid://bbjffynw2ushj" path="res://scripts/entity/ship/weapon_loadout.gd" id="5_yv3k0"]
 [ext_resource type="Texture2D" uid="uid://dr8awvbnjea0p" path="res://resource/sprite/plane/red_plane.png" id="6_2d6q7"]
-[ext_resource type="Resource" uid="uid://rnpcnormal001" path="res://resource/ship/npc/normal.tres" id="7_normal"]
-[ext_resource type="Resource" uid="uid://snpcaggres001" path="res://resource/ship/npc/aggressive.tres" id="8_aggro"]
-[ext_resource type="Resource" uid="uid://tnpcdefens001" path="res://resource/ship/npc/defensive.tres" id="9_def"]
-[ext_resource type="Resource" uid="uid://unpccoward001" path="res://resource/ship/npc/coward.tres" id="10_cow"]
-[ext_resource type="Resource" uid="uid://vnpcguardr001" path="res://resource/ship/npc/guard.tres" id="11_grd"]
+[ext_resource type="PackedScene" uid="uid://b8wlaserwpn01" path="res://scene/entity/ship/laser_weapon.tscn" id="6_txb4p"]
+[ext_resource type="Resource" uid="uid://b62ubg3l0siyy" path="res://resource/ship/npc/normal.tres" id="7_normal"]
+[ext_resource type="Resource" uid="uid://c62tv7rq40iyy" path="res://resource/ship/npc/aggressive.tres" id="8_aggro"]
+[ext_resource type="Resource" uid="uid://cnye3s4tsm77" path="res://resource/ship/npc/defensive.tres" id="9_def"]
+[ext_resource type="Resource" uid="uid://bcnyefb0xdm77" path="res://resource/ship/npc/coward.tres" id="10_cow"]
+[ext_resource type="Resource" uid="uid://ccnyikoijrm77" path="res://resource/ship/npc/guard.tres" id="11_grd"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
 shader = ExtResource("2_bg")
@@ -23,6 +26,40 @@ shader_parameter/smallStarSlow = 8.0
 shader_parameter/smallStarAmount = 0.002
 shader_parameter/mediumStarAmount = 0.01
 shader_parameter/bigStarAmount = 0.02
+
+[sub_resource type="Resource" id="Weapon_q"]
+script = ExtResource("5_yv3k0")
+max_ammo = 40
+
+[sub_resource type="Resource" id="Weapon_w"]
+script = ExtResource("5_yv3k0")
+kind = 1
+weapon_scene = ExtResource("6_txb4p")
+max_ammo = 100
+ammo_cost = 10
+damage = 300
+cooldown = 2.0
+color = Color(0.3, 0.65, 1, 1)
+preferred_range = 250.0
+max_range = 600.0
+
+[sub_resource type="Resource" id="Weapon_e"]
+script = ExtResource("5_yv3k0")
+max_ammo = 28
+color = Color(0.3, 1, 0.4, 1)
+
+[sub_resource type="Resource" id="Weapon_r"]
+script = ExtResource("5_yv3k0")
+max_ammo = 20
+bullet_speed = 900
+color = Color(1, 0.92, 0.2, 1)
+preferred_range = 650.0
+max_range = 1100.0
+
+[sub_resource type="Resource" id="Resource_oha1h"]
+script = ExtResource("4_cddhc")
+hp_max = 100000
+weapons = Array[ExtResource("5_yv3k0")]([SubResource("Weapon_q"), SubResource("Weapon_w"), SubResource("Weapon_e"), SubResource("Weapon_r")])
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_lcrml"]
 atlas = ExtResource("4_de6bd")
@@ -64,7 +101,7 @@ region = Rect2(128, 192, 64, 64)
 atlas = ExtResource("4_de6bd")
 region = Rect2(64, 0, 64, 64)
 
-[sub_resource type="SpriteFrames" id="SpriteFrames_jbaiw"]
+[sub_resource type="SpriteFrames" id="SpriteFrames_s2sm4"]
 resource_local_to_scene = true
 animations = [{
 "frames": [{
@@ -1000,10 +1037,8 @@ animations = [{
 "speed": 5.0
 }]
 
-[node name="ShipLoadoutTest" type="Node2D" unique_id=446942266 node_paths=PackedStringArray("player_path")]
+[node name="ShipLoadoutTest" type="Node2D" unique_id=446942266]
 script = ExtResource("1_test")
-player_path = NodePath("PlayerShip")
-player_hud_scene = ExtResource("4_hud")
 
 [node name="BackgroundLayer" type="CanvasLayer" parent="." unique_id=1824393875]
 layer = -1
@@ -1018,8 +1053,9 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="PlayerShip" parent="." unique_id=1417758340 instance=ExtResource("3_ship")]
+loadout = SubResource("Resource_oha1h")
 use_player_pilot = true
-player_frames = SubResource("SpriteFrames_jbaiw")
+player_frames = SubResource("SpriteFrames_s2sm4")
 npc_frames = SubResource("SpriteFrames_skxf1")
 
 [node name="Camera2D" type="Camera2D" parent="PlayerShip" unique_id=951356385]

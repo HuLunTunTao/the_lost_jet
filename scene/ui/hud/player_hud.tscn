@@ -1,7 +1,8 @@
-[gd_scene load_steps=2 format=3 uid="uid://l2y7f1o4q9m6a"]
+[gd_scene load_steps=4 format=3 uid="uid://l2y7f1o4q9m6a"]
 
 [ext_resource type="Script" uid="uid://i6m0a4u9e3k5z" path="res://scripts/ui/hud/player_hud.gd" id="1_hud"]
 [ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="2_font"]
+[ext_resource type="Script" path="res://scripts/ui/hud/enemy_indicator.gd" id="3_indicator"]
 
 [node name="PlayerHud" type="CanvasLayer"]
 layer = 10
@@ -64,3 +65,13 @@ theme_override_fonts/font = ExtResource("2_font")
 theme_override_font_sizes/font_size = 32
 text = "剩余燃料: 100%"
 horizontal_alignment = 2
+
+[node name="EnemyIndicator" type="Node2D" parent="."]
+script = ExtResource("3_indicator")
+distance_a = 620.0
+distance_b = 140.0
+ring_radius = 275.75
+arrow_radius = 296.0
+arrow_height_px = 38.5
+arrow_modulate = Color(0.92, 0.18, 0.16, 0.61)
+hit_intensity = 1.0
