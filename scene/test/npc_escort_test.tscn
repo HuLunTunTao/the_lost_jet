@@ -2297,7 +2297,7 @@ npc_frames = SubResource("SpriteFrames_mvojk")
 [node name="Escort" type="Node2D" parent="." unique_id=42489153]
 script = ExtResource("8_escort")
 protectee_path = NodePath("../PlayerShip")
-members = Array[NodePath]([NodePath("../Escorts/Escort0"), NodePath("../Escorts/Escort1"), NodePath("../Escorts/Escort2"), NodePath("../Escorts/Escort3"), NodePath("../Escorts/Escort4")])
+members = Array[NodePath]([NodePath("../Escorts/Escort0"), NodePath("../Escorts/Escort1"), NodePath("../Escorts/Escort2"), NodePath("../Escorts/Escort3"), NodePath("../Escorts/Escort4"), NodePath("../Escorts/Escort5"), NodePath("../Escorts/Escort6"), NodePath("../Escorts/Escort7"), NodePath("../Escorts/Escort8")])
 ring_radius = 140.0
 
 [node name="PlayerHud" parent="." unique_id=1008148758 instance=ExtResource("4_hud")]

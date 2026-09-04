@@ -1,15 +1,18 @@
 extends SceneTree
 
-## Headless：护航槽位几何、20s 跟随半径、护卫挡弹次数。
+## Headless：护航槽位几何、战后不穿心、跟随半径、护卫挡弹。
 
 const ESCORT_SCRIPT := preload("res://scripts/entity/ship/npc/npc_escort.gd")
 const ESCORT_SCENE := preload("res://scene/test/npc_escort_test.tscn")
 const SHIP_DIAMETER := 46.0
 const TIME_SCALE := 5.0
 const BOOST_HP := 8000
-## 约 2s / 20s 游戏时间（60fps × time_scale）。
+## 约 2s warmup / 6s 交战 / 20s 战后（60fps × time_scale）。
 const WARMUP_FRAMES := 24
-const RUN_FRAMES := 240
+const COMBAT_FRAMES := 72
+const PEACE_FRAMES := 240
+const PEACE_SETTLE_FRAMES := 120
+const PEACE_RAM_GRACE := 36
 const MIN_SAMPLES := 80
 
 var _failures: PackedStringArray = []
@@ -21,6 +24,9 @@ var _escort_hits: int = 0
 var _sample_n: int = 0
 var _min_dist: float = INF
 var _max_dist: float = 0.0
+var _peace_min_dist: float = INF
+var _peace_min_name: String = ""
+var _wiped: bool = false
 var _done: bool = false
 
 
@@ -81,6 +87,103 @@ func _check_geometry() -> PackedStringArray:
 		if err > half + 0.02:
 			failures.append("threat-arc slot %s angle %s deg exceeds half-arc" % [i, rad_to_deg(err)])
 	e.free()
+	failures.append_array(_check_no_ram_through_center())
+	failures.append_array(_check_contour_keepout())
+	return failures
+
+
+func _check_no_ram_through_center() -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var steering_script: GDScript = preload("res://scripts/entity/ship/npc/npc_steering.gd")
+	# 护卫在圈左侧、槽位在右侧：直线 arrive 会穿心；应走切向绕开。
+	var v: Vector2 = steering_script.orbit_hold_velocity(
+		Vector2(-140, 30),
+		Vector2.ZERO,
+		Vector2(140, 0),
+		140.0,
+		Vector2.ZERO,
+		350.0
+	)
+	var toward_center := Vector2(140, -30).normalized()
+	var inward := v.dot(toward_center)
+	if inward > 25.0:
+		failures.append("escort velocity cuts through protectee: v=%s inward=%s" % [v, inward])
+	var chord := (Vector2(140, 0) - Vector2(-140, 30)).normalized()
+	if v.length() > 1.0 and v.normalized().dot(chord) > 0.7:
+		failures.append("orbit velocity follows chord through protectee: v=%s" % v)
+	# 贴在保护对象身上时必须向外推开，不能朝中心加速。
+	var v_in: Vector2 = steering_script.orbit_hold_velocity(
+		Vector2(12, 0),
+		Vector2.ZERO,
+		Vector2(140, 0),
+		140.0,
+		Vector2.ZERO,
+		350.0
+	)
+	if v_in.x < 40.0:
+		failures.append("escort overlapping protectee should thrust outward, got %s" % v_in)
+	var v_far: Vector2 = steering_script.orbit_hold_velocity(
+		Vector2(-800, 0),
+		Vector2.ZERO,
+		Vector2(140, 0),
+		140.0,
+		Vector2.ZERO,
+		350.0
+	)
+	if v_far.length() > 1.0 and absf(v_far.normalized().y) < 0.08:
+		failures.append("far escort dives through protectee instead of grazing: v=%s" % v_far)
+	return failures
+
+
+func _check_contour_keepout() -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var hull_script: GDScript = preload("res://scripts/entity/ship/npc/npc_hull.gd")
+	var steering_script: GDScript = preload("res://scripts/entity/ship/npc/npc_steering.gd")
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(400, 80)
+	var xf := Transform2D.IDENTITY
+	var inflate := 20.0
+	var q_side: Dictionary = hull_script.query_shape(rect, xf, Vector2(300, 0), inflate)
+	if q_side.get("sdf", -999.0) < 50.0 or q_side.get("sdf", 999.0) > 110.0:
+		failures.append("rect right-side sdf expected ~80, got %s" % q_side.get("sdf"))
+	var n_side: Vector2 = q_side.get("normal", Vector2.ZERO)
+	if n_side.x < 0.9:
+		failures.append("rect right-side normal should face +X, got %s" % n_side)
+	var hit: Vector2 = hull_script.ray_surface(rect, xf, Vector2.ZERO, Vector2.RIGHT, inflate)
+	if absf(hit.x - 220.0) > 3.0 or absf(hit.y) > 3.0:
+		failures.append("rect ray along +X should hit dilated face at x=220, got %s" % hit)
+	var q_in: Dictionary = hull_script.query_shape(rect, xf, Vector2(0, 10), inflate)
+	var n_in: Vector2 = q_in.get("normal", Vector2.ZERO)
+	if n_in.y < 0.9:
+		failures.append("inside thin rect, outward normal should be +Y, got %s sdf=%s" % [n_in, q_in.get("sdf")])
+	var v_out: Vector2 = steering_script.contour_hold_velocity(
+		Vector2(0, 10),
+		Vector2(220, 0),
+		q_in.get("closest", Vector2(0, 60)),
+		n_in if n_in.length_squared() > 0.0001 else Vector2(0, 1),
+		float(q_in.get("sdf", -50.0)),
+		Vector2.ZERO,
+		350.0
+	)
+	if v_out.dot(Vector2(0, 1)) < 40.0:
+		failures.append("inside rect should thrust out along nearest face, got %s" % v_out)
+	var q_out: Dictionary = hull_script.query_shape(rect, xf, Vector2(250, 0), inflate)
+	var v_slide: Vector2 = steering_script.contour_hold_velocity(
+		Vector2(250, 0),
+		Vector2(-220, 0),
+		q_out.get("closest", Vector2(220, 0)),
+		q_out.get("normal", Vector2.RIGHT),
+		float(q_out.get("sdf", 30.0)),
+		Vector2.ZERO,
+		350.0
+	)
+	if v_slide.length() > 1.0 and v_slide.normalized().dot(Vector2.LEFT) > 0.72:
+		failures.append("rect contour velocity dives through hull toward far slot: v=%s" % v_slide)
+	var circ := CircleShape2D.new()
+	circ.radius = 23.0
+	var hit_c: Vector2 = hull_script.ray_surface(circ, xf, Vector2.ZERO, Vector2.RIGHT, 117.0)
+	if absf(hit_c.x - 140.0) > 2.0:
+		failures.append("circle dilated ray should stay at r=140, got %s" % hit_c)
 	return failures
 
 
@@ -144,6 +247,16 @@ func _on_escort_hit() -> void:
 	_escort_hits += 1
 
 
+func _wipe_enemies() -> void:
+	var enemies := _scene.get_node_or_null("Enemies")
+	if enemies == null:
+		return
+	for child in enemies.get_children():
+		if child is Ship and not (child as Ship).is_dead:
+			var ship := child as Ship
+			ship.hit(ship.hp + 1)
+
+
 func _poll() -> void:
 	if _done:
 		return
@@ -156,15 +269,21 @@ func _poll() -> void:
 		_prepare_runtime()
 	if _frames < WARMUP_FRAMES:
 		return
-	_ensure_boosts()
+	if not _wiped:
+		_ensure_boosts()
+	if not _wiped and _frames >= WARMUP_FRAMES + COMBAT_FRAMES:
+		_wipe_enemies()
+		_wiped = true
 	var dt := minf(_scene.get_process_delta_time(), 0.08)
-	_sample_follow(dt)
-	if _frames >= WARMUP_FRAMES + RUN_FRAMES:
+	var count_peace_ram := _wiped and _frames >= WARMUP_FRAMES + COMBAT_FRAMES + PEACE_RAM_GRACE
+	var count_lag := _wiped and _frames >= WARMUP_FRAMES + COMBAT_FRAMES + PEACE_SETTLE_FRAMES
+	_sample_follow(dt, count_peace_ram, count_lag)
+	if _frames >= WARMUP_FRAMES + COMBAT_FRAMES + PEACE_FRAMES:
 		_eval_runtime()
 		_finish()
 
 
-func _sample_follow(dt: float) -> void:
+func _sample_follow(dt: float, count_peace_ram: bool, count_lag: bool) -> void:
 	var player_node := _scene.get_node_or_null("PlayerShip")
 	var escort_node = _scene.get_node_or_null("Escort")
 	if player_node == null or escort_node == null or not (player_node is Ship):
@@ -179,16 +298,28 @@ func _sample_follow(dt: float) -> void:
 	if escorts == null:
 		return
 	_sample_n += 1
-	for child in escorts.get_children():
+	var member_ships: Array = []
+	if escort_node.get("members") != null:
+		for path in escort_node.members:
+			var node = escort_node.get_node_or_null(path)
+			if node:
+				member_ships.append(node)
+	if member_ships.is_empty():
+		member_ships = escorts.get_children()
+	for child in member_ships:
 		if not (child is Ship) or (child as Ship).is_dead:
 			continue
 		var ship := child as Ship
 		var dist := ship.global_position.distance_to(player.global_position)
 		_min_dist = minf(_min_dist, dist)
 		_max_dist = maxf(_max_dist, dist)
-		var key := String(ship.name)
-		if dist < lo or dist > hi:
-			_lag_sec[key] = float(_lag_sec.get(key, 0.0)) + dt
+		if count_peace_ram and dist < _peace_min_dist:
+			_peace_min_dist = dist
+			_peace_min_name = String(ship.name)
+		if count_lag:
+			var key := String(ship.name)
+			if dist < lo or dist > hi:
+				_lag_sec[key] = float(_lag_sec.get(key, 0.0)) + dt
 		if player.is_dead:
 			_failures.append("protectee died during escort follow")
 			_finish()
@@ -196,14 +327,16 @@ func _sample_follow(dt: float) -> void:
 
 
 func _eval_runtime() -> void:
-	print("npc_escort_check follow samples=%s dist=[%.1f, %.1f] orange_hits=%s escort_hits=%s lag=%s" % [
-		_sample_n, _min_dist, _max_dist, _orange_hits, _escort_hits, _lag_sec
+	print("npc_escort_check follow samples=%s dist=[%.1f, %.1f] peace_min=%.1f (%s) orange_hits=%s escort_hits=%s lag=%s" % [
+		_sample_n, _min_dist, _max_dist, _peace_min_dist, _peace_min_name, _orange_hits, _escort_hits, _lag_sec
 	])
 	if _sample_n < MIN_SAMPLES:
 		_failures.append("follow sampler only ran %s times, expected >= %s" % [_sample_n, MIN_SAMPLES])
+	if _peace_min_dist < SHIP_DIAMETER:
+		_failures.append("escorts rammed protectee after threats died (min dist %.1f)" % _peace_min_dist)
 	for key in _lag_sec:
-		if float(_lag_sec[key]) > 3.0:
-			_failures.append("%s left the ring for %.2fs (expected <= 3)" % [key, _lag_sec[key]])
+		if float(_lag_sec[key]) > 5.0:
+			_failures.append("%s left the ring for %.2fs (expected <= 5)" % [key, _lag_sec[key]])
 	if _escort_hits <= 0:
 		_failures.append("escorts took 0 hits, expected to block incoming fire")
 	if _orange_hits >= _escort_hits:

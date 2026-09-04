@@ -12,3 +12,10 @@ var allow_thrust: bool = false
 ## TRAVEL / GUARD：编队锚点或保护对象速度前馈；nav_grid 给 steering 做局部避障。
 var feedforward_velocity: Vector2 = Vector2.ZERO
 var nav_grid
+## GUARD 护航：绕保护对象的圆环 / 外扩轮廓，避免直线穿心或穿壳。
+var orbit_center: Vector2 = Vector2.ZERO
+var orbit_radius: float = 0.0
+var contour_active: bool = false
+var contour_closest: Vector2 = Vector2.ZERO
+var contour_normal: Vector2 = Vector2.RIGHT
+var contour_sdf: float = 0.0

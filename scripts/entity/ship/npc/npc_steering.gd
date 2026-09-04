@@ -22,6 +22,9 @@ const TRAVEL_ALONG_GAIN := 1.1
 const TRAVEL_LATERAL_GAIN := 1.4
 ## 冲到槽位前方超过这个距离才允许掉头回追；以内只松油门滑行等锚点。
 const TRAVEL_TURNAROUND_DIST := 420.0
+const ORBIT_RADIAL_GAIN := 2.4
+const ORBIT_ANGULAR_GAIN := 2.8
+const ORBIT_INSIDE_FRAC := 0.72
 
 enum Commit { AIM, THRUST }
 
@@ -55,7 +58,14 @@ func compute(
 
 	var shot_dir := _shot_dir(ship, intent, weapon)
 	var go_dir := shot_dir
-	if _v_smooth.length() >= 12.0:
+	if intent.orbit_radius > 1.0:
+		# 护航推进只沿圆环，不跟射击方向（射击方向常穿过保护对象）。
+		if _v_smooth.length() >= 8.0:
+			go_dir = _v_smooth.normalized()
+		else:
+			go_dir = _orbit_heading(ship, intent)
+		go_dir = _reject_inward_heading(ship, intent, go_dir)
+	elif _v_smooth.length() >= 12.0:
 		go_dir = _v_smooth.normalized()
 	elif not intent.allow_fire:
 		var to_goal := intent.move_goal - ship.global_position
@@ -67,17 +77,36 @@ func compute(
 	var along := ship.velocity.dot(go_dir)
 	var want_spd := _v_smooth.length()
 	var need_speed := _need_more_speed(along, want_spd, intent.allow_thrust)
-	if intent.mode == NpcIntent.Mode.TRAVEL:
-		# 巡航不瞄准开火，始终按去向推进。
-		_commit = Commit.THRUST
-		_thrust_hold_left = maxf(_thrust_hold_left, 0.05)
-
+	var escape_inward := false
+	if intent.orbit_radius > 1.0:
+		var from_c := ship.global_position - intent.orbit_center
+		var dist := from_c.length()
+		if intent.contour_active:
+			var n := _outward_normal(intent, from_c)
+			if intent.contour_sdf < 0.0 and (ship.velocity.dot(-n) > 12.0 or intent.contour_sdf < -8.0):
+				go_dir = n
+				need_speed = intent.allow_thrust
+				escape_inward = true
+		elif dist > 1.0 and dist < intent.orbit_radius:
+			var radial := from_c / dist
+			if ship.velocity.dot(-radial) > 12.0 or dist < intent.orbit_radius * 0.85:
+				go_dir = radial
+				need_speed = intent.allow_thrust
+				escape_inward = true
 	var in_range := false
 	if intent.target_ship != null and weapon:
 		in_range = ship.global_position.distance_to(intent.target_ship.global_position) <= weapon.max_range
 	var want_aim := intent.allow_fire and in_range and weapon != null and (
 		weapon.can_fire_primary or _weapon_ready(ship, weapon)
 	)
+	if intent.mode == NpcIntent.Mode.TRAVEL:
+		# 巡航不瞄准开火，始终按去向推进。
+		_commit = Commit.THRUST
+		_thrust_hold_left = maxf(_thrust_hold_left, 0.05)
+	elif intent.mode == NpcIntent.Mode.GUARD and intent.orbit_radius > 1.0 and (not want_aim or escape_inward):
+		# 无射击窗口（或正在向心撞保护对象）时按圆环速度飞。
+		_commit = Commit.THRUST
+		_thrust_hold_left = maxf(_thrust_hold_left, 0.05)
 
 	var aligned_for_both := absf(rad_to_deg(go_dir.angle_to(shot_dir))) < HEADING_ALIGN_DEG
 	_update_commit(need_speed, want_aim, aligned_for_both, delta)
@@ -89,10 +118,20 @@ func compute(
 		var nose_err := absf(rad_to_deg(face.angle_to(raw)))
 		# 射击航向与去向接近时边瞄边推，像玩家按住鼠标对准再喷气。
 		thrusting = need_speed and aligned_for_both and nose_err < TURN_THEN_THRUST_DEG
+		if thrusting and intent.orbit_radius > 1.0 and _heading_toward_center(ship, intent, shot_dir):
+			thrusting = false
 	else:
 		raw = go_dir
 		var turn_err := absf(rad_to_deg(face.angle_to(go_dir)))
 		thrusting = need_speed and turn_err < TURN_THEN_THRUST_DEG
+		if escape_inward and intent.allow_thrust:
+			thrusting = face.dot(go_dir) > 0.15
+	var ring_dist := ship.global_position.distance_to(intent.orbit_center)
+	var near_skin := intent.contour_active and intent.contour_sdf < 28.0
+	if not near_skin:
+		near_skin = ring_dist < intent.orbit_radius + 28.0
+	if thrusting and intent.orbit_radius > 1.0 and near_skin and _heading_toward_center(ship, intent, face):
+		thrusting = false
 
 	if raw.length_squared() < 0.0001:
 		raw = face
@@ -110,20 +149,91 @@ func compute(
 
 
 func _shot_dir(ship: Ship, intent: NpcIntent, weapon: NpcWeaponPolicy) -> Vector2:
-	if weapon and weapon.aim_point != Vector2.ZERO:
-		var to_shot := weapon.aim_point - ship.global_position
-		if to_shot.length_squared() > 0.0001:
-			return to_shot.normalized()
 	var shot_target: Ship = NpcPerception.live_ship(intent.target_ship)
 	intent.target_ship = shot_target
 	if shot_target != null:
+		if weapon and weapon.aim_point != Vector2.ZERO:
+			var to_shot := weapon.aim_point - ship.global_position
+			if to_shot.length_squared() > 0.0001:
+				return to_shot.normalized()
 		var to_t := shot_target.global_position - ship.global_position
 		if to_t.length_squared() > 0.0001:
 			return to_t.normalized()
+	if intent.orbit_radius > 1.0:
+		return _orbit_heading(ship, intent)
 	var to_goal := intent.move_goal - ship.global_position
 	if to_goal.length_squared() > 1.0:
 		return to_goal.normalized()
 	return ship.facing_direction()
+
+
+func _orbit_heading(ship: Ship, intent: NpcIntent) -> Vector2:
+	if intent.contour_active and intent.contour_normal.length_squared() > 0.0001:
+		var n := intent.contour_normal.normalized()
+		var tan := Vector2(-n.y, n.x)
+		var along := intent.move_goal - intent.contour_closest
+		if tan.dot(along) < 0.0:
+			tan = -tan
+		if tan.length_squared() > 0.0001:
+			return tan.normalized()
+		return n
+	var from_c := ship.global_position - intent.orbit_center
+	if from_c.length_squared() <= 1.0:
+		var out := intent.move_goal - intent.orbit_center
+		if out.length_squared() > 1.0:
+			return out.normalized()
+		return ship.facing_direction()
+	var radial := from_c.normalized()
+	var to_slot := intent.move_goal - ship.global_position
+	var tangent := to_slot - radial * to_slot.dot(radial)
+	if tangent.length_squared() > 1.0:
+		return tangent.normalized()
+	return Vector2(-radial.y, radial.x)
+
+
+func _outward_normal(intent: NpcIntent, from_c: Vector2) -> Vector2:
+	if intent.contour_active and intent.contour_normal.length_squared() > 0.0001:
+		return intent.contour_normal.normalized()
+	if from_c.length_squared() > 0.0001:
+		return from_c.normalized()
+	return Vector2.RIGHT
+
+
+func _heading_toward_center(ship: Ship, intent: NpcIntent, heading: Vector2) -> bool:
+	if heading.length_squared() < 0.0001:
+		return false
+	if intent.contour_active and intent.contour_normal.length_squared() > 0.0001:
+		return heading.normalized().dot(-intent.contour_normal.normalized()) > 0.18
+	var from_c := ship.global_position - intent.orbit_center
+	if from_c.length_squared() < 1.0:
+		return false
+	return heading.normalized().dot(-from_c.normalized()) > 0.18
+
+
+func _reject_inward_heading(ship: Ship, intent: NpcIntent, heading: Vector2) -> Vector2:
+	if heading.length_squared() < 0.0001:
+		return heading
+	var radial: Vector2
+	var near := false
+	if intent.contour_active:
+		radial = _outward_normal(intent, ship.global_position - intent.orbit_center)
+		near = intent.contour_sdf < 28.0
+	else:
+		var from_c := ship.global_position - intent.orbit_center
+		var dist := from_c.length()
+		if dist < 1.0:
+			return heading
+		radial = from_c / dist
+		near = dist <= intent.orbit_radius + 28.0
+	if not near:
+		return heading
+	var inward := heading.normalized().dot(-radial)
+	if inward <= 0.0:
+		return heading
+	var stripped := heading.normalized() + radial * inward
+	if stripped.length_squared() < 0.0001:
+		return Vector2(-radial.y, radial.x)
+	return stripped.normalized()
 
 
 func _need_more_speed(along: float, want_spd: float, allow_thrust: bool) -> bool:
@@ -190,6 +300,8 @@ func _desired_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vecto
 		NpcIntent.Mode.RETURN:
 			return arrive(ship.global_position, intent.move_goal, max_speed)
 		NpcIntent.Mode.GUARD:
+			if intent.orbit_radius > 1.0:
+				return _orbit_follow_velocity(ship, intent, max_speed)
 			if intent.feedforward_velocity.length() > 6.0:
 				return _follow_velocity(ship, intent, max_speed)
 			return arrive(ship.global_position, intent.move_goal, max_speed)
@@ -298,6 +410,139 @@ func _attack_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector
 	if mixed.length() > max_speed:
 		mixed = mixed.limit_length(max_speed)
 	return mixed
+
+
+func _orbit_follow_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector2:
+	if intent.contour_active:
+		return contour_hold_velocity(
+			ship.global_position,
+			intent.move_goal,
+			intent.contour_closest,
+			intent.contour_normal,
+			intent.contour_sdf,
+			intent.feedforward_velocity,
+			max_speed
+		)
+	return orbit_hold_velocity(
+		ship.global_position,
+		intent.orbit_center,
+		intent.move_goal,
+		intent.orbit_radius,
+		intent.feedforward_velocity,
+		max_speed
+	)
+
+
+## 贴外扩轮廓：沿切向追槽位，禁止穿壳。
+static func contour_hold_velocity(
+		from: Vector2,
+		slot: Vector2,
+		closest: Vector2,
+		normal: Vector2,
+		sdf: float,
+		feedforward: Vector2,
+		max_speed: float
+	) -> Vector2:
+	if normal.length_squared() < 0.0001:
+		normal = Vector2.RIGHT
+	else:
+		normal = normal.normalized()
+	var tan := Vector2(-normal.y, normal.x)
+	var along := slot - closest
+	if tan.dot(along) < 0.0:
+		tan = -tan
+	if sdf < 0.0:
+		var push := maxf(-sdf, 24.0) * ORBIT_RADIAL_GAIN
+		var v_out := feedforward + normal * maxf(push, max_speed * 0.55)
+		var rel := v_out - feedforward
+		var inward_spd := rel.dot(-normal)
+		if inward_spd > 0.0:
+			rel += normal * inward_spd
+		return _limit_with_feedforward(feedforward + rel, feedforward, max_speed)
+	if sdf > 4.0:
+		var lead := maxf(sdf * 0.45, 48.0)
+		var target := closest + tan * lead
+		var to_t := target - from
+		if to_t.length_squared() < 1.0:
+			to_t = tan
+		var heading := to_t.normalized()
+		var close := heading.dot(-normal)
+		if close > 0.35:
+			heading = heading + normal * (close - 0.35)
+			if heading.length_squared() < 0.0001:
+				heading = tan
+			else:
+				heading = heading.normalized()
+		return _limit_with_feedforward(feedforward + heading * max_speed, feedforward, max_speed)
+	var v_tan := tan * along.dot(tan) * ORBIT_ANGULAR_GAIN
+	var v_n := normal * (-sdf) * ORBIT_RADIAL_GAIN
+	var v := feedforward + v_tan + v_n
+	if sdf <= 0.0:
+		var rel2 := v - feedforward
+		var inn := rel2.dot(-normal)
+		if inn > 0.0:
+			rel2 += normal * inn
+		v = feedforward + rel2
+	return _limit_with_feedforward(v, feedforward, max_speed)
+
+
+## 绕 center 保持 radius，沿圆周追 slot；圈外走切线切入，禁止俯冲穿心。
+static func orbit_hold_velocity(
+		from: Vector2,
+		center: Vector2,
+		slot: Vector2,
+		radius: float,
+		feedforward: Vector2,
+		max_speed: float
+	) -> Vector2:
+	var r := maxf(radius, 1.0)
+	var offset := from - center
+	var dist := offset.length()
+	var slot_off := slot - center
+	var slot_dir := Vector2.RIGHT
+	if slot_off.length_squared() > 0.0001:
+		slot_dir = slot_off.normalized()
+	if dist < 16.0:
+		return _limit_with_feedforward(slot_dir * max_speed + feedforward, feedforward, max_speed)
+	var radial := offset / dist
+	var dang := wrapf(slot_off.angle() - offset.angle(), -PI, PI)
+	var tan_ccw := Vector2(-radial.y, radial.x)
+	if dist > r + 4.0:
+		# 从外部点对圆环作切线切入：瞄准圆心会穿保护对象。
+		var gamma := asin(clampf(r / dist, 0.0, 0.999))
+		var sign := 1.0 if dang > 0.0 else -1.0
+		if absf(dang) < 0.02:
+			sign = 1.0 if tan_ccw.dot(feedforward) >= 0.0 else -1.0
+		var graze := (-radial).rotated(sign * gamma)
+		if graze.length_squared() < 0.0001:
+			graze = tan_ccw * sign
+		return _limit_with_feedforward(feedforward + graze.normalized() * max_speed, feedforward, max_speed)
+	var v_tan := tan_ccw * dang * r * ORBIT_ANGULAR_GAIN
+	var radial_err := r - dist
+	var v_rad := radial * radial_err * ORBIT_RADIAL_GAIN
+	if dist < r * ORBIT_INSIDE_FRAC:
+		v_tan *= clampf(dist / maxf(r * ORBIT_INSIDE_FRAC, 1.0), 0.12, 1.0)
+		v_rad = radial * maxf(radial_err, r * 0.25) * ORBIT_RADIAL_GAIN
+	var v := feedforward + v_tan + v_rad
+	# 圈上/圈内削掉相对速度的向心分量。
+	if dist <= r:
+		var rel := v - feedforward
+		var inward_spd := rel.dot(-radial)
+		if inward_spd > 0.0:
+			rel -= (-radial) * inward_spd
+		v = feedforward + rel
+	return _limit_with_feedforward(v, feedforward, max_speed)
+
+
+static func _limit_with_feedforward(v: Vector2, feedforward: Vector2, max_speed: float) -> Vector2:
+	if v.length() <= max_speed:
+		return v
+	var ff_len := feedforward.length()
+	if ff_len >= max_speed:
+		return feedforward.limit_length(max_speed)
+	var extra := v - feedforward
+	extra = extra.limit_length(max_speed - ff_len)
+	return feedforward + extra
 
 
 static func arrive(from: Vector2, to: Vector2, max_speed: float, slow_radius: float = ARRIVE_SLOW_RADIUS) -> Vector2:

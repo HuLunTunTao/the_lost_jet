@@ -251,6 +251,7 @@ scripts/entity/ship/npc/
   npc_nav_grid.gd         AStarGrid2D 运行时障碍扫描与视线平滑
   npc_formation.gd        虚拟锚点编队控制器（WEDGE/LINE/COLUMN）
   npc_escort.gd           多船护航环绕 / 威胁弧收拢
+  npc_hull.gd             碰撞形外扩 SDF（圆/矩形/胶囊）
   npc_travel_state.gd     NpcTravelState 巡航与局部绕障
 scripts/entity/ship/
   idle_pilot.gd           现 npc_pilot.gd 改名（连 .uid）
@@ -350,8 +351,8 @@ scripts/test/
 - **协调器**：`scripts/entity/ship/npc/npc_escort.gd`，模式对齐 `NpcFormation`：场景节点持有 `protectee_path` 与 `members`，`call_deferred` 后对成员 `set_escort(self, slot)` 并写入 `guard_target`。
 - **无威胁**：N 个槽等分整圈，以 `orbit_speed_deg` 匀速转动（安德的游戏式环绕）。
 - **有威胁**：槽位收到以最近敌船方向为中心、张角 `threat_arc_deg` 的弧上（默认 200°），`_form_blend` 平滑过渡；护卫插在保护对象与威胁之间挡弹。
-- **半径**：`ring_radius <= 0` 时取 `max(guard_offset, 包围圆直径 × packing / (2 sin(π/n)))`。
-- **飞控**：`NpcGuardState` 在有 escort 时把 `move_goal` 设为槽位、`feedforward_velocity` 设为保护对象速度；`NpcSteering` 的 GUARD 在前馈 > 6 时走 `_follow_velocity`，仍保留 AIM/THRUST 射击窗口。
-- **单船 GUARD**：无 escort 时保留原「保护对象—威胁连线」站位。
+- **半径**：`ring_radius <= 0` 时取 `max(guard_offset, 包围圆直径 × packing / (2 sin(π/n)))`。槽位落在保护对象碰撞形（圆/矩形/胶囊）外扩 `contour_inflate` 的轮廓上；圆船在 `ring_radius` 大于船体时仍是原来的圆环。
+- **飞控**：`NpcGuardState` 写入槽位、前馈与轮廓 SDF（`contour_closest` / `normal` / `sdf`）。`NpcSteering` 沿外扩轮廓切向跟随：圈外擦边切入，进壳沿最近面法线推出，禁止穿心或穿长条船体。
+- **单船 GUARD**：无 escort 时站位仍在「保护对象—威胁」方向，但落点改到外扩轮廓上。
 - **验收**：F6 `scene/test/npc_escort_test.tscn`（橙色玩家船 `hull_tint`、五艘蓝色 `team_id=0` 护卫、三艘红色 aggressive 敌船）。Headless：`scripts/test/npc_escort_check.gd`。
 

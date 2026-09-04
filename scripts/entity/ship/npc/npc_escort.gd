@@ -3,6 +3,8 @@ extends Node2D
 
 ## 多船护航：槽位绕保护对象环绕；有威胁时收到迎敌弧上挡子弹。
 
+const _Hull := preload("res://scripts/entity/ship/npc/npc_hull.gd")
+
 @export var protectee_path: NodePath
 @export var members: Array[NodePath] = []
 ## <=0 时按 guard_offset 与成员包围圆自动算。
@@ -18,6 +20,8 @@ extends Node2D
 var protectee: Node2D
 var protectee_velocity: Vector2 = Vector2.ZERO
 var ring_radius_px: float = 90.0
+## 保护对象碰撞形外扩量；槽位落在此外扩轮廓上。
+var contour_inflate: float = 90.0
 ## 测试用：>0 时覆盖成员数量（无需真实舰体）。
 var debug_slot_count: int = 0
 
@@ -70,12 +74,21 @@ func slot_count() -> int:
 
 
 func slot_position(index: int) -> Vector2:
-	return _protectee_pos() + slot_offset(index)
+	return protectee_position() + slot_offset(index)
+
+
+func protectee_position() -> Vector2:
+	return _protectee_pos()
 
 
 func slot_offset(index: int) -> Vector2:
 	var ang := slot_angle(index)
-	return Vector2.from_angle(ang) * ring_radius_px
+	var dir := Vector2.from_angle(ang)
+	var host := _live_protectee()
+	if host:
+		var hit: Vector2 = _Hull.ray_surface_body(host, protectee_position(), dir, contour_inflate)
+		return hit - protectee_position()
+	return dir * ring_radius_px
 
 
 func slot_angle(index: int) -> float:
@@ -88,10 +101,9 @@ func snap_geometry(has_threat: bool, threat_dir: Vector2 = Vector2.RIGHT) -> voi
 	_has_threat = has_threat
 	_form_blend = 1.0 if has_threat else 0.0
 	_sway_phase = 0.0
-	if threat_dir.length_squared() > 0.0001:
-		_threat_heading = threat_dir.angle()
 	if ring_radius > 0.0:
 		ring_radius_px = ring_radius
+	_refresh_inflate()
 
 
 func _ring_angle(index: int) -> float:
@@ -203,6 +215,7 @@ func _advance_orbit(delta: float) -> void:
 func _refresh_radius() -> void:
 	if ring_radius > 0.0:
 		ring_radius_px = ring_radius
+		_refresh_inflate()
 		return
 	var hull := 16.0
 	for ship in _live_ships():
@@ -214,6 +227,16 @@ func _refresh_radius() -> void:
 	var n := maxi(slot_count(), 2)
 	var packed := (hull * 2.0 * hull_packing) / maxf(2.0 * sin(PI / float(n)), 0.01)
 	ring_radius_px = maxf(offset, packed)
+	_refresh_inflate()
+
+
+func _refresh_inflate() -> void:
+	var host := _live_protectee()
+	var in_r: float = _Hull.min_half_extent_body(host) if host else 0.0
+	var escort_r := 16.0
+	for ship in _live_ships():
+		escort_r = maxf(escort_r, NpcFormation.collision_hull_radius(ship))
+	contour_inflate = maxf(escort_r * hull_packing, ring_radius_px - in_r)
 
 
 func _first_profile() -> NpcProfile:
