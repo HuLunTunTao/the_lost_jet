@@ -8,7 +8,7 @@ enum Type {
 	UNTYPED, ## 黑洞、危险区等环境伤，不吃装甲
 	KINETIC,
 	ENERGY,
-	EXPLOSIVE, ## 预留给导弹/鱼雷；本轮没有发射器
+	EXPLOSIVE, ## 导弹/鱼雷爆炸圈伤；点防拦截尚未做。
 }
 
 

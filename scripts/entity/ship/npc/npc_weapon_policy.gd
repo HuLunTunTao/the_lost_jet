@@ -56,7 +56,8 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
 		return
 	var muzzle := _muzzle_of(ship, primary_slot)
 	var bullet_speed := _bullet_speed(ship, primary_slot)
-	if is_primary_laser or is_primary_melee:
+	if is_primary_laser or is_primary_melee or _is_missile(ship, primary_slot):
+		# 导弹会自己拐弯，预判拦截点反而让机头拧向未来位置。
 		aim_point = target.global_position
 	else:
 		aim_point = solve_intercept(muzzle, float(bullet_speed), target.global_position, target.velocity)
@@ -68,6 +69,9 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
 	var aligned := true
 	if not is_primary_melee:
 		var align_deg := LASER_ALIGN_DEG if is_primary_laser else _projectile_align_deg(dist, pref_max.x, pref_max.y)
+		if _is_missile(ship, primary_slot):
+			# 齐射扇面 ±75°，对准角太紧会永远不打。
+			align_deg = 14.0
 		aligned = absf(rad_to_deg(facing.angle_to(aim_dir))) < align_deg
 	var in_max := dist <= max_range
 	if is_primary_melee:
@@ -176,6 +180,15 @@ func _is_melee(ship: Ship, index: int) -> bool:
 		return true
 	var def := _def_at(ship, index)
 	return def != null and def.kind == WeaponLoadout.Kind.MELEE
+
+
+func _is_missile(ship: Ship, index: int) -> bool:
+	# 场景实例和 kind 回退都认，避免只挂了 script 或只改了资源时漏判。
+	var weapon := _weapon_at(ship, index)
+	if weapon is MissileWeapon:
+		return true
+	var def := _def_at(ship, index)
+	return def != null and def.kind == WeaponLoadout.Kind.MISSILE
 
 
 func _weapon_at(ship: Ship, index: int) -> Weapon:
