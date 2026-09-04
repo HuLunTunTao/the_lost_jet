@@ -1,0 +1,53 @@
+[gd_scene format=3 uid="uid://27uyl3aqgpw"]
+
+[ext_resource type="Script" path="res://scripts/test/three_way_melee.gd" id="1_test"]
+[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space/space_background.gdshader" id="2_bg"]
+[ext_resource type="PackedScene" uid="uid://hrlnuxd2n0vy" path="res://scene/ui/hud/player_hud.tscn" id="3_hud"]
+[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="4_font"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
+shader = ExtResource("2_bg")
+shader_parameter/bg_color = Color(0, 0, 0, 1)
+shader_parameter/offset = Vector2(0, 0)
+shader_parameter/bigStarSlow = 2.0
+shader_parameter/mediumStarSlow = 6.0
+shader_parameter/smallStarSlow = 8.0
+shader_parameter/smallStarAmount = 0.002
+shader_parameter/mediumStarAmount = 0.01
+shader_parameter/bigStarAmount = 0.02
+
+[node name="ThreeWayMelee" type="Node2D"]
+script = ExtResource("1_test")
+
+[node name="BackgroundLayer" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="SpaceBackground" type="ColorRect" parent="BackgroundLayer"]
+material = SubResource("ShaderMaterial_bg")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Arena" type="Node2D" parent="."]
+
+[node name="PlayerHud" parent="." instance=ExtResource("3_hud")]
+
+[node name="StatusLayer" type="CanvasLayer" parent="."]
+layer = 11
+
+[node name="StatusLabel" type="Label" parent="StatusLayer"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 560.0
+offset_bottom = 160.0
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.86, 0.9, 0.84, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+text = "3-WAY"
+mouse_filter = 2
