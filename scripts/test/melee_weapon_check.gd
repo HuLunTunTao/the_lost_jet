@@ -77,6 +77,10 @@ func _check_loadout() -> PackedStringArray:
 	var r_def: WeaponLoadout = loadout.weapons[3]
 	if r_def.kind != WeaponLoadout.Kind.MELEE:
 		failures.append("R kind is %s, expected MELEE" % r_def.kind)
+	if r_def.damage_type != CombatDamage.Type.ENERGY:
+		failures.append("R damage_type is %s, expected ENERGY" % r_def.damage_type)
+	if r_def.size != WeaponLoadout.Size.MEDIUM:
+		failures.append("R size is %s, expected MEDIUM" % r_def.size)
 	if r_def.damage != PULSE_DAMAGE:
 		failures.append("R damage %s expected %s" % [r_def.damage, PULSE_DAMAGE])
 	if r_def.color.g < 0.7 or r_def.color.r > 0.45:

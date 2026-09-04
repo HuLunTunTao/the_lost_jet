@@ -61,10 +61,10 @@ func _ensure_local_camera() -> void:
 	camera.make_current()
 
 
-func hit(value) -> void:
+func hit(value, damage_type: CombatDamage.Type = CombatDamage.Type.UNTYPED) -> void:
 	if is_dead:
 		return
-	hp = max(0, hp - int(value))
+	hp = max(0, hp - CombatDamage.mitigated(float(value), damage_type, loadout))
 	start_flash_rpc.rpc()
 	if hp <= 0:
 		is_dead = true

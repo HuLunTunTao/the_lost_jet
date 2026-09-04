@@ -6,11 +6,15 @@
 
 [sub_resource type="Resource" id="Weapon_q"]
 script = ExtResource("2_weapon")
+damage_type = 1
+size = 0
 max_ammo = 40
 
 [sub_resource type="Resource" id="Weapon_w"]
 script = ExtResource("2_weapon")
 kind = 1
+damage_type = 2
+size = 1
 weapon_scene = ExtResource("3_laser")
 max_ammo = 100
 ammo_cost = 10
@@ -22,11 +26,15 @@ max_range = 600.0
 
 [sub_resource type="Resource" id="Weapon_e"]
 script = ExtResource("2_weapon")
+damage_type = 1
+size = 0
 max_ammo = 28
 color = Color(0.3, 1, 0.4, 1)
 
 [sub_resource type="Resource" id="Weapon_r"]
 script = ExtResource("2_weapon")
+damage_type = 1
+size = 1
 max_ammo = 20
 bullet_speed = 900
 color = Color(1, 0.92, 0.2, 1)

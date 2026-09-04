@@ -1,7 +1,8 @@
 class_name MeleeWeapon
 extends Weapon
 
-## 瞬时近战圈伤：半径 = 船体最大长度 * 0.5 * 1.6。判定为与敌船体相交。
+## 瞬时近战圈伤：半径随船体最大长度缩放。判定为与敌船体相交。
+## Kind 是 MELEE（圈伤、不需对准）；伤害类型是 ENERGY，与光束同吃能量抗。
 
 const PULSE_SCENE: PackedScene = preload("res://scene/vfx/melee_pulse.tscn")
 const SHIP_GROUP := &"plane"
@@ -52,8 +53,7 @@ func _hit_area(owner_ship: Node, team_id: int) -> void:
 			continue
 		if origin.distance_to(other.global_position) > pulse_r + other.hull_radius():
 			continue
-		if other.has_method("hit"):
-			other.hit(damage)
+		CombatDamage.apply_to(other, float(damage), damage_type)
 
 
 func _broadcast_pulse() -> void:
@@ -75,19 +75,3 @@ func _play_pulse() -> void:
 	if pulse.has_method("play"):
 		pulse.play(radius, color)
 
-
-func _find_owner_ship() -> Node:
-	var node: Node = self
-	while node:
-		if node is Ship:
-			return node
-		node = node.get_parent()
-	return null
-
-
-func _is_damage_authority() -> bool:
-	if not is_inside_tree():
-		return true
-	if multiplayer.multiplayer_peer == null:
-		return true
-	return is_multiplayer_authority()

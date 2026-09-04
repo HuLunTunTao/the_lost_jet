@@ -1,19 +1,35 @@
 class_name ShipLoadout
 extends Resource
 
-## 对应旧 JetPlane 在 hp_level/power_level/engine_level 均为 0 时的数值。
-@export var hp_max: int = 150
+## 船体属性来源。与 default_ship_loadout.tres 对齐，避免工厂和资源两套数。
+@export var hp_max: int = 500
 @export var fuel_amount_max: float = 100.0
 @export var fuel_usage_rate: float = 2.0
 @export var propulsion_acceleration: float = 100.0
 @export var rotation_speed: float = 10.0
 @export var zeta: float = 25.0
+## 0..1。默认全 0，手感与无装甲时一致；测试里再单独赋值。
+@export var kinetic_resist: float = 0.0
+@export var energy_resist: float = 0.0
+@export var explosive_resist: float = 0.0
 @export var weapons: Array[WeaponLoadout] = []
+
+
+func resist_for(damage_type: CombatDamage.Type) -> float:
+	match damage_type:
+		CombatDamage.Type.KINETIC:
+			return kinetic_resist
+		CombatDamage.Type.ENERGY:
+			return energy_resist
+		CombatDamage.Type.EXPLOSIVE:
+			return explosive_resist
+		_:
+			return 0.0
 
 
 static func make_default() -> ShipLoadout:
 	var loadout := ShipLoadout.new()
-	loadout.hp_max = 150
+	loadout.hp_max = 500
 	loadout.fuel_amount_max = 100.0
 	loadout.fuel_usage_rate = 2.0
 	loadout.propulsion_acceleration = 100.0
@@ -37,6 +53,8 @@ static func _make_weapon(
 	) -> WeaponLoadout:
 	var weapon := WeaponLoadout.new()
 	weapon.kind = WeaponLoadout.Kind.PROJECTILE
+	weapon.damage_type = CombatDamage.Type.KINETIC
+	weapon.size = WeaponLoadout.Size.LIGHT
 	weapon.max_ammo = max_ammo
 	weapon.ammo_cost = 1
 	weapon.damage = 30
@@ -51,6 +69,8 @@ static func _make_weapon(
 static func _make_laser_weapon() -> WeaponLoadout:
 	var weapon := WeaponLoadout.new()
 	weapon.kind = WeaponLoadout.Kind.LASER
+	weapon.damage_type = CombatDamage.Type.ENERGY
+	weapon.size = WeaponLoadout.Size.MEDIUM
 	weapon.weapon_scene = preload("res://scene/entity/ship/laser_weapon.tscn")
 	weapon.max_ammo = 100
 	weapon.ammo_cost = 10 # 10% of max_ammo
@@ -64,7 +84,10 @@ static func _make_laser_weapon() -> WeaponLoadout:
 
 static func _make_melee_weapon() -> WeaponLoadout:
 	var weapon := WeaponLoadout.new()
+	## Kind 仍是圈伤发射方式；伤害类型与光束同属能量，方便装甲减免。
 	weapon.kind = WeaponLoadout.Kind.MELEE
+	weapon.damage_type = CombatDamage.Type.ENERGY
+	weapon.size = WeaponLoadout.Size.MEDIUM
 	weapon.weapon_scene = preload("res://scene/entity/ship/melee_weapon.tscn")
 	weapon.max_ammo = 16
 	weapon.ammo_cost = 1

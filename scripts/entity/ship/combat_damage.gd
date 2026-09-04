@@ -1,0 +1,31 @@
+class_name CombatDamage
+extends RefCounted
+
+## 伤害结算：只问「什么类型、减多少」。
+## 发射方式（弹体 / 光束 / 圈伤）在 WeaponLoadout.Kind，不在这里。
+
+enum Type {
+	UNTYPED, ## 黑洞、危险区等环境伤，不吃装甲
+	KINETIC,
+	ENERGY,
+	EXPLOSIVE, ## 预留给导弹/鱼雷；本轮没有发射器
+}
+
+
+## 实伤 = round(raw * (1 - resist))；resist 钳在 0..1。UNTYPED 或无配装则原值。
+static func mitigated(raw: float, damage_type: Type, loadout: ShipLoadout) -> int:
+	var resist := 0.0
+	if damage_type != Type.UNTYPED and loadout != null:
+		resist = loadout.resist_for(damage_type)
+	resist = clampf(resist, 0.0, 1.0)
+	return maxi(0, int(round(raw * (1.0 - resist))))
+
+
+## 船体走带类型的 hit；陨石/建筑仍是单参数 hit，避免改遗产接口。
+static func apply_to(collider: Object, raw: float, damage_type: Type) -> void:
+	if collider == null or not collider.has_method("hit"):
+		return
+	if collider is Ship:
+		(collider as Ship).hit(raw, damage_type)
+	else:
+		collider.hit(raw)

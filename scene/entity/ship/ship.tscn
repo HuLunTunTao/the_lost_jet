@@ -37,21 +37,25 @@ shape = SubResource("CircleShape2D_hull")
 position = Vector2(31, 0)
 script = ExtResource("7_slot")
 bullet_scene = ExtResource("8_bullet")
+accepted_sizes = Array[int]([0, 1])
 
 [node name="WeaponSlot1" type="Node2D" parent="RotationNode" unique_id=759943392]
 position = Vector2(31, 0)
 script = ExtResource("7_slot")
 bullet_scene = ExtResource("8_bullet")
+accepted_sizes = Array[int]([0, 1])
 
 [node name="WeaponSlot2" type="Node2D" parent="RotationNode" unique_id=431783420]
 position = Vector2(31, 0)
 script = ExtResource("7_slot")
 bullet_scene = ExtResource("8_bullet")
+accepted_sizes = Array[int]([0, 1])
 
 [node name="WeaponSlot3" type="Node2D" parent="RotationNode" unique_id=683157664]
 position = Vector2(31, 0)
 script = ExtResource("7_slot")
 bullet_scene = ExtResource("8_bullet")
+accepted_sizes = Array[int]([0, 1])
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="RotationNode" unique_id=1137415165]
 rotation = 1.5708

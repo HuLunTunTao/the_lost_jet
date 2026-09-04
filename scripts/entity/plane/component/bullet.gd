@@ -10,17 +10,20 @@ var team_id:int
 
 var damage:int=30
 
+var damage_type: CombatDamage.Type = CombatDamage.Type.KINETIC
+
 func _ready():
 	if multiplayer.get_unique_id()!=1:
 		set_process(false)
 	await get_tree().create_timer(5).timeout
 	queue_free()
 
-func setup(new_global_position:Vector2,new_direction:Vector2,new_team_id:int,new_damage:int=30,new_color:Color=Color.WHITE,new_speed:int=-1):
+func setup(new_global_position:Vector2,new_direction:Vector2,new_team_id:int,new_damage:int=30,new_color:Color=Color.WHITE,new_speed:int=-1,new_damage_type:CombatDamage.Type=CombatDamage.Type.KINETIC):
 	global_position=new_global_position
 	team_id=new_team_id
 	direction=new_direction
 	damage=new_damage
+	damage_type=new_damage_type
 	rotation=new_direction.angle()
 	var use_speed:int=speed if new_speed<0 else new_speed
 	velocity+=new_direction*use_speed
@@ -33,9 +36,9 @@ func _process(delta):
 		if collider is CharacterBody2D:
 			if collider.get("team_id")==team_id: return
 			if collider.has_method("hit"): # 命中目标，调用目标函数
-				collider.hit(damage)
+				CombatDamage.apply_to(collider, float(damage), damage_type)
 			queue_free()
 		if collider is StaticBody2D:
 			if collider.has_method("hit"):
-				collider.hit(damage)
+				CombatDamage.apply_to(collider, float(damage), damage_type)
 			queue_free()

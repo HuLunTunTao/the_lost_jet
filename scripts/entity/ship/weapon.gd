@@ -7,6 +7,7 @@ var ammo_cost: int = 1
 var cooldown: float = 0.5
 var can_fire: bool = true
 var cooldown_left: float = 0.0
+var damage_type: CombatDamage.Type = CombatDamage.Type.KINETIC
 
 
 func configure_from_loadout(def: WeaponLoadout, _fallback_bullet_scene: PackedScene = null) -> void:
@@ -16,6 +17,7 @@ func configure_from_loadout(def: WeaponLoadout, _fallback_bullet_scene: PackedSc
 	ammo = def.max_ammo
 	ammo_cost = maxi(1, def.ammo_cost)
 	cooldown = def.cooldown
+	damage_type = def.damage_type
 
 
 func ammo_percent() -> int:
@@ -45,3 +47,20 @@ func _process(delta: float) -> void:
 	if cooldown_left <= 0.0:
 		can_fire = true
 		cooldown_left = 0.0
+
+
+func _find_owner_ship() -> Node:
+	var node: Node = self
+	while node:
+		if node is Ship:
+			return node
+		node = node.get_parent()
+	return null
+
+
+func _is_damage_authority() -> bool:
+	if not is_inside_tree():
+		return true
+	if multiplayer.multiplayer_peer == null:
+		return true
+	return is_multiplayer_authority()

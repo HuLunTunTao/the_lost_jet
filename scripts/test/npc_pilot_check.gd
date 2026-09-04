@@ -138,6 +138,8 @@ func _check_weapon_ranges() -> PackedStringArray:
 			failures.append("slot %s max_range %s expected %s" % [i, def.max_range, pair[1]])
 	if loadout.weapons[3].kind != WeaponLoadout.Kind.MELEE:
 		failures.append("R kind is %s, expected MELEE" % loadout.weapons[3].kind)
+	if loadout.weapons[3].damage_type != CombatDamage.Type.ENERGY:
+		failures.append("R damage_type is %s, expected ENERGY" % loadout.weapons[3].damage_type)
 	return failures
 
 
@@ -218,9 +220,9 @@ func _check_hp_apply() -> PackedStringArray:
 	])
 	if default_ship.weapon_slots.size() < 4:
 		failures.append("default ship _ready did not apply weapons during hp probe")
-	if default_ship.hp != 150 or default_ship.hp_max != 150:
+	if default_ship.hp != 500 or default_ship.hp_max != 500:
 		failures.append(
-			"default ship HP %s/%s, expected 150/150 (loadout_test must stay glass-cannon)"
+			"default ship HP %s/%s, expected 500/500 from default_ship_loadout"
 			% [default_ship.hp, default_ship.hp_max]
 		)
 	default_ship.free()

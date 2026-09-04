@@ -1,7 +1,7 @@
 class_name LaserWeapon
 extends Weapon
 
-## W-slot wrapper around the transplanted GDQuest Harvester LaserBeam2D.
+## W 槽光束。伤害类型是 ENERGY；发射方式仍是 LASER（持续射线，要对准）。
 ## Original LaserGun is hold-to-fire and deals damage_per_second every physics
 ## frame (laser_gun.tscn = 300). One W press sustains that beam for 1.0s
 ## (original has no shot length; 1s matches the requested 0.8–1.0s floor).
@@ -100,7 +100,7 @@ func _tick_damage(delta: float) -> void:
 	if whole <= 0:
 		return
 	_damage_accum -= float(whole)
-	collider.hit(whole)
+	CombatDamage.apply_to(collider, float(whole), damage_type)
 
 
 func _ensure_beam() -> void:
@@ -113,19 +113,3 @@ func _ensure_beam() -> void:
 		add_child(_beam)
 	_beam.collision_mask = HIT_MASK
 
-
-func _find_owner_ship() -> Node:
-	var node: Node = self
-	while node:
-		if node is Ship:
-			return node
-		node = node.get_parent()
-	return null
-
-
-func _is_damage_authority() -> bool:
-	if not is_inside_tree():
-		return true
-	if multiplayer.multiplayer_peer == null:
-		return true
-	return is_multiplayer_authority()

@@ -2,6 +2,11 @@ class_name WeaponSlot
 extends Node2D
 
 @export var bullet_scene: PackedScene
+## 这个硬点能装的规格。不匹配则拒装，避免巡洋重炮塞进战机槽却无声失败。
+@export var accepted_sizes: Array[WeaponLoadout.Size] = [
+	WeaponLoadout.Size.LIGHT,
+	WeaponLoadout.Size.MEDIUM,
+]
 
 var weapon: Weapon
 
@@ -17,8 +22,17 @@ var max_ammo: int:
 			weapon.ammo = value
 
 
+func can_accept(def: WeaponLoadout) -> bool:
+	if def == null:
+		return false
+	return accepted_sizes.has(def.size)
+
+
 func apply_definition(def: WeaponLoadout) -> void:
 	if def == null:
+		return
+	if not can_accept(def):
+		push_error("WeaponSlot %s rejects size %s" % [name, def.size])
 		return
 	_ensure_weapon(def)
 	weapon.configure_from_loadout(def, bullet_scene)
@@ -33,7 +47,7 @@ func ammo_percent() -> int:
 func try_fire(direction: Vector2, team_id: int) -> bool:
 	if not is_instance_valid(weapon):
 		return false
-	return weapon.try_fire(_owner_ship(), direction, team_id)
+	return weapon.try_fire(_find_owner_ship(), direction, team_id)
 
 
 func _ensure_weapon(def: WeaponLoadout) -> void:
@@ -71,7 +85,7 @@ func _instantiate_weapon(def: WeaponLoadout) -> Weapon:
 			return ProjectileWeapon.new()
 
 
-func _owner_ship() -> Node:
+func _find_owner_ship() -> Node:
 	var node: Node = self
 	while node:
 		if node is Ship:

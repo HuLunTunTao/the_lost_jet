@@ -217,10 +217,11 @@ func _damp(delta: float) -> void:
 		velocity -= velocity.normalized() * zeta * delta
 
 
-func hit(value) -> void:
+func hit(value, damage_type: CombatDamage.Type = CombatDamage.Type.UNTYPED) -> void:
 	if is_dead:
 		return
-	hp = max(0, hp - int(value))
+	## UNTYPED（黑洞/危险区）不吃甲；武器命中带 KINETIC/ENERGY/EXPLOSIVE。
+	hp = max(0, hp - CombatDamage.mitigated(float(value), damage_type, loadout))
 	_flash()
 	if hp <= 0:
 		_die()

@@ -23,6 +23,10 @@ func _run_check() -> void:
 	var w_def: WeaponLoadout = loadout.weapons[1]
 	if w_def.kind != WeaponLoadout.Kind.LASER:
 		failures.append("W kind is %s, expected LASER" % w_def.kind)
+	if w_def.damage_type != CombatDamage.Type.ENERGY:
+		failures.append("W damage_type is %s, expected ENERGY" % w_def.damage_type)
+	if w_def.size != WeaponLoadout.Size.MEDIUM:
+		failures.append("W size is %s, expected MEDIUM" % w_def.size)
 	if w_def.cooldown != 2.0:
 		failures.append("W cooldown is %s, expected 2.0" % w_def.cooldown)
 	if w_def.max_ammo != 100:
@@ -32,6 +36,10 @@ func _run_check() -> void:
 	var q_def: WeaponLoadout = loadout.weapons[0]
 	if q_def.kind != WeaponLoadout.Kind.PROJECTILE:
 		failures.append("Q kind is %s, expected PROJECTILE" % q_def.kind)
+	if q_def.damage_type != CombatDamage.Type.KINETIC:
+		failures.append("Q damage_type is %s, expected KINETIC" % q_def.damage_type)
+	if q_def.size != WeaponLoadout.Size.LIGHT:
+		failures.append("Q size is %s, expected LIGHT" % q_def.size)
 
 	var ship := _ship
 	if ship == null or ship.weapon_slots.size() < 2:

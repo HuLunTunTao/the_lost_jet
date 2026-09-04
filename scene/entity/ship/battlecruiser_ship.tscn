@@ -43,21 +43,25 @@ animation = &"jet0"
 position = Vector2(58, -18)
 script = ExtResource("7_slot")
 bullet_scene = ExtResource("8_bullet")
+accepted_sizes = Array[int]([1, 2])
 
 [node name="WeaponSlot1" type="Node2D" parent="RotationNode"]
 position = Vector2(62, 0)
 script = ExtResource("7_slot")
 bullet_scene = ExtResource("8_bullet")
+accepted_sizes = Array[int]([1, 2])
 
 [node name="WeaponSlot2" type="Node2D" parent="RotationNode"]
 position = Vector2(58, 18)
 script = ExtResource("7_slot")
 bullet_scene = ExtResource("8_bullet")
+accepted_sizes = Array[int]([1, 2])
 
 [node name="WeaponSlot3" type="Node2D" parent="RotationNode"]
 position = Vector2(52, 0)
 script = ExtResource("7_slot")
 bullet_scene = ExtResource("8_bullet")
+accepted_sizes = Array[int]([1, 2])
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="RotationNode"]
 rotation = 1.5708
