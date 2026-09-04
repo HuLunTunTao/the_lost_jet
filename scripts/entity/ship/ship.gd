@@ -55,6 +55,53 @@ func facing_direction() -> Vector2:
 	return Vector2.from_angle(rotation_node.rotation)
 
 
+## 圆形用直径；非圆用碰撞体最长边。无碰撞时退回精灵包围盒。
+func hull_max_length() -> float:
+	var cs := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if cs != null and cs.shape != null and not cs.disabled:
+		var length := _shape_max_length(cs.shape)
+		var scl := cs.global_scale
+		return length * maxf(absf(scl.x), absf(scl.y))
+	if sprite and sprite.sprite_frames:
+		var tex := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+		if tex:
+			var sz := tex.get_size() * sprite.global_scale.abs()
+			return maxf(sz.x, sz.y)
+	return 46.0
+
+
+func hull_radius() -> float:
+	return hull_max_length() * 0.5
+
+
+func _shape_max_length(shape: Shape2D) -> float:
+	if shape is CircleShape2D:
+		return (shape as CircleShape2D).radius * 2.0
+	if shape is CapsuleShape2D:
+		var cap := shape as CapsuleShape2D
+		return cap.height + cap.radius * 2.0
+	if shape is RectangleShape2D:
+		var rect := (shape as RectangleShape2D).size
+		return maxf(rect.x, rect.y)
+	if shape is ConvexPolygonShape2D:
+		return _polygon_max_length((shape as ConvexPolygonShape2D).points)
+	if shape is ConcavePolygonShape2D:
+		return _polygon_max_length((shape as ConcavePolygonShape2D).segments)
+	return 46.0
+
+
+func _polygon_max_length(points: PackedVector2Array) -> float:
+	if points.is_empty():
+		return 46.0
+	var min_p := points[0]
+	var max_p := points[0]
+	for p in points:
+		min_p = min_p.min(p)
+		max_p = max_p.max(p)
+	var size := max_p - min_p
+	return maxf(size.x, size.y)
+
+
 func speed() -> float:
 	return velocity.length()
 

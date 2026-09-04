@@ -27,7 +27,7 @@ func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
 	intent.mode = NpcIntent.Mode.ATTACK
 	intent.allow_fire = intent.target_ship != null
 	intent.allow_thrust = not pilot.low_fuel
-	var range_keep: float = maxf(float(pilot.profile.minimum_safe_range), intent.desired_range)
+	var range_keep: float = intent.desired_range
 	var target: Ship = NpcPerception.live_ship(intent.target_ship)
 	intent.target_ship = target
 	if target != null:

@@ -15,6 +15,7 @@ var primary_slot: int = 0
 var aim_point: Vector2 = Vector2.ZERO
 var can_fire_primary: bool = false
 var is_primary_laser: bool = false
+var is_primary_melee: bool = false
 var _sticky_slot: int = -1
 
 
@@ -30,6 +31,7 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
 	primary_slot = 0
 	can_fire_primary = false
 	is_primary_laser = false
+	is_primary_melee = false
 	aim_point = ship.global_position + ship.facing_direction() * 200.0 if ship else Vector2.ZERO
 	if ship == null:
 		return
@@ -44,15 +46,17 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
 	desired_range = pref_max.x
 	max_range = pref_max.y
 	is_primary_laser = _is_laser(ship, primary_slot)
+	is_primary_melee = _is_melee(ship, primary_slot)
 	if use_bold and profile:
 		desired_range *= profile.bold_range_multiplier
-	if profile:
+	# 近战必须贴船体，不能被 minimum_safe_range 推开。
+	if profile and not is_primary_melee:
 		desired_range = maxf(profile.minimum_safe_range, desired_range)
 	if target == null:
 		return
 	var muzzle := _muzzle_of(ship, primary_slot)
 	var bullet_speed := _bullet_speed(ship, primary_slot)
-	if is_primary_laser:
+	if is_primary_laser or is_primary_melee:
 		aim_point = target.global_position
 	else:
 		aim_point = solve_intercept(muzzle, float(bullet_speed), target.global_position, target.velocity)
@@ -61,9 +65,13 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
 		return
 	var aim_dir := to_aim.normalized()
 	var facing := ship.facing_direction()
-	var align_deg := LASER_ALIGN_DEG if is_primary_laser else _projectile_align_deg(dist, pref_max.x, pref_max.y)
-	var aligned := absf(rad_to_deg(facing.angle_to(aim_dir))) < align_deg
+	var aligned := true
+	if not is_primary_melee:
+		var align_deg := LASER_ALIGN_DEG if is_primary_laser else _projectile_align_deg(dist, pref_max.x, pref_max.y)
+		aligned = absf(rad_to_deg(facing.angle_to(aim_dir))) < align_deg
 	var in_max := dist <= max_range
+	if is_primary_melee:
+		in_max = MeleeWeapon.can_reach(ship, target)
 	var weapon := _weapon_at(ship, primary_slot)
 	can_fire_primary = (
 		weapon != null
@@ -149,7 +157,7 @@ func _slot_score(ship: Ship, index: int, dist: float, use_bold: bool) -> float:
 
 
 func _is_close_weapon(ship: Ship, index: int) -> bool:
-	if _is_laser(ship, index):
+	if _is_laser(ship, index) or _is_melee(ship, index):
 		return true
 	return _slot_ranges(ship, index).x <= 300.0
 
@@ -160,6 +168,14 @@ func _is_laser(ship: Ship, index: int) -> bool:
 		return true
 	var def := _def_at(ship, index)
 	return def != null and def.kind == WeaponLoadout.Kind.LASER
+
+
+func _is_melee(ship: Ship, index: int) -> bool:
+	var weapon := _weapon_at(ship, index)
+	if weapon is MeleeWeapon:
+		return true
+	var def := _def_at(ship, index)
+	return def != null and def.kind == WeaponLoadout.Kind.MELEE
 
 
 func _weapon_at(ship: Ship, index: int) -> Weapon:
@@ -178,6 +194,9 @@ func _def_at(ship: Ship, index: int) -> WeaponLoadout:
 
 
 func _slot_ranges(ship: Ship, index: int) -> Vector2:
+	if _is_melee(ship, index):
+		var pulse := MeleeWeapon.pulse_radius_for_ship(ship)
+		return Vector2(pulse, pulse + ship.hull_radius())
 	var def := _def_at(ship, index)
 	if def:
 		return Vector2(def.preferred_range, def.max_range)

@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bcvajv5k1bd5n"]
+
+[ext_resource type="Shader" uid="uid://b6tmciby3g66b" path="res://resource/shader/fx/melee_pulse_ring.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/flash_color = Color(0.2, 1, 0.35, 1)
+shader_parameter/intensity = 0.3350000159125
+shader_parameter/edge_power = 1.91300008760762
+shader_parameter/inner_ratio = 0.0
+shader_parameter/feather = 0.79700003715898
+shader_parameter/flicker_hz = 0.0
+shader_parameter/flicker_min = 0.12

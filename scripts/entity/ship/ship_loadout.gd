@@ -23,7 +23,7 @@ static func make_default() -> ShipLoadout:
 		_make_weapon(40, Color(0.35, 0.65, 1.0, 1.0), 450.0, 900.0, 600),
 		_make_laser_weapon(),
 		_make_weapon(28, Color(0.3, 1.0, 0.4, 1.0), 450.0, 900.0, 600),
-		_make_weapon(20, Color(1.0, 0.92, 0.2, 1.0), 650.0, 1100.0, 900),
+		_make_melee_weapon(),
 	]
 	return loadout
 
@@ -59,4 +59,18 @@ static func _make_laser_weapon() -> WeaponLoadout:
 	weapon.color = Color(0.3, 0.65, 1.0, 1.0)
 	weapon.preferred_range = 250.0
 	weapon.max_range = 600.0
+	return weapon
+
+
+static func _make_melee_weapon() -> WeaponLoadout:
+	var weapon := WeaponLoadout.new()
+	weapon.kind = WeaponLoadout.Kind.MELEE
+	weapon.weapon_scene = preload("res://scene/entity/ship/melee_weapon.tscn")
+	weapon.max_ammo = 16
+	weapon.ammo_cost = 1
+	weapon.damage = 90
+	weapon.cooldown = 1.2
+	weapon.color = Color(0.2, 1.0, 0.35, 1.0)
+	weapon.preferred_range = 0.0
+	weapon.max_range = 0.0
 	return weapon

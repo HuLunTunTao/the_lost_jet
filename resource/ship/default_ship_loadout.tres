@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://cdf4q1yyswlap" path="res://scripts/entity/ship/ship_loadout.gd" id="1_loadout"]
 [ext_resource type="Script" uid="uid://bbjffynw2ushj" path="res://scripts/entity/ship/weapon_loadout.gd" id="2_weapon"]
 [ext_resource type="PackedScene" uid="uid://b8wlaserwpn01" path="res://scene/entity/ship/laser_weapon.tscn" id="3_laser"]
+[ext_resource type="PackedScene" path="res://scene/entity/ship/melee_weapon.tscn" id="4_melee"]
 
 [sub_resource type="Resource" id="Weapon_q"]
 script = ExtResource("2_weapon")
@@ -27,11 +28,14 @@ color = Color(0.3, 1, 0.4, 1)
 
 [sub_resource type="Resource" id="Weapon_r"]
 script = ExtResource("2_weapon")
-max_ammo = 20
-bullet_speed = 900
-color = Color(1, 0.92, 0.2, 1)
-preferred_range = 650.0
-max_range = 1100.0
+kind = 2
+weapon_scene = ExtResource("4_melee")
+max_ammo = 16
+damage = 90
+cooldown = 1.2
+color = Color(0.2, 1, 0.35, 1)
+preferred_range = 0.0
+max_range = 0.0
 
 [resource]
 script = ExtResource("1_loadout")

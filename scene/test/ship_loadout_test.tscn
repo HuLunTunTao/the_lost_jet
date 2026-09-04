@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://bbjffynw2ushj" path="res://scripts/entity/ship/weapon_loadout.gd" id="5_yv3k0"]
 [ext_resource type="Texture2D" uid="uid://dr8awvbnjea0p" path="res://resource/sprite/plane/red_plane.png" id="6_2d6q7"]
 [ext_resource type="PackedScene" uid="uid://b8wlaserwpn01" path="res://scene/entity/ship/laser_weapon.tscn" id="6_txb4p"]
+[ext_resource type="PackedScene" path="res://scene/entity/ship/melee_weapon.tscn" id="6_melee"]
 [ext_resource type="Resource" uid="uid://b62ubg3l0siyy" path="res://resource/ship/npc/normal.tres" id="7_normal"]
 [ext_resource type="Resource" uid="uid://c62tv7rq40iyy" path="res://resource/ship/npc/aggressive.tres" id="8_aggro"]
 [ext_resource type="Resource" uid="uid://cnye3s4tsm77" path="res://resource/ship/npc/defensive.tres" id="9_def"]
@@ -50,11 +51,14 @@ color = Color(0.3, 1, 0.4, 1)
 
 [sub_resource type="Resource" id="Weapon_r"]
 script = ExtResource("5_yv3k0")
-max_ammo = 20
-bullet_speed = 900
-color = Color(1, 0.92, 0.2, 1)
-preferred_range = 650.0
-max_range = 1100.0
+kind = 2
+weapon_scene = ExtResource("6_melee")
+max_ammo = 16
+damage = 90
+cooldown = 1.2
+color = Color(0.2, 1, 0.35, 1)
+preferred_range = 0.0
+max_range = 0.0
 
 [sub_resource type="Resource" id="Resource_oha1h"]
 script = ExtResource("4_cddhc")

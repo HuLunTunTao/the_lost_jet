@@ -128,17 +128,16 @@ func _check_weapon_ranges() -> PackedStringArray:
 		[450.0, 900.0],
 		[250.0, 600.0],
 		[450.0, 900.0],
-		[650.0, 1100.0],
 	]
-	for i in 4:
+	for i in expected.size():
 		var def = loadout.weapons[i]
 		var pair: Array = expected[i]
 		if not is_equal_approx(def.preferred_range, pair[0]):
 			failures.append("slot %s preferred_range %s expected %s" % [i, def.preferred_range, pair[0]])
 		if not is_equal_approx(def.max_range, pair[1]):
 			failures.append("slot %s max_range %s expected %s" % [i, def.max_range, pair[1]])
-	if loadout.weapons[3].bullet_speed < 800:
-		failures.append("R bullet_speed %s, expected sniper-ish >= 800" % loadout.weapons[3].bullet_speed)
+	if loadout.weapons[3].kind != WeaponLoadout.Kind.MELEE:
+		failures.append("R kind is %s, expected MELEE" % loadout.weapons[3].kind)
 	return failures
 
 

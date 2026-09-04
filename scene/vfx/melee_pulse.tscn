@@ -1,0 +1,25 @@
+[gd_scene format=3 uid="uid://crb5fw007jna7"]
+
+[ext_resource type="Script" uid="uid://blxlbnh2gd2wk" path="res://scripts/vfx/melee_pulse.gd" id="1_pulse"]
+[ext_resource type="Material" uid="uid://bcvajv5k1bd5n" path="res://resource/shader/fx/melee_pulse_ring_material.tres" id="2_mat"]
+[ext_resource type="Script" uid="uid://e688vvj3nsmk" path="res://scripts/vfx/vfx_prewarm_entry.gd" id="3_prewarm"]
+
+[sub_resource type="Gradient" id="Gradient_white"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_ring"]
+gradient = SubResource("Gradient_white")
+width = 512
+height = 512
+
+[node name="MeleePulse" type="Node2D" unique_id=663706660]
+z_index = 20
+script = ExtResource("1_pulse")
+
+[node name="Ring" type="Sprite2D" parent="." unique_id=498503398]
+material = ExtResource("2_mat")
+scale = Vector2(0.625, 0.625)
+texture = SubResource("GradientTexture2D_ring")
+
+[node name="VfxPrewarmEntry" type="Node" parent="." unique_id=1451551478]
+script = ExtResource("3_prewarm")
