@@ -1,0 +1,95 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://v7ayg56pa3em"]
+
+[ext_resource type="Texture2D" uid="uid://dudta0giqrve6" path="res://resource/sprite/ship/klaed/battlecruiser_engine.png" id="1_engine"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e0"]
+atlas = ExtResource("1_engine")
+region = Rect2(0, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e1"]
+atlas = ExtResource("1_engine")
+region = Rect2(128, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e2"]
+atlas = ExtResource("1_engine")
+region = Rect2(256, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e3"]
+atlas = ExtResource("1_engine")
+region = Rect2(384, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e4"]
+atlas = ExtResource("1_engine")
+region = Rect2(512, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e5"]
+atlas = ExtResource("1_engine")
+region = Rect2(640, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e6"]
+atlas = ExtResource("1_engine")
+region = Rect2(768, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e7"]
+atlas = ExtResource("1_engine")
+region = Rect2(896, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e8"]
+atlas = ExtResource("1_engine")
+region = Rect2(1024, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e9"]
+atlas = ExtResource("1_engine")
+region = Rect2(1152, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e10"]
+atlas = ExtResource("1_engine")
+region = Rect2(1280, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e11"]
+atlas = ExtResource("1_engine")
+region = Rect2(1408, 0, 128, 128)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e9")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e10")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e11")
+}],
+"loop": 1,
+"name": &"jet0",
+"speed": 12.0
+}]

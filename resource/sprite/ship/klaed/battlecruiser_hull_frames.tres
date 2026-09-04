@@ -1,0 +1,22 @@
+[gd_resource type="SpriteFrames" load_steps=2 format=3 uid="uid://bchullframes01"]
+
+[ext_resource type="Texture2D" path="res://resource/sprite/ship/klaed/battlecruiser_base.png" id="1_base"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_base")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_base")
+}],
+"loop": true,
+"name": &"jet0",
+"speed": 5.0
+}]

@@ -1,0 +1,85 @@
+[gd_scene format=3 uid="uid://7kf1nql7st26"]
+
+[ext_resource type="Script" uid="uid://bcruisership01" path="res://scripts/entity/ship/battlecruiser_ship.gd" id="1_ship"]
+[ext_resource type="PackedScene" uid="uid://3owm1bforxoy" path="res://scene/vfx/explosion/Explosion.tscn" id="2_boom"]
+[ext_resource type="SpriteFrames" uid="uid://bchullframes01" path="res://resource/sprite/ship/klaed/battlecruiser_hull_frames.tres" id="3_hull"]
+[ext_resource type="SpriteFrames" uid="uid://bcengineframes01" path="res://resource/sprite/ship/klaed/battlecruiser_engine_frames.tres" id="4_engine"]
+[ext_resource type="AudioStream" uid="uid://cecqfpkyd7vs5" path="res://resource/sound/jet.mp3" id="5_jet"]
+[ext_resource type="AudioStream" uid="uid://y2fuirmji787" path="res://resource/sound/shut_down.mp3" id="6_shut"]
+[ext_resource type="Script" uid="uid://dacb7010yxp80" path="res://scripts/entity/ship/weapon_slot.gd" id="7_slot"]
+[ext_resource type="PackedScene" uid="uid://d2mh31wu1vnh8" path="res://scene/entity/plane/component/bullet.tscn" id="8_bullet"]
+[ext_resource type="Resource" uid="uid://bcruiserload01" path="res://resource/ship/battlecruiser_loadout.tres" id="9_loadout"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hull"]
+radius = 48.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_pickup"]
+radius = 58.0
+
+[node name="BattlecruiserShip" type="CharacterBody2D" groups=["plane"]]
+motion_mode = 1
+collision_layer = 2
+collision_mask = 14
+script = ExtResource("1_ship")
+loadout = ExtResource("9_loadout")
+explosion = ExtResource("2_boom")
+jet_sound = NodePath("Sounds/jet")
+shut_sound = NodePath("Sounds/shut_down")
+player_frames = ExtResource("3_hull")
+npc_frames = ExtResource("3_hull")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_hull")
+
+[node name="RotationNode" type="Node2D" parent="."]
+
+[node name="EngineSprite" type="AnimatedSprite2D" parent="RotationNode"]
+z_index = -1
+rotation = 1.5708
+sprite_frames = ExtResource("4_engine")
+animation = &"jet0"
+
+[node name="WeaponSlot0" type="Node2D" parent="RotationNode"]
+position = Vector2(58, -18)
+script = ExtResource("7_slot")
+bullet_scene = ExtResource("8_bullet")
+
+[node name="WeaponSlot1" type="Node2D" parent="RotationNode"]
+position = Vector2(62, 0)
+script = ExtResource("7_slot")
+bullet_scene = ExtResource("8_bullet")
+
+[node name="WeaponSlot2" type="Node2D" parent="RotationNode"]
+position = Vector2(58, 18)
+script = ExtResource("7_slot")
+bullet_scene = ExtResource("8_bullet")
+
+[node name="WeaponSlot3" type="Node2D" parent="RotationNode"]
+position = Vector2(52, 0)
+script = ExtResource("7_slot")
+bullet_scene = ExtResource("8_bullet")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="RotationNode"]
+rotation = 1.5708
+sprite_frames = ExtResource("3_hull")
+animation = &"jet0"
+
+[node name="Sounds" type="Node" parent="."]
+
+[node name="jet" type="AudioStreamPlayer" parent="Sounds"]
+stream = ExtResource("5_jet")
+volume_db = -35.066
+parameters/looping = true
+
+[node name="shut_down" type="AudioStreamPlayer" parent="Sounds"]
+stream = ExtResource("6_shut")
+volume_db = -27.31
+
+[node name="Area2D" type="Area2D" parent="."]
+collision_layer = 2
+collision_mask = 14
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
+shape = SubResource("CircleShape2D_pickup")
+
+[connection signal="body_entered" from="Area2D" to="." method="_on_area_2d_body_entered"]
