@@ -9,6 +9,8 @@ var home_position: Vector2 = Vector2.ZERO
 var guard_target: Node2D
 var formation
 var formation_slot: int = 0
+var escort
+var escort_slot: int = 0
 var low_fuel: bool = false
 var perception: NpcPerception
 var state_machine: NpcStateMachine
@@ -39,6 +41,20 @@ func set_formation(new_formation, slot: int) -> void:
 	var ship := get_parent()
 	if ship is Ship:
 		state_machine.transition_to("Travel", self, ship)
+
+
+func set_escort(new_escort, slot: int) -> void:
+	escort = new_escort
+	escort_slot = slot
+	if is_instance_valid(new_escort):
+		var protectee = new_escort.get("protectee")
+		if protectee != null:
+			set_guard_target(protectee)
+	if state_machine == null or not _home_set:
+		return
+	var ship := get_parent()
+	if ship is Ship:
+		state_machine.transition_to("Guard", self, ship)
 
 
 func set_guard_target(node) -> void:
@@ -84,6 +100,8 @@ func _build_state_machine() -> void:
 	add_child(state_machine)
 	var initial := "Idle"
 	if profile.duty == NpcProfile.Duty.GUARD:
+		initial = "Guard"
+	if escort != null:
 		initial = "Guard"
 	if formation != null:
 		initial = "Travel"

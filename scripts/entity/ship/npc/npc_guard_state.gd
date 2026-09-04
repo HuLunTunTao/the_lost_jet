@@ -20,6 +20,11 @@ func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
 	intent.mode = NpcIntent.Mode.GUARD
 	intent.allow_fire = intent.target_ship != null
 	intent.allow_thrust = not pilot.low_fuel
+	var group = _live_escort(pilot)
+	if group != null:
+		intent.move_goal = group.slot_position(pilot.escort_slot)
+		intent.feedforward_velocity = group.protectee_velocity
+		return
 	var protectee: Node2D = pilot.live_guard_target()
 	if protectee == null:
 		intent.move_goal = ship.global_position
@@ -34,6 +39,14 @@ func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
 		intent.move_goal = protectee.global_position + away.normalized() * pilot.profile.guard_offset
 	else:
 		intent.move_goal = protectee.global_position
+
+
+func _live_escort(pilot):
+	var group = pilot.escort
+	if not is_instance_valid(group):
+		pilot.escort = null
+		return null
+	return group
 
 
 func _protectee_alive(pilot) -> bool:

@@ -14,6 +14,7 @@ extends CharacterBody2D
 @export var guard_target_path: NodePath
 @export var player_frames: SpriteFrames
 @export var npc_frames: SpriteFrames
+@export var hull_tint: Color = Color.WHITE
 
 @onready var sprite: AnimatedSprite2D = $RotationNode/AnimatedSprite2D
 @onready var rotation_node: Node2D = $RotationNode
@@ -79,6 +80,8 @@ func _apply_visuals() -> void:
 	if sprite.sprite_frames and sprite.sprite_frames.has_animation(&"jet0"):
 		sprite.animation = &"jet0"
 	sprite.frame = 0
+	if rotation_node:
+		rotation_node.modulate = hull_tint
 
 
 func _setup_weapon_slots() -> void:

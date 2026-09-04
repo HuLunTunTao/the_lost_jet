@@ -187,15 +187,19 @@ func _desired_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vecto
 			if flee_dir.length_squared() < 0.0001:
 				flee_dir = ship.facing_direction()
 			return flee_dir.normalized() * max_speed
-		NpcIntent.Mode.GUARD, NpcIntent.Mode.RETURN:
+		NpcIntent.Mode.RETURN:
+			return arrive(ship.global_position, intent.move_goal, max_speed)
+		NpcIntent.Mode.GUARD:
+			if intent.feedforward_velocity.length() > 6.0:
+				return _follow_velocity(ship, intent, max_speed)
 			return arrive(ship.global_position, intent.move_goal, max_speed)
 		NpcIntent.Mode.TRAVEL:
-			return _travel_velocity(ship, intent, max_speed)
+			return _follow_velocity(ship, intent, max_speed)
 		_:
 			return Vector2.ZERO
 
 
-func _travel_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector2:
+func _follow_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector2:
 	var ff := intent.feedforward_velocity
 	var to_slot := intent.move_goal - ship.global_position
 	var dist := to_slot.length()

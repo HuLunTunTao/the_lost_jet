@@ -3,6 +3,8 @@ extends NpcState
 
 
 func tick(pilot, ship: Ship, _delta: float) -> String:
+	if is_instance_valid(pilot.escort) and _protectee_alive(pilot):
+		return "Guard"
 	if _protectee_alive(pilot) and pilot.profile.duty == NpcProfile.Duty.GUARD:
 		return "Guard"
 	if NpcProfile.should_enter_flee(pilot.profile.hp_ratio_of(ship), pilot.profile.flee_hp_ratio):

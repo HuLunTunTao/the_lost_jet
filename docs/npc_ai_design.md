@@ -250,6 +250,7 @@ scripts/entity/ship/npc/
   npc_steering.gd         动力学转向与侧滑补偿
   npc_nav_grid.gd         AStarGrid2D 运行时障碍扫描与视线平滑
   npc_formation.gd        虚拟锚点编队控制器（WEDGE/LINE/COLUMN）
+  npc_escort.gd           多船护航环绕 / 威胁弧收拢
   npc_travel_state.gd     NpcTravelState 巡航与局部绕障
 scripts/entity/ship/
   idle_pilot.gd           现 npc_pilot.gd 改名（连 .uid）
@@ -266,9 +267,11 @@ resource/ship/default_ship_loadout.tres   补射程与 fuel_amount_max
 scene/test/
   ship_loadout_test.tscn  6 艘 NPC 分挂不同 profile；1 艘 GUARD 保护另 1 艘
   npc_formation_nav.tscn  障碍场三船编队寻路场景
+  npc_escort_test.tscn    橙船玩家 + 五艘蓝护卫环绕挡弹
 scripts/test/
   npc_pilot_check.gd      headless：拦截解、状态迁移阈值、武器选择
   npc_formation_check.gd  headless：槽位几何、建筑受击、90s编队绕障抵达
+  npc_escort_check.gd     headless：护航槽位几何、20s 跟随、挡弹统计
 ```
 
 ## 12. 验收标准
@@ -329,7 +332,7 @@ scripts/test/
 ### 15.4 巡航状态与动力学飞控（NpcTravelState & NpcSteering）
 
 - **NpcTravelState（巡航状态）**：作为 `NpcState` 状态机节点，与编队控制器绑定。视线通畅时将槽位作为 `move_goal` 并把锚点速度作为 `feedforward_velocity`；若视线被障碍遮挡，自动调用局部 `nav_grid.find_path` 获取安全拐点绕障脱困。
-- **速度匹配式跟随（不掉头）**：`_travel_velocity` 不再对槽位点做 `arrive()`。以锚点速度为基准，把槽位误差分解到航向：沿航向落后则加速追（上限 0.6·max）；越过槽位则只把沿航速度降到 0 让锚点追上，只有超前超过 `TRAVEL_TURNAROUND_DIST = 420` 才允许掉头；横向误差单独按 `TRAVEL_LATERAL_GAIN` 修正。锚点停着时到位 26 px 内直接滑行。
+- **速度匹配式跟随（不掉头）**：`_follow_velocity`（TRAVEL / 有前馈的 GUARD 共用）不再对槽位点做 `arrive()`。以锚点或保护对象速度为基准，把槽位误差分解到航向：沿航向落后则加速追（上限 0.6·max）；越过槽位则只把沿航速度降到 0 让锚点追上，只有超前超过 `TRAVEL_TURNAROUND_DIST = 420` 才允许掉头；横向误差单独按 `TRAVEL_LATERAL_GAIN` 修正。锚点停着时到位 26 px 内直接滑行。
 - **侧滑偏航补偿（Crab-Angle Compensation）**：解决舰体无横移喷口时因大角度转弯产生的侧向惯性漂移。从期望速度中扣除 0.35 倍侧向漂移分量（`v_lat`），产生适度反漂移偏角；系数不宜更大，否则会和横向槽位修正互相打架。
 - **低速启动自适应门限**：针对小期望速度及近距离入位阶段，动态缩减启动门限 `on_margin := minf(SPEED_ON, want_spd * 0.45)`，杜绝了低速区间由于期望速度小于硬编码死区造成的起步死锁。
 
@@ -341,4 +344,14 @@ scripts/test/
   2. 建筑受击闪白、HP 扣除与摧毁后碰撞关闭。
   3. 全编队在 90 秒内穿越复杂障碍物并顺利抵达终点（当前约 520 帧采样内抵达，比停走式锚点快约一倍）。
   4. 往返摇摆回归指标：锚点前进时成员「逆着锚点航向飞（速度 > 30 且与锚点速度点积 < 0）」的进入次数，每船 ≤ 2（起步占位允许 1 次）。修改前为 3–6 次/船。
+
+### 15.6 护航编队（NpcEscort）
+
+- **协调器**：`scripts/entity/ship/npc/npc_escort.gd`，模式对齐 `NpcFormation`：场景节点持有 `protectee_path` 与 `members`，`call_deferred` 后对成员 `set_escort(self, slot)` 并写入 `guard_target`。
+- **无威胁**：N 个槽等分整圈，以 `orbit_speed_deg` 匀速转动（安德的游戏式环绕）。
+- **有威胁**：槽位收到以最近敌船方向为中心、张角 `threat_arc_deg` 的弧上（默认 200°），`_form_blend` 平滑过渡；护卫插在保护对象与威胁之间挡弹。
+- **半径**：`ring_radius <= 0` 时取 `max(guard_offset, 包围圆直径 × packing / (2 sin(π/n)))`。
+- **飞控**：`NpcGuardState` 在有 escort 时把 `move_goal` 设为槽位、`feedforward_velocity` 设为保护对象速度；`NpcSteering` 的 GUARD 在前馈 > 6 时走 `_follow_velocity`，仍保留 AIM/THRUST 射击窗口。
+- **单船 GUARD**：无 escort 时保留原「保护对象—威胁连线」站位。
+- **验收**：F6 `scene/test/npc_escort_test.tscn`（橙色玩家船 `hull_tint`、五艘蓝色 `team_id=0` 护卫、三艘红色 aggressive 敌船）。Headless：`scripts/test/npc_escort_check.gd`。
 
