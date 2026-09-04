@@ -111,7 +111,7 @@ func _explode() -> void:
 	if _exploded:
 		return
 	_exploded = true
-	# 特效所有端都播；伤害只权威结算，避免联机重复扣血。
+	# 特效所有端都播，但受 ExplosionFx 并发上限；伤害只权威结算。
 	if _is_damage_authority():
 		_blast()
 	_play_explosion()

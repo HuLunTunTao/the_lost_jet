@@ -33,10 +33,12 @@ func _flash() -> void:
 	sprite.modulate = hit_color
 	if engine_sprite:
 		engine_sprite.modulate = hit_color
-	var tween := create_tween()
-	tween.tween_property(sprite, "modulate", Color.WHITE, 0.18)
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(sprite, "modulate", Color.WHITE, 0.18)
 	if engine_sprite:
-		tween.parallel().tween_property(engine_sprite, "modulate", Color.WHITE, 0.18)
+		_flash_tween.parallel().tween_property(engine_sprite, "modulate", Color.WHITE, 0.18)
 
 
 func _update_engine_visual(thrusting: bool, delta: float) -> void:

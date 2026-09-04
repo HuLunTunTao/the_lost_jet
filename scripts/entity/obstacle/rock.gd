@@ -10,15 +10,15 @@ func _ready():
 	if anchored:
 		freeze = true
 		freeze_mode = RigidBody2D.FREEZE_MODE_STATIC
+	# 冻住后不再每物理帧轮询 boom；调试炸石走按键事件。
+	set_physics_process(false)
 	if multiplayer.get_unique_id()!=1: # 非主机时 不处理物理
 		process_mode=PROCESS_MODE_DISABLED
 
 
-
-func _physics_process(delta: float) -> void:
-	if Input.is_action_pressed("boom"):
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("boom"):
 		queue_free()
-
 
 
 #速率超过最大撞击速率，则飞机爆炸

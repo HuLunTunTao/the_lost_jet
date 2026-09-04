@@ -23,7 +23,9 @@ const CRUISER_HP := 2800
 const BUILDING_HP := 800
 const HOME_RADIUS := 1180.0
 const SCORE_INTERVAL := 5.0
+const STATUS_INTERVAL := 0.25
 const HIT_LOG_DAMAGE := 40
+const HIT_QUIET := 0.25
 const HP_BAND := 20
 const LOG_PATH := "user://three_way_melee.log"
 
@@ -43,9 +45,11 @@ var _cam: Camera2D
 var _log_file: FileAccess
 var _started_usec: int = 0
 var _score_acc: float = 0.0
+var _status_acc: float = 0.0
 var _ended: bool = false
 var _last_hp: Dictionary = {}
 var _last_band: Dictionary = {}
+var _last_hit_log_at: Dictionary = {}
 var _spawned_at: Dictionary = {}
 var _spawned_ships: int = 0
 var _spawned_rocks: int = 0
@@ -79,8 +83,10 @@ func _process(delta: float) -> void:
 		if not _ended:
 			_log_score("TICK")
 	_update_spectator_camera()
-	_refresh_status()
-	_check_winner()
+	_status_acc += delta
+	if _status_acc >= STATUS_INTERVAL:
+		_status_acc = 0.0
+		_refresh_status()
 
 
 func _exit_tree() -> void:
@@ -280,11 +286,18 @@ func _on_ship_hit(ship: Ship) -> void:
 	var prev_band: int = int(_last_band.get(id, 99))
 	var crossed := band != prev_band
 	_last_band[id] = band
-	if dmg < HIT_LOG_DAMAGE and not crossed and ship.hp > 0:
-		return
+	var lethal := ship.hp <= 0
+	if not lethal and not crossed:
+		if dmg < HIT_LOG_DAMAGE:
+			return
+		var last_at := float(_last_hit_log_at.get(id, -999.0))
+		if (_elapsed() - last_at) < HIT_QUIET:
+			return
+	_last_hit_log_at[id] = _elapsed()
+	# HIT 只落盘，不 print / flush，避免齐射把主线程卡在 I/O。
 	_log("HIT   %s  %d/%d  (-%d)  %d%%" % [
 		ship.name, ship.hp, ship.hp_max, dmg, _hp_pct(ship)
-	])
+	], false, false)
 	# took_hit 在 _die / queue_free 之前，先把镜头从玩家船上卸下来。
 	if ship == _player and ship.hp <= 0:
 		_detach_camera_from_player()
@@ -299,9 +312,10 @@ func _on_ship_exiting(ship: Ship) -> void:
 		var lived := _elapsed() - float(_spawned_at.get(id, 0.0))
 		_log("DEAD  %s  team=%d  hp=%d/%d  lived=%.1fs" % [
 			ship.name, ship.team_id, ship.hp, ship.hp_max, lived
-		])
+		], true, true)
 	_last_hp.erase(id)
 	_last_band.erase(id)
+	_last_hit_log_at.erase(id)
 	_spawned_at.erase(id)
 	# 死亡当帧还在树里，下一帧再判胜负。
 	call_deferred("_check_winner")
@@ -317,7 +331,8 @@ func _detach_camera_from_player() -> void:
 
 
 func _on_building_destroyed(building: Building) -> void:
-	_log("DOWN  %s  building destroyed" % building.name)
+	_log("DOWN  %s  building destroyed" % building.name, true, true)
+	_check_winner()
 
 
 func _check_winner() -> void:
@@ -443,9 +458,11 @@ func _open_log() -> void:
 	print("[3way] log file: %s" % abs_path)
 
 
-func _log(msg: String) -> void:
+func _log(msg: String, to_console: bool = true, flush_now: bool = true) -> void:
 	var line := "[3way t=%.1f] %s" % [_elapsed(), msg]
-	print(line)
+	if to_console:
+		print(line)
 	if _log_file:
 		_log_file.store_line(line)
-		_log_file.flush()
+		if flush_now:
+			_log_file.flush()

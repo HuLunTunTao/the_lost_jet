@@ -42,6 +42,8 @@ var on_safe_area: bool = true
 
 signal took_hit
 
+var _flash_tween: Tween
+
 
 func _ready() -> void:
 	add_to_group("plane")
@@ -261,8 +263,10 @@ func _flash() -> void:
 	if sprite == null:
 		return
 	sprite.modulate = Color(1.0, 0.45, 0.45, 1.0)
-	var tween := create_tween()
-	tween.tween_property(sprite, "modulate", Color.WHITE, 0.18)
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(sprite, "modulate", Color.WHITE, 0.18)
 
 
 func _die() -> void:
@@ -270,21 +274,17 @@ func _die() -> void:
 	set_process(false)
 	collision_layer = 0
 	collision_mask = 0
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
 	sprite.visible = false
 	if jet_sound:
 		jet_sound.stop()
 	if shut_sound:
 		shut_sound.stop()
 	if explosion:
-		var fx := explosion.instantiate() as Node2D
-		fx.global_position = global_position
 		var host := get_tree().current_scene
-		if host:
-			host.add_child(fx)
-		else:
-			get_tree().root.add_child(fx)
-		var anim := fx.get_node_or_null("AnimationPlayer") as AnimationPlayer
-		if anim and anim.has_animation(&"Explode"):
-			anim.play(&"Explode")
-		fx.get_tree().create_timer(3.0).timeout.connect(fx.queue_free)
+		if host == null:
+			host = get_tree().root
+		# 舰毁优先占爆炸名额，齐射粒子让路。
+		ExplosionFx.play_at(host, global_position, 1.0, 3.0, false, 1.0, true)
 	queue_free()
