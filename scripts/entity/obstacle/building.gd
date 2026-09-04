@@ -1,0 +1,106 @@
+class_name Building
+extends StaticBody2D
+
+## 静态建筑：由若干 BuildingBlock（重叠白色矩形）拼外形，整栋共享 HP。
+## 关卡里直接实例化本场景，复制/移动子块即可。blocks 非空时改为按数据生成（给测试用）。
+
+signal destroyed
+
+@export var hp_max: int = 400
+@export var debris_modulate: Color = Color(0.45, 0.45, 0.45, 0.85)
+## 若填写，_ready 时用这些矩形重建子块（覆盖场景里摆好的块）。手摆关卡请留空。
+@export var blocks: Array[Rect2] = []
+
+var hp: int = 400
+var is_destroyed: bool = false
+
+var _flash_tween: Tween
+
+
+func _ready() -> void:
+	collision_layer = 4
+	collision_mask = 0
+	hp = hp_max
+	add_to_group("obstacle")
+	if not blocks.is_empty():
+		_clear_block_children()
+		_build_blocks_from_rects(blocks)
+	elif not _has_collision_shapes():
+		_build_blocks_from_rects([
+			Rect2(-48, -36, 96, 72),
+			Rect2(18, -64, 56, 80),
+			Rect2(-70, 8, 100, 44),
+		])
+
+
+func hit(value) -> void:
+	if is_destroyed:
+		return
+	hp = maxi(0, hp - int(value))
+	_flash()
+	if hp <= 0:
+		_destroy()
+
+
+func _has_collision_shapes() -> bool:
+	return _find_collision_shape(self) != null
+
+
+func _find_collision_shape(n: Node) -> CollisionShape2D:
+	if n is CollisionShape2D:
+		return n
+	for child in n.get_children():
+		var found := _find_collision_shape(child)
+		if found:
+			return found
+	return null
+
+
+func _clear_block_children() -> void:
+	for child in get_children():
+		remove_child(child)
+		child.free()
+
+
+func _build_blocks_from_rects(rects: Array[Rect2]) -> void:
+	var packed: PackedScene = load("res://scene/entity/obstacle/building_block.tscn") as PackedScene
+	for r in rects:
+		var block: CollisionShape2D
+		if packed:
+			block = packed.instantiate() as CollisionShape2D
+		else:
+			block = CollisionShape2D.new()
+		block.position = r.position + r.size * 0.5
+		block.set("size", r.size)
+		add_child(block)
+
+
+func _flash() -> void:
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	modulate = Color(1.0, 0.55, 0.55, 1.0)
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(self, "modulate", Color.WHITE, 0.18)
+
+
+func _destroy() -> void:
+	if is_destroyed:
+		return
+	is_destroyed = true
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	modulate = debris_modulate
+	collision_layer = 0
+	collision_mask = 0
+	_disable_shapes(self)
+	remove_from_group("obstacle")
+	destroyed.emit()
+
+
+func _disable_shapes(n: Node) -> void:
+	if n is CollisionShape2D:
+		var col := n as CollisionShape2D
+		col.disabled = true
+		col.set_deferred("disabled", true)
+	for child in n.get_children():
+		_disable_shapes(child)

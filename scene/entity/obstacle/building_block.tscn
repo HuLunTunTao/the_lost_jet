@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://5wqa145w26a"]
+
+[ext_resource type="Script" uid="uid://bbuildblock001" path="res://scripts/entity/obstacle/building_block.gd" id="1_script"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_block"]
+resource_local_to_scene = true
+size = Vector2(96, 72)
+
+[node name="BuildingBlock" type="CollisionShape2D"]
+shape = SubResource("RectangleShape2D_block")
+script = ExtResource("1_script")
+
+[node name="ColorRect" type="ColorRect" parent="."]
+offset_left = -48.0
+offset_top = -36.0
+offset_right = 48.0
+offset_bottom = 36.0
+mouse_filter = 2
+color = Color(1, 1, 1, 1)

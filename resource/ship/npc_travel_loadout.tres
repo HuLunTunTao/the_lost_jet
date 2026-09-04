@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="ShipLoadout" format=3 uid="uid://cnpctravelo01"]
+
+[ext_resource type="Script" uid="uid://cdf4q1yyswlap" path="res://scripts/entity/ship/ship_loadout.gd" id="1_loadout"]
+[ext_resource type="Script" uid="uid://bbjffynw2ushj" path="res://scripts/entity/ship/weapon_loadout.gd" id="2_weapon"]
+[ext_resource type="PackedScene" uid="uid://b8wlaserwpn01" path="res://scene/entity/ship/laser_weapon.tscn" id="3_laser"]
+
+[sub_resource type="Resource" id="Weapon_q"]
+script = ExtResource("2_weapon")
+max_ammo = 40
+
+[sub_resource type="Resource" id="Weapon_w"]
+script = ExtResource("2_weapon")
+kind = 1
+weapon_scene = ExtResource("3_laser")
+max_ammo = 100
+ammo_cost = 10
+damage = 300
+cooldown = 2.0
+color = Color(0.3, 0.65, 1, 1)
+preferred_range = 250.0
+max_range = 600.0
+
+[sub_resource type="Resource" id="Weapon_e"]
+script = ExtResource("2_weapon")
+max_ammo = 28
+color = Color(0.3, 1, 0.4, 1)
+
+[sub_resource type="Resource" id="Weapon_r"]
+script = ExtResource("2_weapon")
+max_ammo = 20
+bullet_speed = 900
+color = Color(1, 0.92, 0.2, 1)
+preferred_range = 650.0
+max_range = 1100.0
+
+[resource]
+script = ExtResource("1_loadout")
+hp_max = 150
+fuel_amount_max = 400.0
+fuel_usage_rate = 1.0
+weapons = Array[ExtResource("2_weapon")]([SubResource("Weapon_q"), SubResource("Weapon_w"), SubResource("Weapon_e"), SubResource("Weapon_r")])

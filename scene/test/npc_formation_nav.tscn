@@ -1,0 +1,173 @@
+[gd_scene format=3 uid="uid://cnpcformnavscn"]
+
+[ext_resource type="Script" uid="uid://bnpcformnav001" path="res://scripts/test/npc_formation_nav.gd" id="1_test"]
+[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space/space_background.gdshader" id="2_bg"]
+[ext_resource type="PackedScene" uid="uid://df3db4vihrwje" path="res://scene/entity/ship/ship.tscn" id="3_ship"]
+[ext_resource type="Resource" uid="uid://rnpcnormal001" path="res://resource/ship/npc/normal.tres" id="5_normal"]
+[ext_resource type="Resource" uid="uid://cnpctravelo01" path="res://resource/ship/npc_travel_loadout.tres" id="6_loadout"]
+[ext_resource type="Script" uid="uid://bnpcnavgrid001" path="res://scripts/entity/ship/npc/npc_nav_grid.gd" id="7_nav"]
+[ext_resource type="Script" uid="uid://bnpcformatn001" path="res://scripts/entity/ship/npc/npc_formation.gd" id="8_form"]
+[ext_resource type="Script" uid="uid://bbuilding00001" path="res://scripts/entity/obstacle/building.gd" id="9_building"]
+[ext_resource type="PackedScene" uid="uid://cbuildblockts1" path="res://scene/entity/obstacle/building_block.tscn" id="10_block"]
+[ext_resource type="PackedScene" uid="uid://cbuildingtsn01" path="res://scene/entity/obstacle/building.tscn" id="11_bldg"]
+[ext_resource type="PackedScene" uid="uid://doy8kaynsa6fm" path="res://scene/entity/obstacle/rock.tscn" id="12_rock"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
+shader = ExtResource("2_bg")
+shader_parameter/bg_color = Color(0, 0, 0, 1)
+shader_parameter/offset = Vector2(0, 0)
+shader_parameter/bigStarSlow = 2.0
+shader_parameter/mediumStarSlow = 6.0
+shader_parameter/smallStarSlow = 8.0
+shader_parameter/smallStarAmount = 0.002
+shader_parameter/mediumStarAmount = 0.01
+shader_parameter/bigStarAmount = 0.02
+
+[node name="NpcFormationNav" type="Node2D"]
+script = ExtResource("1_test")
+
+[node name="BackgroundLayer" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="SpaceBackground" type="ColorRect" parent="BackgroundLayer"]
+material = SubResource("ShaderMaterial_bg")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="HudLayer" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="StatusLabel" type="Label" parent="HudLayer"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 420.0
+offset_bottom = 48.0
+theme_override_font_sizes/font_size = 22
+text = "EN ROUTE"
+
+[node name="NavGrid" type="Node2D" parent="."]
+script = ExtResource("7_nav")
+bounds = Rect2(-80, -80, 2360, 1360)
+cell_size = 32.0
+clearance = 40.0
+debug_draw = true
+
+[node name="Obstacles" type="Node2D" parent="."]
+
+[node name="WallA" type="StaticBody2D" parent="Obstacles" groups=["obstacle"]]
+position = Vector2(480, 430)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("9_building")
+hp_max = 800
+
+[node name="Block" parent="Obstacles/WallA" instance=ExtResource("10_block")]
+size = Vector2(56, 780)
+
+[node name="WallB" type="StaticBody2D" parent="Obstacles" groups=["obstacle"]]
+position = Vector2(980, 630)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("9_building")
+hp_max = 800
+
+[node name="Block" parent="Obstacles/WallB" instance=ExtResource("10_block")]
+size = Vector2(56, 700)
+
+[node name="WallC" type="StaticBody2D" parent="Obstacles" groups=["obstacle"]]
+position = Vector2(1480, 450)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("9_building")
+hp_max = 800
+
+[node name="Block" parent="Obstacles/WallC" instance=ExtResource("10_block")]
+size = Vector2(56, 820)
+
+[node name="BuildingCluster1" parent="Obstacles" instance=ExtResource("11_bldg")]
+position = Vector2(700, 240)
+rotation = 0.25
+
+[node name="BuildingCluster2" parent="Obstacles" instance=ExtResource("11_bldg")]
+position = Vector2(1180, 920)
+rotation = -0.4
+hp_max = 450
+
+[node name="BuildingCluster3" parent="Obstacles" instance=ExtResource("11_bldg")]
+position = Vector2(1680, 360)
+rotation = 0.15
+hp_max = 380
+
+[node name="BuildingCluster4" parent="Obstacles" instance=ExtResource("11_bldg")]
+position = Vector2(320, 180)
+rotation = 0.6
+hp_max = 300
+
+[node name="Rock1" parent="Obstacles" instance=ExtResource("12_rock")]
+position = Vector2(300, 200)
+
+[node name="Rock2" parent="Obstacles" instance=ExtResource("12_rock")]
+position = Vector2(320, 980)
+
+[node name="Rock3" parent="Obstacles" instance=ExtResource("12_rock")]
+position = Vector2(700, 1100)
+
+[node name="Rock4" parent="Obstacles" instance=ExtResource("12_rock")]
+position = Vector2(720, 80)
+
+[node name="Rock5" parent="Obstacles" instance=ExtResource("12_rock")]
+position = Vector2(1180, 80)
+
+[node name="Rock6" parent="Obstacles" instance=ExtResource("12_rock")]
+position = Vector2(1220, 1100)
+
+[node name="Rock7" parent="Obstacles" instance=ExtResource("12_rock")]
+position = Vector2(1680, 1000)
+
+[node name="Rock8" parent="Obstacles" instance=ExtResource("12_rock")]
+position = Vector2(1720, 180)
+
+[node name="Rock9" parent="Obstacles" instance=ExtResource("12_rock")]
+position = Vector2(880, 520)
+
+[node name="ShipA" parent="." instance=ExtResource("3_ship")]
+position = Vector2(90, 560)
+loadout = ExtResource("6_loadout")
+npc_profile = ExtResource("5_normal")
+
+[node name="ShipB" parent="." instance=ExtResource("3_ship")]
+position = Vector2(90, 628)
+loadout = ExtResource("6_loadout")
+npc_profile = ExtResource("5_normal")
+
+[node name="ShipC" parent="." instance=ExtResource("3_ship")]
+position = Vector2(90, 492)
+loadout = ExtResource("6_loadout")
+npc_profile = ExtResource("5_normal")
+
+[node name="Destination" type="Marker2D" parent="."]
+position = Vector2(2080, 620)
+
+[node name="DestMark" type="ColorRect" parent="Destination"]
+offset_left = -18.0
+offset_top = -18.0
+offset_right = 18.0
+offset_bottom = 18.0
+color = Color(0.25, 1, 0.45, 0.7)
+mouse_filter = 2
+
+[node name="Formation" type="Node2D" parent="." node_paths=PackedStringArray("nav_grid")]
+script = ExtResource("8_form")
+nav_grid = NodePath("../NavGrid")
+destination_path = NodePath("../Destination")
+members = Array[NodePath]([NodePath("../ShipA"), NodePath("../ShipB"), NodePath("../ShipC")])
+hull_packing = 1.35
+cruise_speed = 220.0
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(90, 560)
+zoom = Vector2(0.55, 0.55)

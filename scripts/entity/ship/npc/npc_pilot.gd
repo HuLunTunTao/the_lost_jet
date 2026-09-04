@@ -7,6 +7,8 @@ extends Pilot
 
 var home_position: Vector2 = Vector2.ZERO
 var guard_target: Node2D
+var formation
+var formation_slot: int = 0
 var low_fuel: bool = false
 var perception: NpcPerception
 var state_machine: NpcStateMachine
@@ -27,6 +29,16 @@ func _ready() -> void:
 	_weapon_policy = NpcWeaponPolicy.new()
 	_steering = NpcSteering.new()
 	_build_state_machine()
+
+
+func set_formation(new_formation, slot: int) -> void:
+	formation = new_formation
+	formation_slot = slot
+	if state_machine == null or not _home_set:
+		return
+	var ship := get_parent()
+	if ship is Ship:
+		state_machine.transition_to("Travel", self, ship)
 
 
 func set_guard_target(node) -> void:
@@ -60,13 +72,21 @@ func _build_state_machine() -> void:
 	guard.name = "Guard"
 	var ret := NpcReturnState.new()
 	ret.name = "Return"
+	var travel_script: GDScript = preload("res://scripts/entity/ship/npc/npc_travel_state.gd")
+	var travel: NpcState = travel_script.new() as NpcState
+	travel.name = "Travel"
 	state_machine.add_child(idle)
 	state_machine.add_child(attack)
 	state_machine.add_child(flee)
 	state_machine.add_child(guard)
 	state_machine.add_child(ret)
+	state_machine.add_child(travel)
 	add_child(state_machine)
-	var initial := "Guard" if profile.duty == NpcProfile.Duty.GUARD else "Idle"
+	var initial := "Idle"
+	if profile.duty == NpcProfile.Duty.GUARD:
+		initial = "Guard"
+	if formation != null:
+		initial = "Travel"
 	state_machine.setup(initial)
 
 

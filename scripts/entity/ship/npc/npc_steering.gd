@@ -17,6 +17,11 @@ const NOISE_TAU := 0.5
 const ORBIT_FLIP_SPEED := 45.0
 const RANGE_DEADZONE := 36.0
 const V_SMOOTH_TAU := 0.16
+const TRAVEL_HOLD_DEADZONE := 26.0
+const TRAVEL_ALONG_GAIN := 1.1
+const TRAVEL_LATERAL_GAIN := 1.4
+## 冲到槽位前方超过这个距离才允许掉头回追；以内只松油门滑行等锚点。
+const TRAVEL_TURNAROUND_DIST := 420.0
 
 enum Commit { AIM, THRUST }
 
@@ -30,6 +35,7 @@ var _orbit_sign: float = 0.0
 var _noise_rad: float = 0.0
 var _smoothed_aim: Vector2 = Vector2.ZERO
 var _v_smooth: Vector2 = Vector2.ZERO
+var _avoid_sign: float = 1.0
 var _was_thrusting: bool = false
 
 
@@ -61,6 +67,10 @@ func compute(
 	var along := ship.velocity.dot(go_dir)
 	var want_spd := _v_smooth.length()
 	var need_speed := _need_more_speed(along, want_spd, intent.allow_thrust)
+	if intent.mode == NpcIntent.Mode.TRAVEL:
+		# 巡航不瞄准开火，始终按去向推进。
+		_commit = Commit.THRUST
+		_thrust_hold_left = maxf(_thrust_hold_left, 0.05)
 
 	var in_range := false
 	if intent.target_ship != null and weapon:
@@ -87,7 +97,10 @@ func compute(
 	if raw.length_squared() < 0.0001:
 		raw = face
 	_slew_toward(raw, delta)
-	_walk_aim_noise(profile, rng, delta)
+	if intent.mode != NpcIntent.Mode.TRAVEL:
+		_walk_aim_noise(profile, rng, delta)
+	else:
+		_noise_rad = 0.0
 	aim_direction = _smoothed_aim.rotated(_noise_rad)
 	if aim_direction.length_squared() < 0.0001:
 		aim_direction = face
@@ -117,11 +130,14 @@ func _need_more_speed(along: float, want_spd: float, allow_thrust: bool) -> bool
 	if not allow_thrust:
 		return false
 	# 超速只松油门，绝不掉头反向推进去刹车。
-	if along > want_spd + SPEED_OVER:
+	var over := minf(SPEED_OVER, maxf(want_spd * 0.35, 6.0))
+	if along > want_spd + over:
 		return false
+	var on_margin := minf(SPEED_ON, maxf(want_spd * 0.45, 4.0))
+	var off_margin := minf(SPEED_OFF, maxf(on_margin * 0.4, 2.0))
 	if _was_thrusting:
-		return along < want_spd - SPEED_OFF
-	return along < want_spd - SPEED_ON
+		return along < want_spd - off_margin
+	return along < want_spd - on_margin
 
 
 func _update_commit(need_speed: bool, want_aim: bool, aligned_for_both: bool, delta: float) -> void:
@@ -173,8 +189,80 @@ func _desired_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vecto
 			return flee_dir.normalized() * max_speed
 		NpcIntent.Mode.GUARD, NpcIntent.Mode.RETURN:
 			return arrive(ship.global_position, intent.move_goal, max_speed)
+		NpcIntent.Mode.TRAVEL:
+			return _travel_velocity(ship, intent, max_speed)
 		_:
 			return Vector2.ZERO
+
+
+func _travel_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector2:
+	var ff := intent.feedforward_velocity
+	var to_slot := intent.move_goal - ship.global_position
+	var dist := to_slot.length()
+	var v: Vector2
+	if ff.length() < 6.0:
+		# 锚点停着：到位就滑行，不为几像素误差掉头。
+		if dist < TRAVEL_HOLD_DEADZONE:
+			v = Vector2.ZERO
+		else:
+			v = arrive(ship.global_position, intent.move_goal, max_speed * 0.6, ARRIVE_SLOW_RADIUS)
+	else:
+		# 跟随锚点：以锚点速度为基准，沿航向只做「加速追 / 松油门等」，不掉头。
+		var heading := ff.normalized()
+		var along := to_slot.dot(heading)
+		var lateral := to_slot - heading * along
+		var along_corr: float
+		if along >= 0.0:
+			along_corr = minf(along * TRAVEL_ALONG_GAIN, max_speed * 0.6)
+		elif along > -TRAVEL_TURNAROUND_DIST:
+			# 已越过槽位：只减速让锚点追上，最多减到 0，绝不反向。
+			along_corr = maxf(along * TRAVEL_ALONG_GAIN, -ff.length())
+		else:
+			along_corr = along * TRAVEL_ALONG_GAIN
+		var lat_corr := lateral * TRAVEL_LATERAL_GAIN
+		lat_corr = lat_corr.limit_length(max_speed * 0.45)
+		v = ff + heading * along_corr + lat_corr
+	if v.length() > max_speed:
+		v = v.limit_length(max_speed)
+	# 侧滑偏航补偿：扣掉部分横向漂移，避免绕槽位盘旋；系数放小以免与横向修正打架。
+	if v.length() > 8.0:
+		var ahead := v.normalized()
+		var lat := Vector2(-ahead.y, ahead.x)
+		var v_lat := ship.velocity.dot(lat)
+		v -= lat * v_lat * 0.35
+		if v.length() > max_speed:
+			v = v.limit_length(max_speed)
+	if intent.nav_grid != null:
+		v = _avoid_blocked(ship, v, intent.nav_grid)
+	return v
+
+
+func _avoid_blocked(ship: Ship, v: Vector2, grid) -> Vector2:
+	if v.length_squared() < 16.0:
+		return v
+	var dir := v.normalized()
+	var samples: Array[float] = [52.0, 96.0, 140.0]
+	var blocked := false
+	for d in samples:
+		if grid.is_blocked(ship.global_position + dir * d):
+			blocked = true
+			break
+	if not blocked:
+		return v
+	var best := v
+	var best_clear := -1
+	var angles: Array[float] = [_avoid_sign * 0.61, -_avoid_sign * 0.61, _avoid_sign * 1.05, -_avoid_sign * 1.05]
+	for ang in angles:
+		var cand := dir.rotated(ang)
+		var clear := 0
+		for d in samples:
+			if not grid.is_blocked(ship.global_position + cand * d):
+				clear += 1
+		if clear > best_clear:
+			best_clear = clear
+			best = cand * v.length()
+			_avoid_sign = 1.0 if ang > 0.0 else -1.0
+	return best
 
 
 func _attack_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector2:

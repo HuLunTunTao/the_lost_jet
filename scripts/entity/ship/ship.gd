@@ -54,6 +54,10 @@ func facing_direction() -> Vector2:
 	return Vector2.from_angle(rotation_node.rotation)
 
 
+func speed() -> float:
+	return velocity.length()
+
+
 func _apply_loadout() -> void:
 	if loadout == null:
 		loadout = ShipLoadout.make_default()

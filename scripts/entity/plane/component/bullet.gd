@@ -36,4 +36,6 @@ func _process(delta):
 				collider.hit(damage)
 			queue_free()
 		if collider is StaticBody2D:
+			if collider.has_method("hit"):
+				collider.hit(damage)
 			queue_free()

@@ -238,7 +238,7 @@ var allow_thrust: bool
 
 采用方案B
 
-## 11. 文件清单（首版）
+## 11. 文件清单
 
 ```
 scripts/entity/ship/npc/
@@ -247,17 +247,28 @@ scripts/entity/ship/npc/
   npc_intent.gd
   npc_perception.gd
   npc_weapon_policy.gd
-  npc_steering.gd
+  npc_steering.gd         动力学转向与侧滑补偿
+  npc_nav_grid.gd         AStarGrid2D 运行时障碍扫描与视线平滑
+  npc_formation.gd        虚拟锚点编队控制器（WEDGE/LINE/COLUMN）
+  npc_travel_state.gd     NpcTravelState 巡航与局部绕障
 scripts/entity/ship/
   idle_pilot.gd           现 npc_pilot.gd 改名（连 .uid）
   weapon_loadout.gd       + preferred_range / max_range
   ship_loadout.gd         make_default() 补射程
-  ship.gd                 _setup_pilot 分支、两个 export
+  ship.gd                 _setup_pilot 分支、两个 export、speed()
+scripts/entity/obstacle/
+  building.gd             Building 静态建筑（受击/闪白/摧毁重构网格）
+scene/entity/obstacle/
+  building.tscn           静态不规则重叠矩形建筑
 resource/ship/npc/
   normal.tres  aggressive.tres  defensive.tres  coward.tres  guard.tres
-resource/ship/default_ship_loadout.tres   补射程
-scene/test/ship_loadout_test.tscn         6 艘 NPC 分挂不同 profile；1 艘 GUARD 保护另 1 艘
-scripts/test/npc_pilot_check.gd           headless：拦截解、状态迁移阈值、武器选择
+resource/ship/default_ship_loadout.tres   补射程与 fuel_amount_max
+scene/test/
+  ship_loadout_test.tscn  6 艘 NPC 分挂不同 profile；1 艘 GUARD 保护另 1 艘
+  npc_formation_nav.tscn  障碍场三船编队寻路场景
+scripts/test/
+  npc_pilot_check.gd      headless：拦截解、状态迁移阈值、武器选择
+  npc_formation_check.gd  headless：槽位几何、建筑受击、90s编队绕障抵达
 ```
 
 ## 12. 验收标准
@@ -286,4 +297,48 @@ scripts/test/npc_pilot_check.gd           headless：拦截解、状态迁移阈
 - 躲子弹：子弹入组，Perception 输出来袭子弹，Steering 加侧向规避项。
 - 捡燃料：贫油时把 `fuel` 组道具当 move_goal。
 - 联机 PvE：第 9 节。
-- 编队 / 呼叫支援：需要跨 NPC 协调层，超出本设计。
+- 战斗中编队机动与动态呼叫支援：基于第 15 节编队基础，进一步拓展遇敌后保持阵型的战术移动。
+- Travel 途中遇敌接战、主动摧毁建筑开路。
+- 岩石被撞开后的动态 `rebuild()`（目前主要监听建筑 `destroyed`）。
+
+## 15. 寻路、障碍与编队系统 (Pathfinding, Obstacles & Formations)
+
+### 15.1 静态建筑障碍（Building）
+
+- **外形与物理结构**：`scene/entity/obstacle/building.tscn` + `building_block.tscn`。关卡里直接拖建筑根节点，复制/移动/改 `BuildingBlock.size` 用重叠白色矩形拼外形；岩石拖 `rock.tscn`（`anchored` 默认冻住）。`blocks: Array[Rect2]` 仅给测试脚本重建用，手摆时留空。
+- **生命周期与受击反馈**：整座建筑共享一个 HP 池（默认 400）。对外暴露 `func hit(value: int)`，受击时触发平滑闪白补间，HP 归零后转入废墟模式（所有碰撞形状禁用、调制色彩变暗、移出 `obstacle` 组并发出 `destroyed` 信号）。
+- **伤害链路兼容**：适配修改 `bullet.gd`，命中 `StaticBody2D` 时若存在 `hit` 方法则先扣除伤害再销毁子弹，不再将所有静态体当作无敌墙体忽略。
+
+### 15.2 A* 栅格寻路器（NpcNavGrid）
+
+- **运行时动态扫描**：脚本 `scripts/entity/ship/npc/npc_nav_grid.gd`，基于 `AStarGrid2D` 与 `PhysicsDirectSpaceState2D.intersect_shape` 探测物理层 3（障碍层，涵盖岩石与建筑）。在扫描中以 `clearance`（安全外扩间隙，默认 36–40px）进行膨胀标记，保证规划路径远离障碍物边缘。
+- **视线平滑与拉直（Smoothing）**：通过无射线开销的步长栅格采样探测 `has_line_of_sight(from, to)`。`find_path` 获取格子路径后进行贪心向后视线跳点，去除拐弯折线，生成平滑直达路标点。
+- **动态重构（Rebuild）**：自动连接场景中所有建筑的 `destroyed` 信号，在建筑崩塌后延迟触发 `rebuild()`，即时打通被碎屑阻隔的航道。
+
+### 15.3 虚拟锚点编队控制器（NpcFormation）
+
+- **虚拟锚点机制**：以所属编队各舰艇初始质心生成虚拟领航点（Anchor），锚点利用 `NpcNavGrid.find_path` 获取全局航线并以 `cruise_speed`（巡航速度）推进。
+- **槽位阵型几何**：支持 `WEDGE` / `LINE` / `COLUMN`。默认间距按成员碰撞包围圆（圆/矩形/胶囊/凸多边形）自动计算：直径 × `hull_packing`。
+- **通道收拢**：沿航向前探左右净空，把横向槽位缩放到通道半宽减去船体半径；过窄时收成纵队，避免侧翼撞墙。
+- **掉队协同与速度缩放**：每帧计算编队成员最大掉队距离 `max_lag`，只统计「落后 / 偏侧」分量；冲到槽位前方的船自己滑行等锚点，不会让锚点停下。`max_lag > catch_up_distance` 时锚点停下等归队，接近阈值时先减速。
+- **锚点动力学与船体匹配（防往返摇摆）**：成员无法倒车，只能靠 `zeta`（约 25 px/s²）滑行减速。因此锚点加减速被限制在 `ANCHOR_ACCEL = 90` / `ANCHOR_DECEL = 38`，急弯前按弯角提前收油（`_corner_speed_limit`），终点前按 `sqrt(2·decel·remain)` 提前减速。锚点若减速快于成员，成员必然冲过槽位再掉头，这就是之前的「摇摆往返」。
+- **通道收拢速率限制**：`_lateral_scale` 以每秒 1.2（收拢 ×1.6）的速率过渡，槽位不再随探测结果逐帧跳变。
+- **起步槽位按距离贪心分配**：避免成员交叉穿越、逆着航向去占位。
+- **抵达判定**：锚点抵达且所有舰艇进入槽位 `arrive_radius` 后发出 `arrived` 信号并注销巡航状态。
+
+### 15.4 巡航状态与动力学飞控（NpcTravelState & NpcSteering）
+
+- **NpcTravelState（巡航状态）**：作为 `NpcState` 状态机节点，与编队控制器绑定。视线通畅时将槽位作为 `move_goal` 并把锚点速度作为 `feedforward_velocity`；若视线被障碍遮挡，自动调用局部 `nav_grid.find_path` 获取安全拐点绕障脱困。
+- **速度匹配式跟随（不掉头）**：`_travel_velocity` 不再对槽位点做 `arrive()`。以锚点速度为基准，把槽位误差分解到航向：沿航向落后则加速追（上限 0.6·max）；越过槽位则只把沿航速度降到 0 让锚点追上，只有超前超过 `TRAVEL_TURNAROUND_DIST = 420` 才允许掉头；横向误差单独按 `TRAVEL_LATERAL_GAIN` 修正。锚点停着时到位 26 px 内直接滑行。
+- **侧滑偏航补偿（Crab-Angle Compensation）**：解决舰体无横移喷口时因大角度转弯产生的侧向惯性漂移。从期望速度中扣除 0.35 倍侧向漂移分量（`v_lat`），产生适度反漂移偏角；系数不宜更大，否则会和横向槽位修正互相打架。
+- **低速启动自适应门限**：针对小期望速度及近距离入位阶段，动态缩减启动门限 `on_margin := minf(SPEED_ON, want_spd * 0.45)`，杜绝了低速区间由于期望速度小于硬编码死区造成的起步死锁。
+
+### 15.5 验收场景与测试套件
+
+- **可视化验收场景**：F6 `scene/test/npc_formation_nav.tscn`（S 型岩石墙 + 不规则白色矩形建筑、三艘飞船楔形编队、跟随相机、抵达后左上角 `ARRIVED`）。
+- **自动化无头测试**：`scripts/test/npc_formation_check.gd`。验证项覆盖：
+  1. `WEDGE` 编队几何偏移与左右间距合规性。
+  2. 建筑受击闪白、HP 扣除与摧毁后碰撞关闭。
+  3. 全编队在 90 秒内穿越复杂障碍物并顺利抵达终点（当前约 520 帧采样内抵达，比停走式锚点快约一倍）。
+  4. 往返摇摆回归指标：锚点前进时成员「逆着锚点航向飞（速度 > 30 且与锚点速度点积 < 0）」的进入次数，每船 ≤ 2（起步占位允许 1 次）。修改前为 3–6 次/船。
+
