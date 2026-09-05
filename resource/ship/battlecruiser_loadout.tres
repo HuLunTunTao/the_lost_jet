@@ -46,6 +46,7 @@ max_range = 1200.0
 [resource]
 script = ExtResource("1_loadout")
 hp_max = 1200
+shield_max = 280.0
 fuel_amount_max = 220.0
 fuel_usage_rate = 1.6
 propulsion_acceleration = 70.0

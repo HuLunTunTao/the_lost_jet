@@ -133,4 +133,12 @@ func _check_hud_states() -> PackedStringArray:
 		failures.append("missing fuel_row")
 	elif absf(_hud.fuel_row.ratio - 0.5) > 0.01:
 		failures.append("fuel ratio %s, expected 0.5" % _hud.fuel_row.ratio)
+	if _hud.vitality == null:
+		failures.append("missing vitality HUD")
+	else:
+		_hud.refresh()
+		if absf(_hud.vitality.hp_ratio - 1.0) > 0.01:
+			failures.append("full ship hp_ratio %s, expected 1" % _hud.vitality.hp_ratio)
+		if _ship.shield_max > 0.0 and absf(_hud.vitality.shield_ratio - 1.0) > 0.01:
+			failures.append("full ship shield_ratio %s, expected 1" % _hud.vitality.shield_ratio)
 	return failures

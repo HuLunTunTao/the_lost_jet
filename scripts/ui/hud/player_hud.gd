@@ -6,6 +6,7 @@ extends CanvasLayer
 		ship = value
 		_bind_enemy_indicator()
 
+@onready var vitality: VitalityHud = $Root/VBox/Vitality
 @onready var slot_rows: Array[WeaponSlotHud] = [
 	$Root/VBox/Slot0,
 	$Root/VBox/Slot1,
@@ -44,6 +45,8 @@ func refresh() -> void:
 		if ship != null and is_instance_valid(ship) and i < ship.weapon_slots.size():
 			weapon = ship.weapon_slots[i].weapon
 		slot_rows[i].refresh(InputPrompt.slot_label(i), weapon)
+	if vitality:
+		vitality.refresh(ship)
 	if fuel_row == null:
 		return
 	if ship == null or not is_instance_valid(ship):

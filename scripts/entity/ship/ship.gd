@@ -28,6 +28,11 @@ var zeta: float = 25.0
 var hp_max: int = 150
 ## 运行时 HP。改血量上限请改 loadout.hp_max（或换一份 ShipLoadout），不要改节点上的 hp。
 var hp: int = 150
+var shield_max: float = 0.0
+var shield: float = 0.0
+var shield_regen_delay: float = 3.0
+var shield_regen_per_sec: float = 80.0
+var _since_last_hit: float = 999.0
 var is_dead: bool = false
 
 var toward_direction: Vector2 = Vector2.RIGHT
@@ -114,6 +119,11 @@ func _apply_loadout() -> void:
 		loadout = ShipLoadout.make_default()
 	hp_max = loadout.hp_max
 	hp = loadout.hp_max
+	shield_max = loadout.shield_max
+	shield = loadout.shield_max
+	shield_regen_delay = loadout.shield_regen_delay
+	shield_regen_per_sec = loadout.shield_regen_per_sec
+	_since_last_hit = 999.0
 	fuel_amount_max = loadout.fuel_amount_max
 	fuel_amount = loadout.fuel_amount_max
 	fuel_usage_rate = loadout.fuel_usage_rate
@@ -176,6 +186,7 @@ func _process(delta: float) -> void:
 	_try_fire(cmd)
 	_move(delta)
 	_damp(delta)
+	_tick_shield(delta)
 
 
 func _toward_aim(delta: float) -> void:
@@ -233,11 +244,31 @@ func is_combat_dead() -> bool:
 	return is_dead
 
 
+func _tick_shield(delta: float) -> void:
+	if is_dead or shield_max <= 0.0:
+		return
+	_since_last_hit += delta
+	if _since_last_hit < shield_regen_delay:
+		return
+	if shield >= shield_max:
+		shield = shield_max
+		return
+	shield = minf(shield_max, shield + shield_regen_per_sec * delta)
+
+
 func hit(value, damage_type: CombatDamage.Type = CombatDamage.Type.UNTYPED) -> void:
 	if is_dead:
 		return
 	## UNTYPED（黑洞/危险区）不吃甲；武器命中带 KINETIC/ENERGY/EXPLOSIVE。
-	hp = max(0, hp - CombatDamage.mitigated(float(value), damage_type, loadout))
+	var dmg := CombatDamage.mitigated(float(value), damage_type, loadout)
+	_since_last_hit = 0.0
+	var remain := float(dmg)
+	if shield > 0.0 and remain > 0.0:
+		var taken := minf(shield, remain)
+		shield -= taken
+		remain -= taken
+	if remain > 0.0:
+		hp = max(0, hp - int(round(remain)))
 	_flash()
 	if hp <= 0:
 		_die()

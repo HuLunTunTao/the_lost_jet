@@ -85,6 +85,12 @@ func _run_combat() -> void:
 	)
 	if locked != _victim:
 		_failures.append("forward lock is %s, expected victim ahead" % locked)
+	_victim.shield = 0.0
+	_victim._since_last_hit = 0.0
+	_behind.shield = 0.0
+	_behind._since_last_hit = 0.0
+	_attacker.shield = 0.0
+	_attacker._since_last_hit = 0.0
 	var victim_hp := _victim.hp
 	var behind_hp := _behind.hp
 	var self_hp := _attacker.hp

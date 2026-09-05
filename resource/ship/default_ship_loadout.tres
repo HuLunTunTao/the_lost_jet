@@ -50,4 +50,5 @@ max_range = 0.0
 [resource]
 script = ExtResource("1_loadout")
 hp_max = 3000
+shield_max = 400.0
 weapons = Array[ExtResource("2_weapon")]([SubResource("Weapon_q"), SubResource("Weapon_w"), SubResource("Weapon_e"), SubResource("Weapon_r")])

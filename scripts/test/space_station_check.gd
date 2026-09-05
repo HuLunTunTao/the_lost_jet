@@ -113,17 +113,25 @@ func _wait_fire(frames_left: int) -> void:
 		_failures.append("enemy missing")
 		_finish()
 		return
-	if _enemy.hp < _enemy.hp_max and _probe_was_hit():
+	if _enemy_was_hurt() and _probe_was_hit():
 		_finish()
 		return
 	if frames_left <= 0:
-		if _enemy.hp >= _enemy.hp_max:
+		if not _enemy_was_hurt():
 			_failures.append("turrets never damaged a hostile ship")
 		if not _probe_was_hit():
 			_failures.append("ray from outside did not hit a turret first")
 		_finish()
 		return
 	physics_frame.connect(_wait_fire.bind(frames_left - 1), CONNECT_ONE_SHOT)
+
+
+func _enemy_was_hurt() -> bool:
+	if _enemy == null:
+		return false
+	if _enemy.hp < _enemy.hp_max:
+		return true
+	return _enemy.shield_max > 0.0 and _enemy.shield < _enemy.shield_max
 
 
 func _probe_was_hit() -> bool:

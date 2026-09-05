@@ -3,6 +3,9 @@ extends Resource
 
 ## 船体属性来源。与 default_ship_loadout.tres 对齐，避免工厂和资源两套数。
 @export var hp_max: int = 500
+@export var shield_max: float = 160.0
+@export var shield_regen_delay: float = 3.0
+@export var shield_regen_per_sec: float = 80.0
 @export var fuel_amount_max: float = 100.0
 @export var fuel_usage_rate: float = 2.0
 ## 战斗中也回；必须小于 fuel_usage_rate，喷气时净消耗。
@@ -32,6 +35,9 @@ func resist_for(damage_type: CombatDamage.Type) -> float:
 static func make_default() -> ShipLoadout:
 	var loadout := ShipLoadout.new()
 	loadout.hp_max = 500
+	loadout.shield_max = 160.0
+	loadout.shield_regen_delay = 3.0
+	loadout.shield_regen_per_sec = 80.0
 	loadout.fuel_amount_max = 100.0
 	loadout.fuel_usage_rate = 2.0
 	loadout.fuel_regen_rate = 0.4
