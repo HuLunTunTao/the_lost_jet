@@ -258,7 +258,7 @@ scroll_offset = Vector2(-1000, 720)
 [node name="SpacePlanet" parent="CelestialLayer/PlanetParallax" unique_id=358655414 instance=ExtResource("4_planet")]
 body_diameter = 3600.0
 cloud_cover = 0.42
-pixel_cells = 88.0
+pixel_cells = 1000.0
 animation_speed = 0.18
 
 [node name="StarParallax" type="Parallax2D" parent="CelestialLayer" unique_id=1112859109]

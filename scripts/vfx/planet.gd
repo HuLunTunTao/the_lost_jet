@@ -70,9 +70,9 @@ const BASE_CLOUD_FLUCTUATION := 0.03
 
 @export_group("精细程度")
 ## 越大格子越细。
-@export_range(16.0, 256.0, 1.0) var pixel_cells: float = 96.0:
+@export_range(16.0, 1000.0, 1.0) var pixel_cells: float = 96.0:
 	set(value):
-		pixel_cells = clampf(value, 16.0, 256.0)
+		pixel_cells = clampf(value, 16.0, 1000.0)
 		_apply_look()
 ## 越大地表噪声越碎。
 @export_range(4, 48, 1) var surface_cells: int = 10:
