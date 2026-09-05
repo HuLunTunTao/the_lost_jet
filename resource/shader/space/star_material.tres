@@ -1,0 +1,33 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://resource/shader/space/star.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://resource/shader/space/star_noise.tres" id="2_noise"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/noise_texture = ExtResource("2_noise")
+shader_parameter/scroll_x = 0.3
+shader_parameter/scroll_y = 0.15
+shader_parameter/noise_scale = 1.0
+shader_parameter/wave_amplitude = 0.018
+shader_parameter/wave_frequency = 6.0
+shader_parameter/wave_speed = 1.2
+shader_parameter/wave_secondary = 0.4
+shader_parameter/noise_wave_amplitude = 0.06
+shader_parameter/noise_wave_frequency = 4.0
+shader_parameter/noise_wave_speed = 0.8
+shader_parameter/noise_wave_secondary = 0.5
+shader_parameter/core_radius = 0.72
+shader_parameter/corona_width = 0.28
+shader_parameter/noise_color_1 = Color(1, 0.133, 0, 1)
+shader_parameter/noise_color_2 = Color(1, 0.467, 0, 1)
+shader_parameter/noise_color_3 = Color(1, 0.933, 0, 1)
+shader_parameter/oscillation_speed = 1.0
+shader_parameter/oscillation_strength = 0.25
+shader_parameter/noise_glow_strength = 1.2
+shader_parameter/outer_glow_level = 5.5
+shader_parameter/outer_glow_power = 2.4
+shader_parameter/outer_glow_primary = Color(1, 0.55, 0.12, 1)
+shader_parameter/outer_glow_secondary = Color(1, 0.18, 0.02, 1)
+shader_parameter/pixel_cells = 56.0
+shader_parameter/color_bands = 6.0

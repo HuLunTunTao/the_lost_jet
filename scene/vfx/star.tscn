@@ -1,0 +1,61 @@
+[gd_scene format=3 uid="uid://8wc7o2dqwe23"]
+
+[ext_resource type="Script" uid="uid://bld3o3esi6ikp" path="res://scripts/vfx/star.gd" id="1_star"]
+[ext_resource type="Shader" uid="uid://yjmp445nmlb8" path="res://resource/shader/space/star.gdshader" id="2_xluet"]
+[ext_resource type="Texture2D" uid="uid://d1gqnis7lmsv3" path="res://resource/shader/space/star_noise.tres" id="3_fwei5"]
+[ext_resource type="Script" uid="uid://e688vvj3nsmk" path="res://scripts/vfx/vfx_prewarm_entry.gd" id="3_prewarm"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_3341g"]
+shader = ExtResource("2_xluet")
+shader_parameter/noise_texture = ExtResource("3_fwei5")
+shader_parameter/scroll_x = 0.09
+shader_parameter/scroll_y = 0.045
+shader_parameter/noise_scale = 1.8
+shader_parameter/wave_amplitude = 0.018
+shader_parameter/wave_frequency = 6.0
+shader_parameter/wave_speed = 0.36
+shader_parameter/wave_secondary = 0.4
+shader_parameter/noise_wave_amplitude = 0.06
+shader_parameter/noise_wave_frequency = 4.0
+shader_parameter/noise_wave_speed = 0.24
+shader_parameter/noise_wave_secondary = 0.5
+shader_parameter/core_radius = 0.72
+shader_parameter/corona_width = 0.28
+shader_parameter/noise_color_1 = Color(1, 0.133, 0, 1)
+shader_parameter/noise_color_2 = Color(1, 0.467, 0, 1)
+shader_parameter/noise_color_3 = Color(1, 0.933, 0, 1)
+shader_parameter/oscillation_speed = 0.3
+shader_parameter/oscillation_strength = 0.25
+shader_parameter/noise_glow_strength = 1.2
+shader_parameter/outer_glow_level = 5.5
+shader_parameter/outer_glow_power = 2.4
+shader_parameter/outer_glow_primary = Color(1, 0.55, 0.12, 1)
+shader_parameter/outer_glow_secondary = Color(1, 0.18, 0.02, 1)
+shader_parameter/pixel_cells = 92.0
+shader_parameter/color_bands = 6.0
+metadata/space_star_owned = true
+
+[sub_resource type="Gradient" id="Gradient_white"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_disk"]
+gradient = SubResource("Gradient_white")
+width = 512
+height = 512
+
+[node name="SpaceStar" type="Node2D" unique_id=796241378]
+z_index = -6
+script = ExtResource("1_star")
+body_diameter = 1192.0
+pixel_cells = 92.0
+noise_scale = 1.8
+animation_speed = 0.3
+
+[node name="Core" type="Sprite2D" parent="." unique_id=926982568]
+texture_filter = 1
+material = SubResource("ShaderMaterial_3341g")
+scale = Vector2(2.328125, 2.328125)
+texture = SubResource("GradientTexture2D_disk")
+
+[node name="VfxPrewarmEntry" type="Node" parent="." unique_id=951823470]
+script = ExtResource("3_prewarm")
