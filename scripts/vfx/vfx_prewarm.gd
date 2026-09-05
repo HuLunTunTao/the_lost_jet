@@ -7,8 +7,10 @@ extends Node
 @export var extra_scenes: Array[PackedScene] = []
 
 const ENTRY_SCRIPT_PATH := "res://scripts/vfx/vfx_prewarm_entry.gd"
+const EXPLOSION_SCENE := "res://scene/vfx/explosion/Explosion.tscn"
 
 var _done: bool = false
+var _running: bool = false
 
 
 func _ready() -> void:
@@ -17,16 +19,16 @@ func _ready() -> void:
 
 
 func _on_node_added(node: Node) -> void:
-	if _done:
+	if _done or _running:
 		return
 	if node is Ground:
 		_prewarm_registered()
 
 
 func _prewarm_registered() -> void:
-	if _done:
+	if _done or _running:
 		return
-	_done = true
+	_running = true
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
 	var packed_scenes := _discover_scenes()
@@ -34,8 +36,12 @@ func _prewarm_registered() -> void:
 		if extra != null and extra not in packed_scenes:
 			packed_scenes.append(extra)
 	if packed_scenes.is_empty():
+		_running = false
+		_done = true
 		return
 	await _prewarm_scenes(packed_scenes)
+	_running = false
+	_done = true
 
 
 func _discover_scenes() -> Array[PackedScene]:
@@ -94,19 +100,29 @@ func _prewarm_scenes(packed_scenes: Array[PackedScene]) -> void:
 		var instance := packed.instantiate()
 		vp.add_child(instance)
 		instances.append(instance)
-		_kick_particles(instance)
-		var anim := instance.get_node_or_null("AnimationPlayer") as AnimationPlayer
-		if anim == null:
-			anim = instance.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		if anim and anim.has_animation(&"Explode"):
-			anim.play(&"Explode")
-			anim.seek(0.05, true)
+		_warm_instance(instance)
+		if packed.resource_path == EXPLOSION_SCENE:
+			var missile_fx := packed.instantiate()
+			vp.add_child(missile_fx)
+			instances.append(missile_fx)
+			ExplosionFx.prepare_for_prewarm(missile_fx, true, true)
+			_warm_instance(missile_fx)
 
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if is_instance_valid(vp):
 		vp.queue_free()
+
+
+func _warm_instance(instance: Node) -> void:
+	_kick_particles(instance)
+	var anim := instance.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if anim == null:
+		anim = instance.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if anim and anim.has_animation(&"Explode"):
+		anim.play(&"Explode")
+		anim.seek(0.05, true)
 
 
 func _kick_particles(root: Node) -> void:
