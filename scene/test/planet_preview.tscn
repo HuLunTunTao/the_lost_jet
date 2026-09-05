@@ -1,0 +1,48 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space/space_background.gdshader" id="1_bg"]
+[ext_resource type="PackedScene" path="res://scene/vfx/planet.tscn" id="2_planet"]
+[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="3_font"]
+[ext_resource type="PackedScene" path="res://scene/test/observer_camera.tscn" id="4_observer"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
+shader = ExtResource("1_bg")
+shader_parameter/bg_color = Color(0, 0, 0, 1)
+shader_parameter/offset = Vector2(0, 0)
+shader_parameter/bigStarSlow = 2.0
+shader_parameter/mediumStarSlow = 6.0
+shader_parameter/smallStarSlow = 8.0
+shader_parameter/smallStarAmount = 0.002
+shader_parameter/mediumStarAmount = 0.01
+shader_parameter/bigStarAmount = 0.02
+
+[node name="PlanetPreview" type="Node2D"]
+
+[node name="Background" type="ColorRect" parent="."]
+z_index = -20
+material = SubResource("ShaderMaterial_bg")
+offset_left = -1600.0
+offset_top = -1000.0
+offset_right = 1600.0
+offset_bottom = 1000.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="SpacePlanet" parent="." instance=ExtResource("2_planet")]
+body_diameter = 780.0
+
+[node name="ObserverCamera" parent="." instance=ExtResource("4_observer")]
+
+[node name="Hint" type="Label" parent="."]
+offset_left = -420.0
+offset_top = -360.0
+offset_right = 420.0
+offset_bottom = -280.0
+theme_override_colors/font_color = Color(0.85, 0.82, 0.78, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 18
+text = "行星预览
+选中 SpacePlanet：大小 / 颜色 / 云层 / 精细程度 / 动画速度
+滚轮缩放，方向键平移"
+horizontal_alignment = 1
+autowrap_mode = 2

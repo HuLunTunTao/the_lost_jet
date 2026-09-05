@@ -29,3 +29,4 @@
 | Abstract 3D                                                  | 一个抽象的不断变化的三维色块着色器 | Gerardo LCDF   | https://godotshaders.com/shader/abstract-3d/                 | MIT       |
 | [2D]Water reflection and distortion simulation shader ver1.2 | 水面效果着色器                     | xcv145336      | https://godotshaders.com/shader/2dwater-reflection-and-distortion-simulation-shader/ | CC0       |
 | LAVA shader animated                                         | 恒星内部对流纹理（改成圆形+像素化） | miwls          | https://godotshaders.com/shader/lava-shader-animated/        | CC0       |
+| Animated Pixel Art Planet                                    | 像素行星（地表/云/大气）           | HyperlinkYourHeart | https://godotshaders.com/shader/animated-pixel-art-planet/ | CC0       |

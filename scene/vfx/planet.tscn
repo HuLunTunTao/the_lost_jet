@@ -1,0 +1,25 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/planet.gd" id="1_planet"]
+[ext_resource type="Material" path="res://resource/shader/space/planet_material.tres" id="2_mat"]
+[ext_resource type="Script" uid="uid://e688vvj3nsmk" path="res://scripts/vfx/vfx_prewarm_entry.gd" id="3_prewarm"]
+
+[sub_resource type="Gradient" id="Gradient_white"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_disk"]
+gradient = SubResource("Gradient_white")
+width = 512
+height = 512
+
+[node name="SpacePlanet" type="Node2D"]
+z_index = -5
+script = ExtResource("1_planet")
+
+[node name="Core" type="Sprite2D" parent="."]
+texture_filter = 1
+material = ExtResource("2_mat")
+texture = SubResource("GradientTexture2D_disk")
+
+[node name="VfxPrewarmEntry" type="Node" parent="."]
+script = ExtResource("3_prewarm")
