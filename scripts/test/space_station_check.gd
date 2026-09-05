@@ -10,6 +10,7 @@ const TURRET_SCALE := Vector2(0.56, 0.56)
 
 var _station: SpaceStation
 var _enemy: Ship
+var _probe_turret: StationTurret
 var _failures: PackedStringArray = []
 
 
@@ -79,6 +80,25 @@ func _after_ready() -> void:
 	var portal := _station.get_node_or_null("Portal") as Area2D
 	if portal == null:
 		_failures.append("missing Portal Area2D")
+	var north := _station.get_node_or_null("TurretNorth") as StationTurret
+	if north == null or north.get_node_or_null("CollisionShape2D") == null:
+		_failures.append("turret missing its own collision")
+	elif north.hp <= 0:
+		_failures.append("turret hp not initialized")
+	else:
+		var station_hp := _station.hp
+		var before := north.hp
+		north.hit(40)
+		if north.hp != before - 40:
+			_failures.append("turret hit did not drop its own hp")
+		if _station.hp != station_hp:
+			_failures.append("turret hit leaked damage to the station")
+		north.hit(99999)
+		if not north.is_destroyed:
+			_failures.append("turret should wreck at 0 hp")
+		if _station.hp != station_hp or _station.is_destroyed:
+			_failures.append("wrecking a turret should not wreck the station")
+	_probe_turret = _station.get_node_or_null("TurretRight2") as StationTurret
 	_enemy = SHIP_SCENE.instantiate() as Ship
 	_enemy.name = "ProbeHostile"
 	_enemy.team_id = 1
@@ -93,14 +113,28 @@ func _wait_fire(frames_left: int) -> void:
 		_failures.append("enemy missing")
 		_finish()
 		return
-	if _enemy.hp < _enemy.hp_max:
+	if _enemy.hp < _enemy.hp_max and _probe_was_hit():
 		_finish()
 		return
 	if frames_left <= 0:
-		_failures.append("turrets never damaged a hostile ship")
+		if _enemy.hp >= _enemy.hp_max:
+			_failures.append("turrets never damaged a hostile ship")
+		if not _probe_was_hit():
+			_failures.append("ray from outside did not hit a turret first")
 		_finish()
 		return
 	physics_frame.connect(_wait_fire.bind(frames_left - 1), CONNECT_ONE_SHOT)
+
+
+func _probe_was_hit() -> bool:
+	if _probe_turret == null or not _station.is_inside_tree():
+		return true
+	var space := _station.get_world_2d().direct_space_state
+	var query := PhysicsRayQueryParameters2D.create(Vector2(700, 0), Vector2(300, 0))
+	query.collision_mask = 4
+	query.collide_with_bodies = true
+	var hit := space.intersect_ray(query)
+	return not hit.is_empty() and hit.collider is StationTurret
 
 
 func _finish() -> void:

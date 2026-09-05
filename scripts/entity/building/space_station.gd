@@ -53,3 +53,6 @@ func _destroy() -> void:
 		_portal.visible = false
 	if _hull:
 		_hull.modulate = debris_modulate
+	for child in get_children():
+		if child.has_method("wreck"):
+			child.wreck()

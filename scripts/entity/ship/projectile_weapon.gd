@@ -45,14 +45,15 @@ func _do_fire(owner_ship: Node, direction: Vector2, team_id: int) -> void:
 
 
 func _add_owner_exception(bullet: Node, owner_ship: Node) -> void:
-	if not (bullet is CollisionObject2D):
+	if not (bullet is CollisionObject2D) or owner_ship == null:
 		return
-	var body: CollisionObject2D = null
+	var proj := bullet as CollisionObject2D
 	if owner_ship is CollisionObject2D:
-		body = owner_ship as CollisionObject2D
-	elif owner_ship != null and owner_ship.has_method("host_body"):
+		proj.add_collision_exception_with(owner_ship as CollisionObject2D)
+	if owner_ship.has_method("host_body"):
 		var found: Variant = owner_ship.call("host_body")
-		if found is CollisionObject2D:
-			body = found as CollisionObject2D
-	if body:
-		(bullet as CollisionObject2D).add_collision_exception_with(body)
+		if found is CollisionObject2D and found != owner_ship:
+			proj.add_collision_exception_with(found as CollisionObject2D)
+			for child in found.get_children():
+				if child != owner_ship and child.is_in_group("station_turret") and child is CollisionObject2D:
+					proj.add_collision_exception_with(child as CollisionObject2D)

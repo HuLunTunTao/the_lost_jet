@@ -102,14 +102,17 @@ func _tick_damage(delta: float) -> void:
 
 
 func _add_owner_exception(owner: Node) -> void:
-	if _beam == null:
+	if _beam == null or owner == null:
 		return
 	if owner is CollisionObject2D:
 		_beam.add_exception(owner)
-	elif owner != null and owner.has_method("host_body"):
+	if owner.has_method("host_body"):
 		var body: Variant = owner.call("host_body")
-		if body is CollisionObject2D:
+		if body is CollisionObject2D and body != owner:
 			_beam.add_exception(body)
+			for child in body.get_children():
+				if child != owner and child.is_in_group("station_turret") and child is CollisionObject2D:
+					_beam.add_exception(child as CollisionObject2D)
 
 
 func _ensure_beam() -> void:

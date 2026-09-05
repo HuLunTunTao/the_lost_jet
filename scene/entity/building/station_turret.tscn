@@ -5,10 +5,18 @@
 [ext_resource type="Script" path="res://scripts/entity/ship/weapon_slot.gd" id="3_slot"]
 [ext_resource type="PackedScene" uid="uid://d2mh31wu1vnh8" path="res://scene/entity/plane/component/bullet.tscn" id="4_bullet"]
 
-[node name="StationTurret" type="Node2D"]
+[sub_resource type="CircleShape2D" id="Circle_hull"]
+radius = 30.0
+
+[node name="StationTurret" type="StaticBody2D"]
 z_index = 2
+collision_layer = 4
+collision_mask = 0
 scale = Vector2(0.56, 0.56)
 script = ExtResource("1_script")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("Circle_hull")
 
 [node name="RotationNode" type="Node2D" parent="."]
 

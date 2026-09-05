@@ -1,4 +1,4 @@
-[gd_resource type="SpriteFrames" load_steps=13 format=3 uid="uid://cna4b53cqi0ix"]
+[gd_resource type="SpriteFrames" format=3 uid="uid://cna4b53cqi0ix"]
 
 [ext_resource type="Texture2D" uid="uid://dbc57ujuroopi" path="res://resource/img/plane.png" id="1_ql385"]
 [ext_resource type="Texture2D" uid="uid://cxuvdaujlcxl" path="res://resource/sprite/plane/blue_plane.png" id="2_1xjgj"]
@@ -50,7 +50,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_lcrml")
 }],
-"loop": true,
+"loop": 1,
 "name": &"idle",
 "speed": 5.0
 }, {
@@ -61,7 +61,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_ijj6l")
 }],
-"loop": true,
+"loop": 1,
 "name": &"jet0",
 "speed": 5.0
 }, {
@@ -72,7 +72,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_qktvr")
 }],
-"loop": true,
+"loop": 1,
 "name": &"jet2",
 "speed": 5.0
 }, {
@@ -83,7 +83,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_a8426")
 }],
-"loop": true,
+"loop": 1,
 "name": &"jet3",
 "speed": 5.0
 }, {
@@ -94,7 +94,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_sf3g7")
 }],
-"loop": true,
+"loop": 1,
 "name": &"jet4",
 "speed": 5.0
 }, {
@@ -102,7 +102,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_y3ysj")
 }],
-"loop": true,
+"loop": 1,
 "name": &"moving",
 "speed": 5.0
 }]

@@ -1,25 +1,34 @@
 class_name StationTurret
-extends Node2D
+extends StaticBody2D
 
 ## 固定炮台：底座不动，炮塔 360° 转向，自动打附近非同队舰。
-## 两槽装默认战机 Q（动能弹）和 W（能量激光），不另起一套武器系统。
+## 自己有碰撞和 HP，被打掉只废这一座，不拆整栋站。
 
 const SLOT_SCRIPT: GDScript = preload("res://scripts/entity/ship/weapon_slot.gd")
 const SHIP_GROUP := &"plane"
 
 @export var team_id: int = 0
+@export var hp_max: int = 280
 @export var engage_radius: float = 800.0
 @export var turn_speed: float = 5.0
 @export var rest_angle: float = 0.0
 @export var align_deg: float = 10.0
+@export var debris_modulate: Color = Color(0.45, 0.45, 0.45, 0.85)
 
 @onready var rotation_node: Node2D = $RotationNode
 
 ## 不写成 Array[WeaponSlot]：headless / 循环依赖时 `is WeaponSlot` 会假阴性。
 var weapon_slots: Array = []
+var hp: int = 280
+var is_destroyed: bool = false
+
+var _flash_tween: Tween
 
 
 func _ready() -> void:
+	collision_layer = 4
+	collision_mask = 0
+	hp = hp_max
 	add_to_group("station_turret")
 	if rotation_node == null:
 		rotation_node = get_node_or_null("RotationNode") as Node2D
@@ -29,6 +38,40 @@ func _ready() -> void:
 	if rotation_node:
 		rotation_node.rotation = rest_angle
 	_setup_slots()
+
+
+func hit(value) -> void:
+	if is_destroyed:
+		return
+	hp = maxi(0, hp - int(value))
+	_flash()
+	if hp <= 0:
+		wreck()
+
+
+func wreck() -> void:
+	if is_destroyed:
+		return
+	is_destroyed = true
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	modulate = debris_modulate
+	collision_layer = 0
+	collision_mask = 0
+	set_physics_process(false)
+	var col := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if col:
+		col.set_deferred("disabled", true)
+
+
+func _flash() -> void:
+	if is_destroyed:
+		return
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	modulate = Color(1.0, 0.55, 0.55, 1.0)
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(self, "modulate", Color.WHITE, 0.18)
 
 
 func host_body() -> CollisionObject2D:
@@ -75,7 +118,7 @@ func _setup_slots() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if rotation_node == null:
+	if is_destroyed or rotation_node == null:
 		return
 	var target := _nearest_enemy()
 	var want := rest_angle
