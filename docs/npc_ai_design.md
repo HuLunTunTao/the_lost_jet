@@ -311,7 +311,7 @@ scripts/test/
 
 - **外形与物理结构**：`scene/entity/building/building.tscn` + `building_block.tscn`。关卡里直接拖建筑根节点，复制/移动/改 `BuildingBlock.size` 用重叠白色矩形拼外形；岩石拖 `rock.tscn`（`anchored` 默认冻住）。`blocks: Array[Rect2]` 仅给测试脚本重建用，手摆时留空。
 - **生命周期与受击反馈**：整座建筑共享一个 HP 池（默认 400）。对外暴露 `func hit(value: int)`，受击时触发平滑闪白补间，HP 归零后转入废墟模式（所有碰撞形状禁用、调制色彩变暗、移出 `obstacle` 组并发出 `destroyed` 信号）。
-- **伤害链路兼容**：适配修改 `bullet.gd`，命中 `StaticBody2D` 时若存在 `hit` 方法则先扣除伤害再销毁子弹，不再将所有静态体当作无敌墙体忽略。
+- **伤害链路兼容**：建筑是冻住的 `Combatant`（`CharacterBody2D`）。`bullet.gd` 命中 `CharacterBody2D` 时按 `team_id` 判断友军；岩石等遗产 `StaticBody2D` 仍走 `hit`。
 
 ### 15.2 A* 栅格寻路器（NpcNavGrid）
 

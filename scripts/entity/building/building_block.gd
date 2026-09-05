@@ -2,7 +2,7 @@
 class_name BuildingBlock
 extends CollisionShape2D
 
-## 建筑的一块白色矩形。必须作为 Building（StaticBody2D）的直接子节点，碰撞才会生效。
+## 建筑的一块白色矩形。必须作为 Building 的直接子节点，碰撞才会生效。
 ## 在场景里复制本节点、改 size / 位移即可拼不规则外形。
 
 @export var size: Vector2 = Vector2(96, 72):

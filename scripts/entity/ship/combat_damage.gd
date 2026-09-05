@@ -21,11 +21,11 @@ static func mitigated(raw: float, damage_type: Type, loadout: ShipLoadout) -> in
 	return maxi(0, int(round(raw * (1.0 - resist))))
 
 
-## 船体走带类型的 hit；陨石/建筑仍是单参数 hit，避免改遗产接口。
+## Combatant 走带类型的 hit；陨石等遗产仍是单参数 hit。
 static func apply_to(collider: Object, raw: float, damage_type: Type) -> void:
 	if collider == null or not collider.has_method("hit"):
 		return
-	if collider is Ship:
-		(collider as Ship).hit(raw, damage_type)
+	if collider is Combatant:
+		(collider as Combatant).hit(raw, damage_type)
 	else:
 		collider.hit(raw)

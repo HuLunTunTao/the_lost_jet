@@ -58,30 +58,33 @@ debug_draw = true
 
 [node name="Obstacles" type="Node2D" parent="."]
 
-[node name="WallA" type="StaticBody2D" parent="Obstacles" groups=["obstacle"]]
+[node name="WallA" type="CharacterBody2D" parent="Obstacles" groups=["obstacle"]]
 position = Vector2(480, 430)
 collision_layer = 4
 collision_mask = 0
+motion_mode = 1
 script = ExtResource("9_building")
 hp_max = 800
 
 [node name="Block" parent="Obstacles/WallA" instance=ExtResource("10_block")]
 size = Vector2(56, 780)
 
-[node name="WallB" type="StaticBody2D" parent="Obstacles" groups=["obstacle"]]
+[node name="WallB" type="CharacterBody2D" parent="Obstacles" groups=["obstacle"]]
 position = Vector2(980, 630)
 collision_layer = 4
 collision_mask = 0
+motion_mode = 1
 script = ExtResource("9_building")
 hp_max = 800
 
 [node name="Block" parent="Obstacles/WallB" instance=ExtResource("10_block")]
 size = Vector2(56, 700)
 
-[node name="WallC" type="StaticBody2D" parent="Obstacles" groups=["obstacle"]]
+[node name="WallC" type="CharacterBody2D" parent="Obstacles" groups=["obstacle"]]
 position = Vector2(1480, 450)
 collision_layer = 4
 collision_mask = 0
+motion_mode = 1
 script = ExtResource("9_building")
 hp_max = 800
 

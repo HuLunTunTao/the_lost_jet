@@ -3,9 +3,10 @@
 [ext_resource type="Script" uid="uid://bbuilding00001" path="res://scripts/entity/building/building.gd" id="1_script"]
 [ext_resource type="PackedScene" uid="uid://cbuildblockts1" path="res://scene/entity/building/building_block.tscn" id="2_block"]
 
-[node name="Building" type="StaticBody2D" groups=["obstacle"]]
+[node name="Building" type="CharacterBody2D" groups=["obstacle"]]
 collision_layer = 4
 collision_mask = 0
+motion_mode = 1
 script = ExtResource("1_script")
 
 [node name="BlockA" parent="." instance=ExtResource("2_block")]

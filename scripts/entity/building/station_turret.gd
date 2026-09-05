@@ -1,5 +1,5 @@
 class_name StationTurret
-extends StaticBody2D
+extends Combatant
 
 ## 固定炮台：底座不动，炮塔 360° 转向，自动打附近非同队舰。
 ## 自己有碰撞和 HP，被打掉只废这一座，不拆整栋站。
@@ -7,7 +7,6 @@ extends StaticBody2D
 const SLOT_SCRIPT: GDScript = preload("res://scripts/entity/ship/weapon_slot.gd")
 const SHIP_GROUP := &"plane"
 
-@export var team_id: int = 0
 @export var hp_max: int = 280
 @export var engage_radius: float = 2000.0
 @export var turn_speed: float = 5.0
@@ -26,7 +25,7 @@ var _flash_tween: Tween
 
 
 func _ready() -> void:
-	add_to_group(Combatant.GROUP)
+	super._ready()
 	collision_layer = 4
 	collision_mask = 0
 	hp = hp_max
@@ -45,7 +44,7 @@ func is_combat_dead() -> bool:
 	return is_destroyed
 
 
-func hit(value) -> void:
+func hit(value, _damage_type: CombatDamage.Type = CombatDamage.Type.UNTYPED) -> void:
 	if is_destroyed:
 		return
 	hp = maxi(0, hp - int(value))

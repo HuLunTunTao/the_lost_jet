@@ -128,7 +128,7 @@ func _pick_target(ship: Ship, profile: NpcProfile, guard_target) -> Combatant:
 	var best_d := INF
 	for node in ship.get_tree().get_nodes_in_group(Combatant.GROUP):
 		var other := live_combatant(node)
-		if other == null or other.is_same_node(ship):
+		if other == null or other == ship:
 			continue
 		if other.team_id == ship.team_id:
 			continue

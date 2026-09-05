@@ -80,7 +80,7 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
 		aligned = absf(rad_to_deg(facing.angle_to(aim_dir))) < align_deg
 	var in_max := dist <= max_range
 	if is_primary_melee:
-		in_max = target.node is Ship and MeleeWeapon.can_reach(ship, target.node as Ship)
+		in_max = target is Ship and MeleeWeapon.can_reach(ship, target as Ship)
 	var weapon := _weapon_at(ship, primary_slot)
 	can_fire_primary = (
 		weapon != null
@@ -257,7 +257,7 @@ func _friendly_blocking(ship: Ship, target: Combatant) -> bool:
 	if hit.is_empty():
 		return false
 	var collider: Variant = hit.get("collider")
-	if collider is Ship and (collider as Ship).team_id == ship.team_id and not target.is_same_node(collider):
+	if collider is Ship and (collider as Ship).team_id == ship.team_id and collider != target:
 		return true
 	return false
 

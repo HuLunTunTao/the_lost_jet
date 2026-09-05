@@ -1,5 +1,5 @@
 class_name Ship
-extends CharacterBody2D
+extends Combatant
 
 ## 舰体：读 Pilot 的 ShipCommand，负责转向、推进、开火、受击。
 ## 飞行手感对齐 scripts/entity/plane/plane.gd（rotation_speed / 推进 / 燃油 / zeta）。
@@ -8,7 +8,6 @@ extends CharacterBody2D
 @export var explosion: PackedScene
 @export var jet_sound: AudioStreamPlayer
 @export var shut_sound: AudioStreamPlayer
-@export var team_id: int = 0
 @export var use_player_pilot: bool = false
 @export var npc_profile: NpcProfile
 @export var guard_target_path: NodePath
@@ -46,7 +45,7 @@ var _flash_tween: Tween
 
 
 func _ready() -> void:
-	add_to_group(Combatant.GROUP)
+	super._ready()
 	add_to_group("plane")
 	_apply_loadout()
 	_apply_visuals()
@@ -222,10 +221,6 @@ func _damp(delta: float) -> void:
 
 func is_combat_dead() -> bool:
 	return is_dead
-
-
-func combat_velocity() -> Vector2:
-	return velocity
 
 
 func hit(value, damage_type: CombatDamage.Type = CombatDamage.Type.UNTYPED) -> void:

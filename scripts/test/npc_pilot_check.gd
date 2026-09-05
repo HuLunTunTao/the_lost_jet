@@ -185,7 +185,7 @@ func _check_freed_ship_refs() -> PackedStringArray:
 	enemy.name = "FreedEnemy"
 	enemy.team_id = 1
 	root.add_child(enemy)
-	perception.primary_target = Combatant.live(enemy)
+	perception.primary_target = enemy
 	perception.enemies.append(enemy)
 	perception._built = true
 	perception._cooldown = 99.0

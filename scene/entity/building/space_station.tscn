@@ -27,10 +27,11 @@ shader_parameter/outer = 0.92
 [sub_resource type="CircleShape2D" id="Circle_portal"]
 radius = 48.0
 
-[node name="SpaceStation" type="StaticBody2D" unique_id=1593396595 groups=["obstacle"]]
+[node name="SpaceStation" type="CharacterBody2D" unique_id=1593396595 groups=["obstacle"]]
 scale = Vector2(2, 2)
 collision_layer = 4
 collision_mask = 0
+motion_mode = 1
 script = ExtResource("1_script")
 hp_max = 4000
 

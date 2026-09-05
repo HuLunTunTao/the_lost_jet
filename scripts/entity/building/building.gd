@@ -1,12 +1,11 @@
 class_name Building
-extends StaticBody2D
+extends Combatant
 
 ## 静态建筑：由若干 BuildingBlock（重叠白色矩形）拼外形，整栋共享 HP。
 ## 关卡里直接实例化本场景，复制/移动子块即可。blocks 非空时改为按数据生成（给测试用）。
 
 signal destroyed
 
-@export var team_id: int = 0
 @export var hp_max: int = 400
 @export var debris_modulate: Color = Color(0.45, 0.45, 0.45, 0.85)
 ## 若填写，_ready 时用这些矩形重建子块（覆盖场景里摆好的块）。手摆关卡请留空。
@@ -19,7 +18,7 @@ var _flash_tween: Tween
 
 
 func _ready() -> void:
-	add_to_group(Combatant.GROUP)
+	super._ready()
 	collision_layer = 4
 	collision_mask = 0
 	hp = hp_max
@@ -39,7 +38,7 @@ func is_combat_dead() -> bool:
 	return is_destroyed
 
 
-func hit(value) -> void:
+func hit(value, _damage_type: CombatDamage.Type = CombatDamage.Type.UNTYPED) -> void:
 	if is_destroyed:
 		return
 	hp = maxi(0, hp - int(value))
