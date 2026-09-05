@@ -104,6 +104,8 @@ func _run_combat() -> void:
 	var reach := MeleeWeapon.pulse_radius_for_ship(_attacker) + _victim.hull_radius()
 	if _attacker.global_position.distance_to(_victim.global_position) > reach:
 		_failures.append("test victim should start inside melee reach %s" % reach)
+	_victim.shield = 0.0
+	_victim._since_last_hit = 0.0
 	var victim_hp := _victim.hp
 	var ally_hp := _ally.hp
 	var self_hp := _attacker.hp

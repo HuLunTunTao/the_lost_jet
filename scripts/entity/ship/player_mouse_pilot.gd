@@ -17,6 +17,7 @@ func poll_command(ship: Node2D) -> ShipCommand:
 	command.thrusting = false
 	for i in 4:
 		command.fire_slots[i] = false
+		command.fire_held[i] = false
 
 	if ship.get_window().has_focus():
 		var to_mouse := ship.get_global_mouse_position() - ship.global_position
@@ -25,4 +26,5 @@ func poll_command(ship: Node2D) -> ShipCommand:
 		command.thrusting = Input.is_action_pressed("move_forward")
 		for i in 4:
 			command.fire_slots[i] = Input.is_action_just_pressed(SLOT_ACTIONS[i])
+			command.fire_held[i] = Input.is_action_pressed(SLOT_ACTIONS[i])
 	return command

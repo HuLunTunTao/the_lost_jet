@@ -141,4 +141,11 @@ func _check_hud_states() -> PackedStringArray:
 			failures.append("full ship hp_ratio %s, expected 1" % _hud.vitality.hp_ratio)
 		if _ship.shield_max > 0.0 and absf(_hud.vitality.shield_ratio - 1.0) > 0.01:
 			failures.append("full ship shield_ratio %s, expected 1" % _hud.vitality.shield_ratio)
+	_ship.free()
+	_ship = null
+	_hud.refresh()
+	if _hud.vitality == null:
+		failures.append("vitality HUD vanished after ship free")
+	elif absf(_hud.vitality.hp_ratio) > 0.01:
+		failures.append("freed ship should zero vitality, got %s" % _hud.vitality.hp_ratio)
 	return failures

@@ -14,6 +14,10 @@ var trigger_cache: Dictionary[int, Dictionary] = {}  # { id: { "lt": float, "rt"
 @export var fire_slot_1: bool = false
 @export var fire_slot_2: bool = false
 @export var fire_slot_3: bool = false
+@export var fire_held_0: bool = false
+@export var fire_held_1: bool = false
+@export var fire_held_2: bool = false
+@export var fire_held_3: bool = false
 ## 旧 MultiplayerPlane 仍读这个字段；与 slot 0 同值。
 @export var is_player_firing: bool = false
 
@@ -83,14 +87,22 @@ func write_command(cmd: ShipCommand) -> void:
 		cmd.fire_slots[2] if cmd.fire_slots.size() > 2 else false,
 		cmd.fire_slots[3] if cmd.fire_slots.size() > 3 else false,
 	]
+	var held: Array[bool] = [
+		cmd.fire_held[0] if cmd.fire_held.size() > 0 else false,
+		cmd.fire_held[1] if cmd.fire_held.size() > 1 else false,
+		cmd.fire_held[2] if cmd.fire_held.size() > 2 else false,
+		cmd.fire_held[3] if cmd.fire_held.size() > 3 else false,
+	]
 	# 扳机按住视为持续开火（slot 0）；键盘 just_pressed 锁存一小段以免 50ms 同步丢帧
 	if _trigger_firing():
 		pressed[0] = true
+		held[0] = true
 	for i in 4:
 		if pressed[i]:
 			_fire_latch_until[i] = now + FIRE_LATCH_SEC
 		var on := now < _fire_latch_until[i]
 		_set_fire_slot(i, on)
+		_set_fire_held(i, held[i])
 	is_player_firing = fire_slot_0
 
 
@@ -102,6 +114,10 @@ func to_command() -> ShipCommand:
 	cmd.fire_slots[1] = fire_slot_1
 	cmd.fire_slots[2] = fire_slot_2
 	cmd.fire_slots[3] = fire_slot_3
+	cmd.fire_held[0] = fire_held_0
+	cmd.fire_held[1] = fire_held_1
+	cmd.fire_held[2] = fire_held_2
+	cmd.fire_held[3] = fire_held_3
 	return cmd
 
 
@@ -115,6 +131,18 @@ func _set_fire_slot(index: int, on: bool) -> void:
 			fire_slot_2 = on
 		3:
 			fire_slot_3 = on
+
+
+func _set_fire_held(index: int, on: bool) -> void:
+	match index:
+		0:
+			fire_held_0 = on
+		1:
+			fire_held_1 = on
+		2:
+			fire_held_2 = on
+		3:
+			fire_held_3 = on
 
 
 func _trigger_firing() -> bool:

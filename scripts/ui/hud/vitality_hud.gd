@@ -10,10 +10,11 @@ var shield_ratio: float = 1.0
 @onready var _shield_bar: ProgressBar = $ShieldBar
 
 
-func refresh(ship: Ship) -> void:
+func refresh(from: Variant = null) -> void:
 	hp_ratio = 0.0
 	shield_ratio = 0.0
-	if ship != null and is_instance_valid(ship):
+	var ship: Ship = from as Ship if is_instance_valid(from) and from is Ship else null
+	if ship != null:
 		if ship.hp_max > 0:
 			hp_ratio = clampf(float(ship.hp) / float(ship.hp_max), 0.0, 1.0)
 		if ship.shield_max > 0.0:

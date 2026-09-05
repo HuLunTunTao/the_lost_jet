@@ -10,4 +10,5 @@ func poll_command(ship: Node2D) -> ShipCommand:
 	command.thrusting = false
 	for i in 4:
 		command.fire_slots[i] = false
+		command.fire_held[i] = false
 	return command

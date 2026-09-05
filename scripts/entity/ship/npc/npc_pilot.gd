@@ -130,7 +130,7 @@ func poll_command(ship: Node2D) -> ShipCommand:
 		and current != null
 		and current.name == "Attack"
 	)
-	_weapon_policy.evaluate(s, profile, target, use_bold)
+	_weapon_policy.evaluate(s, profile, target, use_bold, delta)
 	intent.desired_range = _weapon_policy.desired_range
 	if current:
 		current.fill_intent(self, s, intent)
@@ -148,4 +148,5 @@ func poll_command(ship: Node2D) -> ShipCommand:
 		command.thrusting = false
 	for i in 4:
 		command.fire_slots[i] = intent.allow_fire and i < _weapon_policy.fire_slots.size() and _weapon_policy.fire_slots[i]
+		command.fire_held[i] = intent.allow_fire and i < _weapon_policy.fire_held.size() and _weapon_policy.fire_held[i]
 	return command

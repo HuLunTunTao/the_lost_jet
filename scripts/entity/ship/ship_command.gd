@@ -5,7 +5,10 @@ extends RefCounted
 var aim_direction: Vector2 = Vector2.RIGHT
 var thrusting: bool = false
 var fire_slots: Array[bool]
+## 本帧按住。导弹用这个画锁定线；其它武器仍看 fire_slots 的按下沿。
+var fire_held: Array[bool]
 
 
 func _init() -> void:
 	fire_slots = [false, false, false, false]
+	fire_held = [false, false, false, false]

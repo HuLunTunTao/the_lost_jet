@@ -24,6 +24,18 @@ properties/5/replication_mode = 2
 properties/6/path = NodePath(".:is_player_firing")
 properties/6/spawn = true
 properties/6/replication_mode = 2
+properties/7/path = NodePath(".:fire_held_0")
+properties/7/spawn = true
+properties/7/replication_mode = 2
+properties/8/path = NodePath(".:fire_held_1")
+properties/8/spawn = true
+properties/8/replication_mode = 2
+properties/9/path = NodePath(".:fire_held_2")
+properties/9/spawn = true
+properties/9/replication_mode = 2
+properties/10/path = NodePath(".:fire_held_3")
+properties/10/spawn = true
+properties/10/replication_mode = 2
 
 [node name="PlayerInputMultiplayerSynchronizer" type="MultiplayerSynchronizer"]
 root_path = NodePath(".")

@@ -42,6 +42,7 @@ class CruisePilot extends Pilot:
 			command.thrusting = true
 		for i in 4:
 			command.fire_slots[i] = false
+			command.fire_held[i] = false
 		return command
 
 

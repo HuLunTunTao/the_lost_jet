@@ -7,7 +7,7 @@ enum Kind {
 	PROJECTILE,
 	LASER,
 	MELEE,
-	MISSILE, ## 制导齐射；伤害走 EXPLOSIVE。点防拦截尚未做。
+	MISSILE, ## 先锁定再齐射；伤害走 EXPLOSIVE。点防拦截尚未做。
 }
 
 ## 槽位硬点规格。战机槽只吃轻/中；巡洋槽只吃中/重。

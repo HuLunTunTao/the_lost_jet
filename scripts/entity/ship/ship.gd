@@ -201,7 +201,18 @@ func _toward_aim(delta: float) -> void:
 func _try_fire(cmd: ShipCommand) -> void:
 	var direction := facing_direction()
 	for i in mini(4, weapon_slots.size()):
-		if cmd.fire_slots[i]:
+		var weapon: Weapon = weapon_slots[i].weapon if is_instance_valid(weapon_slots[i]) else null
+		if weapon is MissileWeapon:
+			var missile := weapon as MissileWeapon
+			var held := i < cmd.fire_held.size() and cmd.fire_held[i]
+			var just := i < cmd.fire_slots.size() and cmd.fire_slots[i]
+			# NPC 锁定后只拉一把 fire_slots、不按住；玩家点按走 press→release。
+			if missile.has_lock() and just and not held:
+				missile.tick_trigger(self, direction, team_id, true, 0.016)
+				missile.tick_trigger(self, direction, team_id, false, 0.016)
+			else:
+				missile.tick_trigger(self, direction, team_id, held)
+		elif i < cmd.fire_slots.size() and cmd.fire_slots[i]:
 			weapon_slots[i].try_fire(direction, team_id)
 
 

@@ -1,7 +1,7 @@
 class_name HomingMissile
 extends CharacterBody2D
 
-## 从中点飞出后按初始角前进，并转向锁定的敌舰。接近船体时引爆。
+## 从中点飞出后按初始角前进，并只转向发射时锁住的目标。接近时引爆。
 ## 爆炸复用舰毁场景，只把火光改成青蓝，不叠整层染色。
 
 const SHIP_GROUP := &"plane"
@@ -21,7 +21,7 @@ var damage: int = 40
 var damage_type: CombatDamage.Type = CombatDamage.Type.EXPLOSIVE
 var speed: float = 320.0
 var blast_radius: float = 52.0
-var target: Ship
+var target: Combatant
 var lifetime: float = DEFAULT_LIFETIME
 var _exploded: bool = false
 
@@ -34,7 +34,7 @@ func setup(
 		new_speed: float,
 		new_damage_type: CombatDamage.Type,
 		new_blast_radius: float,
-		new_target: Ship,
+		new_target: Combatant,
 		owner_ship: Node
 	) -> void:
 	global_position = origin
@@ -79,8 +79,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _steer(delta: float) -> void:
-	_refresh_target()
-	if target == null or not is_instance_valid(target) or target.is_dead:
+	if Combatant.live(target) == null:
+		target = null
 		return
 	var to := target.global_position - global_position
 	if to.length_squared() < 1.0:
@@ -92,19 +92,18 @@ func _steer(delta: float) -> void:
 	velocity = Vector2.from_angle(current + clampf(delta_a, -step, step)) * speed
 
 
-func _refresh_target() -> void:
-	# 目标死了才重锁，避免六枚中途换人飞散。
-	if target != null and is_instance_valid(target) and not target.is_dead:
-		return
-	target = MissileWeapon.find_forward_target(global_position, velocity, team_id, self)
-
-
 func _check_fuse() -> void:
-	if target == null or not is_instance_valid(target) or target.is_dead:
+	if Combatant.live(target) == null:
 		return
-	var reach := FUSE_PADDING + target.hull_radius()
+	var reach := FUSE_PADDING + _target_radius()
 	if global_position.distance_to(target.global_position) <= reach:
 		_explode()
+
+
+func _target_radius() -> float:
+	if target is Ship:
+		return (target as Ship).hull_radius()
+	return 24.0
 
 
 func _explode() -> void:

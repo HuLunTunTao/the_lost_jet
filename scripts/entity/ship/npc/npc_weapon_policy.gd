@@ -5,27 +5,35 @@ extends RefCounted
 
 const PROJECTILE_ALIGN_DEG := 6.0
 const LASER_ALIGN_DEG := 3.0
+const MISSILE_ALIGN_DEG := 8.0
+const MISSILE_PAINT_SEC := 0.2
 const SHIP_LAYER_MASK := 2
 const STICKY_SCORE_MARGIN := 35.0
 
 var desired_range: float = 450.0
 var max_range: float = 900.0
 var fire_slots: Array[bool] = [false, false, false, false]
+var fire_held: Array[bool] = [false, false, false, false]
 var primary_slot: int = 0
 var aim_point: Vector2 = Vector2.ZERO
 var can_fire_primary: bool = false
 var is_primary_laser: bool = false
 var is_primary_melee: bool = false
 var _sticky_slot: int = -1
+var _missile_hold_time: float = 0.0
 
 
-func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
+func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool, delta: float = 0.016666) -> void:
 	target = NpcPerception.live_combatant(target)
 	for i in 4:
 		if i < fire_slots.size():
 			fire_slots[i] = false
 		else:
 			fire_slots.append(false)
+		if i < fire_held.size():
+			fire_held[i] = false
+		else:
+			fire_held.append(false)
 	desired_range = 450.0
 	max_range = 900.0
 	primary_slot = 0
@@ -75,8 +83,8 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
 	if not is_primary_melee:
 		var align_deg := LASER_ALIGN_DEG if is_primary_laser else _projectile_align_deg(dist, pref_max.x, pref_max.y)
 		if _is_missile(ship, primary_slot):
-			# 齐射扇面 ±75°，对准角太紧会永远不打。
-			align_deg = 14.0
+			# 先对准再画线；真正锁还要射线打中，所以按住可以比开火角稍宽。
+			align_deg = MISSILE_ALIGN_DEG
 		aligned = absf(rad_to_deg(facing.angle_to(aim_dir))) < align_deg
 	var in_max := dist <= max_range
 	if is_primary_melee:
@@ -96,8 +104,36 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
 			can_fire_primary = false
 		if _friendly_blocking(ship, target):
 			can_fire_primary = false
+	if _is_missile(ship, primary_slot):
+		_tick_missile_trigger(ship, primary_slot, can_fire_primary, delta)
+		return
 	if can_fire_primary:
 		fire_slots[primary_slot] = true
+
+
+func _tick_missile_trigger(ship: Ship, slot: int, can_engage: bool, delta: float) -> void:
+	var weapon := _weapon_at(ship, slot)
+	if not (weapon is MissileWeapon):
+		_missile_hold_time = 0.0
+		return
+	var missile := weapon as MissileWeapon
+	if missile.has_lock():
+		_missile_hold_time = 0.0
+		if missile.can_fire and missile.ammo >= missile.ammo_cost:
+			fire_slots[slot] = true
+		return
+	if not can_engage:
+		_missile_hold_time = 0.0
+		return
+	_missile_hold_time += maxf(delta, 0.0)
+	var facing := ship.facing_direction()
+	var painted := missile.peek_hostile(ship, facing, ship.team_id)
+	if _missile_hold_time >= MISSILE_PAINT_SEC and painted != null:
+		# 松开这一拍完成锁定，下一拍再开火。
+		fire_held[slot] = false
+		_missile_hold_time = 0.0
+	else:
+		fire_held[slot] = true
 
 
 func _choose_primary(ship: Ship, slot_count: int, dist: float, use_bold: bool, profile: NpcProfile) -> int:
