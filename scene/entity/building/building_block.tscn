@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://5wqa145w26a"]
 
-[ext_resource type="Script" uid="uid://bbuildblock001" path="res://scripts/entity/obstacle/building_block.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://bbuildblock001" path="res://scripts/entity/building/building_block.gd" id="1_script"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_block"]
 resource_local_to_scene = true

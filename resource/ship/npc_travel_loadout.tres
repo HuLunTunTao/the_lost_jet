@@ -6,8 +6,6 @@
 
 [sub_resource type="Resource" id="Weapon_q"]
 script = ExtResource("2_weapon")
-damage_type = 1
-size = 0
 max_ammo = 40
 
 [sub_resource type="Resource" id="Weapon_w"]
@@ -26,14 +24,11 @@ max_range = 600.0
 
 [sub_resource type="Resource" id="Weapon_e"]
 script = ExtResource("2_weapon")
-damage_type = 1
-size = 0
 max_ammo = 28
 color = Color(0.3, 1, 0.4, 1)
 
 [sub_resource type="Resource" id="Weapon_r"]
 script = ExtResource("2_weapon")
-damage_type = 1
 size = 1
 max_ammo = 20
 bullet_speed = 900

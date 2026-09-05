@@ -66,11 +66,10 @@ func _set_casting(casting: bool, team_id: int = 0) -> void:
 	if _beam == null:
 		return
 	_beam.skip_team_id = team_id
-	var ship := _find_owner_ship()
+	var owner := _find_owner_ship()
 	if casting:
 		_beam.clear_exceptions()
-		if ship is CollisionObject2D:
-			_beam.add_exception(ship)
+		_add_owner_exception(owner)
 	_beam.is_casting = casting
 
 
@@ -81,8 +80,7 @@ func _prepare_beam(owner_ship: Node, team_id: int) -> void:
 	_beam.collision_mask = HIT_MASK
 	_beam.skip_team_id = team_id
 	_beam.clear_exceptions()
-	if owner_ship is CollisionObject2D:
-		_beam.add_exception(owner_ship)
+	_add_owner_exception(owner_ship)
 
 
 func _tick_damage(delta: float) -> void:
@@ -101,6 +99,17 @@ func _tick_damage(delta: float) -> void:
 		return
 	_damage_accum -= float(whole)
 	CombatDamage.apply_to(collider, float(whole), damage_type)
+
+
+func _add_owner_exception(owner: Node) -> void:
+	if _beam == null:
+		return
+	if owner is CollisionObject2D:
+		_beam.add_exception(owner)
+	elif owner != null and owner.has_method("host_body"):
+		var body: Variant = owner.call("host_body")
+		if body is CollisionObject2D:
+			_beam.add_exception(body)
 
 
 func _ensure_beam() -> void:

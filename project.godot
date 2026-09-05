@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="project_3_the_lost_jet_plane"
-run/main_scene="uid://bm4e5yncchoxi"
+run/main_scene="uid://b6abnwiq3nn1c"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 

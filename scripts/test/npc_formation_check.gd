@@ -4,7 +4,7 @@ extends SceneTree
 
 const FORMATION_SCRIPT := preload("res://scripts/entity/ship/npc/npc_formation.gd")
 const NAV_SCRIPT := preload("res://scripts/entity/ship/npc/npc_nav_grid.gd")
-const BUILDING_SCENE := preload("res://scene/entity/obstacle/building.tscn")
+const BUILDING_SCENE := preload("res://scene/entity/building/building.tscn")
 const NAV_SCENE := preload("res://scene/test/npc_formation_nav.tscn")
 
 var _failures: PackedStringArray = []

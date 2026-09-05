@@ -92,5 +92,7 @@ func _find_owner_ship() -> Node:
 	while node:
 		if node is Ship:
 			return node
+		if node.has_method("host_body") and node.has_method("facing_direction"):
+			return node
 		node = node.get_parent()
 	return null

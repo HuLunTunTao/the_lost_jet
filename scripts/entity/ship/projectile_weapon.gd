@@ -32,7 +32,7 @@ func try_fire(owner_ship: Node, direction: Vector2, team_id: int) -> bool:
 	return super.try_fire(owner_ship, direction, team_id)
 
 
-func _do_fire(_owner_ship: Node, direction: Vector2, team_id: int) -> void:
+func _do_fire(owner_ship: Node, direction: Vector2, team_id: int) -> void:
 	var bullet := bullet_scene.instantiate()
 	if bullet.has_method("setup"):
 		bullet.setup(global_position, direction, team_id, damage, color, bullet_speed, damage_type)
@@ -41,3 +41,18 @@ func _do_fire(_owner_ship: Node, direction: Vector2, team_id: int) -> void:
 		host.add_child(bullet, true)
 	else:
 		get_tree().root.add_child(bullet, true)
+	_add_owner_exception(bullet, owner_ship)
+
+
+func _add_owner_exception(bullet: Node, owner_ship: Node) -> void:
+	if not (bullet is CollisionObject2D):
+		return
+	var body: CollisionObject2D = null
+	if owner_ship is CollisionObject2D:
+		body = owner_ship as CollisionObject2D
+	elif owner_ship != null and owner_ship.has_method("host_body"):
+		var found: Variant = owner_ship.call("host_body")
+		if found is CollisionObject2D:
+			body = found as CollisionObject2D
+	if body:
+		(bullet as CollisionObject2D).add_collision_exception_with(body)

@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cbuildingtsn01"]
 
-[ext_resource type="Script" uid="uid://bbuilding00001" path="res://scripts/entity/obstacle/building.gd" id="1_script"]
-[ext_resource type="PackedScene" uid="uid://cbuildblockts1" path="res://scene/entity/obstacle/building_block.tscn" id="2_block"]
+[ext_resource type="Script" uid="uid://bbuilding00001" path="res://scripts/entity/building/building.gd" id="1_script"]
+[ext_resource type="PackedScene" uid="uid://cbuildblockts1" path="res://scene/entity/building/building_block.tscn" id="2_block"]
 
 [node name="Building" type="StaticBody2D" groups=["obstacle"]]
 collision_layer = 4

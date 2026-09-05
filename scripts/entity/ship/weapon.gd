@@ -54,6 +54,9 @@ func _find_owner_ship() -> Node:
 	while node:
 		if node is Ship:
 			return node
+		# 炮台也是武器主人，但不能在这里 `is StationTurret`，会和配装资源互相 preload。
+		if node.has_method("host_body") and node.has_method("facing_direction"):
+			return node
 		node = node.get_parent()
 	return null
 

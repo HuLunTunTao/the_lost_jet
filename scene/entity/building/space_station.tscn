@@ -1,0 +1,114 @@
+[gd_scene format=3 uid="uid://bwayhwpea0h3u"]
+
+[ext_resource type="Script" uid="uid://hgsa7d5xae0r" path="res://scripts/entity/building/space_station.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://gj3qorqxfaou" path="res://resource/sprite/station/space_station.png" id="2_hull"]
+[ext_resource type="PackedScene" path="res://scene/entity/building/station_turret.tscn" id="3_turret"]
+[ext_resource type="Shader" uid="uid://ce30cdmet3krm" path="res://resource/shader/fx/station_portal.gdshader" id="4_portal"]
+
+[sub_resource type="RectangleShape2D" id="Rect_left"]
+size = Vector2(110, 318)
+
+[sub_resource type="RectangleShape2D" id="Rect_right"]
+size = Vector2(110, 318)
+
+[sub_resource type="RectangleShape2D" id="Rect_bridge_l"]
+size = Vector2(70, 54)
+
+[sub_resource type="RectangleShape2D" id="Rect_bridge_r"]
+size = Vector2(70, 54)
+
+[sub_resource type="ShaderMaterial" id="Mat_portal"]
+shader = ExtResource("4_portal")
+shader_parameter/time_scale = 0.7
+shader_parameter/pulse = 0.4
+shader_parameter/inner = 0.18
+shader_parameter/outer = 0.92
+
+[sub_resource type="CircleShape2D" id="Circle_portal"]
+radius = 48.0
+
+[node name="SpaceStation" type="StaticBody2D" unique_id=1593396595 groups=["obstacle"]]
+scale = Vector2(2, 2)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_script")
+hp_max = 4000
+
+[node name="Hull" type="Sprite2D" parent="." unique_id=987364444]
+texture = ExtResource("2_hull")
+
+[node name="CollideLeft" type="CollisionShape2D" parent="." unique_id=1533122398]
+position = Vector2(-196, 0)
+shape = SubResource("Rect_left")
+
+[node name="CollideRight" type="CollisionShape2D" parent="." unique_id=1161661679]
+position = Vector2(198, 0)
+shape = SubResource("Rect_right")
+
+[node name="CollideBridgeL" type="CollisionShape2D" parent="." unique_id=1070793935]
+position = Vector2(-115, 0)
+shape = SubResource("Rect_bridge_l")
+
+[node name="CollideBridgeR" type="CollisionShape2D" parent="." unique_id=1869674685]
+position = Vector2(115, 0)
+shape = SubResource("Rect_bridge_r")
+
+[node name="TurretLeft0" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-208, -136)
+rest_angle = 3.14159
+
+[node name="TurretLeft1" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-208, -68)
+rest_angle = 3.14159
+
+[node name="TurretLeft2" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-208, 0)
+rest_angle = 3.14159
+
+[node name="TurretLeft3" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-208, 68)
+rest_angle = 3.14159
+
+[node name="TurretLeft4" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-208, 136)
+rest_angle = 3.14159
+
+[node name="TurretRight0" parent="." instance=ExtResource("3_turret")]
+position = Vector2(208, -136)
+
+[node name="TurretRight1" parent="." instance=ExtResource("3_turret")]
+position = Vector2(208, -68)
+
+[node name="TurretRight2" parent="." instance=ExtResource("3_turret")]
+position = Vector2(208, 0)
+
+[node name="TurretRight3" parent="." instance=ExtResource("3_turret")]
+position = Vector2(208, 68)
+
+[node name="TurretRight4" parent="." instance=ExtResource("3_turret")]
+position = Vector2(208, 136)
+
+[node name="TurretNorth" parent="." instance=ExtResource("3_turret")]
+position = Vector2(0, -118)
+rest_angle = -1.5708
+
+[node name="TurretSouth" parent="." instance=ExtResource("3_turret")]
+position = Vector2(0, 118)
+rest_angle = 1.5708
+
+[node name="Portal" type="Area2D" parent="." unique_id=254009286]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Glow" type="ColorRect" parent="Portal" unique_id=681112757]
+z_index = 1
+material = SubResource("Mat_portal")
+offset_left = -60.0
+offset_top = -60.0
+offset_right = 60.0
+offset_bottom = 60.0
+mouse_filter = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Portal" unique_id=1650830519]
+shape = SubResource("Circle_portal")

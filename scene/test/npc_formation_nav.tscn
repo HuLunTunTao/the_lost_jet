@@ -7,9 +7,9 @@
 [ext_resource type="Resource" uid="uid://cnpctravelo01" path="res://resource/ship/npc_travel_loadout.tres" id="6_loadout"]
 [ext_resource type="Script" uid="uid://bnpcnavgrid001" path="res://scripts/entity/ship/npc/npc_nav_grid.gd" id="7_nav"]
 [ext_resource type="Script" uid="uid://bnpcformatn001" path="res://scripts/entity/ship/npc/npc_formation.gd" id="8_form"]
-[ext_resource type="Script" uid="uid://bbuilding00001" path="res://scripts/entity/obstacle/building.gd" id="9_building"]
-[ext_resource type="PackedScene" uid="uid://cbuildblockts1" path="res://scene/entity/obstacle/building_block.tscn" id="10_block"]
-[ext_resource type="PackedScene" uid="uid://cbuildingtsn01" path="res://scene/entity/obstacle/building.tscn" id="11_bldg"]
+[ext_resource type="Script" uid="uid://bbuilding00001" path="res://scripts/entity/building/building.gd" id="9_building"]
+[ext_resource type="PackedScene" uid="uid://cbuildblockts1" path="res://scene/entity/building/building_block.tscn" id="10_block"]
+[ext_resource type="PackedScene" uid="uid://cbuildingtsn01" path="res://scene/entity/building/building.tscn" id="11_bldg"]
 [ext_resource type="PackedScene" uid="uid://doy8kaynsa6fm" path="res://scene/entity/obstacle/rock.tscn" id="12_rock"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]

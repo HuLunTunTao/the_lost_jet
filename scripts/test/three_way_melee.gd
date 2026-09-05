@@ -7,7 +7,7 @@ extends Ground
 const FIGHTER_SCENE: PackedScene = preload("res://scene/entity/ship/ship.tscn")
 const CRUISER_SCENE: PackedScene = preload("res://scene/entity/ship/battlecruiser_ship.tscn")
 const ROCK_SCENE: PackedScene = preload("res://scene/entity/obstacle/rock.tscn")
-const BUILDING_SCENE: PackedScene = preload("res://scene/entity/obstacle/building.tscn")
+const BUILDING_SCENE: PackedScene = preload("res://scene/entity/building/building.tscn")
 const FIGHTER_LOADOUT: ShipLoadout = preload("res://resource/ship/default_ship_loadout.tres")
 const CRUISER_LOADOUT: ShipLoadout = preload("res://resource/ship/battlecruiser_loadout.tres")
 const AGGRESSIVE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres")

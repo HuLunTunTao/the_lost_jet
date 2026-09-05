@@ -63,7 +63,7 @@ func _clear_block_children() -> void:
 
 
 func _build_blocks_from_rects(rects: Array[Rect2]) -> void:
-	var packed: PackedScene = load("res://scene/entity/obstacle/building_block.tscn") as PackedScene
+	var packed: PackedScene = load("res://scene/entity/building/building_block.tscn") as PackedScene
 	for r in rects:
 		var block: CollisionShape2D
 		if packed:
