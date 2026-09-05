@@ -4,10 +4,12 @@ extends Node2D
 var max_ammo: int = 30
 var ammo: int = 30
 var ammo_cost: int = 1
+var ammo_regen_per_sec: float = 0.4
 var cooldown: float = 0.5
 var can_fire: bool = true
 var cooldown_left: float = 0.0
 var damage_type: CombatDamage.Type = CombatDamage.Type.KINETIC
+var _ammo_regen_bank: float = 0.0
 
 
 func configure_from_loadout(def: WeaponLoadout, _fallback_bullet_scene: PackedScene = null) -> void:
@@ -16,8 +18,10 @@ func configure_from_loadout(def: WeaponLoadout, _fallback_bullet_scene: PackedSc
 	max_ammo = def.max_ammo
 	ammo = def.max_ammo
 	ammo_cost = maxi(1, def.ammo_cost)
+	ammo_regen_per_sec = maxf(0.0, def.ammo_regen_per_sec)
 	cooldown = def.cooldown
 	damage_type = def.damage_type
+	_ammo_regen_bank = 0.0
 
 
 func ammo_percent() -> int:
@@ -41,12 +45,27 @@ func _do_fire(_owner_ship: Node, _direction: Vector2, _team_id: int) -> void:
 
 
 func _process(delta: float) -> void:
+	_tick_ammo_regen(delta)
 	if can_fire:
 		return
 	cooldown_left -= delta
 	if cooldown_left <= 0.0:
 		can_fire = true
 		cooldown_left = 0.0
+
+
+func _tick_ammo_regen(delta: float) -> void:
+	if ammo_regen_per_sec <= 0.0 or ammo >= max_ammo:
+		_ammo_regen_bank = 0.0
+		return
+	_ammo_regen_bank += ammo_regen_per_sec * delta
+	var gained := int(_ammo_regen_bank)
+	if gained <= 0:
+		return
+	_ammo_regen_bank -= float(gained)
+	ammo = mini(max_ammo, ammo + gained)
+	if ammo >= max_ammo:
+		_ammo_regen_bank = 0.0
 
 
 func _find_owner_ship() -> Node:

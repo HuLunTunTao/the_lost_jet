@@ -23,6 +23,7 @@ var propulsion_acceleration: float = 100.0
 var fuel_amount_max: float = 100.0
 var fuel_amount: float = 100.0
 var fuel_usage_rate: float = 2.0
+var fuel_regen_rate: float = 0.4
 var zeta: float = 25.0
 var hp_max: int = 150
 ## 运行时 HP。改血量上限请改 loadout.hp_max（或换一份 ShipLoadout），不要改节点上的 hp。
@@ -116,6 +117,7 @@ func _apply_loadout() -> void:
 	fuel_amount_max = loadout.fuel_amount_max
 	fuel_amount = loadout.fuel_amount_max
 	fuel_usage_rate = loadout.fuel_usage_rate
+	fuel_regen_rate = loadout.fuel_regen_rate
 	propulsion_acceleration = loadout.propulsion_acceleration
 	rotation_speed = loadout.rotation_speed
 	zeta = loadout.zeta
@@ -192,10 +194,19 @@ func _try_fire(cmd: ShipCommand) -> void:
 			weapon_slots[i].try_fire(direction, team_id)
 
 
-func _move(delta: float) -> void:
+func _tick_fuel(delta: float) -> void:
+	fuel_amount += fuel_regen_rate * delta
 	if is_thrusting and fuel_amount > 0.0:
-		sprite.frame = 1
 		fuel_amount -= fuel_usage_rate * delta
+	fuel_amount = clampf(fuel_amount, 0.0, fuel_amount_max)
+
+
+func _move(delta: float) -> void:
+	var had_fuel := fuel_amount > 0.0
+	_tick_fuel(delta)
+	if is_thrusting and had_fuel:
+		if sprite:
+			sprite.frame = 1
 		velocity += toward_direction * propulsion_acceleration * delta
 		has_shut_sound_played = false
 		if jet_sound and not jet_sound.playing:
@@ -203,15 +214,14 @@ func _move(delta: float) -> void:
 		if shut_sound and shut_sound.playing:
 			shut_sound.stop()
 	else:
-		sprite.frame = 0
+		if sprite:
+			sprite.frame = 0
 		if jet_sound and jet_sound.playing:
 			jet_sound.stop()
 		if shut_sound and not shut_sound.playing and not has_shut_sound_played:
 			shut_sound.play()
 			has_shut_sound_played = true
 	move_and_slide()
-	if fuel_amount < 0.0:
-		fuel_amount = 0.0
 
 
 func _damp(delta: float) -> void:

@@ -26,6 +26,8 @@ enum Size {
 @export var max_ammo: int = 30
 ## 每发消耗。激光 W 用 10/100（10%）；导弹一键是一整轮齐射，通常为 1。
 @export var ammo_cost: int = 1
+## 战斗中也回；应小于 ammo_cost / cooldown，连射时净消耗。
+@export var ammo_regen_per_sec: float = 0.4
 ## 弹体命中、激光每秒、近战脉冲，或导弹爆炸半径内的单次伤害。
 @export var damage: int = 30
 @export var cooldown: float = 0.5

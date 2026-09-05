@@ -16,6 +16,7 @@ damage_type = 3
 size = 1
 weapon_scene = ExtResource("3_missile")
 max_ammo = 18
+ammo_regen_per_sec = 0.15
 damage = 40
 cooldown = 2.2
 bullet_speed = 320

@@ -5,6 +5,8 @@ extends Resource
 @export var hp_max: int = 500
 @export var fuel_amount_max: float = 100.0
 @export var fuel_usage_rate: float = 2.0
+## 战斗中也回；必须小于 fuel_usage_rate，喷气时净消耗。
+@export var fuel_regen_rate: float = 0.4
 @export var propulsion_acceleration: float = 100.0
 @export var rotation_speed: float = 10.0
 @export var zeta: float = 25.0
@@ -32,6 +34,7 @@ static func make_default() -> ShipLoadout:
 	loadout.hp_max = 500
 	loadout.fuel_amount_max = 100.0
 	loadout.fuel_usage_rate = 2.0
+	loadout.fuel_regen_rate = 0.4
 	loadout.propulsion_acceleration = 100.0
 	loadout.rotation_speed = 10.0
 	loadout.zeta = 25.0
@@ -57,6 +60,7 @@ static func _make_weapon(
 	weapon.size = WeaponLoadout.Size.LIGHT
 	weapon.max_ammo = max_ammo
 	weapon.ammo_cost = 1
+	weapon.ammo_regen_per_sec = 0.4
 	weapon.damage = 30
 	weapon.cooldown = 0.5
 	weapon.bullet_speed = bullet_speed
@@ -74,6 +78,7 @@ static func _make_laser_weapon() -> WeaponLoadout:
 	weapon.weapon_scene = preload("res://scene/entity/ship/laser_weapon.tscn")
 	weapon.max_ammo = 100
 	weapon.ammo_cost = 10 # 10% of max_ammo
+	weapon.ammo_regen_per_sec = 1.2
 	weapon.damage = 300 # GDQuest laser_gun.tscn damage_per_second
 	weapon.cooldown = 2.0
 	weapon.color = Color(0.3, 0.65, 1.0, 1.0)
@@ -91,6 +96,7 @@ static func _make_melee_weapon() -> WeaponLoadout:
 	weapon.weapon_scene = preload("res://scene/entity/ship/melee_weapon.tscn")
 	weapon.max_ammo = 16
 	weapon.ammo_cost = 1
+	weapon.ammo_regen_per_sec = 0.25
 	weapon.damage = 90
 	weapon.cooldown = 1.2
 	weapon.color = Color(0.2, 1.0, 0.35, 1.0)
