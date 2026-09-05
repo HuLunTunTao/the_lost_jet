@@ -20,7 +20,7 @@ var _sticky_slot: int = -1
 
 
 func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
-	target = NpcPerception.live_ship(target)
+	target = NpcPerception.live_combatant(target)
 	for i in 4:
 		if i < fire_slots.size():
 			fire_slots[i] = false
@@ -60,7 +60,12 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
 		# 导弹会自己拐弯，预判拦截点反而让机头拧向未来位置。
 		aim_point = target.global_position
 	else:
-		aim_point = solve_intercept(muzzle, float(bullet_speed), target.global_position, target.velocity)
+		aim_point = solve_intercept(
+			muzzle,
+			float(bullet_speed),
+			target.global_position,
+			target.combat_velocity()
+		)
 	var to_aim := aim_point - ship.global_position
 	if to_aim.length_squared() < 0.0001:
 		return
@@ -75,7 +80,7 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
 		aligned = absf(rad_to_deg(facing.angle_to(aim_dir))) < align_deg
 	var in_max := dist <= max_range
 	if is_primary_melee:
-		in_max = MeleeWeapon.can_reach(ship, target)
+		in_max = target.node is Ship and MeleeWeapon.can_reach(ship, target.node as Ship)
 	var weapon := _weapon_at(ship, primary_slot)
 	can_fire_primary = (
 		weapon != null
@@ -239,7 +244,7 @@ func _projectile_align_deg(dist: float, preferred: float, max_r: float) -> float
 	return lerpf(PROJECTILE_ALIGN_DEG, 2.0, t)
 
 
-func _friendly_blocking(ship: Ship, target: Ship) -> bool:
+func _friendly_blocking(ship: Ship, target: Combatant) -> bool:
 	if ship == null or target == null or not ship.is_inside_tree():
 		return false
 	var world := ship.get_world_2d()
@@ -252,7 +257,7 @@ func _friendly_blocking(ship: Ship, target: Ship) -> bool:
 	if hit.is_empty():
 		return false
 	var collider: Variant = hit.get("collider")
-	if collider is Ship and (collider as Ship).team_id == ship.team_id and collider != target:
+	if collider is Ship and (collider as Ship).team_id == ship.team_id and not target.is_same_node(collider):
 		return true
 	return false
 

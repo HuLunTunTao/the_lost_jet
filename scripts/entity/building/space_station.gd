@@ -7,7 +7,6 @@ extends Building
 @onready var _hull: Sprite2D = $Hull
 @onready var _portal: Area2D = $Portal
 
-@export var team_id: int = 0
 @export var portal_print: bool = true
 
 

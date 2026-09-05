@@ -8,7 +8,7 @@ class_name LaserBeam2D
 extends RayCast2D
 
 @export var cast_speed := 7000.0
-@export var max_length := 1400
+@export var max_length := 2400
 @export var growth_time := 0.1
 
 ## Same-team ships are excluded from the ray (Harvester is PvE and had no teams).

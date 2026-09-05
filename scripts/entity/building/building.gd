@@ -6,6 +6,7 @@ extends StaticBody2D
 
 signal destroyed
 
+@export var team_id: int = 0
 @export var hp_max: int = 400
 @export var debris_modulate: Color = Color(0.45, 0.45, 0.45, 0.85)
 ## 若填写，_ready 时用这些矩形重建子块（覆盖场景里摆好的块）。手摆关卡请留空。
@@ -18,6 +19,7 @@ var _flash_tween: Tween
 
 
 func _ready() -> void:
+	add_to_group(Combatant.GROUP)
 	collision_layer = 4
 	collision_mask = 0
 	hp = hp_max
@@ -31,6 +33,10 @@ func _ready() -> void:
 			Rect2(18, -64, 56, 80),
 			Rect2(-70, 8, 100, 44),
 		])
+
+
+func is_combat_dead() -> bool:
+	return is_destroyed
 
 
 func hit(value) -> void:

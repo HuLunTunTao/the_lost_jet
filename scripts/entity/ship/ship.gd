@@ -46,6 +46,7 @@ var _flash_tween: Tween
 
 
 func _ready() -> void:
+	add_to_group(Combatant.GROUP)
 	add_to_group("plane")
 	_apply_loadout()
 	_apply_visuals()
@@ -217,6 +218,14 @@ func _move(delta: float) -> void:
 func _damp(delta: float) -> void:
 	if velocity.length() > 0.0:
 		velocity -= velocity.normalized() * zeta * delta
+
+
+func is_combat_dead() -> bool:
+	return is_dead
+
+
+func combat_velocity() -> Vector2:
+	return velocity
 
 
 func hit(value, damage_type: CombatDamage.Type = CombatDamage.Type.UNTYPED) -> void:

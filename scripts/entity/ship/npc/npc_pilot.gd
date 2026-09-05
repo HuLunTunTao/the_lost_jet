@@ -123,8 +123,8 @@ func poll_command(ship: Node2D) -> ShipCommand:
 
 	var intent := NpcIntent.new()
 	var current := state_machine.current
-	var target: Ship = NpcPerception.live_ship(current.pick_target(self, s) if current else null)
-	intent.target_ship = target
+	var target := NpcPerception.live_combatant(current.pick_target(self, s) if current else null)
+	intent.target = target
 	var use_bold := (
 		profile.attack_style == NpcProfile.AttackStyle.BOLD
 		and current != null

@@ -78,7 +78,7 @@ static func _make_laser_weapon() -> WeaponLoadout:
 	weapon.cooldown = 2.0
 	weapon.color = Color(0.3, 0.65, 1.0, 1.0)
 	weapon.preferred_range = 250.0
-	weapon.max_range = 600.0
+	weapon.max_range = 1400.0
 	return weapon
 
 

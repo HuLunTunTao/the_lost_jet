@@ -15,5 +15,5 @@ func tick(pilot, ship: Ship, _delta: float) -> String:
 func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
 	intent.mode = NpcIntent.Mode.RETURN
 	intent.move_goal = pilot.home_position
-	intent.allow_fire = intent.target_ship != null
+	intent.allow_fire = intent.target != null
 	intent.allow_thrust = not pilot.low_fuel

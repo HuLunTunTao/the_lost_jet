@@ -20,7 +20,7 @@ damage = 300
 cooldown = 2.0
 color = Color(0.3, 0.65, 1, 1)
 preferred_range = 250.0
-max_range = 600.0
+max_range = 1400.0
 
 [sub_resource type="Resource" id="Weapon_e"]
 script = ExtResource("2_weapon")

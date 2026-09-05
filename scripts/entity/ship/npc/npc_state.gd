@@ -20,8 +20,8 @@ func tick(_pilot, _ship: Ship, _delta: float) -> String:
 	return ""
 
 
-func pick_target(pilot, _ship: Ship) -> Ship:
-	var target: Ship = NpcPerception.live_ship(pilot.perception.primary_target)
+func pick_target(pilot, _ship: Ship) -> Combatant:
+	var target := NpcPerception.live_combatant(pilot.perception.primary_target)
 	pilot.perception.primary_target = target
 	return target
 

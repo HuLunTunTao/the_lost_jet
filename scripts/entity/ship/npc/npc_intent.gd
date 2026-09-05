@@ -4,7 +4,7 @@ extends RefCounted
 enum Mode { IDLE, ATTACK, FLEE, GUARD, RETURN, TRAVEL }
 
 var mode: Mode = Mode.IDLE
-var target_ship: Ship
+var target: Combatant
 var move_goal: Vector2 = Vector2.ZERO
 var desired_range: float = 450.0
 var allow_fire: bool = false

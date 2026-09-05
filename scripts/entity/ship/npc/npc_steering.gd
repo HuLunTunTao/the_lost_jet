@@ -51,7 +51,7 @@ func compute(
 		rng: RandomNumberGenerator
 	) -> void:
 	delta = maxf(delta, 0.0001)
-	intent.target_ship = NpcPerception.live_ship(intent.target_ship)
+	intent.target = NpcPerception.live_combatant(intent.target)
 	var max_speed := profile.max_speed if profile else 350.0
 	var v_des := _desired_velocity(ship, intent, max_speed)
 	_lowpass_velocity(v_des, delta)
@@ -94,8 +94,8 @@ func compute(
 				need_speed = intent.allow_thrust
 				escape_inward = true
 	var in_range := false
-	if intent.target_ship != null and weapon:
-		in_range = ship.global_position.distance_to(intent.target_ship.global_position) <= weapon.max_range
+	if intent.target != null and weapon:
+		in_range = ship.global_position.distance_to(intent.target.global_position) <= weapon.max_range
 	var want_aim := intent.allow_fire and in_range and weapon != null and (
 		weapon.can_fire_primary or _weapon_ready(ship, weapon)
 	)
@@ -149,8 +149,8 @@ func compute(
 
 
 func _shot_dir(ship: Ship, intent: NpcIntent, weapon: NpcWeaponPolicy) -> Vector2:
-	var shot_target: Ship = NpcPerception.live_ship(intent.target_ship)
-	intent.target_ship = shot_target
+	var shot_target := NpcPerception.live_combatant(intent.target)
+	intent.target = shot_target
 	if shot_target != null:
 		if weapon and weapon.aim_point != Vector2.ZERO:
 			var to_shot := weapon.aim_point - ship.global_position
@@ -384,8 +384,8 @@ func _avoid_blocked(ship: Ship, v: Vector2, grid) -> Vector2:
 func _attack_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector2:
 	var hold := intent.move_goal
 	var v_arrive := arrive(ship.global_position, hold, max_speed)
-	var attack_target: Ship = NpcPerception.live_ship(intent.target_ship)
-	intent.target_ship = attack_target
+	var attack_target := NpcPerception.live_combatant(intent.target)
+	intent.target = attack_target
 	if attack_target == null:
 		return v_arrive
 	var offset := ship.global_position - attack_target.global_position

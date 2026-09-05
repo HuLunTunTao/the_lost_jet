@@ -25,11 +25,11 @@ func tick(pilot, ship: Ship, _delta: float) -> String:
 
 func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
 	intent.mode = NpcIntent.Mode.ATTACK
-	intent.allow_fire = intent.target_ship != null
+	intent.allow_fire = intent.target != null
 	intent.allow_thrust = not pilot.low_fuel
 	var range_keep: float = intent.desired_range
-	var target: Ship = NpcPerception.live_ship(intent.target_ship)
-	intent.target_ship = target
+	var target := NpcPerception.live_combatant(intent.target)
+	intent.target = target
 	if target != null:
 		intent.move_goal = _hold_point(ship.global_position, target.global_position, range_keep)
 	elif pilot.perception.last_seen_valid:

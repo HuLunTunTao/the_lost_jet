@@ -18,7 +18,7 @@ func tick(pilot, ship: Ship, _delta: float) -> String:
 	return ""
 
 
-func pick_target(_pilot, _ship: Ship) -> Ship:
+func pick_target(_pilot, _ship: Ship) -> Combatant:
 	return null
 
 

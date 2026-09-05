@@ -3,7 +3,7 @@ extends RefCounted
 
 ## 低频刷新的战场快照。各 NPC 用随机相位错开，避免同帧尖峰。
 
-var primary_target: Ship
+var primary_target: Combatant
 var enemies: Array[Ship] = []
 var allies: Array[Ship] = []
 var last_seen_pos: Vector2 = Vector2.ZERO
@@ -31,6 +31,10 @@ static func live_node2d(node) -> Node2D:
 	if not is_instance_valid(node):
 		return null
 	return node as Node2D
+
+
+static func live_combatant(node) -> Combatant:
+	return Combatant.live(node)
 
 
 func setup(decision_hz: float, rng: RandomNumberGenerator) -> void:
@@ -74,7 +78,7 @@ func _rebuild(ship: Ship, profile: NpcProfile, guard_target, home: Vector2) -> v
 
 
 func _refresh_live_metrics(ship: Ship, profile: NpcProfile, guard_target, home: Vector2) -> void:
-	primary_target = live_ship(primary_target)
+	primary_target = live_combatant(primary_target)
 	nearest_enemy_distance = INF
 	var flee_acc := Vector2.ZERO
 	enemies = _live_ships(enemies)
@@ -113,28 +117,30 @@ func _refresh_live_metrics(ship: Ship, profile: NpcProfile, guard_target, home: 
 			break
 
 
-func _pick_target(ship: Ship, profile: NpcProfile, guard_target) -> Ship:
-	if enemies.is_empty() or not is_instance_valid(ship):
+func _pick_target(ship: Ship, profile: NpcProfile, guard_target) -> Combatant:
+	if not is_instance_valid(ship) or not ship.is_inside_tree():
 		return null
 	var origin := ship.global_position
 	var protectee := live_node2d(guard_target)
 	if profile and profile.duty == NpcProfile.Duty.GUARD and protectee != null:
 		origin = protectee.global_position
-	var best: Ship = null
+	var best: Combatant = null
 	var best_d := INF
-	for enemy in enemies:
-		var live := live_ship(enemy)
-		if live == null:
+	for node in ship.get_tree().get_nodes_in_group(Combatant.GROUP):
+		var other := live_combatant(node)
+		if other == null or other.is_same_node(ship):
 			continue
-		var d := live.global_position.distance_squared_to(origin)
+		if other.team_id == ship.team_id:
+			continue
+		var d := other.global_position.distance_squared_to(origin)
 		if d < best_d:
 			best_d = d
-			best = live
+			best = other
 	return best
 
 
 func has_engageable_enemy(ship: Ship, profile: NpcProfile) -> bool:
-	var target := live_ship(primary_target)
+	var target := live_combatant(primary_target)
 	primary_target = target
 	if not is_instance_valid(ship) or profile == null or target == null:
 		return false

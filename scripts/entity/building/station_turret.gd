@@ -9,7 +9,7 @@ const SHIP_GROUP := &"plane"
 
 @export var team_id: int = 0
 @export var hp_max: int = 280
-@export var engage_radius: float = 800.0
+@export var engage_radius: float = 2000.0
 @export var turn_speed: float = 5.0
 @export var rest_angle: float = 0.0
 @export var align_deg: float = 10.0
@@ -26,6 +26,7 @@ var _flash_tween: Tween
 
 
 func _ready() -> void:
+	add_to_group(Combatant.GROUP)
 	collision_layer = 4
 	collision_mask = 0
 	hp = hp_max
@@ -38,6 +39,10 @@ func _ready() -> void:
 	if rotation_node:
 		rotation_node.rotation = rest_angle
 	_setup_slots()
+
+
+func is_combat_dead() -> bool:
+	return is_destroyed
 
 
 func hit(value) -> void:

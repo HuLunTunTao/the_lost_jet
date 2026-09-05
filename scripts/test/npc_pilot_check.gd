@@ -126,7 +126,7 @@ func _check_weapon_ranges() -> PackedStringArray:
 		return failures
 	var expected: Array = [
 		[450.0, 900.0],
-		[250.0, 600.0],
+		[250.0, 1400.0],
 		[450.0, 900.0],
 	]
 	for i in expected.size():
@@ -185,7 +185,7 @@ func _check_freed_ship_refs() -> PackedStringArray:
 	enemy.name = "FreedEnemy"
 	enemy.team_id = 1
 	root.add_child(enemy)
-	perception.primary_target = enemy
+	perception.primary_target = Combatant.live(enemy)
 	perception.enemies.append(enemy)
 	perception._built = true
 	perception._cooldown = 99.0

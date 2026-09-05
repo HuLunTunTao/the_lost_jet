@@ -12,9 +12,12 @@ const BEAM_SCENE: PackedScene = preload("res://scene/vfx/laser_beam/laser_beam.t
 const HIT_MASK: int = 6
 const SUSTAIN_SECONDS: float = 1.0
 const DEFAULT_DAMAGE_PER_SECOND: float = 300.0
+## 世界像素。炮台挂在缩放父节点下，必须除以 global_scale，否则看起来只有一半长。
+const WORLD_BEAM_LENGTH: float = 2400.0
 
 var damage_per_second: float = DEFAULT_DAMAGE_PER_SECOND
 var color: Color = Color(0.3, 0.65, 1.0, 1.0)
+var _world_beam_length: float = WORLD_BEAM_LENGTH
 
 var _beam: LaserBeam2D
 var _firing_team_id: int = 0
@@ -29,6 +32,8 @@ func configure_from_loadout(def: WeaponLoadout, fallback_bullet_scene: PackedSce
 	if def.damage > 0:
 		damage_per_second = float(def.damage)
 	color = def.color
+	if def.max_range > 0.0:
+		_world_beam_length = maxf(WORLD_BEAM_LENGTH, def.max_range)
 
 
 func _ready() -> void:
@@ -68,6 +73,7 @@ func _set_casting(casting: bool, team_id: int = 0) -> void:
 	_beam.skip_team_id = team_id
 	var owner := _find_owner_ship()
 	if casting:
+		_sync_beam_length()
 		_beam.clear_exceptions()
 		_add_owner_exception(owner)
 	_beam.is_casting = casting
@@ -79,6 +85,7 @@ func _prepare_beam(owner_ship: Node, team_id: int) -> void:
 		return
 	_beam.collision_mask = HIT_MASK
 	_beam.skip_team_id = team_id
+	_sync_beam_length()
 	_beam.clear_exceptions()
 	_add_owner_exception(owner_ship)
 
@@ -124,4 +131,14 @@ func _ensure_beam() -> void:
 		_beam.name = "LaserBeam2D"
 		add_child(_beam)
 	_beam.collision_mask = HIT_MASK
+	_sync_beam_length()
+
+
+func _sync_beam_length() -> void:
+	if _beam == null:
+		return
+	var scl := 1.0
+	if _beam.is_inside_tree():
+		scl = maxf(absf(_beam.global_scale.x), 0.05)
+	_beam.max_length = _world_beam_length / scl
 

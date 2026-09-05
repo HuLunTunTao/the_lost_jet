@@ -14,13 +14,9 @@ func tick(pilot, ship: Ship, _delta: float) -> String:
 	return ""
 
 
-func pick_target(pilot, ship: Ship) -> Ship:
-	return super.pick_target(pilot, ship)
-
-
 func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
 	intent.mode = NpcIntent.Mode.GUARD
-	intent.allow_fire = intent.target_ship != null
+	intent.allow_fire = intent.target != null
 	intent.allow_thrust = not pilot.low_fuel
 	var group = _live_escort(pilot)
 	if group != null:
@@ -35,8 +31,8 @@ func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
 		intent.move_goal = ship.global_position
 		intent.allow_thrust = false
 		return
-	var threat: Ship = NpcPerception.live_ship(intent.target_ship)
-	intent.target_ship = threat
+	var threat := NpcPerception.live_combatant(intent.target)
+	intent.target = threat
 	var hold_r: float = maxf(float(pilot.profile.minimum_safe_range), float(pilot.profile.guard_offset))
 	intent.orbit_center = protectee.global_position
 	intent.orbit_radius = hold_r
