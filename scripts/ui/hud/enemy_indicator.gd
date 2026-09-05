@@ -16,9 +16,11 @@ const _SHIP_GROUP := &"plane"
 ## 近端满报距离：敌人小于此距离时环达到警戒最大强度。
 @export var distance_b: float = 320.0
 @export var max_arrows: int = 8
-@export var ring_radius: float = 275.75
-@export var arrow_radius: float = 296.0
+## 环直径 = 视口短边 × 这个比例。
+@export var viewport_span_ratio: float = 0.8
 @export var arrow_height_px: float = 38.5
+## 箭头中心在环外再让出半个箭头高度后的缝。
+@export var arrow_gap_px: float = 6.0
 @export var arrow_modulate: Color = Color(0.92, 0.18, 0.16, 0.61)
 @export var flash_duration: float = 0.14
 ## 受击时的环强度，应高于警戒最大值。
@@ -33,13 +35,32 @@ var _ring_material: ShaderMaterial
 var _base_proximity_intensity: float = 0.7
 var _proximity_intensity: float = 0.0
 var _flashing: bool = false
+var _last_view_size: Vector2 = Vector2.ZERO
+var ring_radius: float = 275.75
+var arrow_radius: float = 296.0
 
 
 func _ready() -> void:
+	var viewport := get_viewport()
+	if viewport and not viewport.size_changed.is_connected(_on_viewport_size_changed):
+		viewport.size_changed.connect(_on_viewport_size_changed)
+	_sync_ring_to_viewport()
 	_build_ring()
 	_build_arrows()
 	_apply_idle_look()
 	set_process(false)
+
+
+static func radius_from_view(view_size: Vector2, span_ratio: float) -> float:
+	return minf(view_size.x, view_size.y) * span_ratio * 0.5
+
+
+static func arrow_radius_outside(ring_r: float, arrow_h: float, gap: float) -> float:
+	return ring_r + arrow_h * 0.5 + gap
+
+
+static func enemy_needs_arrow(screen_distance: float, ring_r: float) -> bool:
+	return screen_distance > ring_r
 
 
 func bind_ship(ship: Ship) -> void:
@@ -55,8 +76,31 @@ func _process(_delta: float) -> void:
 	if _owner_ship == null or not is_instance_valid(_owner_ship):
 		_apply_idle_look()
 		return
+	_sync_ring_to_viewport()
 	_sync_screen_position()
 	_update_from_enemies()
+
+
+func _on_viewport_size_changed() -> void:
+	_sync_ring_to_viewport()
+	_layout_ring()
+	for arrow in _arrows:
+		_layout_arrow(arrow)
+
+
+func _sync_ring_to_viewport() -> void:
+	var viewport := get_viewport()
+	var view_size := Vector2(2200, 1200)
+	if viewport:
+		view_size = viewport.get_visible_rect().size
+	if view_size.is_equal_approx(_last_view_size):
+		return
+	_last_view_size = view_size
+	ring_radius = radius_from_view(view_size, viewport_span_ratio)
+	arrow_radius = arrow_radius_outside(ring_radius, arrow_height_px, arrow_gap_px)
+	_layout_ring()
+	for arrow in _arrows:
+		_layout_arrow(arrow)
 
 
 func _build_ring() -> void:
@@ -122,14 +166,18 @@ func _update_from_enemies() -> void:
 		_set_ring_intensity(_proximity_intensity)
 	visible = true
 
-	var show_count := mini(enemies.size(), _arrows.size())
-	for i in _arrows.size():
-		var arrow := _arrows[i]
-		if i >= show_count:
-			arrow.visible = false
+	var arrow_i := 0
+	for enemy in enemies:
+		if arrow_i >= _arrows.size():
+			break
+		if not enemy_needs_arrow(float(enemy.screen_distance), ring_radius):
 			continue
+		var arrow := _arrows[arrow_i]
 		arrow.visible = true
-		_place_arrow(arrow, enemies[i].offset)
+		_place_arrow(arrow, enemy.screen_offset)
+		arrow_i += 1
+	for i in range(arrow_i, _arrows.size()):
+		_arrows[i].visible = false
 
 
 func _sync_screen_position() -> void:
@@ -154,6 +202,11 @@ func _alert_factor(nearest_dist: float) -> float:
 
 func _collect_nearby_enemies(origin: Vector2, scan_range: float) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
+	var canvas := Transform2D.IDENTITY
+	var viewport := get_viewport()
+	if viewport:
+		canvas = viewport.get_canvas_transform()
+	var origin_screen := canvas * origin
 	for node in get_tree().get_nodes_in_group(_SHIP_GROUP):
 		if node == _owner_ship or not is_instance_valid(node) or not (node is Ship):
 			continue
@@ -164,8 +217,10 @@ func _collect_nearby_enemies(origin: Vector2, scan_range: float) -> Array[Dictio
 		var distance := offset.length()
 		if distance > scan_range or distance < 0.001:
 			continue
+		var screen_offset := canvas * other.global_position - origin_screen
 		result.append({
-			"offset": offset,
+			"screen_offset": screen_offset,
+			"screen_distance": screen_offset.length(),
 			"distance": distance,
 		})
 	result.sort_custom(func(left: Dictionary, right: Dictionary) -> bool:

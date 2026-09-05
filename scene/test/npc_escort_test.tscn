@@ -2174,7 +2174,6 @@ npc_frames = SubResource("SpriteFrames_xunly")
 hull_tint = Color(1, 0.48, 0.08, 1)
 
 [node name="Camera2D" type="Camera2D" parent="PlayerShip" unique_id=668436488]
-zoom = Vector2(0.58, 0.58)
 
 [node name="Escorts" type="Node2D" parent="." unique_id=829320804]
 
@@ -2254,45 +2253,45 @@ npc_frames = SubResource("SpriteFrames_2ghvm")
 
 [node name="Enemy0" parent="Enemies" unique_id=816308725 instance=ExtResource("3_ship")]
 position = Vector2(720, -110)
-team_id = 1
 npc_profile = ExtResource("6_aggro")
 player_frames = SubResource("SpriteFrames_dlclp")
 npc_frames = SubResource("SpriteFrames_3afwd")
+team_id = 1
 
 [node name="Enemy1" parent="Enemies" unique_id=62673635 instance=ExtResource("3_ship")]
 position = Vector2(780, 20)
-team_id = 1
 npc_profile = ExtResource("6_aggro")
 player_frames = SubResource("SpriteFrames_f6sx3")
 npc_frames = SubResource("SpriteFrames_8a547")
+team_id = 1
 
 [node name="Enemy2" parent="Enemies" unique_id=256180404 instance=ExtResource("3_ship")]
 position = Vector2(720, 150)
-team_id = 1
 npc_profile = ExtResource("6_aggro")
 player_frames = SubResource("SpriteFrames_bvken")
 npc_frames = SubResource("SpriteFrames_ip5ld")
+team_id = 1
 
 [node name="Enemy3" parent="Enemies" unique_id=64172483 instance=ExtResource("3_ship")]
 position = Vector2(712, 368)
-team_id = 1
 npc_profile = ExtResource("6_aggro")
 player_frames = SubResource("SpriteFrames_1ts3j")
 npc_frames = SubResource("SpriteFrames_j3284")
+team_id = 1
 
 [node name="Enemy4" parent="Enemies" unique_id=464712630 instance=ExtResource("3_ship")]
 position = Vector2(712, 264)
-team_id = 1
 npc_profile = ExtResource("6_aggro")
 player_frames = SubResource("SpriteFrames_3e645")
 npc_frames = SubResource("SpriteFrames_2bgtm")
+team_id = 1
 
 [node name="Enemy5" parent="Enemies" unique_id=337281238 instance=ExtResource("3_ship")]
 position = Vector2(808, 240)
-team_id = 1
 npc_profile = ExtResource("6_aggro")
 player_frames = SubResource("SpriteFrames_3vvih")
 npc_frames = SubResource("SpriteFrames_mvojk")
+team_id = 1
 
 [node name="Escort" type="Node2D" parent="." unique_id=42489153]
 script = ExtResource("8_escort")

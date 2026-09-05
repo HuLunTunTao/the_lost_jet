@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="project_3_the_lost_jet_plane"
-run/main_scene="uid://b6abnwiq3nn1c"
+run/main_scene="uid://jq4e5ehyjxqy"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -27,6 +27,8 @@ VfxPrewarm="*res://scene/vfx/vfx_prewarm.tscn"
 
 [display]
 
+window/size/viewport_width=2200
+window/size/viewport_height=1200
 window/stretch/mode="viewport"
 
 [editor]
