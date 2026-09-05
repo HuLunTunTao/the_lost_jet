@@ -10,6 +10,7 @@ const VOLLEY_COUNT := 6
 ## 相邻两枚至少差这么多度，否则从中点齐射会叠成一束。
 const STEP_DEG := 30.0
 
+var display_name: String = "制导导弹"
 var damage: int = 40
 var missile_speed: float = 320.0
 var blast_radius: float = 52.0

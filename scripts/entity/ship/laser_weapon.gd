@@ -15,6 +15,7 @@ const DEFAULT_DAMAGE_PER_SECOND: float = 300.0
 ## 世界像素。炮台挂在缩放父节点下，必须除以 global_scale，否则看起来只有一半长。
 const WORLD_BEAM_LENGTH: float = 2400.0
 
+var display_name: String = "聚焦激光"
 var damage_per_second: float = DEFAULT_DAMAGE_PER_SECOND
 var color: Color = Color(0.3, 0.65, 1.0, 1.0)
 var _world_beam_length: float = WORLD_BEAM_LENGTH

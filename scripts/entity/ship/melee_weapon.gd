@@ -8,6 +8,7 @@ const PULSE_SCENE: PackedScene = preload("res://scene/vfx/melee_pulse.tscn")
 const SHIP_GROUP := &"plane"
 const HULL_RANGE_SCALE := 2.51
 
+var display_name: String = "近战圈"
 var damage: int = 90
 var color: Color = Color(0.2, 1.0, 0.35, 1.0)
 

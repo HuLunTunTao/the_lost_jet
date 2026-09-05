@@ -39,9 +39,9 @@ static func make_default() -> ShipLoadout:
 	loadout.rotation_speed = 10.0
 	loadout.zeta = 25.0
 	loadout.weapons = [
-		_make_weapon(40, Color(0.35, 0.65, 1.0, 1.0), 450.0, 900.0, 600),
+		_make_weapon(40, Color(0.35, 0.65, 1.0, 1.0), 450.0, 900.0, 600, "脉冲弹"),
 		_make_laser_weapon(),
-		_make_weapon(28, Color(0.3, 1.0, 0.4, 1.0), 450.0, 900.0, 600),
+		_make_weapon(28, Color(0.3, 1.0, 0.4, 1.0), 450.0, 900.0, 600, "脉冲弹"),
 		_make_melee_weapon(),
 	]
 	return loadout
@@ -52,12 +52,14 @@ static func _make_weapon(
 		color: Color,
 		preferred_range: float = 450.0,
 		max_range: float = 900.0,
-		bullet_speed: int = 600
+		bullet_speed: int = 600,
+		display_name: String = "脉冲弹"
 	) -> WeaponLoadout:
 	var weapon := WeaponLoadout.new()
 	weapon.kind = WeaponLoadout.Kind.PROJECTILE
 	weapon.damage_type = CombatDamage.Type.KINETIC
 	weapon.size = WeaponLoadout.Size.LIGHT
+	weapon.display_name = display_name
 	weapon.max_ammo = max_ammo
 	weapon.ammo_cost = 1
 	weapon.ammo_regen_per_sec = 0.4
@@ -76,6 +78,7 @@ static func _make_laser_weapon() -> WeaponLoadout:
 	weapon.damage_type = CombatDamage.Type.ENERGY
 	weapon.size = WeaponLoadout.Size.MEDIUM
 	weapon.weapon_scene = preload("res://scene/entity/ship/laser_weapon.tscn")
+	weapon.display_name = "聚焦激光"
 	weapon.max_ammo = 100
 	weapon.ammo_cost = 10 # 10% of max_ammo
 	weapon.ammo_regen_per_sec = 1.2
@@ -94,6 +97,7 @@ static func _make_melee_weapon() -> WeaponLoadout:
 	weapon.damage_type = CombatDamage.Type.ENERGY
 	weapon.size = WeaponLoadout.Size.MEDIUM
 	weapon.weapon_scene = preload("res://scene/entity/ship/melee_weapon.tscn")
+	weapon.display_name = "近战圈"
 	weapon.max_ammo = 16
 	weapon.ammo_cost = 1
 	weapon.ammo_regen_per_sec = 0.25

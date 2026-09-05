@@ -7,6 +7,7 @@
 [sub_resource type="Resource" id="Weapon_q"]
 script = ExtResource("2_weapon")
 size = 1
+display_name = "脉冲弹"
 max_ammo = 60
 
 [sub_resource type="Resource" id="Weapon_w"]
@@ -15,6 +16,7 @@ kind = 3
 damage_type = 3
 size = 1
 weapon_scene = ExtResource("3_missile")
+display_name = "制导导弹"
 max_ammo = 18
 ammo_regen_per_sec = 0.15
 damage = 40
@@ -27,12 +29,14 @@ max_range = 850.0
 [sub_resource type="Resource" id="Weapon_e"]
 script = ExtResource("2_weapon")
 size = 1
+display_name = "脉冲弹"
 max_ammo = 40
 color = Color(0.3, 1, 0.4, 1)
 
 [sub_resource type="Resource" id="Weapon_r"]
 script = ExtResource("2_weapon")
 size = 2
+display_name = "重型远程弹"
 max_ammo = 28
 bullet_speed = 850
 color = Color(1, 0.92, 0.2, 1)

@@ -15,6 +15,9 @@ var _ammo_regen_bank: float = 0.0
 func configure_from_loadout(def: WeaponLoadout, _fallback_bullet_scene: PackedScene = null) -> void:
 	if def == null:
 		return
+	var named := def.display_name.strip_edges()
+	if not named.is_empty():
+		set("display_name", named)
 	max_ammo = def.max_ammo
 	ammo = def.max_ammo
 	ammo_cost = maxi(1, def.ammo_cost)

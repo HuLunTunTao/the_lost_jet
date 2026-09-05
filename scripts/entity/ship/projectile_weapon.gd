@@ -5,6 +5,7 @@ extends Weapon
 
 const DEFAULT_BULLET_SCENE: PackedScene = preload("res://scene/entity/plane/component/bullet.tscn")
 
+var display_name: String = "脉冲弹"
 var bullet_scene: PackedScene = DEFAULT_BULLET_SCENE
 var damage: int = 30
 var bullet_speed: int = 600

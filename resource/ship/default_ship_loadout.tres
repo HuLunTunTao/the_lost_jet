@@ -7,6 +7,7 @@
 
 [sub_resource type="Resource" id="Weapon_q"]
 script = ExtResource("2_weapon")
+display_name = "脉冲弹"
 max_ammo = 40
 
 [sub_resource type="Resource" id="Weapon_w"]
@@ -15,6 +16,7 @@ kind = 1
 damage_type = 2
 size = 1
 weapon_scene = ExtResource("3_laser")
+display_name = "聚焦激光"
 max_ammo = 100
 ammo_cost = 10
 ammo_regen_per_sec = 1.2
@@ -26,6 +28,7 @@ max_range = 1400.0
 
 [sub_resource type="Resource" id="Weapon_e"]
 script = ExtResource("2_weapon")
+display_name = "脉冲弹"
 max_ammo = 28
 color = Color(0.3, 1, 0.4, 1)
 
@@ -35,6 +38,7 @@ kind = 2
 damage_type = 2
 size = 1
 weapon_scene = ExtResource("4_melee")
+display_name = "近战圈"
 max_ammo = 16
 ammo_regen_per_sec = 0.25
 damage = 90

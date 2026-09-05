@@ -23,6 +23,8 @@ enum Size {
 @export var damage_type: CombatDamage.Type = CombatDamage.Type.KINETIC
 @export var size: Size = Size.LIGHT
 @export var weapon_scene: PackedScene
+## 可选覆盖。空着则用 Weapon 子类自己的名字。
+@export var display_name: String = ""
 @export var max_ammo: int = 30
 ## 每发消耗。激光 W 用 10/100（10%）；导弹一键是一整轮齐射，通常为 1。
 @export var ammo_cost: int = 1
