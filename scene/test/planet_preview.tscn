@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://bmn3u77thxay8"]
 
 [ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space/space_background.gdshader" id="1_bg"]
 [ext_resource type="PackedScene" path="res://scene/vfx/planet.tscn" id="2_planet"]
@@ -16,9 +16,9 @@ shader_parameter/smallStarAmount = 0.002
 shader_parameter/mediumStarAmount = 0.01
 shader_parameter/bigStarAmount = 0.02
 
-[node name="PlanetPreview" type="Node2D"]
+[node name="PlanetPreview" type="Node2D" unique_id=1901877781]
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="ColorRect" parent="." unique_id=724221512]
 z_index = -20
 material = SubResource("ShaderMaterial_bg")
 offset_left = -1600.0
@@ -28,12 +28,12 @@ offset_bottom = 1000.0
 mouse_filter = 2
 color = Color(0, 0, 0, 1)
 
-[node name="SpacePlanet" parent="." instance=ExtResource("2_planet")]
+[node name="SpacePlanet" parent="." unique_id=77229000 instance=ExtResource("2_planet")]
 body_diameter = 780.0
 
-[node name="ObserverCamera" parent="." instance=ExtResource("4_observer")]
+[node name="ObserverCamera" parent="." unique_id=1570617166 instance=ExtResource("4_observer")]
 
-[node name="Hint" type="Label" parent="."]
+[node name="Hint" type="Label" parent="." unique_id=539469041]
 offset_left = -420.0
 offset_top = -360.0
 offset_right = 420.0
