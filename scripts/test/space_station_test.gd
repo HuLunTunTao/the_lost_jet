@@ -12,10 +12,14 @@ const AGGRESSIVE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres"
 func _ready() -> void:
 	super._ready()
 	var player := get_player_ship()
-	if player:
+	var observer := get_node_or_null("ObserverCamera") as Camera2D
+	if observer:
+		observer.make_current()
+	elif player:
 		var cam := player.get_node_or_null("Camera2D") as Camera2D
 		if cam:
 			cam.make_current()
+	if player:
 		if player is Ship:
 			var rot := (player as Ship).get_node_or_null("RotationNode") as Node2D
 			if rot:

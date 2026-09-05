@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" uid="uid://dbc57ujuroopi" path="res://resource/img/plane.png" id="5_k0vib"]
 [ext_resource type="Texture2D" uid="uid://cxuvdaujlcxl" path="res://resource/sprite/plane/blue_plane.png" id="6_d3j8g"]
 [ext_resource type="Texture2D" uid="uid://dr8awvbnjea0p" path="res://resource/sprite/plane/red_plane.png" id="7_spd3g"]
+[ext_resource type="PackedScene" path="res://scene/test/observer_camera.tscn" id="8_observer"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
 shader = ExtResource("2_bg")
@@ -253,5 +254,8 @@ player_frames = SubResource("SpriteFrames_k0vib")
 npc_frames = SubResource("SpriteFrames_d3j8g")
 
 [node name="Camera2D" type="Camera2D" parent="PlayerShip" unique_id=900202309]
+enabled = false
+
+[node name="ObserverCamera" parent="." instance=ExtResource("8_observer")]
 
 [node name="PlayerHud" parent="." unique_id=1201583270 instance=ExtResource("5_hud")]
