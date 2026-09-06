@@ -14,10 +14,13 @@ float rand(vec2 st) {
     return fract(sin(dot(st.xy, vec2(12.9898,78.233))) * 43758.5453123);
 }
 
+uniform vec2 screen_size = vec2(2200.0, 1200.0);
+
 void fragment() {
-	vec2 normCoordBig = FRAGCOORD.xy+floor(offset/bigStarSlow);
-	vec2 normCoordMedium = FRAGCOORD.xy+floor(offset/mediumStarSlow);
-	vec2 normCoordSmall = FRAGCOORD.xy+floor(offset/smallStarSlow);
+	vec2 frag = UV * screen_size;
+	vec2 normCoordBig = frag+floor(offset/bigStarSlow);
+	vec2 normCoordMedium = frag+floor(offset/mediumStarSlow);
+	vec2 normCoordSmall = frag+floor(offset/smallStarSlow);
 	
 	float color = 0.0;
 	

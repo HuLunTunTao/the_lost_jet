@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://bgb0dj0qay10y"]
 
 [ext_resource type="Script" uid="uid://bh8hdrl13og65" path="res://scripts/test/space_showcase_test.gd" id="1_test"]
+[ext_resource type="Script" path="res://scripts/vfx/space_background.gd" id="1_bg_script"]
 [ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space/space_background.gdshader" id="2_bg"]
 [ext_resource type="PackedScene" path="res://scene/vfx/planet.tscn" id="4_planet"]
 [ext_resource type="PackedScene" uid="uid://8wc7o2dqwe23" path="res://scene/vfx/star.tscn" id="5_star"]
@@ -33,6 +34,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+script = ExtResource("1_bg_script")
 
 [node name="CelestialLayer" type="Node2D" parent="." unique_id=1643865408]
 z_index = -12

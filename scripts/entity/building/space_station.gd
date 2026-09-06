@@ -4,6 +4,8 @@ extends Building
 ## 太空站：整栋共享 Building HP；中枢碰撞留空，飞船才能飞进出入口。
 ## 炮台继承 team_id；进出流程尚未做，闸门只在控制台打印。
 
+const _Hull := preload("res://scripts/entity/ship/npc/npc_hull.gd")
+
 @onready var _hull: Sprite2D = $Hull
 @onready var _portal: Area2D = $Portal
 
@@ -47,6 +49,7 @@ func _flash() -> void:
 
 func restore() -> void:
 	super.restore()
+	_Hull.bump_epoch(self)
 	if _portal:
 		_portal.monitoring = true
 		_portal.visible = true
@@ -61,6 +64,7 @@ func restore() -> void:
 
 func _destroy() -> void:
 	super._destroy()
+	_Hull.bump_epoch(self)
 	if _portal:
 		_portal.monitoring = false
 		_portal.visible = false

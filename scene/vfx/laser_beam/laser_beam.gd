@@ -7,6 +7,9 @@
 class_name LaserBeam2D
 extends RayCast2D
 
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+const _Batch := preload("res://scripts/vfx/laser_vfx_batch.gd")
+
 @export var cast_speed := 7000.0
 @export var max_length := 2400
 @export var growth_time := 0.1
@@ -22,14 +25,69 @@ var skip_team_id: int = -1
 @onready var line_width: float = fill.width
 
 var is_casting := false: set = set_is_casting
+var _beam_mat: ParticleProcessMaterial
+var _collision_mat: ParticleProcessMaterial
+var _last_beam_half: float = -1.0
+var _last_col_dir: Vector3 = Vector3.ZERO
+var _collision_emitting: bool = false
+var _batch = null
+var _hold_until_hidden: bool = false
+var _last_cast_point: Vector2 = Vector2.ZERO
+var _last_hit: bool = false
+var _last_hit_n: Vector2 = Vector2.ZERO
+var _hit_collider: Object = null
 
 
 func _ready() -> void:
 	set_physics_process(false)
+	enabled = false
+	collide_with_areas = false
+	hit_from_inside = false
+	_batch = _Batch.from_node(self)
+	if _batch == null:
+		_localize_particle_materials()
+	else:
+		_hide_local_vfx()
 	_set_fill_end(Vector2.ZERO)
+	_set_particles_active(false)
+
+
+func _hide_local_vfx() -> void:
+	if fill:
+		fill.visible = false
+		fill.antialiased = false
+	for node in [casting_particles, collision_particles, beam_particles]:
+		if node == null:
+			continue
+		node.visible = false
+		node.emitting = false
+		node.process_mode = Node.PROCESS_MODE_DISABLED
+		node.queue_free()
+	casting_particles = null
+	collision_particles = null
+	beam_particles = null
+
+
+func _localize_particle_materials() -> void:
+	if beam_particles and beam_particles.process_material:
+		_beam_mat = (beam_particles.process_material as ParticleProcessMaterial).duplicate()
+		beam_particles.process_material = _beam_mat
+	if collision_particles and collision_particles.process_material:
+		_collision_mat = (collision_particles.process_material as ParticleProcessMaterial).duplicate()
+		collision_particles.process_material = _collision_mat
+	if casting_particles and casting_particles.process_material:
+		casting_particles.process_material = (casting_particles.process_material as ParticleProcessMaterial).duplicate()
 
 
 func _physics_process(delta: float) -> void:
+	if _hold_until_hidden and not is_casting:
+		if fill == null or fill.width <= 0.4:
+			_hold_until_hidden = false
+			_sync_batch(false, Vector2.ZERO, false, Vector2.ZERO)
+			set_physics_process(false)
+			return
+		_sync_batch(true, _last_cast_point, false, Vector2.ZERO)
+		return
 	target_position = (target_position + Vector2.RIGHT * cast_speed * delta).limit_length(max_length)
 	cast_beam()
 
@@ -38,37 +96,88 @@ func set_is_casting(cast: bool) -> void:
 	is_casting = cast
 
 	if is_casting:
+		_hold_until_hidden = false
 		target_position = Vector2.ZERO
 		_set_fill_end(target_position)
 		appear()
 	else:
-		collision_particles.emitting = false
+		if _batch == null and collision_particles:
+			collision_particles.emitting = false
+		if _batch != null:
+			if tween and tween.is_running():
+				tween.kill()
+			if fill:
+				fill.width = 0.0
+			_sync_batch(false, Vector2.ZERO, false, Vector2.ZERO)
+			set_physics_process(false)
+			return
 		disappear()
 
-	set_physics_process(is_casting)
-	beam_particles.emitting = is_casting
-	casting_particles.emitting = is_casting
+	set_physics_process(is_casting or _hold_until_hidden)
+	if _batch != null:
+		return
+	_set_particles_active(is_casting)
+
+
+func note_exceptions_changed() -> void:
+	pass
 
 
 func cast_beam() -> void:
 	var cast_point := target_position
-
-	# Required, the raycast's collisions update one frame after moving otherwise, making the laser
-	# overshoot the collision point.
+	var started := _Probe.begin()
 	force_raycast_update()
+	_Probe.end(&"LaserBeam.raycast", started)
+	_Probe.bump(&"laser.raycast")
 	_skip_allied_colliders()
 	if is_colliding():
 		cast_point = to_local(get_collision_point())
-		collision_particles.process_material.direction = Vector3(
-			get_collision_normal().x, get_collision_normal().y, 0
-		)
-
-	collision_particles.emitting = is_colliding()
-
-	_set_fill_end(cast_point)
+		var n := get_collision_normal()
+		_last_col_dir = Vector3(n.x, n.y, 0.0)
+		_hit_collider = get_collider()
+	else:
+		_hit_collider = null
+	var hit := is_colliding()
+	if _batch == null:
+		_set_fill_end(cast_point)
+	_last_cast_point = cast_point
+	_last_hit = hit
+	_last_hit_n = Vector2(_last_col_dir.x, _last_col_dir.y)
+	_sync_batch(true, cast_point, hit, _last_hit_n)
+	if _batch != null:
+		return
+	if _collision_mat and hit:
+		_collision_mat.direction = _last_col_dir
+	if hit != _collision_emitting:
+		_collision_emitting = hit
+		collision_particles.emitting = hit
+		collision_particles.visible = hit
 	collision_particles.position = cast_point
 	beam_particles.position = cast_point * 0.5
-	beam_particles.process_material.emission_box_extents.x = cast_point.length() * 0.5
+	var beam_len := cast_point.length()
+	var beam_half := beam_len * 0.5
+	if _beam_mat != null and absf(beam_half - _last_beam_half) > 2.0:
+		_beam_mat.emission_box_extents.x = beam_half
+		_last_beam_half = beam_half
+	var vis := Rect2(-32.0, -48.0, beam_len + 64.0, 96.0)
+	beam_particles.visibility_rect = vis
+	collision_particles.visibility_rect = vis.grow(48.0)
+
+
+func _set_particles_active(active: bool) -> void:
+	var mode := Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+	for node in [casting_particles, collision_particles, beam_particles]:
+		if node == null:
+			continue
+		node.visible = active
+		node.process_mode = mode
+	if casting_particles:
+		casting_particles.emitting = active
+	if beam_particles:
+		beam_particles.emitting = active
+	if not active and collision_particles:
+		collision_particles.emitting = false
+		_collision_emitting = false
 
 
 func appear() -> void:
@@ -88,11 +197,30 @@ func disappear() -> void:
 
 
 func _set_fill_end(cast_point: Vector2) -> void:
-	# Godot 4 Line2D.points returns a copy; write the whole array back.
-	var origin := Vector2.ZERO
-	if fill.points.size() > 0:
-		origin = fill.points[0]
-	fill.points = PackedVector2Array([origin, cast_point])
+	if fill.get_point_count() < 2:
+		fill.points = PackedVector2Array([Vector2.ZERO, cast_point])
+		return
+	if fill.get_point_position(1).distance_squared_to(cast_point) < 0.25:
+		return
+	fill.set_point_position(1, cast_point)
+
+
+func _sync_batch(active: bool, cast_point: Vector2, hit: bool, hit_normal: Vector2) -> void:
+	if _batch == null:
+		_batch = _Batch.from_node(self)
+	if _batch == null:
+		return
+	if not active:
+		_batch.sync_beam(get_instance_id(), Vector2.ZERO, Vector2.ZERO, 0.0, Color.WHITE, false, Vector2.ZERO, false)
+		return
+	var origin := global_position
+	var tip := to_global(cast_point)
+	var width: float = line_width
+	var color := Color(0.3, 0.65, 1.0, 1.0)
+	if fill:
+		width = fill.width
+		color = fill.default_color
+	_batch.sync_beam(get_instance_id(), origin, tip, width, color, hit, hit_normal, true)
 
 
 func _skip_allied_colliders() -> void:
@@ -101,7 +229,10 @@ func _skip_allied_colliders() -> void:
 		var col := get_collider()
 		if col is CollisionObject2D and col.get("team_id") == skip_team_id:
 			add_exception(col)
+			var started := _Probe.begin()
 			force_raycast_update()
+			_Probe.end(&"LaserBeam.raycast", started)
+			_Probe.bump(&"laser.raycast")
 			guard += 1
 			continue
 		break

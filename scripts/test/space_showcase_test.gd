@@ -34,10 +34,13 @@ const WAVE_TEAM_STAGGER := 5.0
 const STATION_RESTORE_EVERY := 40.0
 const CENSUS_INTERVAL := 5.0
 const STATUS_INTERVAL := 0.35
+const FPS_INTERVAL := 0.2
 const HIT_LOG_DAMAGE := 80
 const HIT_QUIET := 0.3
 const HP_BAND := 20
 const LOG_PATH := "user://space_showcase.log"
+const _Rng := preload("res://scripts/debug/sim_rng.gd")
+const _Fx := preload("res://scripts/vfx/explosion_fx.gd")
 
 @onready var _bg: ColorRect = $BackgroundLayer/SpaceBackground
 @onready var _observer: Camera2D = $ObserverCamera
@@ -57,6 +60,8 @@ var _wave_acc: Array[float] = [0.0, 0.0, 0.0]
 var _restore_acc: float = 0.0
 var _census_acc: float = 0.0
 var _status_acc: float = 0.0
+var _fps_acc: float = 0.0
+var _fps_band: int = -1
 var _reinforcing := true
 var _stations_enabled := true
 var _last_status := ""
@@ -69,6 +74,8 @@ var _spawned_stations: int = 0
 var _dead_ships: int = 0
 var _wave_ships: int = 0
 var _restore_count: int = 0
+var _isolate_applied: Dictionary = {}
+var _log_path: String = LOG_PATH
 
 
 func _ready() -> void:
@@ -78,8 +85,11 @@ func _ready() -> void:
 	_open_log()
 	if player_hud is CanvasItem:
 		(player_hud as CanvasItem).visible = false
-	if _bg and _bg.material is ShaderMaterial:
-		_bg_mat = _bg.material as ShaderMaterial
+	if _bg:
+		if _bg.has_method("shader_material"):
+			_bg_mat = _bg.call("shader_material") as ShaderMaterial
+		elif _bg.material is ShaderMaterial:
+			_bg_mat = _bg.material as ShaderMaterial
 	if _observer:
 		_observer.make_current()
 	_fight_profile = _make_roamer_profile()
@@ -100,6 +110,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	super._process(delta)
 	_refresh_fps(delta)
 	_apply_parallax()
 	if _reinforcing:
@@ -222,12 +233,13 @@ func _tick_waves(delta: float) -> void:
 
 
 func _spawn_wave(team: int) -> void:
-	var count := randi_range(WAVE_MIN, WAVE_MAX)
+	var rng := _Rng.stream("wave")
+	var count := rng.randi_range(WAVE_MIN, WAVE_MAX)
 	var home := _team_home(team)
 	var inward := -home.normalized()
 	var side := inward.rotated(PI * 0.5)
 	var names: PackedStringArray = []
-	var cruisers := 1 if count >= 8 and (randi() % 3) == 0 else 0
+	var cruisers := 1 if count >= 8 and (rng.randi() % 3) == 0 else 0
 	for i in count:
 		_serial += 1
 		var is_cruiser := i < cruisers
@@ -408,11 +420,23 @@ func _log_census(tag: String) -> void:
 func _refresh_fps(delta: float) -> void:
 	if _fps_label == null:
 		return
-	var fps := 1.0 / maxf(delta, 0.000001)
+	_fps_acc += delta
+	if _fps_acc < FPS_INTERVAL:
+		return
+	_fps_acc = 0.0
+	var fps := Engine.get_frames_per_second()
 	_fps_label.text = "%d FPS" % int(round(fps))
+	var band := 0
 	if fps >= 50.0:
-		_fps_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.42, 1.0))
+		band = 2
 	elif fps >= 30.0:
+		band = 1
+	if band == _fps_band:
+		return
+	_fps_band = band
+	if band >= 2:
+		_fps_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.42, 1.0))
+	elif band == 1:
 		_fps_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.28, 1.0))
 	else:
 		_fps_label.add_theme_color_override("font_color", Color(1.0, 0.28, 0.22, 1.0))
@@ -500,8 +524,11 @@ func _elapsed() -> float:
 
 
 func _open_log() -> void:
-	_log_file = FileAccess.open(LOG_PATH, FileAccess.WRITE)
-	var abs_path := ProjectSettings.globalize_path(LOG_PATH)
+	var abs_path := _log_path
+	if _log_path.begins_with("user://") or _log_path.begins_with("res://"):
+		abs_path = ProjectSettings.globalize_path(_log_path)
+	DirAccess.make_dir_recursive_absolute(abs_path.get_base_dir())
+	_log_file = FileAccess.open(abs_path, FileAccess.WRITE)
 	if _log_file == null:
 		var fallback := "res://.godot/space_showcase.log"
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.godot"))
@@ -525,59 +552,157 @@ func _log(msg: String, to_console: bool = true, flush_now: bool = true) -> void:
 
 
 func configure_benchmark(opts: Dictionary) -> void:
-	if bool(opts.get("no_background", false)):
-		if _bg:
-			_bg.visible = false
-	if bool(opts.get("no_celestial", false)):
-		var celestial := get_node_or_null("CelestialLayer") as Node
-		if celestial:
-			celestial.process_mode = Node.PROCESS_MODE_DISABLED
-			celestial.visible = false
-	if bool(opts.get("no_portal", false)):
+	if opts.has("log_path"):
+		_reopen_log(String(opts["log_path"]))
+	var isolate: Dictionary = opts.get("isolate", {})
+	_isolate_applied = isolate.duplicate(true)
+	if isolate.has("background"):
+		_apply_isolate(_bg, String(isolate["background"]))
+	if isolate.has("celestial"):
+		_apply_isolate(get_node_or_null("CelestialLayer"), String(isolate["celestial"]))
+	if isolate.has("portal"):
 		for station in _all_stations():
-			var portal := station.get_node_or_null("Portal") as CanvasItem
-			if portal:
-				portal.visible = false
-				if portal is Area2D:
-					(portal as Area2D).monitoring = false
-	if bool(opts.get("no_hud", false)):
-		var hud := get_node_or_null("PlayerHud") as CanvasItem
-		if hud:
-			hud.visible = false
-	if bool(opts.get("no_station", false)):
-		_stations_enabled = false
+			_apply_isolate(station.get_node_or_null("Portal"), String(isolate["portal"]))
+	if isolate.has("hud"):
+		_apply_isolate(get_node_or_null("PlayerHud"), String(isolate["hud"]))
+		_apply_isolate(get_node_or_null("StatusLayer"), String(isolate["hud"]))
+	if isolate.has("stations"):
+		_stations_enabled = String(isolate["stations"]) != "stop_script"
 		for station in _all_stations():
-			station.process_mode = Node.PROCESS_MODE_DISABLED
-			station.visible = false
-	if bool(opts.get("no_npcs", false)):
-		_reinforcing = false
-		_set_npc_process(false)
+			_apply_isolate(station, String(isolate["stations"]))
+	if isolate.has("npcs"):
+		var npc_mode := String(isolate["npcs"])
+		if npc_mode == "stop_script":
+			_reinforcing = false
+		for child in _arena.get_children():
+			if child is Ship:
+				_apply_isolate(child, npc_mode)
+	if isolate.has("turrets"):
+		for turret in _station_turrets():
+			_apply_isolate(turret, String(isolate["turrets"]))
 	if opts.has("turret_count"):
 		_scale_turrets(int(opts["turret_count"]))
 	if opts.has("npc_count"):
 		_scale_npcs(int(opts["npc_count"]))
-	if bool(opts.get("combat_idle", false)):
-		_set_turret_physics(false)
 
 
 func benchmark_snapshot() -> Dictionary:
-	var ships := 0
+	var ships_visible := 0
+	var ships_processing := 0
+	var ships_colliding := 0
+	var ships_can_fire := 0
 	for child in _arena.get_children():
-		if child is Ship and not (child as Ship).is_dead and child.process_mode != Node.PROCESS_MODE_DISABLED:
-			ships += 1
+		if not (child is Ship) or (child as Ship).is_dead:
+			continue
+		var ship := child as Ship
+		if ship.visible:
+			ships_visible += 1
+		if ship.process_mode != Node.PROCESS_MODE_DISABLED:
+			ships_processing += 1
+		if ship.collision_layer != 0 or ship.collision_mask != 0:
+			ships_colliding += 1
+		if not bool(ship.get_meta(&"showcase_block_fire", false)):
+			ships_can_fire += 1
 	var active_turrets := 0
+	var turrets_physics := 0
+	var turrets_can_fire := 0
 	for turret in _station_turrets():
-		if not turret.is_destroyed and turret.process_mode != Node.PROCESS_MODE_DISABLED:
+		if turret.is_destroyed:
+			continue
+		if turret.process_mode != Node.PROCESS_MODE_DISABLED:
 			active_turrets += 1
+		if turret.is_physics_processing():
+			turrets_physics += 1
+		if not bool(turret.get_meta(&"showcase_block_fire", false)):
+			turrets_can_fire += 1
+	var projectiles := 0
+	var missiles := 0
+	var explosions := 0
+	if is_inside_tree():
+		projectiles = get_tree().get_nodes_in_group(&"projectile").size()
+		missiles = get_tree().get_nodes_in_group(&"homing_missile").size()
+		explosions = get_tree().get_nodes_in_group(_Fx.FX_GROUP).size()
+	var pool_idle := 0
+	var pool_live := 0
+	if projectile_pool != null:
+		if projectile_pool.has_method("idle_count"):
+			pool_idle = int(projectile_pool.call("idle_count"))
+		if projectile_pool.has_method("live_count"):
+			pool_live = int(projectile_pool.call("live_count"))
 	return {
 		"elapsed_s": _elapsed(),
-		"ships": ships,
+		"ships": ships_processing,
+		"ships_visible": ships_visible,
+		"ships_processing": ships_processing,
+		"ships_colliding": ships_colliding,
+		"ships_can_fire": ships_can_fire,
 		"turrets": active_turrets,
+		"turrets_physics": turrets_physics,
+		"turrets_can_fire": turrets_can_fire,
 		"stations": _all_stations().size(),
 		"spawned_ships": _spawned_ships,
 		"dead_ships": _dead_ships,
 		"wave_ships": _wave_ships,
+		"restores": _restore_count,
+		"projectiles": projectiles,
+		"missiles": missiles,
+		"explosions": explosions,
+		"pool_idle": pool_idle,
+		"pool_live": pool_live,
+		"isolate": _isolate_applied,
+		"reinforcing": _reinforcing,
 	}
+
+
+func _apply_isolate(node: Node, mode: String) -> void:
+	if node == null:
+		return
+	match mode:
+		"hide":
+			_set_node_visible(node, false)
+		"stop_script":
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+			_set_node_visible(node, false)
+		"stop_physics":
+			node.set_physics_process(false)
+			for child in node.get_children():
+				child.set_physics_process(false)
+		"stop_collision":
+			_set_collision_enabled(node, false)
+		"stop_fire":
+			node.set_meta(&"showcase_block_fire", true)
+		_:
+			push_warning("space_showcase: unknown isolate mode %s" % mode)
+
+
+func _set_node_visible(node: Node, on: bool) -> void:
+	if node is CanvasItem:
+		(node as CanvasItem).visible = on
+	elif node is CanvasLayer:
+		(node as CanvasLayer).visible = on
+
+
+func _set_collision_enabled(node: Node, on: bool) -> void:
+	if node is CollisionObject2D:
+		var body := node as CollisionObject2D
+		if on:
+			return
+		body.collision_layer = 0
+		body.collision_mask = 0
+		if body is Area2D:
+			(body as Area2D).monitoring = false
+			(body as Area2D).monitorable = false
+	for child in node.get_children():
+		_set_collision_enabled(child, on)
+
+
+func _reopen_log(path: String) -> void:
+	if _log_file:
+		_log_file.flush()
+		_log_file.close()
+		_log_file = null
+	_log_path = path
+	_open_log()
 
 
 func _station_turrets() -> Array[StationTurret]:

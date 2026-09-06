@@ -27,6 +27,11 @@ func configure_from_loadout(def: WeaponLoadout, _fallback_bullet_scene: PackedSc
 	cooldown = def.cooldown
 	damage_type = def.damage_type
 	_ammo_regen_bank = 0.0
+	_refresh_idle_process()
+
+
+func _enter_tree() -> void:
+	_refresh_idle_process()
 
 
 func ammo_percent() -> int:
@@ -42,7 +47,9 @@ func try_fire(owner_ship: Node, direction: Vector2, team_id: int) -> bool:
 	ammo -= ammo_cost
 	can_fire = false
 	cooldown_left = cooldown
+	set_process(true)
 	_do_fire(owner_ship, direction, team_id)
+	_Probe.bump(&"weapon.fire")
 	_Probe.end(&"Weapon.fire", started)
 	return true
 
@@ -53,12 +60,17 @@ func _do_fire(_owner_ship: Node, _direction: Vector2, _team_id: int) -> void:
 
 func _process(delta: float) -> void:
 	_tick_ammo_regen(delta)
-	if can_fire:
-		return
-	cooldown_left -= delta
-	if cooldown_left <= 0.0:
-		can_fire = true
-		cooldown_left = 0.0
+	if not can_fire:
+		cooldown_left -= delta
+		if cooldown_left <= 0.0:
+			can_fire = true
+			cooldown_left = 0.0
+	_refresh_idle_process()
+
+
+func _refresh_idle_process() -> void:
+	var need := (not can_fire) or (ammo < max_ammo and ammo_regen_per_sec > 0.0)
+	set_process(need)
 
 
 func _tick_ammo_regen(delta: float) -> void:

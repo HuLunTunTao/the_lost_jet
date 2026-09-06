@@ -2,6 +2,7 @@ class_name NpcPilot
 extends Pilot
 
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
+const _Rng := preload("res://scripts/debug/sim_rng.gd")
 
 ## 战斗 NPC 驾驶员：组装感知、状态机、武器策略与转向，每帧写入 ShipCommand。
 
@@ -28,8 +29,7 @@ var _poll_cooldown: float = 0.0
 func _ready() -> void:
 	if profile == null:
 		profile = NpcProfile.new()
-	_rng = RandomNumberGenerator.new()
-	_rng.randomize()
+	_rng = _Rng.stream("npc_phase:%s" % str(get_parent().name if get_parent() else name))
 	perception = NpcPerception.new()
 	perception.setup(profile.decision_hz, _rng)
 	_weapon_policy = NpcWeaponPolicy.new()
@@ -132,7 +132,9 @@ func poll_command(ship: Node2D) -> ShipCommand:
 		return command
 	_poll_cooldown = _poll_interval()
 	perception.update(s, profile, live_guard_target(), home_position, delta)
+	var state_started := _Probe.begin()
 	state_machine.tick(self, s, delta)
+	_Probe.end(&"NpcPilot.state_machine", state_started)
 
 	if _intent == null:
 		_intent = NpcIntent.new()
@@ -145,14 +147,18 @@ func poll_command(ship: Node2D) -> ShipCommand:
 		and current != null
 		and current.name == "Attack"
 	)
+	var weapon_started := _Probe.begin()
 	_weapon_policy.evaluate(s, profile, target, use_bold, delta)
+	_Probe.end(&"NpcPilot.weapon_policy", weapon_started)
 	_intent.desired_range = _weapon_policy.desired_range
 	if current:
 		current.fill_intent(self, s, _intent)
 	else:
 		_intent.move_goal = s.global_position
 
+	var steer_started := _Probe.begin()
 	_steering.compute(s, profile, _intent, _weapon_policy, delta, _rng)
+	_Probe.end(&"NpcPilot.steering", steer_started)
 	command.aim_direction = _steering.aim_direction
 	if command.aim_direction.length_squared() < 0.0001:
 		command.aim_direction = s.facing_direction()
@@ -177,9 +183,10 @@ func _poll_interval() -> float:
 func _needs_full_poll(ship: Ship) -> bool:
 	if perception == null:
 		return true
-	var target := NpcPerception.live_combatant(perception.primary_target)
-	if target != null and profile != null:
-		if ship.global_position.distance_to(target.global_position) <= profile.effective_engage_radius():
+	var target = perception.primary_target
+	if is_instance_valid(target) and profile != null:
+		var engage := profile.effective_engage_radius()
+		if ship.global_position.distance_squared_to(target.global_position) <= engage * engage:
 			return true
 	if _is_firing():
 		return true

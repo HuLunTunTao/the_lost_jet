@@ -2,6 +2,7 @@ class_name ExplosionFx
 extends RefCounted
 
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
+const _Rng := preload("res://scripts/debug/sim_rng.gd")
 
 ## 舰毁/导弹爆炸：256 烘焙 AnimatedSprite2D + 对象池；粒子源保留供 rebake。
 
@@ -58,7 +59,8 @@ static func collect_prewarm_frames() -> Array[SpriteFrames]:
 
 
 static func acquire_sprite() -> Node2D:
-	warm_sprite_pool()
+	if not _pool_ready:
+		warm_sprite_pool()
 	while not _sprite_pool.is_empty():
 		var fx := _sprite_pool.pop_back() as Node2D
 		if is_instance_valid(fx):
@@ -75,6 +77,8 @@ static func release_sprite_to_pool(fx: Node2D) -> bool:
 		fx.call(&"recycle")
 	if _sprite_pool.size() < POOL_SIZE:
 		_sprite_pool.append(fx)
+		_Probe.bump(&"explosion.release")
+		_Probe.note_peak(&"explosion.idle", float(_sprite_pool.size()))
 		return true
 	fx.queue_free()
 	return true
@@ -119,6 +123,8 @@ static func play_at(
 		return null
 	fx.add_to_group(FX_GROUP)
 	fx.set_meta("priority", priority)
+	_Probe.bump(&"explosion.play")
+	_Probe.note_peak(&"explosion.idle", float(_sprite_pool.size()))
 	_Probe.end(&"ExplosionFx.play_at", started)
 	return fx
 
@@ -140,7 +146,7 @@ static func _play_sprite(
 	ensure_assets_loaded()
 	if _variants.is_empty():
 		return _play_particle(host, origin, scale, blue, playback_speed)
-	var frames := _variants[randi() % _variants.size()]
+	var frames := _variants[_Rng.stream("vfx_explosion").randi() % _variants.size()]
 	var fx := acquire_sprite()
 	fx.set_meta(&"pooled", true)
 	fx.global_position = origin

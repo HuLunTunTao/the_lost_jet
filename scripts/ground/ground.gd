@@ -7,6 +7,7 @@ const PLAYER_HUD_SLOT_NAME := "PlayerHud"
 const PLAYER_HUD_LAYER := 10
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
 const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
+const _Replay := preload("res://scripts/debug/combat_replay.gd")
 
 @export var player_path: NodePath
 @export var player_hud_scene: PackedScene = PLAYER_HUD_SCENE
@@ -14,6 +15,7 @@ const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
 var player_hud: Node
 var combat_roster = _Roster.new()
 var projectile_pool
+var laser_vfx_batch
 
 
 func _ready() -> void:
@@ -22,10 +24,21 @@ func _ready() -> void:
 		projectile_pool = _Pool.new()
 		projectile_pool.name = "ProjectilePool"
 		add_child(projectile_pool)
+	if laser_vfx_batch == null:
+		var batch_script: GDScript = load("res://scripts/vfx/laser_vfx_batch.gd")
+		laser_vfx_batch = batch_script.new()
+		laser_vfx_batch.name = "LaserVfxBatch"
+		add_child(laser_vfx_batch)
 	bind_player_hud()
 
 
+func _process(delta: float) -> void:
+	if projectile_pool != null and projectile_pool.has_method("tick"):
+		projectile_pool.tick(delta)
+
+
 func _physics_process(_delta: float) -> void:
+	_Replay.advance_physics()
 	if combat_roster == null:
 		combat_roster = _Roster.new()
 	combat_roster.tick(get_tree())

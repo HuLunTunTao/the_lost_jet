@@ -28,6 +28,7 @@ func _ready() -> void:
 	bind_player_hud()
 
 func _process(delta: float) -> void:
+	super._process(delta)
 	if is_game_over==false:
 		update_time_label()
 		check_win()

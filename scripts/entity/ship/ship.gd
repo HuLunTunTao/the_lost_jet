@@ -2,6 +2,7 @@ class_name Ship
 extends Combatant
 
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
+const _Replay := preload("res://scripts/debug/combat_replay.gd")
 
 ## 舰体：读 Pilot 的 ShipCommand，负责转向、推进、开火、受击。
 ## 飞行手感对齐 scripts/entity/plane/plane.gd（rotation_speed / 推进 / 燃油 / zeta）。
@@ -49,7 +50,15 @@ var on_safe_area: bool = true
 
 signal took_hit
 
-var _flash_tween: Tween
+const _JET_HUM_BASE_DB := -35.066
+
+var _flash_left: float = 0.0
+var _cached_hull_max_length: float = -1.0
+var _sprite_thrust_frame: int = -1
+var _jet_hum_on: bool = false
+static var _jet_hum: AudioStreamPlayer
+static var _jet_stream: AudioStream
+static var _jet_on_count: int = 0
 
 
 func _ready() -> void:
@@ -59,6 +68,11 @@ func _ready() -> void:
 	_apply_visuals()
 	_setup_weapon_slots()
 	_setup_pilot()
+	if not use_player_pilot:
+		var pickup := get_node_or_null("Area2D") as Area2D
+		if pickup:
+			pickup.monitoring = false
+			pickup.monitorable = false
 
 
 func facing_direction() -> Vector2:
@@ -67,17 +81,22 @@ func facing_direction() -> Vector2:
 
 ## 圆形用直径；非圆用碰撞体最长边。无碰撞时退回精灵包围盒。
 func hull_max_length() -> float:
+	if _cached_hull_max_length > 0.0:
+		return _cached_hull_max_length
 	var cs := get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if cs != null and cs.shape != null and not cs.disabled:
 		var length := _shape_max_length(cs.shape)
 		var scl := cs.global_scale
-		return length * maxf(absf(scl.x), absf(scl.y))
+		_cached_hull_max_length = length * maxf(absf(scl.x), absf(scl.y))
+		return _cached_hull_max_length
 	if sprite and sprite.sprite_frames:
 		var tex := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
 		if tex:
 			var sz := tex.get_size() * sprite.global_scale.abs()
-			return maxf(sz.x, sz.y)
-	return 46.0
+			_cached_hull_max_length = maxf(sz.x, sz.y)
+			return _cached_hull_max_length
+	_cached_hull_max_length = 46.0
+	return _cached_hull_max_length
 
 
 func hull_radius() -> float:
@@ -143,8 +162,14 @@ func _apply_visuals() -> void:
 	if sprite.sprite_frames and sprite.sprite_frames.has_animation(&"jet0"):
 		sprite.animation = &"jet0"
 	sprite.frame = 0
+	_sprite_thrust_frame = 0
 	if rotation_node:
 		rotation_node.modulate = hull_tint
+	if jet_sound:
+		if _jet_stream == null:
+			_jet_stream = jet_sound.stream
+		jet_sound.stop()
+		jet_sound.stream = null
 
 
 func _setup_weapon_slots() -> void:
@@ -163,6 +188,10 @@ func _setup_weapon_slots() -> void:
 		weapon_slots.append(found[i])
 
 
+func _exit_tree() -> void:
+	_sync_jet_hum(false)
+
+
 func _setup_pilot() -> void:
 	if use_player_pilot:
 		_pilot = PlayerMousePilot.new()
@@ -179,17 +208,40 @@ func _setup_pilot() -> void:
 
 
 func _process(delta: float) -> void:
+	if _Replay.uses_fixed_tick:
+		return
+	_tick_combat(delta)
+
+
+func _physics_process(delta: float) -> void:
+	if not _Replay.uses_fixed_tick:
+		return
+	_tick_combat(delta)
+
+
+func _tick_combat(delta: float) -> void:
 	if is_dead:
 		return
 	var started := _Probe.begin()
-	var cmd := _pilot.poll_command(self) if _pilot else ShipCommand.new()
+	var cmd: ShipCommand
+	if _Replay.mode == _Replay.Mode.PLAYBACK:
+		cmd = _Replay.command_for(name)
+	elif _pilot:
+		cmd = _pilot.poll_command(self)
+	else:
+		cmd = ShipCommand.new()
+	if _Replay.mode == _Replay.Mode.RECORD:
+		_Replay.record(name, cmd)
 	toward_direction = cmd.aim_direction
 	is_thrusting = cmd.thrusting
 	_toward_aim(delta)
 	_try_fire(cmd)
+	var move_started := _Probe.begin()
 	_move(delta)
+	_Probe.end(&"Ship.move_collision", move_started)
 	_damp(delta)
 	_tick_shield(delta)
+	_tick_flash(delta)
 	_Probe.end(&"Ship.process", started)
 
 
@@ -203,6 +255,8 @@ func _toward_aim(delta: float) -> void:
 
 
 func _try_fire(cmd: ShipCommand) -> void:
+	if bool(get_meta(&"showcase_block_fire", false)):
+		return
 	var direction := facing_direction()
 	for i in mini(4, weapon_slots.size()):
 		var weapon: Weapon = weapon_slots[i].weapon if is_instance_valid(weapon_slots[i]) else null
@@ -231,28 +285,60 @@ func _move(delta: float) -> void:
 	var had_fuel := fuel_amount > 0.0
 	_tick_fuel(delta)
 	if is_thrusting and had_fuel:
-		if sprite:
-			sprite.frame = 1
+		_set_thrust_frame(1)
 		velocity += toward_direction * propulsion_acceleration * delta
 		has_shut_sound_played = false
-		if jet_sound and not jet_sound.playing:
-			jet_sound.play()
-		if shut_sound and shut_sound.playing:
+		_sync_jet_hum(true)
+		if use_player_pilot and shut_sound and shut_sound.playing:
 			shut_sound.stop()
 	else:
-		if sprite:
-			sprite.frame = 0
-		if jet_sound and jet_sound.playing:
-			jet_sound.stop()
-		if shut_sound and not shut_sound.playing and not has_shut_sound_played:
+		_set_thrust_frame(0)
+		_sync_jet_hum(false)
+		if use_player_pilot and shut_sound and not shut_sound.playing and not has_shut_sound_played:
 			shut_sound.play()
 			has_shut_sound_played = true
 	move_and_slide()
 
 
+func _set_thrust_frame(frame: int) -> void:
+	if sprite == null or _sprite_thrust_frame == frame:
+		return
+	_sprite_thrust_frame = frame
+	sprite.frame = frame
+
+
+func _sync_jet_hum(on: bool) -> void:
+	if on == _jet_hum_on:
+		return
+	_jet_hum_on = on
+	if on:
+		_jet_on_count += 1
+	else:
+		_jet_on_count = maxi(0, _jet_on_count - 1)
+	if _jet_on_count <= 0:
+		if is_instance_valid(_jet_hum):
+			_jet_hum.stop()
+			_jet_hum.queue_free()
+			_jet_hum = null
+		return
+	if not is_instance_valid(_jet_hum):
+		if _jet_stream == null or not is_inside_tree():
+			return
+		_jet_hum = AudioStreamPlayer.new()
+		_jet_hum.stream = _jet_stream
+		_jet_hum.volume_db = _JET_HUM_BASE_DB
+		_jet_hum.set("parameters/looping", true)
+		get_tree().root.add_child(_jet_hum)
+	_jet_hum.volume_db = _JET_HUM_BASE_DB + 10.0 * log(float(_jet_on_count)) / log(10.0)
+	if not _jet_hum.playing:
+		_jet_hum.play()
+
+
 func _damp(delta: float) -> void:
-	if velocity.length() > 0.0:
-		velocity -= velocity.normalized() * zeta * delta
+	var spd_sq := velocity.length_squared()
+	if spd_sq <= 0.0001:
+		return
+	velocity -= velocity * (zeta * delta / sqrt(spd_sq))
 
 
 func is_combat_dead() -> bool:
@@ -323,10 +409,17 @@ func _flash() -> void:
 	if sprite == null:
 		return
 	sprite.modulate = Color(1.0, 0.45, 0.45, 1.0)
-	if _flash_tween != null and _flash_tween.is_valid():
-		_flash_tween.kill()
-	_flash_tween = create_tween()
-	_flash_tween.tween_property(sprite, "modulate", Color.WHITE, 0.18)
+	_flash_left = 0.18
+
+
+func _tick_flash(delta: float) -> void:
+	if _flash_left <= 0.0 or sprite == null:
+		return
+	_flash_left -= delta
+	if _flash_left > 0.0:
+		return
+	_flash_left = 0.0
+	sprite.modulate = Color.WHITE
 
 
 func _die() -> void:
@@ -334,12 +427,12 @@ func _die() -> void:
 	set_process(false)
 	collision_layer = 0
 	collision_mask = 0
-	if _flash_tween != null and _flash_tween.is_valid():
-		_flash_tween.kill()
+	_flash_left = 0.0
 	sprite.visible = false
+	_sync_jet_hum(false)
 	if jet_sound:
 		jet_sound.stop()
-	if shut_sound:
+	if use_player_pilot and shut_sound:
 		shut_sound.stop()
 	if explosion:
 		var host := get_tree().current_scene

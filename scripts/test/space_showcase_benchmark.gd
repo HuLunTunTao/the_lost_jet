@@ -1,108 +1,113 @@
 extends SceneTree
 
-## 可重复的性能基准。每个 case 应独立进程运行，避免资源缓存污染。
+## 可重复的性能基准。每个 case 必须独立进程；未知参数立即失败。
 ## 用法：
-##   godot --headless --path . -s res://scripts/test/space_showcase_benchmark.gd -- 0
-##   godot --path . --resolution 1280x720 -s res://scripts/test/space_showcase_benchmark.gd -- 0
-## 第二个参数 `short` 用 2s 预热 / 8s 采样（默认）；`long` 用 10s / 170s。
+##   godot --headless --path . -s res://scripts/test/space_showcase_benchmark.gd -- --case=baseline --span=short
+##   godot --path . -s res://scripts/test/space_showcase_benchmark.gd -- --case=baseline --span=long --probe=0 --out=user://perf/run1
 
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
+const _Config := preload("res://scripts/test/space_showcase_bench_config.gd")
+const _Replay := preload("res://scripts/debug/combat_replay.gd")
+const _Rng := preload("res://scripts/debug/sim_rng.gd")
 
-const SHOWCASE_SCENE := "res://scene/test/space_showcase_test.tscn"
 const TIMELINE_BUCKET_SECONDS := 15.0
+const LEAK_WAIT_FRAMES := 12
 
-var _warmup_seconds := 2.0
-var _sample_seconds := 8.0
-
-var _cases: Array[Dictionary] = [
-	{"name": "baseline", "opts": {}},
-	{"name": "no_background_shader", "opts": {"no_background": true}},
-	{"name": "no_celestial_shaders", "opts": {"no_celestial": true}},
-	{"name": "no_portal", "opts": {"no_portal": true}},
-	{"name": "no_station_turrets", "opts": {"no_station": true}},
-	{"name": "no_npc_ships", "opts": {"no_npcs": true}},
-	{"name": "no_hud", "opts": {"no_hud": true}},
-	{"name": "turrets_0", "opts": {"turret_count": 0}},
-	{"name": "turrets_12", "opts": {"turret_count": 12}},
-	{"name": "turrets_24", "opts": {"turret_count": 24}},
-	{"name": "turrets_48", "opts": {"turret_count": 48}},
-	{"name": "npcs_24", "opts": {"npc_count": 24}},
-	{"name": "combat_idle", "opts": {"combat_idle": true}},
-	{"name": "combat_fire", "opts": {}},
-]
-var _rows: Array[Dictionary] = []
-var _single_case := false
+var _cfg: Dictionary = {}
 
 
 func _initialize() -> void:
-	_Probe.enabled = true
-	_Probe.reset()
-	var args := OS.get_cmdline_user_args()
-	var index := 0
-	if args.size() >= 2:
-		var span := String(args[1])
-		if span == "long":
-			_warmup_seconds = 10.0
-			_sample_seconds = 170.0
-		elif span == "medium":
-			_warmup_seconds = 8.0
-			_sample_seconds = 20.0
-	if not args.is_empty():
-		_single_case = true
-		index = _resolve_case(String(args[0]))
-	_run_case(index)
-
-
-func _resolve_case(token: String) -> int:
-	if token.is_valid_int():
-		return clampi(int(token), 0, _cases.size() - 1)
-	for i in _cases.size():
-		if String(_cases[i]["name"]) == token:
-			return i
-	return 0
-
-
-func _run_case(index: int) -> void:
-	if index >= _cases.size():
-		_print_report()
-		quit(0)
+	_cfg = _Config.parse(OS.get_cmdline_user_args())
+	if not bool(_cfg.get("ok", false)):
+		printerr("space_showcase_benchmark: %s" % String(_cfg.get("error", "parse failed")))
+		quit(2)
 		return
+	print("space_showcase_benchmark_v3")
+	print("config %s" % _Config.dump_config(_cfg))
+	_apply_display_flags()
+	if int(_cfg.get("seed", -1)) >= 0:
+		_Rng.lock_to(int(_cfg["seed"]))
+		seed(int(_cfg["seed"]))
+	else:
+		_Rng.unlock()
+	_Probe.count_enabled = true
+	_Probe.enabled = bool(_cfg.get("probe", false))
 	_Probe.reset()
-	var packed := load(SHOWCASE_SCENE) as PackedScene
-	var root := packed.instantiate()
-	root.process_mode = Node.PROCESS_MODE_DISABLED
+	_Replay.reset()
+	if not String(_cfg.get("record", "")).is_empty():
+		_Replay.begin_record(_resolve_path(String(_cfg["record"])), true)
+	elif not String(_cfg.get("replay", "")).is_empty():
+		var err := _Replay.begin_playback(_resolve_path(String(_cfg["replay"])), true)
+		if err != OK:
+			printerr("space_showcase_benchmark: cannot read replay")
+			quit(2)
+			return
+	elif bool(_cfg.get("fixed_tick", false)):
+		_Replay.uses_fixed_tick = true
+	await _run()
+
+
+func _apply_display_flags() -> void:
+	if int(_cfg.get("max_fps", -1)) >= 0:
+		Engine.max_fps = int(_cfg["max_fps"])
+	if int(_cfg.get("vsync", -1)) >= 0:
+		var mode := int(_cfg["vsync"])
+		if mode == 0:
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		elif mode == 1:
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+		elif mode == 2:
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ADAPTIVE)
+		elif mode == 3:
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
+
+
+func _run() -> void:
+	var packed := load(_Config.SHOWCASE_SCENE) as PackedScene
+	if packed == null:
+		printerr("space_showcase_benchmark: missing showcase scene")
+		quit(1)
+		return
+	var root := packed.instantiate() as Node
+	var out := String(_cfg.get("out", ""))
+	if not out.is_empty():
+		root.set("_log_path", "%s/showcase.log" % out)
 	get_root().add_child(root)
+	current_scene = root
+	_apply_display_flags()
+	if current_scene != root:
+		printerr("space_showcase_benchmark: current_scene was not the Ground instance")
+		quit(1)
+		return
 	await process_frame
 	await physics_frame
-	root.process_mode = Node.PROCESS_MODE_INHERIT
 	if root.has_method("configure_benchmark"):
-		root.call("configure_benchmark", _cases[index]["opts"])
+		var opts: Dictionary = (_cfg["opts"] as Dictionary).duplicate(true)
+		if not out.is_empty():
+			opts["log_path"] = "%s/showcase.log" % out
+		root.call("configure_benchmark", opts)
+	var warmup := float(_cfg["warmup"])
+	var sample := float(_cfg["sample"])
 	var warmup_started_usec := Time.get_ticks_usec()
-	while float(Time.get_ticks_usec() - warmup_started_usec) / 1000000.0 < _warmup_seconds:
+	while float(Time.get_ticks_usec() - warmup_started_usec) / 1000000.0 < warmup:
 		await process_frame
 
 	_Probe.reset()
-	var sums := {
-		"fps": 0.0,
-		"frame_ms": 0.0,
-		"process_ms": 0.0,
-		"physics_ms": 0.0,
-		"navigation_ms": 0.0,
-		"draw_calls": 0.0,
-		"render_objects": 0.0,
-		"primitives": 0.0,
-		"objects": 0.0,
-		"nodes": 0.0,
-		"physics_objects": 0.0,
-	}
+	_Probe.count_enabled = true
+	_Probe.enabled = bool(_cfg.get("probe", false))
 	var frame_samples: Array[float] = []
 	var process_samples: Array[float] = []
 	var physics_samples: Array[float] = []
 	var draw_call_samples: Array[float] = []
 	var timeline: Array[Dictionary] = []
+	var env := _collect_env(root)
+	print("env %s" % JSON.stringify(env))
 	var previous_usec := Time.get_ticks_usec()
 	var sample_started_usec := previous_usec
-	while float(Time.get_ticks_usec() - sample_started_usec) / 1000000.0 < _sample_seconds:
+	var over_16 := 0
+	var over_33 := 0
+	var max_frame_ms := 0.0
+	while float(Time.get_ticks_usec() - sample_started_usec) / 1000000.0 < sample:
 		await process_frame
 		var now_usec := Time.get_ticks_usec()
 		var frame_ms: float = float(now_usec - previous_usec) / 1000.0
@@ -113,10 +118,8 @@ func _run_case(index: int) -> void:
 			timeline.append({
 				"frames": [], "draw_calls": [], "process_ms": [], "physics_ms": [], "snapshot": {}
 			})
-		sums["frame_ms"] += frame_ms
 		var process_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		var physics_ms := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
-		var navigation_ms := Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0
 		var draw_calls := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		var bucket: Dictionary = timeline[bucket_index]
 		(bucket["frames"] as Array).append(frame_ms)
@@ -125,91 +128,204 @@ func _run_case(index: int) -> void:
 		(bucket["physics_ms"] as Array).append(physics_ms)
 		if (bucket["snapshot"] as Dictionary).is_empty() and root.has_method("benchmark_snapshot"):
 			bucket["snapshot"] = root.call("benchmark_snapshot")
-		sums["process_ms"] += process_ms
-		sums["physics_ms"] += physics_ms
-		sums["navigation_ms"] += navigation_ms
-		sums["draw_calls"] += draw_calls
+		if frame_samples.size() % 15 == 0 and root.has_method("benchmark_snapshot"):
+			var snap: Dictionary = root.call("benchmark_snapshot")
+			_Probe.note_peak(&"ships", float(snap.get("ships", 0)))
+			_Probe.note_peak(&"turrets", float(snap.get("turrets", 0)))
+			_Probe.note_peak(&"projectiles", float(snap.get("projectiles", 0)))
+			_Probe.note_peak(&"missiles", float(snap.get("missiles", 0)))
+			_Probe.note_peak(&"explosions", float(snap.get("explosions", 0)))
+			_Probe.note_peak(&"pool_idle", float(snap.get("pool_idle", 0)))
+			_Probe.note_peak(&"objects", Performance.get_monitor(Performance.OBJECT_COUNT))
+			_Probe.note_peak(&"nodes", Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 		frame_samples.append(frame_ms)
 		process_samples.append(process_ms)
 		physics_samples.append(physics_ms)
 		draw_call_samples.append(draw_calls)
-		sums["render_objects"] += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
-		sums["primitives"] += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
-		sums["objects"] += Performance.get_monitor(Performance.OBJECT_COUNT)
-		sums["nodes"] += Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
-		sums["physics_objects"] += Performance.get_monitor(Performance.PHYSICS_2D_ACTIVE_OBJECTS)
-	var probe := _Probe.report_line()
-	root.free()
-	var row: Dictionary = {"case": _cases[index]["name"], "probe": probe}
+		max_frame_ms = maxf(max_frame_ms, frame_ms)
+		if frame_ms > 16.67:
+			over_16 += 1
+		if frame_ms > 33.33:
+			over_33 += 1
+
+	var wall_s := float(Time.get_ticks_usec() - sample_started_usec) / 1000000.0
 	var sample_count := frame_samples.size()
-	for key in sums:
-		row[key] = float(sums[key]) / maxi(sample_count, 1)
-	# 不平均逐帧 FPS（那会被少量快帧高估）；从平均帧时倒推真实有效吞吐。
-	row["fps"] = 1000.0 / maxf(float(row["frame_ms"]), 0.001)
-	row["p95_frame_ms"] = _p95(frame_samples)
-	row["p95_process_ms"] = _p95(process_samples)
-	row["p95_physics_ms"] = _p95(physics_samples)
-	row["p95_draw_calls"] = _p95(draw_call_samples)
-	row["sample_count"] = frame_samples.size()
-	row["timeline"] = timeline
-	_rows.append(row)
-	if _single_case:
-		_print_report()
-		quit(0)
-		return
-	_run_case(index + 1)
+	var mean_fps := float(sample_count) / maxf(wall_s, 0.000001)
+	var row := {
+		"case": String(_cfg["case"]),
+		"mean_fps": mean_fps,
+		"wall_s": wall_s,
+		"sample_count": sample_count,
+		"avg_frame_ms": _average(frame_samples),
+		"p95_frame_ms": _percentile(frame_samples, 0.95),
+		"p99_frame_ms": _percentile(frame_samples, 0.99),
+		"max_frame_ms": max_frame_ms,
+		"over_16_67": over_16,
+		"over_33_33": over_33,
+		"avg_process_ms": _average(process_samples),
+		"p95_process_ms": _percentile(process_samples, 0.95),
+		"avg_physics_ms": _average(physics_samples),
+		"p95_physics_ms": _percentile(physics_samples, 0.95),
+		"avg_draw_calls": _average(draw_call_samples),
+		"probe_timing": _Probe.report_line(),
+		"probe_counters": _Probe.counters_line(),
+		"probe": _Probe.to_dict(),
+		"final_snapshot": root.call("benchmark_snapshot") if root.has_method("benchmark_snapshot") else {},
+		"timeline": _timeline_rows(String(_cfg["case"]), timeline),
+		"env": env,
+		"config": _cfg.duplicate(true),
+	}
+	_Replay.flush()
+	var objects_before_free := Performance.get_monitor(Performance.OBJECT_COUNT)
+	root.queue_free()
+	current_scene = null
+	for _i in LEAK_WAIT_FRAMES:
+		await process_frame
+	row["objects_before_free"] = objects_before_free
+	row["objects_after_free"] = Performance.get_monitor(Performance.OBJECT_COUNT)
+	_write_outputs(row, frame_samples, process_samples, physics_samples)
+	_print_summary(row)
+	quit(0)
 
 
-func _print_report() -> void:
-	print("space_showcase_benchmark_v2")
-	print("warmup_s=%.1f,sample_s=%.1f" % [_warmup_seconds, _sample_seconds])
-	print("case,avg_fps,avg_frame_ms,p95_frame_ms,process_ms,p95_process_ms,physics_ms,p95_physics_ms,navigation_ms,draw_calls,p95_draw_calls,render_objects,primitives,objects,nodes,physics_objects,sample_count")
-	for row in _rows:
-		print("%s,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d" % [
-			row["case"], row["fps"], row["frame_ms"], row["p95_frame_ms"], row["process_ms"],
-			row["p95_process_ms"], row["physics_ms"], row["p95_physics_ms"], row["navigation_ms"],
-			row["draw_calls"], row["p95_draw_calls"], row["render_objects"], row["primitives"],
-			row["objects"], row["nodes"], row["physics_objects"], row["sample_count"]
-		])
-		print("probe,%s,%s" % [row["case"], row["probe"]])
-		_print_timeline(String(row["case"]), row["timeline"] as Array)
+func _collect_env(root: Node) -> Dictionary:
+	var vp := root.get_viewport() if root else root
+	var visible := Rect2()
+	var vp_size := Vector2i.ZERO
+	if vp:
+		visible = vp.get_visible_rect()
+		vp_size = vp.get_visible_rect().size
+	var win := DisplayServer.window_get_size()
+	var renderer := String(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
+	var audio := String(ProjectSettings.get_setting("audio/driver/driver", ""))
+	return {
+		"os": OS.get_name(),
+		"processor": OS.get_processor_name(),
+		"cpu_count": OS.get_processor_count(),
+		"engine": Engine.get_version_info(),
+		"renderer": renderer,
+		"video_adapter": RenderingServer.get_video_adapter_name(),
+		"video_vendor": RenderingServer.get_video_adapter_vendor(),
+		"headless": DisplayServer.get_name() == "headless",
+		"window_size": [win.x, win.y],
+		"visible_rect": [visible.size.x, visible.size.y],
+		"render_target": [vp_size.x, vp_size.y],
+		"content_scale_size": [
+			int(ProjectSettings.get_setting("display/window/size/viewport_width", 0)),
+			int(ProjectSettings.get_setting("display/window/size/viewport_height", 0)),
+		],
+		"stretch_mode": String(ProjectSettings.get_setting("display/window/stretch/mode", "")),
+		"vsync": DisplayServer.window_get_vsync_mode(),
+		"max_fps": Engine.max_fps,
+		"physics_ticks": Engine.physics_ticks_per_second,
+		"window_focused": DisplayServer.window_is_focused(),
+		"audio_driver": audio,
+		"probe_timing": bool(_cfg.get("probe", false)),
+		"revision": String(_cfg.get("revision", "")),
+		"screen_refresh_hz": DisplayServer.screen_get_refresh_rate(),
+		"current_scene": String(current_scene.get_path()) if current_scene else "",
+	}
 
 
-func _print_timeline(case_name: String, timeline: Array) -> void:
-	print("timeline,case,bucket_start_s,avg_frame_ms,p95_frame_ms,avg_process_ms,avg_physics_ms,avg_draw_calls,ships,turrets,stations,spawned_ships,dead_ships,wave_ships")
+func _timeline_rows(case_name: String, timeline: Array) -> Array:
+	var rows: Array = []
 	for i in timeline.size():
 		var bucket: Dictionary = timeline[i]
-		var frames := bucket["frames"] as Array
-		var draws := bucket["draw_calls"] as Array
-		var process := bucket["process_ms"] as Array
-		var physics := bucket["physics_ms"] as Array
 		var snapshot := bucket["snapshot"] as Dictionary
-		print("timeline,%s,%d,%.3f,%.3f,%.3f,%.3f,%.2f,%d,%d,%d,%d,%d,%d" % [
-			case_name, int(float(i) * TIMELINE_BUCKET_SECONDS), _average(frames), _p95_untyped(frames),
-			_average(process), _average(physics), _average(draws), int(snapshot.get("ships", 0)),
-			int(snapshot.get("turrets", 0)), int(snapshot.get("stations", 0)),
-			int(snapshot.get("spawned_ships", 0)), int(snapshot.get("dead_ships", 0)),
-			int(snapshot.get("wave_ships", 0))
+		rows.append({
+			"case": case_name,
+			"bucket_start_s": int(float(i) * TIMELINE_BUCKET_SECONDS),
+			"avg_frame_ms": _average_untyped(bucket["frames"] as Array),
+			"p95_frame_ms": _percentile_untyped(bucket["frames"] as Array, 0.95),
+			"avg_process_ms": _average_untyped(bucket["process_ms"] as Array),
+			"avg_physics_ms": _average_untyped(bucket["physics_ms"] as Array),
+			"avg_draw_calls": _average_untyped(bucket["draw_calls"] as Array),
+			"snapshot": snapshot,
+		})
+	return rows
+
+
+func _print_summary(row: Dictionary) -> void:
+	print(
+		"summary case=%s mean_fps=%.3f wall_s=%.3f samples=%d avg_frame_ms=%.3f p95=%.3f p99=%.3f max=%.3f over16=%d over33=%d process=%.3f physics=%.3f"
+		% [
+			row["case"], row["mean_fps"], row["wall_s"], row["sample_count"],
+			row["avg_frame_ms"], row["p95_frame_ms"], row["p99_frame_ms"], row["max_frame_ms"],
+			row["over_16_67"], row["over_33_33"], row["avg_process_ms"], row["avg_physics_ms"]
+		]
+	)
+	print("probe_timing,%s,%s" % [row["case"], row["probe_timing"]])
+	print("probe_counters,%s,%s" % [row["case"], row["probe_counters"]])
+	print("timeline,case,bucket_start_s,avg_frame_ms,p95_frame_ms,avg_process_ms,avg_physics_ms,avg_draw_calls,ships,turrets,projectiles,missiles,explosions,spawned_ships,dead_ships,wave_ships,fires,restores")
+	for bucket in row["timeline"]:
+		var snapshot: Dictionary = bucket["snapshot"]
+		print("timeline,%s,%d,%.3f,%.3f,%.3f,%.3f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d" % [
+			bucket["case"], int(bucket["bucket_start_s"]), float(bucket["avg_frame_ms"]),
+			float(bucket["p95_frame_ms"]), float(bucket["avg_process_ms"]),
+			float(bucket["avg_physics_ms"]), float(bucket["avg_draw_calls"]),
+			int(snapshot.get("ships", 0)), int(snapshot.get("turrets", 0)),
+			int(snapshot.get("projectiles", 0)), int(snapshot.get("missiles", 0)),
+			int(snapshot.get("explosions", 0)), int(snapshot.get("spawned_ships", 0)),
+			int(snapshot.get("dead_ships", 0)), int(snapshot.get("wave_ships", 0)),
+			int(snapshot.get("fires", 0)), int(snapshot.get("restores", 0)),
 		])
 
 
-func _p95(samples: Array[float]) -> float:
+func _write_outputs(row: Dictionary, frames: Array[float], process_ms: Array[float], physics_ms: Array[float]) -> void:
+	var out := String(_cfg.get("out", ""))
+	if out.is_empty():
+		return
+	var abs_out := _resolve_path(out)
+	DirAccess.make_dir_recursive_absolute(abs_out)
+	_write_text("%s/summary.json" % abs_out, JSON.stringify(row, "\t"))
+	_write_text("%s/env.json" % abs_out, JSON.stringify(row["env"], "\t"))
+	var csv := PackedStringArray(["frame_index,frame_ms,process_ms,physics_ms"])
+	for i in frames.size():
+		csv.append("%d,%.4f,%.4f,%.4f" % [i, frames[i], process_ms[i], physics_ms[i]])
+	_write_text("%s/samples.csv" % abs_out, "\n".join(csv) + "\n")
+	print("wrote_outputs %s" % abs_out)
+
+
+func _write_text(abs_path: String, text: String) -> void:
+	var file := FileAccess.open(abs_path, FileAccess.WRITE)
+	if file == null:
+		printerr("space_showcase_benchmark: cannot write %s" % abs_path)
+		return
+	file.store_string(text)
+
+
+func _resolve_path(path: String) -> String:
+	if path.begins_with("user://") or path.begins_with("res://"):
+		return ProjectSettings.globalize_path(path)
+	return path
+
+
+func _percentile(samples: Array[float], p: float) -> float:
 	if samples.is_empty():
 		return 0.0
 	var sorted := samples.duplicate()
 	sorted.sort()
-	var index := clampi(int(floor(float(sorted.size() - 1) * 0.95)), 0, sorted.size() - 1)
+	var index := clampi(int(floor(float(sorted.size() - 1) * p)), 0, sorted.size() - 1)
 	return sorted[index]
 
 
-func _p95_untyped(samples: Array) -> float:
+func _percentile_untyped(samples: Array, p: float) -> float:
 	var typed: Array[float] = []
 	for sample in samples:
 		typed.append(float(sample))
-	return _p95(typed)
+	return _percentile(typed, p)
 
 
-func _average(samples: Array) -> float:
+func _average(samples: Array[float]) -> float:
+	if samples.is_empty():
+		return 0.0
+	var total := 0.0
+	for sample in samples:
+		total += sample
+	return total / float(samples.size())
+
+
+func _average_untyped(samples: Array) -> float:
 	if samples.is_empty():
 		return 0.0
 	var total := 0.0

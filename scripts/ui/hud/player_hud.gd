@@ -5,6 +5,7 @@ extends CanvasLayer
 	set(value):
 		ship = value
 		_bind_enemy_indicator()
+		set_process(ship != null)
 
 @onready var vitality: VitalityHud = $Root/VBox/Vitality
 @onready var slot_rows: Array[WeaponSlotHud] = [
@@ -21,6 +22,7 @@ extends CanvasLayer
 
 func _ready() -> void:
 	_bind_enemy_indicator()
+	set_process(ship != null)
 	refresh()
 
 
@@ -36,6 +38,9 @@ func _bind_enemy_indicator() -> void:
 
 
 func _process(_delta: float) -> void:
+	if ship == null:
+		set_process(false)
+		return
 	refresh()
 
 

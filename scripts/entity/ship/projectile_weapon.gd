@@ -11,6 +11,7 @@ var bullet_scene: PackedScene = DEFAULT_BULLET_SCENE
 var damage: int = 30
 var bullet_speed: int = 600
 var color: Color = Color(0.35, 0.65, 1.0, 1.0)
+var _pool = null
 
 
 func configure_from_loadout(def: WeaponLoadout, fallback_bullet_scene: PackedScene = null) -> void:
@@ -36,7 +37,9 @@ func try_fire(owner_ship: Node, direction: Vector2, team_id: int) -> bool:
 
 func _do_fire(owner_ship: Node, direction: Vector2, team_id: int) -> void:
 	var started := _Probe.begin()
-	var pool = _Pool.from_node(self)
+	if _pool == null or not is_instance_valid(_pool):
+		_pool = _Pool.from_node(self)
+	var pool = _pool
 	var bullet: Node = null
 	if pool:
 		bullet = pool.acquire(bullet_scene)
@@ -54,8 +57,20 @@ func _do_fire(owner_ship: Node, direction: Vector2, team_id: int) -> void:
 		if bullet.get_parent():
 			bullet.get_parent().remove_child(bullet)
 		host.add_child(bullet, true)
+	_clear_collision_exceptions(bullet)
 	_add_owner_exception(bullet, owner_ship)
 	_Probe.end(&"ProjectileWeapon.spawn", started)
+
+
+func _clear_collision_exceptions(bullet: Node) -> void:
+	if not (bullet is CollisionObject2D) or not bullet.is_inside_tree():
+		return
+	var proj := bullet as CollisionObject2D
+	var others: Array = proj.get_collision_exceptions()
+	for other in others:
+		if other == null or not is_instance_valid(other):
+			continue
+		proj.remove_collision_exception_with(other)
 
 
 func _add_owner_exception(bullet: Node, owner_ship: Node) -> void:

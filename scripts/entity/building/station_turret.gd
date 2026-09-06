@@ -8,6 +8,7 @@ const SLOT_SCRIPT: GDScript = preload("res://scripts/entity/ship/weapon_slot.gd"
 const SHIP_GROUP := &"plane"
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
+const _Hull := preload("res://scripts/entity/ship/npc/npc_hull.gd")
 const TARGET_REFRESH_EVERY := 3
 
 @export var hp_max: int = 280
@@ -73,6 +74,7 @@ func wreck() -> void:
 	var col := get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if col:
 		col.set_deferred("disabled", true)
+	_Hull.bump_epoch(self)
 
 
 func restore() -> void:
@@ -88,6 +90,7 @@ func restore() -> void:
 	if col:
 		col.disabled = false
 		col.set_deferred("disabled", false)
+	_Hull.bump_epoch(self)
 
 
 func _flash() -> void:
@@ -157,6 +160,8 @@ func _physics_process(delta: float) -> void:
 	var off := absf(rad_to_deg(wrapf(want - rotation_node.rotation, -PI, PI)))
 	if off > align_deg:
 		return
+	if bool(get_meta(&"showcase_block_fire", false)):
+		return
 	var dir := facing_direction()
 	for slot in weapon_slots:
 		slot.try_fire(dir, team_id)
@@ -185,7 +190,7 @@ func _live_cached_target() -> Ship:
 	if not is_instance_valid(_cached_target) or _cached_target.is_dead:
 		_cached_target = null
 		return null
-	if global_position.distance_to(_cached_target.global_position) > engage_radius:
+	if global_position.distance_squared_to(_cached_target.global_position) > engage_radius * engage_radius:
 		_cached_target = null
 		return null
 	return _cached_target

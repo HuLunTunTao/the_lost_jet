@@ -3,6 +3,28 @@ extends RefCounted
 
 ## 保护对象碰撞形外扩后的 SDF：圆 / 矩形 / 胶囊。sdf>0 在外。
 
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+
+static var cache_enabled: bool = true
+static var _shape_cache: Dictionary = {}
+
+
+static func clear_cache() -> void:
+	_shape_cache.clear()
+
+
+static func invalidate(body: Node) -> void:
+	if body == null:
+		return
+	_shape_cache.erase(body.get_instance_id())
+
+
+static func bump_epoch(body: Node) -> void:
+	if body == null or not is_instance_valid(body):
+		return
+	body.set_meta(&"hull_geom_epoch", int(body.get_meta(&"hull_geom_epoch", 0)) + 1)
+	invalidate(body)
+
 
 static func query_body(body: Node, from: Vector2, inflate: float) -> Dictionary:
 	var prim := primary_shape(body)
@@ -15,6 +37,7 @@ static func query_body(body: Node, from: Vector2, inflate: float) -> Dictionary:
 
 
 static func query_shape(shape: Shape2D, xf: Transform2D, from: Vector2, inflate: float) -> Dictionary:
+	_Probe.bump(&"hull.query_shape")
 	inflate = maxf(inflate, 0.0)
 	if shape is CircleShape2D:
 		var r: float = (shape as CircleShape2D).radius * _max_scale(xf)
@@ -26,17 +49,43 @@ static func query_shape(shape: Shape2D, xf: Transform2D, from: Vector2, inflate:
 	return _query_disk(xf.origin, 16.0 * _max_scale(xf), from, inflate)
 
 
+static func sdf_shape(shape: Shape2D, xf: Transform2D, from: Vector2, inflate: float) -> float:
+	inflate = maxf(inflate, 0.0)
+	if shape is CircleShape2D:
+		var r: float = (shape as CircleShape2D).radius * _max_scale(xf) + inflate
+		return from.distance_to(xf.origin) - maxf(r, 1.0)
+	if shape is RectangleShape2D:
+		return _sdf_rect(shape as RectangleShape2D, xf, from, inflate)
+	if shape is CapsuleShape2D:
+		return _sdf_capsule(shape as CapsuleShape2D, xf, from, inflate)
+	return from.distance_to(xf.origin) - maxf(16.0 * _max_scale(xf) + inflate, 1.0)
+
+
 static func ray_surface(shape: Shape2D, xf: Transform2D, origin: Vector2, dir: Vector2, inflate: float) -> Vector2:
 	if dir.length_squared() < 0.0001:
 		dir = Vector2.RIGHT
 	else:
 		dir = dir.normalized()
+	if sdf_shape(shape, xf, origin, inflate) >= 0.0:
+		return origin
+	if shape is CircleShape2D:
+		var r: float = (shape as CircleShape2D).radius * _max_scale(xf) + inflate
+		r = maxf(r, 1.0)
+		var oc := origin - xf.origin
+		var b := oc.dot(dir)
+		var c := oc.dot(oc) - r * r
+		var disc := b * b - c
+		if disc < 0.0:
+			return xf.origin + dir * r
+		var t := -b + sqrt(disc)
+		if t < 0.0:
+			t = -b - sqrt(disc)
+		return origin + dir * maxf(t, 0.0)
 	var t_lo := 0.0
 	var t_hi := 8000.0
 	for _i in 28:
 		var t := (t_lo + t_hi) * 0.5
-		var q := query_shape(shape, xf, origin + dir * t, inflate)
-		if float(q.sdf) < 0.0:
+		if sdf_shape(shape, xf, origin + dir * t, inflate) < 0.0:
 			t_lo = t
 		else:
 			t_hi = t
@@ -73,29 +122,81 @@ static func min_half_extent_body(body: Node) -> float:
 
 ## 船体物理碰撞（跳过 Area2D 拾取圈）。
 static func primary_shape(body: Node) -> Dictionary:
+	var started := _Probe.begin()
+	_Probe.bump(&"hull.primary_shape")
+	var best: Dictionary = {}
+	if body == null or not is_instance_valid(body):
+		_Probe.end(&"NpcHull.primary_shape", started)
+		return best
+	if cache_enabled:
+		best = _cached_primary(body)
+		if not best.is_empty():
+			_Probe.bump(&"hull.primary_shape.cache_hit")
+			_Probe.end(&"NpcHull.primary_shape", started)
+			return best
+	_Probe.bump(&"hull.primary_shape.scan")
 	var found: Array[Dictionary] = []
 	_collect_shapes(body, found)
-	var best: Dictionary = {}
 	var best_r := -1.0
 	for item in found:
 		var r: float = min_half_extent(item.shape, item.xf)
 		if r > best_r:
 			best_r = r
 			best = item
+	if cache_enabled and not best.is_empty() and best.get("node") is CollisionShape2D:
+		var col := best["node"] as CollisionShape2D
+		_shape_cache[body.get_instance_id()] = {
+			"col": col,
+			"shape": col.shape,
+			"scale": col.global_scale,
+			"disabled": col.disabled,
+			"epoch": int(body.get_meta(&"hull_geom_epoch", 0)),
+		}
+	_Probe.end(&"NpcHull.primary_shape", started)
 	return best
 
 
-static func _collect_shapes(n: Node, found: Array[Dictionary]) -> void:
+static func _cached_primary(body: Node) -> Dictionary:
+	var id := body.get_instance_id()
+	if not _shape_cache.has(id):
+		return {}
+	var cached: Dictionary = _shape_cache[id]
+	var col: CollisionShape2D = cached.get("col") as CollisionShape2D
+	if col == null or not is_instance_valid(col):
+		_shape_cache.erase(id)
+		return {}
+	if col.disabled != bool(cached.get("disabled", false)):
+		_shape_cache.erase(id)
+		return {}
+	if col.shape != cached.get("shape"):
+		_shape_cache.erase(id)
+		return {}
+	if int(body.get_meta(&"hull_geom_epoch", 0)) != int(cached.get("epoch", 0)):
+		_shape_cache.erase(id)
+		return {}
+	if not col.disabled and col.shape != null:
+		return {"shape": col.shape, "xf": col.global_transform, "node": col}
+	_shape_cache.erase(id)
+	return {}
+
+
+static func _collect_shapes(n: Node, found: Array[Dictionary], root: Node = null) -> void:
 	if n is Area2D:
+		return
+	if root == null:
+		root = n
+	elif n is Combatant:
 		return
 	if n is CollisionShape2D:
 		var col := n as CollisionShape2D
 		if not col.disabled and col.shape != null:
-			found.append({"shape": col.shape, "xf": col.global_transform})
+			found.append({"shape": col.shape, "xf": col.global_transform, "node": col})
 	for child in n.get_children():
 		if child is Area2D:
 			continue
-		_collect_shapes(child, found)
+		if child is Combatant:
+			continue
+		_collect_shapes(child, found, root)
 
 
 static func _query_disk(center: Vector2, radius: float, from: Vector2, inflate: float) -> Dictionary:
@@ -110,6 +211,32 @@ static func _query_disk(center: Vector2, radius: float, from: Vector2, inflate: 
 		"normal": n,
 		"sdf": dist - r,
 	}
+
+
+static func _sdf_rect(shape: RectangleShape2D, xf: Transform2D, from: Vector2, inflate: float) -> float:
+	var rot := xf.get_rotation()
+	var scl := xf.get_scale()
+	var he: Vector2 = shape.size * 0.5
+	he = Vector2(absf(he.x * scl.x), absf(he.y * scl.y))
+	var p := (from - xf.origin).rotated(-rot)
+	var q := Vector2(absf(p.x) - he.x, absf(p.y) - he.y)
+	if q.x > 0.0 and q.y > 0.0:
+		return q.length() - inflate
+	return maxf(q.x, q.y) - inflate
+
+
+static func _sdf_capsule(shape: CapsuleShape2D, xf: Transform2D, from: Vector2, inflate: float) -> float:
+	var rot := xf.get_rotation()
+	var scl := xf.get_scale()
+	var rad: float = shape.radius * _max_scale(xf)
+	var height: float = shape.height * absf(scl.y)
+	var half_seg := maxf(height * 0.5 - rad, 0.0)
+	var p := (from - xf.origin).rotated(-rot)
+	var py := clampf(p.y, -half_seg, half_seg)
+	var delta := p - Vector2(0.0, py)
+	var dist := delta.length()
+	var sdf_core: float = -rad if dist <= 0.0001 else dist - rad
+	return sdf_core - inflate
 
 
 static func _query_rect(shape: RectangleShape2D, xf: Transform2D, from: Vector2, inflate: float) -> Dictionary:

@@ -55,10 +55,15 @@ func _check_scene() -> PackedStringArray:
 	if absf(float(star.get("body_diameter")) - 400.0) > 0.1:
 		failures.append("body_diameter export did not stick")
 	var core := star.get_node_or_null("Core") as Sprite2D
-	if core == null or core.material == null:
-		failures.append("star Core missing shader material")
+	if core == null:
+		failures.append("star Core missing")
 		star.free()
 		return failures
+	if core.material != null:
+		failures.append("star Core should display the cell bake, not run the shader at screen size")
+	var bake := star.get_node_or_null("CellViewport/Bake") as ColorRect
+	if bake == null or bake.material == null:
+		failures.append("star cell bake missing shader material")
 	if core.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST:
 		failures.append("star Core should use nearest filter")
 	if star.get_node_or_null("VfxPrewarmEntry") == null:

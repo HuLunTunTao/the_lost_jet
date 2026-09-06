@@ -50,21 +50,26 @@ func _check_scene() -> PackedStringArray:
 	if absf(float(planet.get("body_diameter")) - 400.0) > 0.1:
 		failures.append("body_diameter export did not stick")
 	var core := planet.get_node_or_null("Core") as Sprite2D
-	if core == null or core.material == null:
-		failures.append("planet Core missing shader material")
+	if core == null:
+		failures.append("planet Core missing")
 		planet.free()
 		return failures
 	if core.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST:
 		failures.append("planet Core should use nearest filter")
+	if core.material != null:
+		failures.append("planet Core should display the cell bake, not run the shader at screen size")
+	var bake := planet.get_node_or_null("CellViewport/Bake") as ColorRect
+	if bake == null or bake.material == null:
+		failures.append("planet cell bake missing shader material")
+	var vp := planet.get_node_or_null("CellViewport") as SubViewport
+	if vp == null or vp.size.x < 16:
+		failures.append("planet CellViewport should match pixel_cells")
+	elif absf(float(vp.size.x) - 48.0) > 0.5:
+		failures.append("pixel_cells should resize CellViewport, got %s" % vp.size)
 	if planet.get_node_or_null("VfxPrewarmEntry") == null:
 		failures.append("planet missing VfxPrewarmEntry")
-	var tex_span := 512.0
-	if core.texture != null:
-		var sz := core.texture.get_size()
-		if maxf(sz.x, sz.y) > 0.0:
-			tex_span = maxf(sz.x, sz.y)
-	if absf(core.scale.x - 400.0 / tex_span) > 0.01:
-		failures.append("body_diameter did not scale Core")
+	if absf(core.scale.x - 400.0 / 48.0) > 0.05:
+		failures.append("body_diameter did not scale Core from cell bake")
 	planet.free()
 	return failures
 

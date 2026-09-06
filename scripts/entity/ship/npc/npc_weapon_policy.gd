@@ -4,6 +4,7 @@ extends RefCounted
 ## 选槽、交战距离、开火角。投射预判独立可单测。
 
 const PROJECTILE_ALIGN_DEG := 6.0
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
 const LASER_ALIGN_DEG := 3.0
 const MISSILE_ALIGN_DEG := 8.0
 const MISSILE_PAINT_SEC := 0.2
@@ -21,6 +22,18 @@ var is_primary_laser: bool = false
 var is_primary_melee: bool = false
 var _sticky_slot: int = -1
 var _missile_hold_time: float = 0.0
+var _cache_ship_id: int = 0
+var _cached_weapons: Array[Weapon] = [null, null, null, null]
+var _cached_kind: Array[int] = [-1, -1, -1, -1]
+var _cached_pref: Array[float] = [450.0, 450.0, 450.0, 450.0]
+var _cached_max: Array[float] = [900.0, 900.0, 900.0, 900.0]
+var _cached_speed: Array[int] = [600, 600, 600, 600]
+var _pick_ready: Array[int] = [0, 0, 0, 0]
+var _pick_pool: Array[int] = [0, 0, 0, 0]
+var _pick_range: Array[int] = [0, 0, 0, 0]
+var _pick_close: Array[int] = [0, 0, 0, 0]
+var _friendly_query: PhysicsRayQueryParameters2D
+var _friendly_exclude: Array = []
 
 
 func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool, delta: float = 0.016666) -> void:
@@ -43,29 +56,33 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool, delta: fl
 	aim_point = ship.global_position + ship.facing_direction() * 200.0 if ship else Vector2.ZERO
 	if ship == null:
 		return
+	_sync_slot_cache(ship)
 	var slot_count := mini(4, ship.weapon_slots.size())
 	if slot_count <= 0:
 		return
+	var dist_sq := 0.0
 	var dist := 0.0
 	if target != null:
-		dist = ship.global_position.distance_to(target.global_position)
-	primary_slot = _choose_primary(ship, slot_count, dist, use_bold, profile)
-	var pref_max := _slot_ranges(ship, primary_slot)
+		dist_sq = ship.global_position.distance_squared_to(target.global_position)
+		dist = sqrt(dist_sq)
+	if _sticky_slot >= 0 and _sticky_slot < slot_count and _sticky_still_good(ship, dist, use_bold):
+		primary_slot = _sticky_slot
+	else:
+		primary_slot = _choose_primary(ship, slot_count, dist, use_bold, profile)
+	var pref_max := _slot_ranges_cached(ship, primary_slot)
 	desired_range = pref_max.x
 	max_range = pref_max.y
-	is_primary_laser = _is_laser(ship, primary_slot)
-	is_primary_melee = _is_melee(ship, primary_slot)
+	is_primary_laser = _kind_is(primary_slot, 1)
+	is_primary_melee = _kind_is(primary_slot, 2)
 	if use_bold and profile:
 		desired_range *= profile.bold_range_multiplier
-	# 近战必须贴船体，不能被 minimum_safe_range 推开。
 	if profile and not is_primary_melee:
 		desired_range = maxf(profile.minimum_safe_range, desired_range)
 	if target == null:
 		return
 	var muzzle := _muzzle_of(ship, primary_slot)
-	var bullet_speed := _bullet_speed(ship, primary_slot)
-	if is_primary_laser or is_primary_melee or _is_missile(ship, primary_slot):
-		# 导弹会自己拐弯，预判拦截点反而让机头拧向未来位置。
+	var bullet_speed := _cached_speed[primary_slot] if primary_slot >= 0 and primary_slot < 4 else 600
+	if is_primary_laser or is_primary_melee or _kind_is(primary_slot, 3):
 		aim_point = target.global_position
 	else:
 		aim_point = solve_intercept(
@@ -82,8 +99,7 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool, delta: fl
 	var aligned := true
 	if not is_primary_melee:
 		var align_deg := LASER_ALIGN_DEG if is_primary_laser else _projectile_align_deg(dist, pref_max.x, pref_max.y)
-		if _is_missile(ship, primary_slot):
-			# 先对准再画线；真正锁还要射线打中，所以按住可以比开火角稍宽。
+		if _kind_is(primary_slot, 3):
 			align_deg = MISSILE_ALIGN_DEG
 		aligned = absf(rad_to_deg(facing.angle_to(aim_dir))) < align_deg
 	var in_max := dist <= max_range
@@ -102,9 +118,9 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool, delta: fl
 			can_fire_primary = false
 		if profile and profile.hp_ratio_of(ship) < profile.flee_hp_ratio + 0.15 and not use_bold:
 			can_fire_primary = false
-		if _friendly_blocking(ship, target):
+		if can_fire_primary and _friendly_blocking(ship, target):
 			can_fire_primary = false
-	if _is_missile(ship, primary_slot):
+	if _kind_is(primary_slot, 3):
 		_tick_missile_trigger(ship, primary_slot, can_fire_primary, delta)
 		return
 	if can_fire_primary:
@@ -136,35 +152,83 @@ func _tick_missile_trigger(ship: Ship, slot: int, can_engage: bool, delta: float
 		fire_held[slot] = true
 
 
+func _sticky_still_good(ship: Ship, dist: float, use_bold: bool) -> bool:
+	var weapon := _weapon_at(ship, _sticky_slot)
+	if weapon == null or not weapon.can_fire or weapon.ammo < weapon.ammo_cost:
+		return false
+	var ranges := _slot_ranges_cached(ship, _sticky_slot)
+	if dist > ranges.y:
+		return false
+	if use_bold and not _is_close_weapon_cached(ship, _sticky_slot):
+		return false
+	return true
+
+
 func _choose_primary(ship: Ship, slot_count: int, dist: float, use_bold: bool, profile: NpcProfile) -> int:
-	var ready: Array[int] = []
+	var ready_n := 0
 	for i in slot_count:
-		var weapon := _weapon_at(ship, i)
+		var weapon := _cached_weapons[i] if i < _cached_weapons.size() else _weapon_at(ship, i)
 		if weapon == null:
 			continue
 		if weapon.can_fire and weapon.ammo >= weapon.ammo_cost:
-			ready.append(i)
-	var pool: Array[int] = []
-	if ready.is_empty():
+			_pick_ready[ready_n] = i
+			ready_n += 1
+	var pool_n := 0
+	if ready_n <= 0:
 		for i in slot_count:
-			pool.append(i)
+			_pick_pool[pool_n] = i
+			pool_n += 1
 	else:
-		pool = ready
-	var in_range: Array[int] = []
-	for i in pool:
-		var ranges := _slot_ranges(ship, i)
+		for i in ready_n:
+			_pick_pool[i] = _pick_ready[i]
+		pool_n = ready_n
+	var range_n := 0
+	for i in pool_n:
+		var slot_i := _pick_pool[i]
+		var ranges := _slot_ranges_cached(ship, slot_i)
 		if dist <= ranges.y:
-			in_range.append(i)
-	var candidates: Array[int] = in_range if not in_range.is_empty() else pool
+			_pick_range[range_n] = slot_i
+			range_n += 1
+	var cand_src := _pick_range if range_n > 0 else _pick_pool
+	var cand_n := range_n if range_n > 0 else pool_n
 	if use_bold:
-		var close_ready: Array[int] = []
-		for i in candidates:
-			if i in ready and _is_close_weapon(ship, i):
-				close_ready.append(i)
-		if not close_ready.is_empty():
-			candidates = close_ready
-		return _best_by_score(ship, candidates, dist, true, profile)
-	return _best_by_score(ship, candidates, dist, false, profile)
+		var close_n := 0
+		for i in cand_n:
+			var slot_i := cand_src[i]
+			if _index_in_ready(slot_i, ready_n) and _is_close_weapon_cached(ship, slot_i):
+				_pick_close[close_n] = slot_i
+				close_n += 1
+		if close_n > 0:
+			return _best_by_score_buf(ship, _pick_close, close_n, dist, true, profile)
+		return _best_by_score_buf(ship, cand_src, cand_n, dist, true, profile)
+	return _best_by_score_buf(ship, cand_src, cand_n, dist, false, profile)
+
+
+func _index_in_ready(slot_i: int, ready_n: int) -> bool:
+	for i in ready_n:
+		if _pick_ready[i] == slot_i:
+			return true
+	return false
+
+
+func _best_by_score_buf(ship: Ship, candidates: Array[int], cand_n: int, dist: float, use_bold: bool, _profile: NpcProfile) -> int:
+	var best_i := candidates[0] if cand_n > 0 else 0
+	var best_s := -INF
+	var sticky_s := -INF
+	var sticky_ok := false
+	for n in cand_n:
+		var i := candidates[n]
+		var score := _slot_score(ship, i, dist, use_bold)
+		if i == _sticky_slot:
+			sticky_s = score
+			sticky_ok = true
+		if score > best_s:
+			best_s = score
+			best_i = i
+	if sticky_ok and best_i != _sticky_slot and best_s < sticky_s + STICKY_SCORE_MARGIN:
+		best_i = _sticky_slot
+	_sticky_slot = best_i
+	return best_i
 
 
 func _best_by_score(ship: Ship, candidates: Array[int], dist: float, use_bold: bool, _profile: NpcProfile) -> int:
@@ -188,10 +252,10 @@ func _best_by_score(ship: Ship, candidates: Array[int], dist: float, use_bold: b
 
 
 func _slot_score(ship: Ship, index: int, dist: float, use_bold: bool) -> float:
-	var ranges := _slot_ranges(ship, index)
+	var ranges := _slot_ranges_cached(ship, index)
 	if use_bold:
 		var score := -ranges.x
-		if _is_laser(ship, index):
+		if _kind_is(index, 1):
 			score += 80.0
 		return score
 	var score := -absf(ranges.x - dist)
@@ -199,6 +263,74 @@ func _slot_score(ship: Ship, index: int, dist: float, use_bold: bool) -> float:
 	if weapon and weapon.max_ammo > 0:
 		score += 40.0 * (float(weapon.ammo) / float(weapon.max_ammo))
 	return score
+
+
+func _is_close_weapon_cached(ship: Ship, index: int) -> bool:
+	if _kind_is(index, 1) or _kind_is(index, 2):
+		return true
+	return _slot_ranges_cached(ship, index).x <= 300.0
+
+
+func _kind_is(index: int, kind: int) -> bool:
+	return index >= 0 and index < _cached_kind.size() and _cached_kind[index] == kind
+
+
+func _sync_slot_cache(ship: Ship) -> void:
+	if _cached_weapons.size() != 4:
+		_cached_weapons.resize(4)
+	var id := ship.get_instance_id()
+	var dirty := id != _cache_ship_id
+	if not dirty:
+		for i in 4:
+			if _weapon_at(ship, i) != _cached_weapons[i]:
+				dirty = true
+				break
+	if not dirty:
+		for i in 4:
+			if _cached_kind[i] == 2:
+				var pulse := MeleeWeapon.pulse_radius_for_ship(ship)
+				_cached_pref[i] = pulse
+				_cached_max[i] = pulse + ship.hull_radius()
+		return
+	_cache_ship_id = id
+	for i in 4:
+		var weapon := _weapon_at(ship, i)
+		_cached_weapons[i] = weapon
+		var kind := 0
+		if weapon is LaserWeapon or (_def_at(ship, i) != null and _def_at(ship, i).kind == WeaponLoadout.Kind.LASER):
+			kind = 1
+		elif weapon is MeleeWeapon or (_def_at(ship, i) != null and _def_at(ship, i).kind == WeaponLoadout.Kind.MELEE):
+			kind = 2
+		elif weapon is MissileWeapon or (_def_at(ship, i) != null and _def_at(ship, i).kind == WeaponLoadout.Kind.MISSILE):
+			kind = 3
+		_cached_kind[i] = kind
+		if kind == 2:
+			var pulse := MeleeWeapon.pulse_radius_for_ship(ship)
+			_cached_pref[i] = pulse
+			_cached_max[i] = pulse + ship.hull_radius()
+		else:
+			var def := _def_at(ship, i)
+			if def:
+				_cached_pref[i] = def.preferred_range
+				_cached_max[i] = def.max_range
+			else:
+				_cached_pref[i] = 450.0
+				_cached_max[i] = 900.0
+		if weapon is ProjectileWeapon:
+			_cached_speed[i] = (weapon as ProjectileWeapon).bullet_speed
+		elif _def_at(ship, i):
+			_cached_speed[i] = _def_at(ship, i).bullet_speed
+		else:
+			_cached_speed[i] = 600
+
+
+func _slot_ranges_cached(ship: Ship, index: int) -> Vector2:
+	if index < 0 or index >= 4:
+		return _slot_ranges(ship, index)
+	if _cached_kind[index] == 2:
+		var pulse := MeleeWeapon.pulse_radius_for_ship(ship)
+		return Vector2(pulse, pulse + ship.hull_radius())
+	return Vector2(_cached_pref[index], _cached_max[index])
 
 
 func _is_close_weapon(ship: Ship, index: int) -> bool:
@@ -286,10 +418,19 @@ func _friendly_blocking(ship: Ship, target: Combatant) -> bool:
 	var world := ship.get_world_2d()
 	if world == null:
 		return false
-	var query := PhysicsRayQueryParameters2D.create(ship.global_position, target.global_position)
-	query.collision_mask = SHIP_LAYER_MASK
-	query.exclude = [ship.get_rid()]
-	var hit := world.direct_space_state.intersect_ray(query)
+	if _friendly_query == null:
+		_friendly_query = PhysicsRayQueryParameters2D.create(ship.global_position, target.global_position)
+	else:
+		_friendly_query.from = ship.global_position
+		_friendly_query.to = target.global_position
+	_friendly_query.collision_mask = SHIP_LAYER_MASK
+	_friendly_exclude.clear()
+	_friendly_exclude.append(ship.get_rid())
+	_friendly_query.exclude = _friendly_exclude
+	var started := _Probe.begin()
+	_Probe.bump(&"physics.intersect_ray")
+	var hit := world.direct_space_state.intersect_ray(_friendly_query)
+	_Probe.end(&"NpcWeaponPolicy.friendly_ray", started)
 	if hit.is_empty():
 		return false
 	var collider: Variant = hit.get("collider")

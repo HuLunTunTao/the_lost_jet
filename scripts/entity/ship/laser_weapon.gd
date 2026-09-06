@@ -39,6 +39,7 @@ func configure_from_loadout(def: WeaponLoadout, fallback_bullet_scene: PackedSce
 
 func _ready() -> void:
 	_ensure_beam()
+	set_physics_process(false)
 
 
 func _do_fire(owner_ship: Node, _direction: Vector2, team_id: int) -> void:
@@ -46,6 +47,7 @@ func _do_fire(owner_ship: Node, _direction: Vector2, team_id: int) -> void:
 	_damage_accum = 0.0
 	_sustain_left = SUSTAIN_SECONDS
 	_prepare_beam(owner_ship, team_id)
+	set_physics_process(true)
 	_broadcast_casting(true)
 
 
@@ -58,6 +60,7 @@ func _physics_process(delta: float) -> void:
 		_tick_damage(delta)
 	if _sustain_left <= 0.0:
 		_broadcast_casting(false)
+		set_physics_process(false)
 	_Probe.end(&"LaserWeapon.physics", started)
 
 
@@ -94,9 +97,9 @@ func _prepare_beam(owner_ship: Node, team_id: int) -> void:
 
 
 func _tick_damage(delta: float) -> void:
-	if _beam == null or not _beam.is_colliding():
+	if _beam == null or not _beam._last_hit:
 		return
-	var collider := _beam.get_collider()
+	var collider: Object = _beam._hit_collider
 	if collider == null:
 		return
 	if collider.get("team_id") == _firing_team_id:
@@ -134,6 +137,7 @@ func _ensure_beam() -> void:
 		_beam.name = "LaserBeam2D"
 		add_child(_beam)
 	_beam.collision_mask = HIT_MASK
+	_beam.enabled = false
 	_sync_beam_length()
 
 

@@ -33,7 +33,7 @@ static func can_reach(attacker: Ship, target: Ship) -> bool:
 	if attacker == null or target == null:
 		return false
 	var reach := pulse_radius_for_ship(attacker) + target.hull_radius()
-	return attacker.global_position.distance_to(target.global_position) <= reach
+	return attacker.global_position.distance_squared_to(target.global_position) <= reach * reach
 
 
 func _do_fire(owner_ship: Node, _direction: Vector2, team_id: int) -> void:

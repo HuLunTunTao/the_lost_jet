@@ -73,6 +73,7 @@ const BASE_CLOUD_FLUCTUATION := 0.03
 @export_range(16.0, 1000.0, 1.0) var pixel_cells: float = 96.0:
 	set(value):
 		pixel_cells = clampf(value, 16.0, 1000.0)
+		_apply_size()
 		_apply_look()
 ## 越大地表噪声越碎。
 @export_range(4, 48, 1) var surface_cells: int = 10:
@@ -99,22 +100,75 @@ const BASE_CLOUD_FLUCTUATION := 0.03
 		_apply_look()
 
 
+var _cell_vp: SubViewport
+var _cell_rect: ColorRect
+var _bake_acc: float = 0.0
+const BAKE_PERIOD := 1.0 / 15.0
+
+
 func _ready() -> void:
+	_ensure_cell_viewport()
 	_apply_size()
 	_apply_look()
+	set_process(not Engine.is_editor_hint())
 
 
-func _apply_size() -> void:
+func _process(delta: float) -> void:
+	if _cell_vp == null:
+		return
+	_bake_acc += delta
+	if _bake_acc < BAKE_PERIOD:
+		return
+	_bake_acc = 0.0
+	_cell_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _cell_count() -> int:
+	return maxi(int(round(pixel_cells)), 16)
+
+
+func _ensure_cell_viewport() -> void:
 	var sprite := _core()
 	if sprite == null:
 		return
-	var span := 512.0
-	if sprite.texture != null:
-		var tex := sprite.texture.get_size()
-		span = maxf(tex.x, tex.y)
-	if span <= 0.0:
-		span = 512.0
-	var s := body_diameter / span
+	if _cell_vp != null and is_instance_valid(_cell_vp):
+		return
+	var source_mat := sprite.material as ShaderMaterial
+	_cell_vp = SubViewport.new()
+	_cell_vp.name = "CellViewport"
+	_cell_vp.disable_3d = true
+	_cell_vp.transparent_bg = true
+	_cell_vp.handle_input_locally = false
+	_cell_vp.gui_disable_input = true
+	_cell_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	_cell_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_cell_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	_cell_rect = ColorRect.new()
+	_cell_rect.name = "Bake"
+	_cell_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if source_mat:
+		var copy := source_mat.duplicate() as ShaderMaterial
+		copy.set_meta("space_planet_owned", true)
+		_cell_rect.material = copy
+	sprite.material = null
+	_cell_vp.add_child(_cell_rect)
+	add_child(_cell_vp)
+	sprite.texture = _cell_vp.get_texture()
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func _apply_size() -> void:
+	_ensure_cell_viewport()
+	var sprite := _core()
+	if sprite == null:
+		return
+	var cells := _cell_count()
+	if _cell_vp:
+		_cell_vp.size = Vector2i(cells, cells)
+	if _cell_rect:
+		_cell_rect.position = Vector2.ZERO
+		_cell_rect.size = Vector2(cells, cells)
+	var s := body_diameter / float(cells)
 	sprite.scale = Vector2(s, s)
 
 
@@ -161,15 +215,18 @@ func _core() -> Sprite2D:
 
 
 func _owned_material() -> ShaderMaterial:
-	var sprite := _core()
-	if sprite == null:
+	_ensure_cell_viewport()
+	var host: CanvasItem = _cell_rect
+	if host == null:
+		host = _core()
+	if host == null:
 		return null
-	var mat := sprite.material as ShaderMaterial
+	var mat := host.material as ShaderMaterial
 	if mat == null:
 		return null
 	if mat.get_meta("space_planet_owned", false):
 		return mat
 	var copy := mat.duplicate() as ShaderMaterial
 	copy.set_meta("space_planet_owned", true)
-	sprite.material = copy
+	host.material = copy
 	return copy

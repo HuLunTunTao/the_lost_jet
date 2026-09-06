@@ -2,6 +2,7 @@ class_name NpcGuardState
 extends NpcState
 
 const _Hull := preload("res://scripts/entity/ship/npc/npc_hull.gd")
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
 
 
 func tick(pilot, ship: Ship, _delta: float) -> String:
@@ -15,6 +16,7 @@ func tick(pilot, ship: Ship, _delta: float) -> String:
 
 
 func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
+	var started := _Probe.begin()
 	intent.mode = NpcIntent.Mode.GUARD
 	intent.allow_fire = intent.target != null
 	intent.allow_thrust = not pilot.low_fuel
@@ -24,20 +26,27 @@ func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
 		intent.feedforward_velocity = group.protectee_velocity
 		intent.orbit_center = group.protectee_position()
 		intent.orbit_radius = group.ring_radius_px
-		_fill_contour(intent, ship, group.protectee, group.contour_inflate)
+		var escort_prim: Dictionary = _Hull.primary_shape(group.protectee)
+		_fill_contour(intent, ship, group.protectee, group.contour_inflate, escort_prim)
+		_Probe.end(&"NpcGuardState.geometry", started)
 		return
 	var protectee: Node2D = pilot.live_guard_target()
 	if protectee == null:
 		intent.move_goal = ship.global_position
 		intent.allow_thrust = false
+		_Probe.end(&"NpcGuardState.geometry", started)
 		return
 	var threat := NpcPerception.live_combatant(intent.target)
 	intent.target = threat
 	var hold_r: float = maxf(float(pilot.profile.minimum_safe_range), float(pilot.profile.guard_offset))
 	intent.orbit_center = protectee.global_position
 	intent.orbit_radius = hold_r
-	var inflate := maxf(hold_r - _Hull.min_half_extent_body(protectee), 16.0)
-	_fill_contour(intent, ship, protectee, inflate)
+	var prim: Dictionary = _Hull.primary_shape(protectee)
+	var half := 16.0
+	if not prim.is_empty():
+		half = _Hull.min_half_extent(prim.shape, prim.xf)
+	var inflate := maxf(hold_r - half, 16.0)
+	_fill_contour(intent, ship, protectee, inflate, prim)
 	var away: Vector2
 	if threat != null:
 		away = threat.global_position - protectee.global_position
@@ -47,7 +56,13 @@ func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
 		away = ship.facing_direction()
 		if away.length_squared() < 0.0001:
 			away = Vector2.RIGHT
-	intent.move_goal = _Hull.ray_surface_body(protectee, protectee.global_position, away, inflate)
+	if prim.is_empty():
+		if away.length_squared() < 0.0001:
+			away = Vector2.RIGHT
+		intent.move_goal = protectee.global_position + away.normalized() * maxf(inflate, 16.0)
+	else:
+		intent.move_goal = _Hull.ray_surface(prim.shape, prim.xf, protectee.global_position, away, inflate)
+	_Probe.end(&"NpcGuardState.geometry", started)
 
 
 func _live_escort(pilot):
@@ -62,16 +77,17 @@ func _protectee_alive(pilot) -> bool:
 	return pilot.live_guard_target() != null
 
 
-func _fill_contour(intent: NpcIntent, ship: Ship, protectee: Node2D, inflate: float) -> void:
+func _fill_contour(intent: NpcIntent, ship: Ship, protectee: Node2D, inflate: float, prim: Dictionary = {}) -> void:
 	if protectee == null or not is_instance_valid(protectee):
 		intent.contour_active = false
 		return
-	var prim: Dictionary = _Hull.primary_shape(protectee)
+	if prim.is_empty():
+		prim = _Hull.primary_shape(protectee)
 	# 圆船继续走已调好的极坐标圆环；矩形/胶囊才贴轮廓。
 	if prim.is_empty() or prim.shape is CircleShape2D:
 		intent.contour_active = false
 		return
-	var q: Dictionary = _Hull.query_body(protectee, ship.global_position, inflate)
+	var q: Dictionary = _Hull.query_shape(prim.shape, prim.xf, ship.global_position, inflate)
 	intent.contour_active = true
 	intent.contour_closest = q.closest
 	intent.contour_normal = q.normal

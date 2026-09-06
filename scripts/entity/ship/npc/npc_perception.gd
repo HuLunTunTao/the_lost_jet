@@ -69,16 +69,7 @@ func _rebuild(ship: Ship, profile: NpcProfile, guard_target, home: Vector2) -> v
 		_Probe.end(&"NpcPerception.rebuild", started)
 		return
 	var roster = _cached_roster(ship)
-	if roster:
-		for other in roster.ships:
-			var live := live_ship(other)
-			if live == null or live == ship:
-				continue
-			if live.team_id == ship.team_id:
-				allies.append(live)
-			else:
-				enemies.append(live)
-	else:
+	if roster == null:
 		for node in ship.get_tree().get_nodes_in_group("plane"):
 			var other := live_ship(node)
 			if other == null or other == ship:
@@ -107,40 +98,67 @@ func _refresh_live_metrics(ship: Ship, profile: NpcProfile, guard_target, home: 
 	primary_target = live_combatant(primary_target)
 	nearest_enemy_distance = INF
 	var flee_acc := Vector2.ZERO
-	_prune_ships_inplace(enemies)
-	_prune_ships_inplace(allies)
 	if not is_instance_valid(ship):
 		return
-	for enemy in enemies:
-		var offset := ship.global_position - enemy.global_position
-		var dist := offset.length()
-		if dist < nearest_enemy_distance:
-			nearest_enemy_distance = dist
-		if dist < 1.0:
+	if primary_target != null:
+		var offset := ship.global_position - primary_target.global_position
+		var dist_sq := offset.length_squared()
+		nearest_enemy_distance = sqrt(dist_sq) if dist_sq > 0.0 else 0.0
+		if dist_sq < 1.0:
 			flee_acc += Vector2.RIGHT
 		else:
-			flee_acc += offset / (dist * dist)
+			flee_acc += offset / dist_sq
+	var roster = _cached_roster(ship)
+	if roster == null:
+		_prune_ships_inplace(enemies)
+		_prune_ships_inplace(allies)
+		if primary_target == null:
+			flee_acc = _add_hostile_metrics(ship, enemies, flee_acc)
+		for ally in allies:
+			var to_ally := ally.global_position - ship.global_position
+			if to_ally.length_squared() > 1.0:
+				flee_acc += to_ally.normalized() * 0.2
+	else:
+		var allies_bucket: Array = roster.ships_by_team.get(ship.team_id, [])
+		for other in allies_bucket:
+			var live := live_ship(other)
+			if live == null or live == ship:
+				continue
+			var to_ally := live.global_position - ship.global_position
+			if to_ally.length_squared() > 1.0:
+				flee_acc += to_ally.normalized() * 0.2
 	if home != ship.global_position:
 		var to_home := home - ship.global_position
 		if to_home.length_squared() > 1.0:
 			flee_acc += to_home.normalized() * 0.35
-	for ally in allies:
-		var to_ally := ally.global_position - ship.global_position
-		if to_ally.length_squared() > 1.0:
-			flee_acc += to_ally.normalized() * 0.2
 	if flee_acc.length_squared() < 0.0001:
 		flee_direction = -ship.facing_direction()
 	else:
 		flee_direction = flee_acc.normalized()
 	threat_near_protectee = false
 	var protectee := live_node2d(guard_target)
-	if protectee == null:
+	if protectee == null or roster == null:
 		return
 	var radius := profile.effective_engage_radius() if profile else 900.0
-	for enemy in enemies:
-		if enemy.global_position.distance_to(protectee.global_position) <= radius:
-			threat_near_protectee = true
-			break
+	var threat: Combatant = roster.nearest_hostile_combatant(protectee.global_position, ship.team_id, ship) as Combatant
+	if threat != null and threat.global_position.distance_squared_to(protectee.global_position) <= radius * radius:
+		threat_near_protectee = true
+
+
+func _add_hostile_metrics(ship: Ship, others: Array, flee_acc: Vector2) -> Vector2:
+	for other in others:
+		var live := live_ship(other)
+		if live == null or live == ship or live.team_id == ship.team_id:
+			continue
+		var offset := ship.global_position - live.global_position
+		var dist_sq := offset.length_squared()
+		if dist_sq < nearest_enemy_distance * nearest_enemy_distance:
+			nearest_enemy_distance = sqrt(dist_sq) if dist_sq > 0.0 else 0.0
+		if dist_sq < 1.0:
+			flee_acc += Vector2.RIGHT
+		else:
+			flee_acc += offset / dist_sq
+	return flee_acc
 
 
 func _pick_target(ship: Ship, profile: NpcProfile, guard_target) -> Combatant:
