@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ExplosionVariantIndex" format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/explosion_variant_index.gd" id="1_qps0r"]
+
+[resource]
+script = ExtResource("1_qps0r")
+variant_paths = PackedStringArray("res://resource/sprite/vfx/explosion/256/explosion_v01_frames.tres", "res://resource/sprite/vfx/explosion/256/explosion_v02_frames.tres", "res://resource/sprite/vfx/explosion/256/explosion_v03_frames.tres")
+frame_count = 150
+fps = 60.0
+frame_size = 256
+sheet_columns = 32

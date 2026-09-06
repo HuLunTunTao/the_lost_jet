@@ -62,6 +62,9 @@ func _check_blue_fx() -> PackedStringArray:
 	var blue := ExplosionFx.blue_from(warm)
 	if blue.b <= blue.r or blue.b <= blue.g:
 		failures.append("missile explosion remap should be blue-dominant, got %s" % blue)
+	var missile_tint := ExplosionFx.tint_for(true)
+	if missile_tint.b <= missile_tint.r:
+		failures.append("unified missile tint should be blue-dominant, got %s" % missile_tint)
 	return failures
 
 

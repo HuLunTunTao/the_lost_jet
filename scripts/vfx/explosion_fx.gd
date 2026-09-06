@@ -3,16 +3,92 @@ extends RefCounted
 
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
 
-## 复用舰毁 Explosion.tscn。导弹只改 Fire* 粒子的色条，不动烟雾，也不叠整层 modulate。
-## Compatibility 下粒子很贵：同时最多 MAX_LIVE 团；超额跳过画面，伤害仍由调用方结算。
+## 舰毁/导弹爆炸：256 烘焙 AnimatedSprite2D + 对象池；粒子源保留供 rebake。
 
-const SCENE: PackedScene = preload("res://scene/vfx/explosion/Explosion.tscn")
+const PARTICLE_SCENE: PackedScene = preload("res://scene/vfx/explosion/Explosion.tscn")
+const SPRITE_SCENE: PackedScene = preload("res://scene/vfx/explosion/explosion_sprite.tscn")
 const FX_GROUP := &"explosion_fx"
-const MAX_LIVE := 6
-## 低于此缩放走导弹轻量路径：关拖尾、减粒子数。
+const MAX_LIVE := 12
+const POOL_SIZE := 12
 const LIGHT_SCALE := 0.35
+const BAKE_SIZE := 256
+const BAKE_ROOT := "res://resource/sprite/vfx/explosion/256"
+const EXPLOSION_INDEX := "%s/explosion_index.tres" % BAKE_ROOT
+## 256 帧放大到与旧粒子/512 烘焙相近的世界尺度。
+const SHIP_DISPLAY_PX := 512.0
+## 统一烘焙后导弹的世界尺度（舰毁约 512px；旧版导弹 bake 约等于 scale 1.0 显示）。
+const MISSILE_DISPLAY_PX := 256.0
+## 舰毁暖色 modulate；导弹走 shader 火光换色 + 更强青蓝 boost。
+const TINT_WARM := Color(1.18, 1.04, 0.88, 1.0)
+const TINT_MISSILE := Color(0.62, 0.95, 1.65, 1.0)
+
+static var use_baked_sprites: bool = true
 
 static var _blue_material_cache: Dictionary = {}
+static var _variants: Array[SpriteFrames] = []
+static var _sheet_frames_cache: Dictionary = {}
+static var _sprite_pool: Array[Node2D] = []
+static var _assets_ready: bool = false
+static var _pool_ready: bool = false
+
+
+static func ensure_assets_loaded() -> void:
+	if _assets_ready:
+		return
+	_variants.clear()
+	if not use_baked_sprites:
+		_assets_ready = true
+		return
+	_variants = _load_variant_pool(EXPLOSION_INDEX)
+	_assets_ready = true
+
+
+static func warm_sprite_pool() -> void:
+	ensure_assets_loaded()
+	while _sprite_pool.size() < POOL_SIZE:
+		var fx := SPRITE_SCENE.instantiate() as Node2D
+		fx.set_meta(&"pooled", true)
+		_sprite_pool.append(fx)
+	_pool_ready = true
+
+
+static func collect_prewarm_frames() -> Array[SpriteFrames]:
+	ensure_assets_loaded()
+	return _variants.duplicate()
+
+
+static func acquire_sprite() -> Node2D:
+	warm_sprite_pool()
+	while not _sprite_pool.is_empty():
+		var fx := _sprite_pool.pop_back() as Node2D
+		if is_instance_valid(fx):
+			return fx
+	return SPRITE_SCENE.instantiate() as Node2D
+
+
+static func release_sprite_to_pool(fx: Node2D) -> bool:
+	if fx == null or not is_instance_valid(fx):
+		return false
+	if not bool(fx.get_meta(&"pooled", false)):
+		return false
+	if fx.has_method(&"recycle"):
+		fx.call(&"recycle")
+	if _sprite_pool.size() < POOL_SIZE:
+		_sprite_pool.append(fx)
+		return true
+	fx.queue_free()
+	return true
+
+
+static func reload_baked_assets() -> void:
+	_variants.clear()
+	_sheet_frames_cache.clear()
+	_assets_ready = false
+	_pool_ready = false
+	_sprite_pool.clear()
+	if not use_baked_sprites:
+		return
+	ensure_assets_loaded()
 
 
 static func play_at(
@@ -29,11 +105,68 @@ static func play_at(
 	if not _try_reserve(host, priority):
 		return null
 	var started := _Probe.begin()
-	var fx := SCENE.instantiate() as Node2D
-	fx.global_position = origin
-	fx.scale = Vector2.ONE * scale
+	var fx: Node2D
+	if use_baked_sprites:
+		fx = _play_sprite(host, origin, scale, blue, playback_speed)
+	else:
+		fx = _play_particle(host, origin, scale, blue, playback_speed)
+		if fx != null:
+			var tree := fx.get_tree()
+			if tree:
+				tree.create_timer(life).timeout.connect(fx.queue_free)
+	if fx == null:
+		_Probe.end(&"ExplosionFx.play_at", started)
+		return null
 	fx.add_to_group(FX_GROUP)
 	fx.set_meta("priority", priority)
+	_Probe.end(&"ExplosionFx.play_at", started)
+	return fx
+
+
+static func tint_for(blue: bool) -> Color:
+	if blue:
+		return TINT_MISSILE
+	return TINT_WARM
+
+
+static func _play_sprite(
+		host: Node,
+		origin: Vector2,
+		scale: float,
+		blue: bool,
+		playback_speed: float
+	) -> Node2D:
+	var light := scale < LIGHT_SCALE
+	ensure_assets_loaded()
+	if _variants.is_empty():
+		return _play_particle(host, origin, scale, blue, playback_speed)
+	var frames := _variants[randi() % _variants.size()]
+	var fx := acquire_sprite()
+	fx.set_meta(&"pooled", true)
+	fx.global_position = origin
+	var display_scale: float
+	if light:
+		display_scale = MISSILE_DISPLAY_PX / float(BAKE_SIZE)
+	else:
+		display_scale = scale * (SHIP_DISPLAY_PX / float(BAKE_SIZE))
+	fx.scale = Vector2.ONE * display_scale
+	var anim_speed := playback_speed if light else 1.0
+	host.add_child(fx)
+	if fx.has_method(&"setup"):
+		fx.call(&"setup", frames, anim_speed, true, blue)
+	return fx
+
+
+static func _play_particle(
+		host: Node,
+		origin: Vector2,
+		scale: float,
+		blue: bool,
+		playback_speed: float
+	) -> Node2D:
+	var fx := PARTICLE_SCENE.instantiate() as Node2D
+	fx.global_position = origin
+	fx.scale = Vector2.ONE * scale
 	var light := scale < LIGHT_SCALE
 	if blue:
 		_recolor_fire_blue(fx)
@@ -46,19 +179,85 @@ static func play_at(
 	if anim and anim.has_animation(&"Explode"):
 		anim.speed_scale = playback_speed
 		anim.play(&"Explode")
-	var tree := fx.get_tree()
-	if tree:
-		tree.create_timer(life).timeout.connect(fx.queue_free)
-	_Probe.end(&"ExplosionFx.play_at", started)
 	return fx
 
 
-## 供 VfxPrewarm 调用：暖色 + 导弹轻量 + 青蓝，避免首枚导弹才编译/染色。
 static func prepare_for_prewarm(fx: Node, blue: bool = true, light: bool = true) -> void:
 	if blue:
 		_recolor_fire_blue(fx)
 	if light:
 		_apply_missile_light(fx)
+
+
+static func _load_variant_pool(index_path: String) -> Array[SpriteFrames]:
+	var out: Array[SpriteFrames] = []
+	if not ResourceLoader.exists(index_path):
+		return out
+	var idx := load(index_path) as ExplosionVariantIndex
+	if idx == null:
+		return out
+	for path in idx.variant_paths:
+		var sf := _load_sprite_frames(path, idx)
+		if sf != null:
+			out.append(sf)
+	return out
+
+
+static func _load_sprite_frames(path: String, idx: ExplosionVariantIndex) -> SpriteFrames:
+	if path.ends_with(".tres"):
+		if ResourceLoader.exists(path):
+			return load(path) as SpriteFrames
+		return null
+	var tres_path := path.get_basename() + "_frames.tres"
+	if ResourceLoader.exists(tres_path):
+		return load(tres_path) as SpriteFrames
+	return _frames_from_sheet(
+		path,
+		idx.frame_count,
+		idx.fps,
+		idx.frame_size,
+		idx.sheet_columns
+	)
+
+
+static func _frames_from_sheet(
+		sheet_path: String,
+		frame_count: int,
+		fps: float,
+		frame_size: int,
+		sheet_columns: int
+	) -> SpriteFrames:
+	if frame_count <= 0:
+		return null
+	var cache_key := "%s|%d|%.2f|%d|%d" % [sheet_path, frame_count, fps, frame_size, sheet_columns]
+	if _sheet_frames_cache.has(cache_key):
+		return _sheet_frames_cache[cache_key] as SpriteFrames
+	if not ResourceLoader.exists(sheet_path):
+		return null
+	var tex := load(sheet_path) as Texture2D
+	if tex == null:
+		return null
+	var columns := sheet_columns if sheet_columns > 0 else frame_count
+	var fw := frame_size if frame_size > 0 else tex.get_width() / maxi(1, columns)
+	var fh := frame_size if frame_size > 0 else tex.get_height()
+	if fw <= 0 or fh <= 0:
+		return null
+	var sf := SpriteFrames.new()
+	if not sf.has_animation(&"default"):
+		sf.add_animation(&"default")
+	else:
+		sf.clear(&"default")
+	sf.set_animation_loop(&"default", false)
+	sf.set_animation_speed(&"default", fps)
+	for i in frame_count:
+		var col := i % columns
+		var row := i / columns
+		var atlas := AtlasTexture.new()
+		atlas.atlas = tex
+		atlas.region = Rect2(col * fw, row * fh, fw, fh)
+		sf.add_frame(&"default", atlas, 1.0)
+	_sheet_frames_cache[cache_key] = sf
+	return sf
 
 
 static func _try_reserve(host: Node, priority: bool) -> bool:
@@ -82,7 +281,6 @@ static func _speed_up(fx: Node, speed: float) -> void:
 		(node as GPUParticles2D).speed_scale = speed
 
 
-## 导弹专用：FireTrails 带 trail 在 Compatibility 下最贵，小爆炸直接关掉。
 static func _apply_missile_light(fx: Node) -> void:
 	var trails := fx.get_node_or_null("FireTrails") as Node2D
 	if trails:

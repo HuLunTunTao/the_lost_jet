@@ -7,7 +7,7 @@ extends Node
 @export var extra_scenes: Array[PackedScene] = []
 
 const ENTRY_SCRIPT_PATH := "res://scripts/vfx/vfx_prewarm_entry.gd"
-const EXPLOSION_SCENE := "res://scene/vfx/explosion/Explosion.tscn"
+const EXPLOSION_SPRITE_SCENE := preload("res://scene/vfx/explosion/explosion_sprite.tscn")
 
 var _done: bool = false
 var _running: bool = false
@@ -31,15 +31,14 @@ func _prewarm_registered() -> void:
 	_running = true
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
+	# 爆炸精灵优先：避免首枚导弹/舰毁在战斗帧里 load 大纹理。
+	await _prewarm_explosion_sprites()
 	var packed_scenes := _discover_scenes()
 	for extra in extra_scenes:
 		if extra != null and extra not in packed_scenes:
 			packed_scenes.append(extra)
-	if packed_scenes.is_empty():
-		_running = false
-		_done = true
-		return
-	await _prewarm_scenes(packed_scenes)
+	if not packed_scenes.is_empty():
+		await _prewarm_scenes(packed_scenes)
 	_running = false
 	_done = true
 
@@ -95,24 +94,65 @@ func _prewarm_scenes(packed_scenes: Array[PackedScene]) -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
 
-	var instances: Array[Node] = []
 	for packed in packed_scenes:
 		var instance := packed.instantiate()
 		vp.add_child(instance)
-		instances.append(instance)
 		_warm_instance(instance)
-		if packed.resource_path == EXPLOSION_SCENE:
-			var missile_fx := packed.instantiate()
-			vp.add_child(missile_fx)
-			instances.append(missile_fx)
-			ExplosionFx.prepare_for_prewarm(missile_fx, true, true)
-			_warm_instance(missile_fx)
 
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if is_instance_valid(vp):
 		vp.queue_free()
+
+
+func _prewarm_explosion_sprites() -> void:
+	if not ExplosionFx.use_baked_sprites:
+		return
+	ExplosionFx.ensure_assets_loaded()
+	ExplosionFx.warm_sprite_pool()
+	var vp := SubViewport.new()
+	vp.name = "ExplosionSpritePrewarmViewport"
+	vp.size = Vector2i(512, 512)
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	for sf in ExplosionFx.collect_prewarm_frames():
+		await _warm_sprite_frames(vp, sf)
+	ExplosionFx.warm_sprite_pool()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(vp):
+		vp.queue_free()
+
+
+func _warm_sprite_frames(vp: SubViewport, sf: SpriteFrames) -> void:
+	if sf == null or not sf.has_animation(&"default"):
+		return
+	var fx := EXPLOSION_SPRITE_SCENE.instantiate() as Node2D
+	vp.add_child(fx)
+	fx.position = Vector2(256, 256)
+	var sprite := fx.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	if sprite == null:
+		fx.queue_free()
+		return
+	var frame_count := sf.get_frame_count(&"default")
+	if frame_count <= 0:
+		fx.queue_free()
+		return
+	var step := maxi(1, frame_count / 8)
+	for blue in [false, true]:
+		if fx.has_method(&"setup"):
+			fx.call(&"setup", sf, 1.0, false, blue)
+		for frame_idx in range(0, frame_count, step):
+			sprite.frame = frame_idx
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+	sprite.stop()
+	if fx.get_parent():
+		fx.get_parent().remove_child(fx)
+	fx.queue_free()
 
 
 func _warm_instance(instance: Node) -> void:
