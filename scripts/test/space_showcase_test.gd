@@ -554,6 +554,16 @@ func _log(msg: String, to_console: bool = true, flush_now: bool = true) -> void:
 
 
 func configure_benchmark(opts: Dictionary) -> void:
+	var roster_opts: Dictionary = opts.get("combat_roster", {})
+	if not roster_opts.is_empty() and combat_roster != null:
+		if roster_opts.has("force_linear_queries"):
+			combat_roster.force_linear_queries = bool(roster_opts["force_linear_queries"])
+		if roster_opts.has("force_spatial_queries"):
+			combat_roster.force_spatial_queries = bool(roster_opts["force_spatial_queries"])
+		if roster_opts.has("enable_bucket_cache"):
+			combat_roster.enable_bucket_cache = bool(roster_opts["enable_bucket_cache"])
+		if roster_opts.has("spatial_min_count"):
+			combat_roster.spatial_min_count = int(roster_opts["spatial_min_count"])
 	if opts.has("log_path"):
 		_reopen_log(String(opts["log_path"]))
 	var isolate: Dictionary = opts.get("isolate", {})
@@ -631,6 +641,9 @@ func benchmark_snapshot() -> Dictionary:
 			pool_idle = int(projectile_pool.call("idle_count"))
 		if projectile_pool.has_method("live_count"):
 			pool_live = int(projectile_pool.call("live_count"))
+	var roster_snapshot: Dictionary = {}
+	if combat_roster != null and combat_roster.has_method("get_query_stats"):
+		roster_snapshot = combat_roster.get_query_stats()
 	return {
 		"elapsed_s": _elapsed(),
 		"ships": ships_processing,
@@ -651,6 +664,7 @@ func benchmark_snapshot() -> Dictionary:
 		"explosions": explosions,
 		"pool_idle": pool_idle,
 		"pool_live": pool_live,
+		"roster": roster_snapshot,
 		"isolate": _isolate_applied,
 		"reinforcing": _reinforcing,
 	}

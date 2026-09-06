@@ -256,6 +256,7 @@ func _print_summary(row: Dictionary) -> void:
 	)
 	print("probe_timing,%s,%s" % [row["case"], row["probe_timing"]])
 	print("probe_counters,%s,%s" % [row["case"], row["probe_counters"]])
+	print("roster_stats,%s,%s" % [row["case"], JSON.stringify((row["final_snapshot"] as Dictionary).get("roster", {}))])
 	print("timeline,case,bucket_start_s,avg_frame_ms,p95_frame_ms,avg_process_ms,avg_physics_ms,avg_draw_calls,ships,turrets,projectiles,missiles,explosions,spawned_ships,dead_ships,wave_ships,fires,restores")
 	for bucket in row["timeline"]:
 		var snapshot: Dictionary = bucket["snapshot"]

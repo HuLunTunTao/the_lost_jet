@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Headless：网格按圈最近目标应与线性扫描一致。
+## 无窗口模式：增量名册、空间查询和共享桶缓存必须与线性答案一致。
 
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
@@ -29,10 +29,11 @@ func _initialize() -> void:
 		ship.set_physics_process(false)
 		ships.append(ship)
 	process_frame.connect(func() -> void:
-		roster.spatial_min_count = 0
 		roster.rebuild(root.get_tree())
 		if roster.ships.size() != ships.size():
 			failures.append("roster ships %s != spawned %s" % [roster.ships.size(), ships.size()])
+		roster.force_spatial_queries = true
+		roster.force_linear_queries = false
 		var queries: Array = [
 			{"from": Vector2(0, 0), "team": 0, "range": 500.0},
 			{"from": Vector2(0, 0), "team": 0, "range": 2500.0},
@@ -50,6 +51,54 @@ func _initialize() -> void:
 			var linear_c := _linear_combatant(roster, q.from, q.team, except)
 			if grid_c != linear_c:
 				failures.append("combatant nearest mismatch from=%s team=%s" % [q.from, q.team])
+
+		# 缓存只保存格子顺序，不保存最终目标。单位在同一格内移动后，
+		# 下一次查询必须立即看到新位置，无需使索引失效。
+		var cached_from := Vector2(0, 0)
+		var cached_before: Ship = roster.nearest_hostile_ship(cached_from, 0, 2500.0)
+		var cache_stats_before := roster.get_query_stats()
+		ships[1].global_position = Vector2(450, 40)
+		ships[1].notify_transform_changed()
+		roster.tick(root.get_tree())
+		var cached_after: Ship = roster.nearest_hostile_ship(cached_from, 0, 2500.0)
+		var linear_after := _linear_ship(roster, cached_from, 0, 2500.0)
+		if cached_after != linear_after or cached_before == null:
+			failures.append("same-cell move returned stale nearest ship")
+		if int(roster.get_query_stats()["cache_hits"]) <= int(cache_stats_before["cache_hits"]):
+			failures.append("bucket order cache did not hit on repeated query")
+
+		# 跨越格子边界时，同时更新舰船和战斗单位索引。
+		ships[1].global_position = Vector2(1024, 1024)
+		ships[1].notify_transform_changed()
+		roster.tick(root.get_tree())
+		var moved_hit: Ship = roster.nearest_hostile_ship(Vector2(1024, 1000), 0, 500.0)
+		if moved_hit != ships[1]:
+			failures.append("cross-cell move was not reflected in ship index hit=%s pos=%s stats=%s" % [moved_hit, ships[1].global_position, roster.get_query_stats()])
+
+		# 换队以及死亡/复活都作为增量状态变化处理。
+		ships[2].team_id = 0
+		roster.tick(root.get_tree())
+		if roster.nearest_hostile_ship(ships[0].global_position, 1, 3000.0) == ships[2]:
+			failures.append("team change left stale hostile ship")
+		ships[2].is_dead = true
+		ships[2]._notify_combat_state_changed()
+		roster.tick(root.get_tree())
+		if roster.ships.has(ships[2]) or roster.combatants.has(ships[2]):
+			failures.append("dead ship remained in roster")
+		ships[2].is_dead = false
+		roster.mark_combat_state_dirty(ships[2])
+		roster.tick(root.get_tree())
+		if not roster.ships.has(ships[2]):
+			failures.append("revived ship was not re-registered")
+
+		# 保留诊断用线性模式，便于 A/B 对照。
+		roster.force_linear_queries = true
+		roster.force_spatial_queries = false
+		for q in queries:
+			var linear_mode_hit: Ship = roster.nearest_hostile_ship(q.from, q.team, q.range)
+			var expected := _linear_ship(roster, q.from, q.team, q.range)
+			if linear_mode_hit != expected:
+				failures.append("forced linear mode mismatch from=%s team=%s" % [q.from, q.team])
 		for ship in ships:
 			if is_instance_valid(ship):
 				ship.free()

@@ -190,6 +190,7 @@ func _setup_weapon_slots() -> void:
 
 func _exit_tree() -> void:
 	_sync_jet_hum(false)
+	super._exit_tree()
 
 
 func _setup_pilot() -> void:
@@ -298,6 +299,7 @@ func _move(delta: float) -> void:
 			shut_sound.play()
 			has_shut_sound_played = true
 	move_and_slide()
+	notify_transform_changed()
 
 
 func _set_thrust_frame(frame: int) -> void:
@@ -432,6 +434,7 @@ func _tick_flash(delta: float) -> void:
 
 func _die() -> void:
 	is_dead = true
+	_notify_combat_state_changed()
 	set_process(false)
 	_stop_laser_weapons()
 	collision_layer = 0

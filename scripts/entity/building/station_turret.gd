@@ -64,6 +64,7 @@ func wreck() -> void:
 	if is_destroyed:
 		return
 	is_destroyed = true
+	_notify_combat_state_changed()
 	_cached_target = null
 	_stop_laser_weapons()
 	if _flash_tween != null and _flash_tween.is_valid():
@@ -82,6 +83,7 @@ func restore() -> void:
 	if _flash_tween != null and _flash_tween.is_valid():
 		_flash_tween.kill()
 	is_destroyed = false
+	_notify_combat_state_changed()
 	hp = hp_max
 	modulate = Color.WHITE
 	collision_layer = 4

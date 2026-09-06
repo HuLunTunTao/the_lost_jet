@@ -6,12 +6,67 @@ extends CharacterBody2D
 
 const GROUP := &"combatant"
 
-@export var team_id: int = 0
+var _team_id: int = 0
+var _combat_roster
+
+@export var team_id: int:
+	get:
+		return _team_id
+	set(value):
+		if _team_id == value:
+			return
+		_team_id = value
+		if _combat_roster != null:
+			_combat_roster.mark_team_dirty(self)
 
 
 func _ready() -> void:
 	motion_mode = MOTION_MODE_FLOATING
 	add_to_group(GROUP)
+	set_notify_transform(true)
+	call_deferred("_register_with_ground_roster")
+
+
+func _exit_tree() -> void:
+	if _combat_roster != null:
+		_combat_roster.unregister(self)
+		_combat_roster = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and _combat_roster != null:
+		_combat_roster.mark_transform_dirty(self)
+
+
+func notify_transform_changed() -> void:
+	if _combat_roster != null:
+		_combat_roster.mark_transform_dirty(self)
+
+
+func _register_with_ground_roster() -> void:
+	if not is_inside_tree() or _combat_roster != null:
+		return
+	var ground := get_tree().get_first_node_in_group("ground")
+	if ground == null:
+		return
+	var roster = ground.get("combat_roster")
+	if roster != null:
+		roster.register(self)
+
+
+func _set_combat_roster(roster) -> void:
+	_combat_roster = roster
+
+
+func _notify_combat_state_changed() -> void:
+	if _combat_roster != null:
+		_combat_roster.mark_combat_state_dirty(self)
+		return
+	if is_inside_tree():
+		var ground := get_tree().get_first_node_in_group("ground")
+		var roster = ground.get("combat_roster") if ground != null else null
+		if roster != null:
+			roster.mark_combat_state_dirty(self)
 
 
 func is_combat_dead() -> bool:

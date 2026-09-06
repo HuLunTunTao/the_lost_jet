@@ -68,6 +68,7 @@ func hit(value, damage_type: CombatDamage.Type = CombatDamage.Type.UNTYPED) -> v
 	start_flash_rpc.rpc()
 	if hp <= 0:
 		is_dead = true
+		_notify_combat_state_changed()
 		set_process(false)
 		multiplayer_game_over.rpc_id(get_other_peer_id(), true)
 		multiplayer_game_over.rpc_id(input_multiplayer_authority, false)

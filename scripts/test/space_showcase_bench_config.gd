@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Space showcase 基准 CLI。未知 case / span 必须立即失败。
+## 太空 Showcase 基准命令行工具。未知测试档位或时长必须立即失败。
 
 const SHOWCASE_SCENE := "res://scene/test/space_showcase_test.tscn"
 
@@ -13,6 +13,9 @@ const SPANS := {
 
 const CASES: Array[Dictionary] = [
 	{"name": "baseline", "opts": {}},
+	{"name": "roster_linear", "opts": {"combat_roster": {"force_linear_queries": true}}},
+	{"name": "roster_spatial", "opts": {"combat_roster": {"force_spatial_queries": true}}},
+	{"name": "roster_spatial_no_cache", "opts": {"combat_roster": {"force_spatial_queries": true, "enable_bucket_cache": false}}},
 	{"name": "hide_background", "opts": {"isolate": {"background": "hide"}}},
 	{"name": "stop_background", "opts": {"isolate": {"background": "stop_script"}}},
 	{"name": "hide_celestial", "opts": {"isolate": {"celestial": "hide"}}},
