@@ -92,6 +92,17 @@ func nearest_hostile_combatant(from: Vector2, team_id: int, except: Combatant) -
 	return best
 
 
+func for_each_hostile_ship(from: Vector2, team_id: int, max_range: float, callback: Callable) -> void:
+	if callback == null or not callback.is_valid():
+		return
+	for ship in ships:
+		if not is_instance_valid(ship) or ship.is_dead or ship.team_id == team_id:
+			continue
+		if from.distance_to(ship.global_position) > max_range:
+			continue
+		callback.call(ship)
+
+
 static func from_node(node: Node):
 	if node == null or not node.is_inside_tree():
 		return null

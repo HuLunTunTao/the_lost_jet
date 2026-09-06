@@ -4,6 +4,7 @@ extends Weapon
 ## 弹体武器。伤害类型通常是 KINETIC；规格由 WeaponLoadout.size 决定能否进槽。
 
 const DEFAULT_BULLET_SCENE: PackedScene = preload("res://scene/entity/plane/component/bullet.tscn")
+const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
 
 var display_name: String = "脉冲弹"
 var bullet_scene: PackedScene = DEFAULT_BULLET_SCENE
@@ -35,14 +36,24 @@ func try_fire(owner_ship: Node, direction: Vector2, team_id: int) -> bool:
 
 func _do_fire(owner_ship: Node, direction: Vector2, team_id: int) -> void:
 	var started := _Probe.begin()
-	var bullet := bullet_scene.instantiate()
+	var pool = _Pool.from_node(self)
+	var bullet: Node = null
+	if pool:
+		bullet = pool.acquire(bullet_scene)
+		if bullet == null:
+			_Probe.end(&"ProjectileWeapon.spawn", started)
+			return
+	else:
+		bullet = bullet_scene.instantiate()
 	if bullet.has_method("setup"):
 		bullet.setup(global_position, direction, team_id, damage, color, bullet_speed, damage_type)
 	var host := get_tree().current_scene
-	if host:
+	if host == null:
+		host = get_tree().root
+	if bullet.get_parent() != host:
+		if bullet.get_parent():
+			bullet.get_parent().remove_child(bullet)
 		host.add_child(bullet, true)
-	else:
-		get_tree().root.add_child(bullet, true)
 	_add_owner_exception(bullet, owner_ship)
 	_Probe.end(&"ProjectileWeapon.spawn", started)
 

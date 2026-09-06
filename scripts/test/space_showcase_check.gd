@@ -74,6 +74,18 @@ func _check_scene() -> PackedStringArray:
 		failures.append("missing ObserverCamera")
 	if not ("combat_roster" in _ground) or _ground.combat_roster == null:
 		failures.append("Ground missing combat_roster")
+	else:
+		var roster = _ground.combat_roster
+		if not roster.has_method("for_each_hostile_ship"):
+			failures.append("CombatRoster missing for_each_hostile_ship")
+		else:
+			_ground.combat_roster.rebuild(_ground.get_tree())
+			var seen: Array = [0]
+			roster.for_each_hostile_ship(Vector2.ZERO, 0, 20000.0, func(ship): seen[0] = int(seen[0]) + 1)
+			if int(seen[0]) < 1:
+				failures.append("for_each_hostile_ship saw no hostiles")
+	if not ("projectile_pool" in _ground) or _ground.projectile_pool == null:
+		failures.append("Ground missing projectile_pool")
 
 	_ground.free()
 	return failures

@@ -6,6 +6,7 @@ extends CharacterBody2D
 
 const SHIP_GROUP := &"plane"
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
+const _Roster := preload("res://scripts/ground/combat_roster.gd")
 ## 比舰毁小一截，否则齐射六团火会盖住战场。
 const EXPLOSION_SCALE := 0.15
 ## 节点回收时限；真正观感靠 EXPLOSION_SPEED 把 3s 烟雾压短。
@@ -126,16 +127,23 @@ func _blast() -> void:
 	if not is_inside_tree():
 		return
 	var started := _Probe.begin()
-	for node in get_tree().get_nodes_in_group(SHIP_GROUP):
-		if not is_instance_valid(node) or not (node is Ship):
-			continue
-		var other := node as Ship
-		if other.is_dead or other.team_id == team_id:
-			continue
-		# 圈与船体相交就算，不要求中心点落在半径内。
-		if global_position.distance_to(other.global_position) > blast_radius + other.hull_radius():
-			continue
-		CombatDamage.apply_to(other, float(damage), damage_type)
+	var roster = _Roster.from_node(self)
+	if roster:
+		roster.for_each_hostile_ship(global_position, team_id, blast_radius + 128.0, func(other: Ship) -> void:
+			if global_position.distance_to(other.global_position) > blast_radius + other.hull_radius():
+				return
+			CombatDamage.apply_to(other, float(damage), damage_type)
+		)
+	else:
+		for node in get_tree().get_nodes_in_group(SHIP_GROUP):
+			if not is_instance_valid(node) or not (node is Ship):
+				continue
+			var other := node as Ship
+			if other.is_dead or other.team_id == team_id:
+				continue
+			if global_position.distance_to(other.global_position) > blast_radius + other.hull_radius():
+				continue
+			CombatDamage.apply_to(other, float(damage), damage_type)
 	_Probe.end(&"HomingMissile.blast", started)
 
 

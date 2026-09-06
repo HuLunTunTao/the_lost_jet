@@ -4,6 +4,7 @@ extends Node2D
 ## 多船护航：槽位绕保护对象环绕；有威胁时收到迎敌弧上挡子弹。
 
 const _Hull := preload("res://scripts/entity/ship/npc/npc_hull.gd")
+const _Roster := preload("res://scripts/ground/combat_roster.gd")
 
 @export var protectee_path: NodePath
 @export var members: Array[NodePath] = []
@@ -181,6 +182,18 @@ func _find_threat() -> Ship:
 		return null
 	var origin := host.global_position
 	var team := _protectee_team()
+	var found: Array = [null, engage_radius]
+	var roster = _Roster.from_node(self)
+	if roster:
+		roster.for_each_hostile_ship(origin, team, engage_radius, func(other: Ship) -> void:
+			if other == host or _ships.has(other):
+				return
+			var d := other.global_position.distance_to(origin)
+			if d < float(found[1]):
+				found[1] = d
+				found[0] = other
+		)
+		return found[0] as Ship
 	var best: Ship = null
 	var best_d := engage_radius
 	for node in get_tree().get_nodes_in_group("plane"):

@@ -7,6 +7,7 @@ const _Profile := preload("res://scripts/entity/ship/npc/npc_profile.gd")
 const _WeaponPolicy := preload("res://scripts/entity/ship/npc/npc_weapon_policy.gd")
 const _Pilot := preload("res://scripts/entity/ship/npc/npc_pilot.gd")
 const _Perception := preload("res://scripts/entity/ship/npc/npc_perception.gd")
+const _Intent := preload("res://scripts/entity/ship/npc/npc_intent.gd")
 const DUEL_HP := 8000
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 
@@ -37,6 +38,7 @@ func _initialize() -> void:
 	failures.append_array(_check_flee_hysteresis())
 	failures.append_array(_check_weapon_ranges())
 	failures.append_array(_check_bold_range())
+	failures.append_array(_check_intent_reset())
 	if not failures.is_empty():
 		_finish(failures)
 		return
@@ -162,6 +164,105 @@ func _check_bold_range() -> PackedStringArray:
 	return failures
 
 
+func _check_intent_reset() -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var intent = _Intent.new()
+	if not intent.has_method("reset"):
+		failures.append("NpcIntent.reset missing")
+		return failures
+	intent.mode = _Intent.Mode.ATTACK
+	intent.move_goal = Vector2(40, -12)
+	intent.desired_range = 120.0
+	intent.allow_fire = true
+	intent.allow_thrust = true
+	intent.orbit_radius = 80.0
+	intent.contour_active = true
+	intent.reset()
+	if intent.mode != _Intent.Mode.IDLE:
+		failures.append("reset should restore IDLE mode")
+	if intent.target != null:
+		failures.append("reset should clear target")
+	if intent.move_goal != Vector2.ZERO or intent.allow_fire or intent.allow_thrust:
+		failures.append("reset should clear move/fire/thrust")
+	if intent.orbit_radius != 0.0 or intent.contour_active:
+		failures.append("reset should clear orbit/contour")
+	return failures
+
+
+func _check_perception_metrics_throttle() -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var self_ship := SHIP_SCENE.instantiate() as Ship
+	self_ship.name = "SelfShip"
+	self_ship.team_id = 0
+	self_ship.use_player_pilot = false
+	self_ship.position = Vector2(20000, 0)
+	root.add_child(self_ship)
+	var close := SHIP_SCENE.instantiate() as Ship
+	close.name = "CloseEnemy"
+	close.team_id = 1
+	close.use_player_pilot = false
+	close.position = Vector2(20200, 0)
+	root.add_child(close)
+	var far := SHIP_SCENE.instantiate() as Ship
+	far.name = "FarEnemy"
+	far.team_id = 1
+	far.use_player_pilot = false
+	far.position = Vector2(20800, 0)
+	root.add_child(far)
+	var ground := root.get_tree().get_first_node_in_group("ground")
+	if ground != null and ground.get("combat_roster") != null:
+		ground.combat_roster.rebuild(root.get_tree())
+	if self_ship.rotation_node == null:
+		self_ship.rotation_node = self_ship.get_node_or_null("RotationNode") as Node2D
+	var perception = _Perception.new()
+	perception.setup(2.0, null)
+	perception.set("_cooldown", 0.0)
+	var profile = _Profile.new()
+	perception.update(self_ship, profile, null, Vector2.ZERO, 0.016)
+	var nearest_after_rebuild: float = perception.nearest_enemy_distance
+	if nearest_after_rebuild > 250.0:
+		failures.append("rebuild should see close enemy, nearest=%s" % nearest_after_rebuild)
+	far.global_position = Vector2(20040, 0)
+	perception.update(self_ship, profile, null, Vector2.ZERO, 0.016)
+	if perception.nearest_enemy_distance < 100.0:
+		failures.append("cooldown update should not rescan all enemies, nearest=%s" % perception.nearest_enemy_distance)
+	far.free()
+	close.free()
+	self_ship.free()
+	return failures
+
+
+func _check_pilot_lod() -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var ship := SHIP_SCENE.instantiate() as Ship
+	ship.name = "LodShip"
+	ship.use_player_pilot = false
+	ship.npc_profile = _Profile.new()
+	ship.npc_profile.decision_hz = 6.0
+	ship.npc_profile.engage_radius = 400.0
+	ship.position = Vector2(30000, 0)
+	root.add_child(ship)
+	var pilot = ship.get_node_or_null("Pilot")
+	if pilot == null or pilot.get_script() != _Pilot:
+		failures.append("LodShip missing NpcPilot")
+		ship.free()
+		return failures
+	if ship.rotation_node == null:
+		ship.rotation_node = ship.get_node_or_null("RotationNode") as Node2D
+	pilot.poll_command(ship)
+	if pilot.perception == null:
+		failures.append("NpcPilot missing perception after poll")
+		ship.free()
+		return failures
+	var cooldown_after_first: float = float(pilot.perception.get("_cooldown"))
+	pilot.poll_command(ship)
+	var cooldown_after_second: float = float(pilot.perception.get("_cooldown"))
+	if not is_equal_approx(cooldown_after_first, cooldown_after_second):
+		failures.append("far NPC should skip poll_command while decision cooldown remains")
+	ship.free()
+	return failures
+
+
 func _check_freed_ship_refs() -> PackedStringArray:
 	var failures: PackedStringArray = []
 	var protectee := SHIP_SCENE.instantiate() as Ship
@@ -220,9 +321,9 @@ func _check_hp_apply() -> PackedStringArray:
 	])
 	if default_ship.weapon_slots.size() < 4:
 		failures.append("default ship _ready did not apply weapons during hp probe")
-	if default_ship.hp != 500 or default_ship.hp_max != 500:
+	if default_ship.hp != 3000 or default_ship.hp_max != 3000:
 		failures.append(
-			"default ship HP %s/%s, expected 500/500 from default_ship_loadout"
+			"default ship HP %s/%s, expected 3000/3000 from default_ship_loadout"
 			% [default_ship.hp, default_ship.hp_max]
 		)
 	default_ship.free()
@@ -242,6 +343,8 @@ func _check_hp_apply() -> PackedStringArray:
 
 func _check_duel_runtime() -> void:
 	var failures: PackedStringArray = []
+	failures.append_array(_check_perception_metrics_throttle())
+	failures.append_array(_check_pilot_lod())
 	failures.append_array(_check_freed_ship_refs())
 	var team0_normal := 0
 	var team1_aggro := 0

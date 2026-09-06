@@ -18,6 +18,7 @@ var threat_near_protectee: bool = false
 var _cooldown: float = 0.0
 var _interval: float = 1.0 / 6.0
 var _built: bool = false
+var _roster = null
 
 
 ## 未类型化入参：已 queue_free 的 Object 不能传给 `Ship` / `Node2D` 形参。
@@ -52,7 +53,7 @@ func update(ship: Ship, profile: NpcProfile, guard_target, home: Vector2, delta:
 	guard_target = live_node2d(guard_target)
 	_cooldown -= delta
 	if _built and _cooldown > 0.0:
-		_refresh_live_metrics(ship, profile, guard_target, home)
+		_refresh_primary_distance(ship)
 		return
 	_cooldown = _interval
 	_built = true
@@ -67,7 +68,7 @@ func _rebuild(ship: Ship, profile: NpcProfile, guard_target, home: Vector2) -> v
 		primary_target = null
 		_Probe.end(&"NpcPerception.rebuild", started)
 		return
-	var roster = _Roster.from_node(ship)
+	var roster = _cached_roster(ship)
 	if roster:
 		for other in roster.ships:
 			var live := live_ship(other)
@@ -94,12 +95,20 @@ func _rebuild(ship: Ship, profile: NpcProfile, guard_target, home: Vector2) -> v
 	_Probe.end(&"NpcPerception.rebuild", started)
 
 
+func _refresh_primary_distance(ship: Ship) -> void:
+	primary_target = live_combatant(primary_target)
+	if primary_target == null or not is_instance_valid(ship):
+		nearest_enemy_distance = INF
+		return
+	nearest_enemy_distance = ship.global_position.distance_to(primary_target.global_position)
+
+
 func _refresh_live_metrics(ship: Ship, profile: NpcProfile, guard_target, home: Vector2) -> void:
 	primary_target = live_combatant(primary_target)
 	nearest_enemy_distance = INF
 	var flee_acc := Vector2.ZERO
-	enemies = _live_ships(enemies)
-	allies = _live_ships(allies)
+	_prune_ships_inplace(enemies)
+	_prune_ships_inplace(allies)
 	if not is_instance_valid(ship):
 		return
 	for enemy in enemies:
@@ -141,7 +150,7 @@ func _pick_target(ship: Ship, profile: NpcProfile, guard_target) -> Combatant:
 	var protectee := live_node2d(guard_target)
 	if profile and profile.duty == NpcProfile.Duty.GUARD and protectee != null:
 		origin = protectee.global_position
-	var roster = _Roster.from_node(ship)
+	var roster = _cached_roster(ship)
 	if roster:
 		return roster.nearest_hostile_combatant(origin, ship.team_id, ship)
 	var best: Combatant = null
@@ -159,19 +168,29 @@ func _pick_target(ship: Ship, profile: NpcProfile, guard_target) -> Combatant:
 	return best
 
 
+func _cached_roster(ship: Ship):
+	if _roster != null:
+		return _roster
+	if ship == null:
+		return null
+	_roster = _Roster.from_node(ship)
+	return _roster
+
+
+func _prune_ships_inplace(ships: Array) -> void:
+	var write := 0
+	for i in ships.size():
+		var live := live_ship(ships[i])
+		if live == null:
+			continue
+		ships[write] = live
+		write += 1
+	ships.resize(write)
+
+
 func has_engageable_enemy(ship: Ship, profile: NpcProfile) -> bool:
 	var target := live_combatant(primary_target)
 	primary_target = target
 	if not is_instance_valid(ship) or profile == null or target == null:
 		return false
 	return ship.global_position.distance_to(target.global_position) <= profile.effective_engage_radius()
-
-
-func _live_ships(ships: Array) -> Array[Ship]:
-	var live: Array[Ship] = []
-	# 无类型遍历：Array[Ship] 里的已释放对象不能再赋给 `Ship` 循环变量。
-	for item in ships:
-		var ship := live_ship(item)
-		if ship:
-			live.append(ship)
-	return live

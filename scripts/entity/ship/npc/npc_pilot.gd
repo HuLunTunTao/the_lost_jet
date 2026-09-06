@@ -21,6 +21,8 @@ var _weapon_policy: NpcWeaponPolicy
 var _steering: NpcSteering
 var _rng: RandomNumberGenerator
 var _home_set: bool = false
+var _intent: NpcIntent
+var _poll_cooldown: float = 0.0
 
 
 func _ready() -> void:
@@ -32,6 +34,8 @@ func _ready() -> void:
 	perception.setup(profile.decision_hz, _rng)
 	_weapon_policy = NpcWeaponPolicy.new()
 	_steering = NpcSteering.new()
+	_intent = NpcIntent.new()
+	_poll_cooldown = _rng.randf() * _poll_interval()
 	_build_state_machine()
 
 
@@ -120,37 +124,74 @@ func poll_command(ship: Node2D) -> ShipCommand:
 		home_position = s.global_position
 		_home_set = true
 		state_machine.start(self, s)
+		_poll_cooldown = 0.0
 	low_fuel = s.fuel_amount_max > 0.0 and (s.fuel_amount / s.fuel_amount_max) < profile.low_fuel_ratio
+	_poll_cooldown -= delta
+	if _home_set and not _needs_full_poll(s) and _poll_cooldown > 0.0:
+		_Probe.end(&"NpcPilot.poll_command", started)
+		return command
+	_poll_cooldown = _poll_interval()
 	perception.update(s, profile, live_guard_target(), home_position, delta)
 	state_machine.tick(self, s, delta)
 
-	var intent := NpcIntent.new()
+	if _intent == null:
+		_intent = NpcIntent.new()
+	_intent.reset()
 	var current := state_machine.current
 	var target := NpcPerception.live_combatant(current.pick_target(self, s) if current else null)
-	intent.target = target
+	_intent.target = target
 	var use_bold := (
 		profile.attack_style == NpcProfile.AttackStyle.BOLD
 		and current != null
 		and current.name == "Attack"
 	)
 	_weapon_policy.evaluate(s, profile, target, use_bold, delta)
-	intent.desired_range = _weapon_policy.desired_range
+	_intent.desired_range = _weapon_policy.desired_range
 	if current:
-		current.fill_intent(self, s, intent)
+		current.fill_intent(self, s, _intent)
 	else:
-		intent.move_goal = s.global_position
+		_intent.move_goal = s.global_position
 
-	_steering.compute(s, profile, intent, _weapon_policy, delta, _rng)
+	_steering.compute(s, profile, _intent, _weapon_policy, delta, _rng)
 	command.aim_direction = _steering.aim_direction
 	if command.aim_direction.length_squared() < 0.0001:
 		command.aim_direction = s.facing_direction()
 	else:
 		command.aim_direction = command.aim_direction.normalized()
-	command.thrusting = _steering.thrusting and intent.allow_thrust
-	if low_fuel and intent.mode != NpcIntent.Mode.FLEE:
+	command.thrusting = _steering.thrusting and _intent.allow_thrust
+	if low_fuel and _intent.mode != NpcIntent.Mode.FLEE:
 		command.thrusting = false
 	for i in 4:
-		command.fire_slots[i] = intent.allow_fire and i < _weapon_policy.fire_slots.size() and _weapon_policy.fire_slots[i]
-		command.fire_held[i] = intent.allow_fire and i < _weapon_policy.fire_held.size() and _weapon_policy.fire_held[i]
+		command.fire_slots[i] = _intent.allow_fire and i < _weapon_policy.fire_slots.size() and _weapon_policy.fire_slots[i]
+		command.fire_held[i] = _intent.allow_fire and i < _weapon_policy.fire_held.size() and _weapon_policy.fire_held[i]
 	_Probe.end(&"NpcPilot.poll_command", started)
 	return command
+
+
+func _poll_interval() -> float:
+	if profile:
+		return 1.0 / maxf(profile.decision_hz, 0.5)
+	return 1.0 / 6.0
+
+
+func _needs_full_poll(ship: Ship) -> bool:
+	if perception == null:
+		return true
+	var target := NpcPerception.live_combatant(perception.primary_target)
+	if target != null and profile != null:
+		if ship.global_position.distance_to(target.global_position) <= profile.effective_engage_radius():
+			return true
+	if _is_firing():
+		return true
+	if float(ship.get("_since_last_hit")) < 0.3:
+		return true
+	return false
+
+
+func _is_firing() -> bool:
+	for i in mini(4, command.fire_slots.size()):
+		if command.fire_slots[i]:
+			return true
+		if i < command.fire_held.size() and command.fire_held[i]:
+			return true
+	return false

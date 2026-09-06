@@ -8,6 +8,7 @@ const SLOT_SCRIPT: GDScript = preload("res://scripts/entity/ship/weapon_slot.gd"
 const SHIP_GROUP := &"plane"
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
+const TARGET_REFRESH_EVERY := 3
 
 @export var hp_max: int = 280
 @export var engage_radius: float = 2000.0
@@ -24,6 +25,9 @@ var hp: int = 280
 var is_destroyed: bool = false
 
 var _flash_tween: Tween
+var _cached_target: Ship
+var _roster = null
+var _scan_age: int = 0
 
 
 func _ready() -> void:
@@ -59,6 +63,7 @@ func wreck() -> void:
 	if is_destroyed:
 		return
 	is_destroyed = true
+	_cached_target = null
 	if _flash_tween != null and _flash_tween.is_valid():
 		_flash_tween.kill()
 	modulate = debris_modulate
@@ -141,9 +146,7 @@ func _setup_slots() -> void:
 func _physics_process(delta: float) -> void:
 	if is_destroyed or rotation_node == null:
 		return
-	var started := _Probe.begin()
-	var target := _nearest_enemy()
-	_Probe.end(&"StationTurret.nearest_enemy", started)
+	var target := _current_target()
 	var want := rest_angle
 	if target:
 		want = (target.global_position - global_position).angle()
@@ -159,10 +162,39 @@ func _physics_process(delta: float) -> void:
 		slot.try_fire(dir, team_id)
 
 
+func _current_target() -> Ship:
+	_scan_age += 1
+	var phase := int(get_instance_id() % TARGET_REFRESH_EVERY)
+	var refresh := _cached_target == null or ((_scan_age + phase) % TARGET_REFRESH_EVERY) == 0
+	if refresh:
+		var started := _Probe.begin()
+		_cached_target = _nearest_enemy()
+		_Probe.end(&"StationTurret.nearest_enemy", started)
+		return _cached_target
+	var live := _live_cached_target()
+	if live == null:
+		var started := _Probe.begin()
+		_cached_target = _nearest_enemy()
+		_Probe.end(&"StationTurret.nearest_enemy", started)
+		return _cached_target
+	_cached_target = live
+	return _cached_target
+
+
+func _live_cached_target() -> Ship:
+	if not is_instance_valid(_cached_target) or _cached_target.is_dead:
+		_cached_target = null
+		return null
+	if global_position.distance_to(_cached_target.global_position) > engage_radius:
+		_cached_target = null
+		return null
+	return _cached_target
+
+
 func _nearest_enemy() -> Ship:
 	if not is_inside_tree():
 		return null
-	var roster = _Roster.from_node(self)
+	var roster = _cached_roster()
 	if roster:
 		return roster.nearest_hostile_ship(global_position, team_id, engage_radius)
 	var best: Ship = null
@@ -178,3 +210,10 @@ func _nearest_enemy() -> Ship:
 			best_d = d
 			best = ship
 	return best
+
+
+func _cached_roster():
+	if _roster != null:
+		return _roster
+	_roster = _Roster.from_node(self)
+	return _roster

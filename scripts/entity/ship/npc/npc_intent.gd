@@ -19,3 +19,20 @@ var contour_active: bool = false
 var contour_closest: Vector2 = Vector2.ZERO
 var contour_normal: Vector2 = Vector2.RIGHT
 var contour_sdf: float = 0.0
+
+
+func reset() -> void:
+	mode = Mode.IDLE
+	target = null
+	move_goal = Vector2.ZERO
+	desired_range = 450.0
+	allow_fire = false
+	allow_thrust = false
+	feedforward_velocity = Vector2.ZERO
+	nav_grid = null
+	orbit_center = Vector2.ZERO
+	orbit_radius = 0.0
+	contour_active = false
+	contour_closest = Vector2.ZERO
+	contour_normal = Vector2.RIGHT
+	contour_sdf = 0.0

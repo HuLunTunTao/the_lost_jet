@@ -7,6 +7,7 @@ extends Weapon
 const PULSE_SCENE: PackedScene = preload("res://scene/vfx/melee_pulse.tscn")
 const SHIP_GROUP := &"plane"
 const HULL_RANGE_SCALE := 2.51
+const _Roster := preload("res://scripts/ground/combat_roster.gd")
 
 var display_name: String = "近战圈"
 var damage: int = 90
@@ -47,15 +48,25 @@ func _hit_area(owner_ship: Node, team_id: int) -> void:
 	var started := _Probe.begin()
 	var origin := (owner_ship as Node2D).global_position if owner_ship is Node2D else global_position
 	var pulse_r := pulse_radius_for_ship(owner_ship as Ship) if owner_ship is Ship else 0.0
-	for node in owner_ship.get_tree().get_nodes_in_group(SHIP_GROUP):
-		if node == owner_ship or not is_instance_valid(node) or not (node is Ship):
-			continue
-		var other := node as Ship
-		if other.is_dead or other.team_id == team_id:
-			continue
-		if origin.distance_to(other.global_position) > pulse_r + other.hull_radius():
-			continue
-		CombatDamage.apply_to(other, float(damage), damage_type)
+	var roster = _Roster.from_node(owner_ship)
+	if roster:
+		roster.for_each_hostile_ship(origin, team_id, pulse_r + 128.0, func(other: Ship) -> void:
+			if other == owner_ship:
+				return
+			if origin.distance_to(other.global_position) > pulse_r + other.hull_radius():
+				return
+			CombatDamage.apply_to(other, float(damage), damage_type)
+		)
+	else:
+		for node in owner_ship.get_tree().get_nodes_in_group(SHIP_GROUP):
+			if node == owner_ship or not is_instance_valid(node) or not (node is Ship):
+				continue
+			var other := node as Ship
+			if other.is_dead or other.team_id == team_id:
+				continue
+			if origin.distance_to(other.global_position) > pulse_r + other.hull_radius():
+				continue
+			CombatDamage.apply_to(other, float(damage), damage_type)
 	_Probe.end(&"MeleeWeapon.hit_area", started)
 
 

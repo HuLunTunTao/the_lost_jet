@@ -6,16 +6,22 @@ const PLANE_HUD_SCENE: PackedScene = preload("res://scene/ui/hud/plane_hud.tscn"
 const PLAYER_HUD_SLOT_NAME := "PlayerHud"
 const PLAYER_HUD_LAYER := 10
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
+const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
 
 @export var player_path: NodePath
 @export var player_hud_scene: PackedScene = PLAYER_HUD_SCENE
 
 var player_hud: Node
 var combat_roster = _Roster.new()
+var projectile_pool
 
 
 func _ready() -> void:
 	add_to_group(_Roster.GROUND_GROUP)
+	if projectile_pool == null:
+		projectile_pool = _Pool.new()
+		projectile_pool.name = "ProjectilePool"
+		add_child(projectile_pool)
 	bind_player_hud()
 
 

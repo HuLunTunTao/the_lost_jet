@@ -65,6 +65,8 @@ func _after_ready() -> void:
 		if w.get_script().resource_path != LASER_PATH:
 			_failures.append("%s W is %s" % [turret.name, w.get_script().resource_path])
 			break
+	if not turrets.is_empty():
+		_failures.append_array(_check_turret_target_stagger(turrets[0]))
 	if left.size() == 5 and right.size() == 5:
 		var ys: Array[float] = []
 		for turret in left:
@@ -124,6 +126,39 @@ func _wait_fire(frames_left: int) -> void:
 		_finish()
 		return
 	physics_frame.connect(_wait_fire.bind(frames_left - 1), CONNECT_ONE_SHOT)
+
+
+func _check_turret_target_stagger(turret: StationTurret) -> PackedStringArray:
+	var failures: PackedStringArray = []
+	if turret.get("TARGET_REFRESH_EVERY") != 3:
+		failures.append("StationTurret.TARGET_REFRESH_EVERY should be 3")
+	if not ("_cached_target" in turret):
+		failures.append("StationTurret missing _cached_target")
+		return failures
+	var first := SHIP_SCENE.instantiate() as Ship
+	first.name = "StaggerNear"
+	first.team_id = 1
+	first.use_player_pilot = false
+	first.global_position = turret.global_position + Vector2(400, 0)
+	root.add_child(first)
+	var second := SHIP_SCENE.instantiate() as Ship
+	second.name = "StaggerFar"
+	second.team_id = 1
+	second.use_player_pilot = false
+	second.global_position = turret.global_position + Vector2(900, 0)
+	root.add_child(second)
+	turret._physics_process(0.016)
+	if turret._cached_target != first:
+		failures.append("turret should acquire nearer ship first")
+	var phase := int(turret.get_instance_id() % 3)
+	turret._scan_age = 31 - phase
+	second.global_position = turret.global_position + Vector2(120, 0)
+	turret._physics_process(0.016)
+	if turret._cached_target == second:
+		failures.append("turret should keep cached target between refresh frames")
+	first.free()
+	second.free()
+	return failures
 
 
 func _enemy_was_hurt() -> bool:
