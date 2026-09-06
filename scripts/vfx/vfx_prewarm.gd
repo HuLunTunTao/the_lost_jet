@@ -128,7 +128,7 @@ func _prewarm_explosion_sprites() -> void:
 
 
 func _warm_sprite_frames(vp: SubViewport, sf: SpriteFrames) -> void:
-	if sf == null or not sf.has_animation(&"default"):
+	if sf == null or not sf.has_animation(&"default") or not is_instance_valid(vp):
 		return
 	var fx := EXPLOSION_SPRITE_SCENE.instantiate() as Node2D
 	vp.add_child(fx)
@@ -143,16 +143,22 @@ func _warm_sprite_frames(vp: SubViewport, sf: SpriteFrames) -> void:
 		return
 	var step := maxi(1, frame_count / 8)
 	for blue in [false, true]:
+		if not is_instance_valid(fx) or not is_instance_valid(sprite):
+			return
 		if fx.has_method(&"setup"):
-			fx.call(&"setup", sf, 1.0, false, blue)
+			fx.call(&"setup", sf, 1.0, false, blue, false)
 		for frame_idx in range(0, frame_count, step):
+			if not is_instance_valid(sprite):
+				return
 			sprite.frame = frame_idx
 			await get_tree().process_frame
 			await RenderingServer.frame_post_draw
-	sprite.stop()
-	if fx.get_parent():
-		fx.get_parent().remove_child(fx)
-	fx.queue_free()
+	if is_instance_valid(sprite):
+		sprite.stop()
+	if is_instance_valid(fx):
+		if fx.get_parent():
+			fx.get_parent().remove_child(fx)
+		fx.queue_free()
 
 
 func _warm_instance(instance: Node) -> void:

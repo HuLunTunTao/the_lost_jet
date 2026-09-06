@@ -16,7 +16,8 @@ func setup(
 		frames: SpriteFrames,
 		speed_scale: float = 1.0,
 		random_flip: bool = true,
-		blue: bool = false
+		blue: bool = false,
+		autoplay: bool = true
 	) -> void:
 	var sprite := _ensure_sprite()
 	if sprite == null:
@@ -32,6 +33,10 @@ func setup(
 	sprite.flip_h = random_flip and randf() > 0.5
 	if sprite.animation_finished.is_connected(_on_animation_finished):
 		sprite.animation_finished.disconnect(_on_animation_finished)
+	if not autoplay:
+		sprite.stop()
+		sprite.frame = 0
+		return
 	sprite.animation_finished.connect(_on_animation_finished, CONNECT_ONE_SHOT)
 	sprite.play(&"default")
 
