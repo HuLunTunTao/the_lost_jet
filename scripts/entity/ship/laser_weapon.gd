@@ -64,6 +64,12 @@ func _physics_process(delta: float) -> void:
 	_Probe.end(&"LaserWeapon.physics", started)
 
 
+func stop_casting() -> void:
+	_sustain_left = 0.0
+	set_physics_process(false)
+	_broadcast_casting(false)
+
+
 func _broadcast_casting(casting: bool) -> void:
 	if is_inside_tree() and multiplayer.multiplayer_peer != null:
 		_set_casting.rpc(casting, _firing_team_id)

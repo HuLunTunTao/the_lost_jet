@@ -52,6 +52,10 @@ func _ready() -> void:
 	_set_particles_active(false)
 
 
+func _exit_tree() -> void:
+	_release_batch()
+
+
 func _hide_local_vfx() -> void:
 	if fill:
 		fill.visible = false
@@ -203,6 +207,10 @@ func _set_fill_end(cast_point: Vector2) -> void:
 	if fill.get_point_position(1).distance_squared_to(cast_point) < 0.25:
 		return
 	fill.set_point_position(1, cast_point)
+
+
+func _release_batch() -> void:
+	_sync_batch(false, Vector2.ZERO, false, Vector2.ZERO)
 
 
 func _sync_batch(active: bool, cast_point: Vector2, hit: bool, hit_normal: Vector2) -> void:

@@ -65,6 +65,7 @@ func wreck() -> void:
 		return
 	is_destroyed = true
 	_cached_target = null
+	_stop_laser_weapons()
 	if _flash_tween != null and _flash_tween.is_valid():
 		_flash_tween.kill()
 	modulate = debris_modulate
@@ -91,6 +92,15 @@ func restore() -> void:
 		col.disabled = false
 		col.set_deferred("disabled", false)
 	_Hull.bump_epoch(self)
+
+
+func _stop_laser_weapons() -> void:
+	for slot in weapon_slots:
+		if slot == null or not is_instance_valid(slot):
+			continue
+		var weapon: Variant = slot.get("weapon")
+		if weapon is LaserWeapon:
+			(weapon as LaserWeapon).stop_casting()
 
 
 func _flash() -> void:

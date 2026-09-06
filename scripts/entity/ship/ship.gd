@@ -412,6 +412,14 @@ func _flash() -> void:
 	_flash_left = 0.18
 
 
+func _stop_laser_weapons() -> void:
+	for slot in weapon_slots:
+		if not is_instance_valid(slot) or slot.weapon == null:
+			continue
+		if slot.weapon is LaserWeapon:
+			(slot.weapon as LaserWeapon).stop_casting()
+
+
 func _tick_flash(delta: float) -> void:
 	if _flash_left <= 0.0 or sprite == null:
 		return
@@ -425,6 +433,7 @@ func _tick_flash(delta: float) -> void:
 func _die() -> void:
 	is_dead = true
 	set_process(false)
+	_stop_laser_weapons()
 	collision_layer = 0
 	collision_mask = 0
 	_flash_left = 0.0

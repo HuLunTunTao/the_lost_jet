@@ -68,10 +68,10 @@ func sync_beam(
 	) -> void:
 	if not active:
 		_beams.erase(beam_id)
+		queue_redraw()
 		if _beams.is_empty() and _particle_count == 0:
 			set_process(false)
 			_multimesh.visible_instance_count = 0
-			queue_redraw()
 		return
 	set_process(true)
 	var b: Dictionary = _beams.get(beam_id, {})
