@@ -4,11 +4,12 @@ extends SceneTree
 ## 用法：
 ##   godot --headless --path . -s res://scripts/test/space_showcase_benchmark.gd -- 0
 ##   godot --path . --resolution 1280x720 -s res://scripts/test/space_showcase_benchmark.gd -- 0
-## 第二个参数 `short` 用 2s 预热 / 8s 采样（默认）；`long` 用 10s / 50s。
+## 第二个参数 `short` 用 2s 预热 / 8s 采样（默认）；`long` 用 10s / 170s。
 
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
 
 const SHOWCASE_SCENE := "res://scene/test/space_showcase_test.tscn"
+const TIMELINE_BUCKET_SECONDS := 15.0
 
 var _warmup_seconds := 2.0
 var _sample_seconds := 8.0
@@ -42,7 +43,7 @@ func _initialize() -> void:
 		var span := String(args[1])
 		if span == "long":
 			_warmup_seconds = 10.0
-			_sample_seconds = 50.0
+			_sample_seconds = 170.0
 		elif span == "medium":
 			_warmup_seconds = 8.0
 			_sample_seconds = 20.0
@@ -98,6 +99,7 @@ func _run_case(index: int) -> void:
 	var process_samples: Array[float] = []
 	var physics_samples: Array[float] = []
 	var draw_call_samples: Array[float] = []
+	var timeline: Array[Dictionary] = []
 	var previous_usec := Time.get_ticks_usec()
 	var sample_started_usec := previous_usec
 	while float(Time.get_ticks_usec() - sample_started_usec) / 1000000.0 < _sample_seconds:
@@ -105,12 +107,24 @@ func _run_case(index: int) -> void:
 		var now_usec := Time.get_ticks_usec()
 		var frame_ms: float = float(now_usec - previous_usec) / 1000.0
 		previous_usec = now_usec
-		sums["fps"] += 1000.0 / maxf(frame_ms, 0.001)
+		var elapsed_s := float(now_usec - sample_started_usec) / 1000000.0
+		var bucket_index := int(floor(elapsed_s / TIMELINE_BUCKET_SECONDS))
+		while timeline.size() <= bucket_index:
+			timeline.append({
+				"frames": [], "draw_calls": [], "process_ms": [], "physics_ms": [], "snapshot": {}
+			})
 		sums["frame_ms"] += frame_ms
 		var process_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		var physics_ms := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 		var navigation_ms := Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0
 		var draw_calls := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		var bucket: Dictionary = timeline[bucket_index]
+		(bucket["frames"] as Array).append(frame_ms)
+		(bucket["draw_calls"] as Array).append(draw_calls)
+		(bucket["process_ms"] as Array).append(process_ms)
+		(bucket["physics_ms"] as Array).append(physics_ms)
+		if (bucket["snapshot"] as Dictionary).is_empty() and root.has_method("benchmark_snapshot"):
+			bucket["snapshot"] = root.call("benchmark_snapshot")
 		sums["process_ms"] += process_ms
 		sums["physics_ms"] += physics_ms
 		sums["navigation_ms"] += navigation_ms
@@ -130,11 +144,14 @@ func _run_case(index: int) -> void:
 	var sample_count := frame_samples.size()
 	for key in sums:
 		row[key] = float(sums[key]) / maxi(sample_count, 1)
+	# 不平均逐帧 FPS（那会被少量快帧高估）；从平均帧时倒推真实有效吞吐。
+	row["fps"] = 1000.0 / maxf(float(row["frame_ms"]), 0.001)
 	row["p95_frame_ms"] = _p95(frame_samples)
 	row["p95_process_ms"] = _p95(process_samples)
 	row["p95_physics_ms"] = _p95(physics_samples)
 	row["p95_draw_calls"] = _p95(draw_call_samples)
 	row["sample_count"] = frame_samples.size()
+	row["timeline"] = timeline
 	_rows.append(row)
 	if _single_case:
 		_print_report()
@@ -155,6 +172,25 @@ func _print_report() -> void:
 			row["objects"], row["nodes"], row["physics_objects"], row["sample_count"]
 		])
 		print("probe,%s,%s" % [row["case"], row["probe"]])
+		_print_timeline(String(row["case"]), row["timeline"] as Array)
+
+
+func _print_timeline(case_name: String, timeline: Array) -> void:
+	print("timeline,case,bucket_start_s,avg_frame_ms,p95_frame_ms,avg_process_ms,avg_physics_ms,avg_draw_calls,ships,turrets,stations,spawned_ships,dead_ships,wave_ships")
+	for i in timeline.size():
+		var bucket: Dictionary = timeline[i]
+		var frames := bucket["frames"] as Array
+		var draws := bucket["draw_calls"] as Array
+		var process := bucket["process_ms"] as Array
+		var physics := bucket["physics_ms"] as Array
+		var snapshot := bucket["snapshot"] as Dictionary
+		print("timeline,%s,%d,%.3f,%.3f,%.3f,%.3f,%.2f,%d,%d,%d,%d,%d,%d" % [
+			case_name, int(float(i) * TIMELINE_BUCKET_SECONDS), _average(frames), _p95_untyped(frames),
+			_average(process), _average(physics), _average(draws), int(snapshot.get("ships", 0)),
+			int(snapshot.get("turrets", 0)), int(snapshot.get("stations", 0)),
+			int(snapshot.get("spawned_ships", 0)), int(snapshot.get("dead_ships", 0)),
+			int(snapshot.get("wave_ships", 0))
+		])
 
 
 func _p95(samples: Array[float]) -> float:
@@ -164,3 +200,19 @@ func _p95(samples: Array[float]) -> float:
 	sorted.sort()
 	var index := clampi(int(floor(float(sorted.size() - 1) * 0.95)), 0, sorted.size() - 1)
 	return sorted[index]
+
+
+func _p95_untyped(samples: Array) -> float:
+	var typed: Array[float] = []
+	for sample in samples:
+		typed.append(float(sample))
+	return _p95(typed)
+
+
+func _average(samples: Array) -> float:
+	if samples.is_empty():
+		return 0.0
+	var total := 0.0
+	for sample in samples:
+		total += float(sample)
+	return total / float(samples.size())

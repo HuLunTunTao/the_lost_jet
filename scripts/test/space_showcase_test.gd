@@ -545,6 +545,26 @@ func configure_benchmark(opts: Dictionary) -> void:
 		_set_turret_physics(false)
 
 
+func benchmark_snapshot() -> Dictionary:
+	var ships := 0
+	for child in _arena.get_children():
+		if child is Ship and not (child as Ship).is_dead and child.process_mode != Node.PROCESS_MODE_DISABLED:
+			ships += 1
+	var active_turrets := 0
+	for turret in _station_turrets():
+		if not turret.is_destroyed and turret.process_mode != Node.PROCESS_MODE_DISABLED:
+			active_turrets += 1
+	return {
+		"elapsed_s": _elapsed(),
+		"ships": ships,
+		"turrets": active_turrets,
+		"stations": _all_stations().size(),
+		"spawned_ships": _spawned_ships,
+		"dead_ships": _dead_ships,
+		"wave_ships": _wave_ships,
+	}
+
+
 func _station_turrets() -> Array[StationTurret]:
 	var list: Array[StationTurret] = []
 	for station in _all_stations():
