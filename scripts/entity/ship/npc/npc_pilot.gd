@@ -78,6 +78,9 @@ func live_guard_target() -> Node2D:
 	if guard_target is Ship and (guard_target as Ship).is_dead:
 		guard_target = null
 		return null
+	# 太空站/建筑被毁后仍留在场景里；保留引用以便恢复后继续守卫，但暂停围绕残骸机动。
+	if guard_target is Combatant and (guard_target as Combatant).is_combat_dead():
+		return null
 	return guard_target
 
 

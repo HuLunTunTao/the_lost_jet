@@ -99,6 +99,55 @@ func restore() -> void:
 	_enable_shapes(self)
 	if not is_in_group("obstacle"):
 		add_to_group("obstacle")
+	_eject_overlapping_ships()
+
+
+func _eject_overlapping_ships() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	const margin := 32.0
+	var shapes: Array[Dictionary] = []
+	_collect_live_collision_shapes(self, shapes)
+	if shapes.is_empty():
+		return
+	for node in tree.get_nodes_in_group("plane"):
+		if not (node is Ship):
+			continue
+		var ship := node as Ship
+		if ship.is_dead:
+			continue
+		var inflate := ship.hull_radius()
+		var worst_sdf := 0.0
+		var best_q: Dictionary = {}
+		for item in shapes:
+			var q: Dictionary = NpcHull.query_shape(item.shape, item.xf, ship.global_position, inflate)
+			var sdf := float(q.get("sdf", 0.0))
+			if sdf < worst_sdf:
+				worst_sdf = sdf
+				best_q = q
+		if worst_sdf >= 0.0 or best_q.is_empty():
+			continue
+		var closest: Vector2 = best_q.get("closest", ship.global_position)
+		var normal: Vector2 = best_q.get("normal", Vector2.ZERO)
+		if normal.length_squared() < 0.0001:
+			normal = ship.global_position - global_position
+		if normal.length_squared() < 0.0001:
+			normal = Vector2.RIGHT
+		else:
+			normal = normal.normalized()
+		ship.global_position = closest + normal * margin
+		if ship.velocity.dot(normal) < 0.0:
+			ship.velocity = ship.velocity.slide(normal)
+
+
+func _collect_live_collision_shapes(n: Node, out: Array[Dictionary]) -> void:
+	if n is CollisionShape2D:
+		var col := n as CollisionShape2D
+		if not col.disabled and col.shape != null:
+			out.append({"shape": col.shape, "xf": col.global_transform})
+	for child in n.get_children():
+		_collect_live_collision_shapes(child, out)
 
 
 func _destroy() -> void:
