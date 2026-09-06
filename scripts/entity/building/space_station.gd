@@ -45,6 +45,20 @@ func _flash() -> void:
 	_flash_tween.tween_property(_hull, "modulate", Color.WHITE, 0.18)
 
 
+func restore() -> void:
+	super.restore()
+	if _portal:
+		_portal.monitoring = true
+		_portal.visible = true
+	if _hull:
+		_hull.modulate = Color.WHITE
+	for child in get_children():
+		if child is StationTurret:
+			(child as StationTurret).restore()
+		elif child.has_method("restore"):
+			child.restore()
+
+
 func _destroy() -> void:
 	super._destroy()
 	if _portal:

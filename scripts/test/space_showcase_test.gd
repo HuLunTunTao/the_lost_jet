@@ -1,40 +1,130 @@
 extends Ground
 
-## 综合验收：太空站、多队飞船、远景行星/恒星（Parallax2D）与视差星空。
+## 综合验收：三阵营持续混战、多座可全量恢复的太空站、远景行星/恒星。
+## 无玩家机，只用 ObserverCamera。日志打控制台并写入 user://space_showcase.log。
 
 const SHIP_SCENE: PackedScene = preload("res://scene/entity/ship/ship.tscn")
 const CRUISER_SCENE: PackedScene = preload("res://scene/entity/ship/battlecruiser_ship.tscn")
+const STATION_SCENE: PackedScene = preload("res://scene/entity/building/space_station.tscn")
 const GUARD: NpcProfile = preload("res://resource/ship/npc/guard.tres")
 const AGGRESSIVE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres")
-const NORMAL: NpcProfile = preload("res://resource/ship/npc/normal.tres")
-const SHOWCASE_HP := 12000
+const BLUE_FRAMES: SpriteFrames = preload("res://resource/double_plane_sprite_frame/blue_plane_sprite_frame.tres")
+const RED_FRAMES: SpriteFrames = preload("res://resource/double_plane_sprite_frame/red_plane_sprite_frame.tres")
 const TURRET_SCENE: PackedScene = preload("res://scene/entity/building/station_turret.tscn")
+
+const TEAM_COUNT := 3
+const TEAM_NAMES: PackedStringArray = ["T0-blue", "T1-red", "T2-green"]
+const TEAM_TINTS: Array[Color] = [
+	Color(0.55, 0.78, 1.0, 1.0),
+	Color(1.0, 0.42, 0.42, 1.0),
+	Color(0.32, 1.0, 0.48, 1.0),
+]
+const HOME_RADIUS := 1680.0
+const FIGHTER_HP := 12000
+const CRUISER_HP := 18000
+const STATION_HP := 4000
+const INITIAL_FIGHTERS := 8
+const INITIAL_CRUISERS := 2
+const STATIONS_PER_TEAM := 2
+const WAVE_MIN := 5
+const WAVE_MAX := 10
+const WAVE_INTERVAL := 20.0
+const WAVE_FIRST_DELAY := 12.0
+const WAVE_TEAM_STAGGER := 5.0
+const STATION_RESTORE_EVERY := 40.0
+const CENSUS_INTERVAL := 5.0
+const STATUS_INTERVAL := 0.35
+const HIT_LOG_DAMAGE := 80
+const HIT_QUIET := 0.3
+const HP_BAND := 20
+const LOG_PATH := "user://space_showcase.log"
 
 @onready var _bg: ColorRect = $BackgroundLayer/SpaceBackground
 @onready var _observer: Camera2D = $ObserverCamera
 @onready var _arena: Node2D = $Arena
+@onready var _status_label: Label = $StatusLayer/Hint
 
 var _bg_mat: ShaderMaterial
 var _extra_npcs: int = 0
+var _fight_profile: NpcProfile
+var _guard_profile: NpcProfile
+var _log_file: FileAccess
+var _started_usec: int = 0
+var _serial: int = 0
+var _wave_index: Array[int] = [0, 0, 0]
+var _wave_acc: Array[float] = [0.0, 0.0, 0.0]
+var _restore_acc: float = 0.0
+var _census_acc: float = 0.0
+var _status_acc: float = 0.0
+var _reinforcing := true
+var _stations_enabled := true
+var _last_status := ""
+var _last_hp: Dictionary = {}
+var _last_band: Dictionary = {}
+var _last_hit_log_at: Dictionary = {}
+var _spawned_at: Dictionary = {}
+var _spawned_ships: int = 0
+var _spawned_stations: int = 0
+var _dead_ships: int = 0
+var _wave_ships: int = 0
+var _restore_count: int = 0
 
 
 func _ready() -> void:
+	player_path = NodePath()
 	super._ready()
+	_started_usec = Time.get_ticks_usec()
+	_open_log()
+	if player_hud is CanvasItem:
+		(player_hud as CanvasItem).visible = false
 	if _bg and _bg.material is ShaderMaterial:
 		_bg_mat = _bg.material as ShaderMaterial
 	if _observer:
 		_observer.make_current()
-	var player := get_player_ship()
-	if player is Ship:
-		var rot := (player as Ship).get_node_or_null("RotationNode") as Node2D
-		if rot:
-			rot.rotation = Vector2.UP.angle()
-	_spawn_squads()
+	_fight_profile = _make_roamer_profile()
+	_guard_profile = _make_guard_profile()
+	_log(
+		"START teams=%d stations/team=%d fighters=%d cruisers=%d wave=%d-%d restore=%.0fs"
+		% [
+			TEAM_COUNT, STATIONS_PER_TEAM, INITIAL_FIGHTERS, INITIAL_CRUISERS,
+			WAVE_MIN, WAVE_MAX, STATION_RESTORE_EVERY
+		]
+	)
+	_spawn_stations()
+	_spawn_fleets()
 	_apply_parallax()
+	_log("READY ships=%d stations=%d" % [_spawned_ships, _spawned_stations])
+	_log_census("SPAWN")
+	_refresh_status()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_apply_parallax()
+	if _reinforcing:
+		_tick_waves(delta)
+	if _stations_enabled:
+		_restore_acc += delta
+		if _restore_acc >= STATION_RESTORE_EVERY:
+			_restore_acc = 0.0
+			_restore_all_stations()
+	_census_acc += delta
+	if _census_acc >= CENSUS_INTERVAL:
+		_census_acc = 0.0
+		_log_census("TICK")
+	_status_acc += delta
+	if _status_acc >= STATUS_INTERVAL:
+		_status_acc = 0.0
+		_refresh_status()
+
+
+func _exit_tree() -> void:
+	if _log_file:
+		_log("EXIT ships_spawned=%d wave_ships=%d dead=%d restores=%d" % [
+			_spawned_ships, _wave_ships, _dead_ships, _restore_count
+		])
+		_log_file.flush()
+		_log_file.close()
+		_log_file = null
 
 
 func _apply_parallax() -> void:
@@ -44,14 +134,110 @@ func _apply_parallax() -> void:
 	_bg_mat.set_shader_parameter("offset", cam.global_position)
 
 
-func _spawn_squads() -> void:
-	_spawn_ship("BlueGuardL", 0, GUARD, Vector2(-220, -140), NodePath("SpaceStation"))
-	_spawn_ship("BlueGuardR", 0, GUARD, Vector2(220, -140), NodePath("SpaceStation"))
-	_spawn_ship("BluePatrol", 0, NORMAL, Vector2(0, -420), NodePath())
-	_spawn_ship("RedRaiderA", 1, AGGRESSIVE, Vector2(720, 60), NodePath())
-	_spawn_ship("RedRaiderB", 1, AGGRESSIVE, Vector2(-680, 220), NodePath())
-	_spawn_ship("RedRaiderC", 1, AGGRESSIVE, Vector2(560, -360), NodePath())
-	_spawn_cruiser("RedCruiser", 1, Vector2(980, -180))
+func _make_roamer_profile() -> NpcProfile:
+	var profile := AGGRESSIVE.duplicate() as NpcProfile
+	profile.engage_radius = 2400.0
+	profile.leash_radius = 5200.0
+	profile.attack_style = NpcProfile.AttackStyle.BOLD
+	profile.flee_hp_ratio = 0.08
+	profile.flee_exit_hp_ratio = 0.35
+	profile.low_fuel_ratio = 0.1
+	profile.max_speed = 360.0
+	return profile
+
+
+func _make_guard_profile() -> NpcProfile:
+	var profile := GUARD.duplicate() as NpcProfile
+	profile.engage_radius = 1800.0
+	profile.leash_radius = 1100.0
+	profile.max_speed = 340.0
+	return profile
+
+
+func _spawn_stations() -> void:
+	for team in TEAM_COUNT:
+		var home := _team_home(team)
+		var side := home.normalized().rotated(PI * 0.5)
+		var spots: Array[Vector2] = [home, home + side * 920.0]
+		for i in STATIONS_PER_TEAM:
+			_spawn_station(team, i, spots[i])
+
+
+func _spawn_station(team: int, index: int, pos: Vector2) -> SpaceStation:
+	var station := STATION_SCENE.instantiate() as SpaceStation
+	station.name = "Station-T%d-%d" % [team, index]
+	station.team_id = team
+	station.position = pos
+	station.hp_max = STATION_HP
+	station.portal_print = false
+	_arena.add_child(station)
+	station.destroyed.connect(_on_station_destroyed.bind(station))
+	_spawned_stations += 1
+	_log("STATION  %s  team=%d hp=%d/%d pos=(%.0f,%.0f) turrets=%d" % [
+		station.name, team, station.hp, station.hp_max, pos.x, pos.y, _turret_count(station)
+	])
+	return station
+
+
+func _spawn_fleets() -> void:
+	for team in TEAM_COUNT:
+		var stations := _stations_of(team)
+		var home := _team_home(team)
+		var inward := -home.normalized()
+		var side := inward.rotated(PI * 0.5)
+		for i in INITIAL_CRUISERS:
+			var pos := home + inward * 280.0 + side * (float(i) - 0.5) * 220.0
+			_spawn_ship(
+				"T%d-Cruiser-%d" % [team, i], team, _fight_profile, pos, NodePath(), true
+			)
+		for i in INITIAL_FIGHTERS:
+			var station: SpaceStation = stations[i % stations.size()] if not stations.is_empty() else null
+			var guard := i < 4 and station != null
+			var profile := _guard_profile if guard else _fight_profile
+			var pos: Vector2
+			var guard_path := NodePath()
+			if guard:
+				var along := Vector2.UP.rotated(float(i) * 0.7)
+				pos = station.position + along * 340.0
+				guard_path = station.get_path()
+			else:
+				var lane := (float(i) - float(INITIAL_FIGHTERS - 1) * 0.5)
+				pos = home + inward * 520.0 + side * lane * 70.0
+			_spawn_ship("T%d-Fighter-%d" % [team, i], team, profile, pos, guard_path, false)
+
+
+func _tick_waves(delta: float) -> void:
+	for team in TEAM_COUNT:
+		_wave_acc[team] += delta
+		var due := WAVE_FIRST_DELAY + float(team) * WAVE_TEAM_STAGGER
+		if _wave_index[team] > 0:
+			due = WAVE_INTERVAL
+		if _wave_acc[team] < due:
+			continue
+		_wave_acc[team] = 0.0
+		_wave_index[team] += 1
+		_spawn_wave(team)
+
+
+func _spawn_wave(team: int) -> void:
+	var count := randi_range(WAVE_MIN, WAVE_MAX)
+	var home := _team_home(team)
+	var inward := -home.normalized()
+	var side := inward.rotated(PI * 0.5)
+	var names: PackedStringArray = []
+	var cruisers := 1 if count >= 8 and (randi() % 3) == 0 else 0
+	for i in count:
+		_serial += 1
+		var is_cruiser := i < cruisers
+		var ring := 640.0 + float(i % 5) * 55.0
+		var pos := home + inward.rotated(float(i) * 0.41) * ring + side * float((i % 3) - 1) * 40.0
+		var ship_name := "T%d-W%d-%s-%d" % [
+			team, _wave_index[team], "Cruiser" if is_cruiser else "Fighter", _serial
+		]
+		_spawn_ship(ship_name, team, _fight_profile, pos, NodePath(), is_cruiser)
+		_wave_ships += 1
+		names.append(ship_name)
+	_log("WAVE  %s  n=%d  #%d  %s" % [TEAM_NAMES[team], count, _wave_index[team], " ".join(names)])
 
 
 func _spawn_ship(
@@ -59,36 +245,268 @@ func _spawn_ship(
 	team: int,
 	profile: NpcProfile,
 	pos: Vector2,
-	guard_path: NodePath
+	guard_path: NodePath,
+	is_cruiser: bool
 ) -> Ship:
-	var ship := SHIP_SCENE.instantiate() as Ship
+	var ship := (CRUISER_SCENE if is_cruiser else SHIP_SCENE).instantiate() as Ship
 	ship.name = ship_name
 	ship.team_id = team
 	ship.position = pos
 	ship.npc_profile = profile
 	ship.guard_target_path = guard_path
-	_apply_showcase_hp(ship)
+	ship.use_player_pilot = false
+	ship.hull_tint = TEAM_TINTS[clampi(team, 0, TEAM_TINTS.size() - 1)]
+	if not is_cruiser:
+		if team == 1:
+			ship.player_frames = RED_FRAMES
+			ship.npc_frames = RED_FRAMES
+		else:
+			ship.player_frames = BLUE_FRAMES
+			ship.npc_frames = BLUE_FRAMES
+	_apply_showcase_hp(ship, is_cruiser)
 	_arena.add_child(ship)
+	var rot := ship.get_node_or_null("RotationNode") as Node2D
+	var home := _team_home(team)
+	if rot and home.length_squared() > 0.0001:
+		rot.rotation = (-home).angle()
+	_wire_ship(ship)
+	_spawned_ships += 1
+	_log("SPAWN  %s  team=%d hp=%d/%d pos=(%.0f,%.0f)%s" % [
+		ship.name, team, ship.hp, ship.hp_max, pos.x, pos.y,
+		"  CRUISER" if is_cruiser else ""
+	])
 	return ship
 
 
-func _spawn_cruiser(ship_name: String, team: int, pos: Vector2) -> Ship:
-	var ship := CRUISER_SCENE.instantiate() as Ship
-	ship.name = ship_name
-	ship.team_id = team
-	ship.position = pos
-	ship.npc_profile = AGGRESSIVE
-	_apply_showcase_hp(ship)
-	_arena.add_child(ship)
-	return ship
-
-
-func _apply_showcase_hp(ship: Ship) -> void:
+func _apply_showcase_hp(ship: Ship, is_cruiser: bool) -> void:
 	if ship.loadout:
 		ship.loadout = ship.loadout.duplicate()
 	else:
 		ship.loadout = ShipLoadout.make_default()
-	ship.loadout.hp_max = SHOWCASE_HP
+	ship.loadout.hp_max = CRUISER_HP if is_cruiser else FIGHTER_HP
+
+
+func _wire_ship(ship: Ship) -> void:
+	var id := ship.get_instance_id()
+	_last_hp[id] = ship.hp
+	_last_band[id] = _hp_band(ship)
+	_spawned_at[id] = _elapsed()
+	ship.took_hit.connect(_on_ship_hit.bind(ship))
+	ship.tree_exiting.connect(_on_ship_exiting.bind(ship))
+
+
+func _on_ship_hit(ship: Ship) -> void:
+	if not is_instance_valid(ship):
+		return
+	var id := ship.get_instance_id()
+	var prev: int = int(_last_hp.get(id, ship.hp_max))
+	var dmg := prev - ship.hp
+	_last_hp[id] = ship.hp
+	var band := _hp_band(ship)
+	var prev_band: int = int(_last_band.get(id, 99))
+	_last_band[id] = band
+	var lethal := ship.hp <= 0
+	if not lethal and band == prev_band:
+		if dmg < HIT_LOG_DAMAGE:
+			return
+		var last_at := float(_last_hit_log_at.get(id, -999.0))
+		if (_elapsed() - last_at) < HIT_QUIET:
+			return
+	_last_hit_log_at[id] = _elapsed()
+	_log("HIT   %s  %d/%d  (-%d)  %d%%" % [
+		ship.name, ship.hp, ship.hp_max, dmg, _hp_pct(ship)
+	], false, false)
+
+
+func _on_ship_exiting(ship: Ship) -> void:
+	if ship == null:
+		return
+	var id := ship.get_instance_id()
+	if ship.is_dead or ship.hp <= 0:
+		_dead_ships += 1
+		var lived := _elapsed() - float(_spawned_at.get(id, 0.0))
+		_log("DEAD  %s  team=%d  hp=%d/%d  lived=%.1fs  dead_total=%d" % [
+			ship.name, ship.team_id, ship.hp, ship.hp_max, lived, _dead_ships
+		], true, true)
+	_last_hp.erase(id)
+	_last_band.erase(id)
+	_last_hit_log_at.erase(id)
+	_spawned_at.erase(id)
+
+
+func _on_station_destroyed(station: SpaceStation) -> void:
+	_log("DOWN  %s  team=%d  station wrecked" % [station.name, station.team_id], true, true)
+
+
+func _restore_all_stations() -> void:
+	if not _stations_enabled:
+		return
+	_restore_count += 1
+	for station in _all_stations():
+		var before_hp := station.hp
+		var was_dead := station.is_destroyed
+		var turrets_dead := 0
+		for turret in _station_turrets_of(station):
+			if turret.is_destroyed:
+				turrets_dead += 1
+		station.restore()
+		_log("RESTORE  %s  team=%d  hp %d->%d/%d  was_dead=%s  turrets_revived=%d/%d" % [
+			station.name,
+			station.team_id,
+			before_hp,
+			station.hp,
+			station.hp_max,
+			str(was_dead),
+			turrets_dead,
+			_turret_count(station),
+		])
+
+
+func _log_census(tag: String) -> void:
+	var alive: Array[int] = [0, 0, 0]
+	var hp_sum: Array[int] = [0, 0, 0]
+	var hp_max_sum: Array[int] = [0, 0, 0]
+	for node in _arena.get_children():
+		if not (node is Ship) or (node as Ship).is_dead:
+			continue
+		var ship := node as Ship
+		var team := clampi(ship.team_id, 0, TEAM_COUNT - 1)
+		alive[team] += 1
+		hp_sum[team] += ship.hp
+		hp_max_sum[team] += ship.hp_max
+	var parts: PackedStringArray = []
+	for team in TEAM_COUNT:
+		parts.append("%s ships=%d hp=%d/%d" % [
+			TEAM_NAMES[team], alive[team], hp_sum[team], hp_max_sum[team]
+		])
+	var station_bits: PackedStringArray = []
+	for station in _all_stations():
+		var live_turrets := 0
+		for turret in _station_turrets_of(station):
+			if not turret.is_destroyed:
+				live_turrets += 1
+		station_bits.append("%s hp=%d/%d t=%d/%d%s" % [
+			station.name,
+			station.hp,
+			station.hp_max,
+			live_turrets,
+			_turret_count(station),
+			" DEAD" if station.is_destroyed else "",
+		])
+	_log("%s  %s  spawned=%d dead=%d waves=%s  |  %s" % [
+		tag,
+		"  ".join(parts),
+		_spawned_ships,
+		_dead_ships,
+		"%d/%d/%d" % [_wave_index[0], _wave_index[1], _wave_index[2]],
+		"  ".join(station_bits),
+	])
+
+
+func _refresh_status() -> void:
+	if _status_label == null:
+		return
+	var lines: PackedStringArray = [
+		"三阵营混战  t=%.1f  观察镜头  滚轮缩放 / 方向键平移" % _elapsed()
+	]
+	for team in TEAM_COUNT:
+		var alive := 0
+		var hp := 0
+		var hp_max := 0
+		for node in _arena.get_children():
+			if not (node is Ship) or (node as Ship).is_dead:
+				continue
+			var ship := node as Ship
+			if ship.team_id != team:
+				continue
+			alive += 1
+			hp += ship.hp
+			hp_max += ship.hp_max
+		lines.append("%s  舰 %d  hp %d/%d  波次 %d" % [
+			TEAM_NAMES[team], alive, hp, hp_max, _wave_index[team]
+		])
+	lines.append("累计生成 %d  阵亡 %d  站恢复 %d  日志 user://space_showcase.log" % [
+		_spawned_ships, _dead_ships, _restore_count
+	])
+	var text := "\n".join(lines)
+	if text != _last_status:
+		_status_label.text = text
+		_last_status = text
+
+
+func _team_home(team: int) -> Vector2:
+	return Vector2.from_angle(-PI * 0.5 + TAU * float(team) / float(TEAM_COUNT)) * HOME_RADIUS
+
+
+func _all_stations() -> Array[SpaceStation]:
+	var list: Array[SpaceStation] = []
+	for child in _arena.get_children():
+		if child is SpaceStation:
+			list.append(child as SpaceStation)
+	return list
+
+
+func _stations_of(team: int) -> Array[SpaceStation]:
+	var list: Array[SpaceStation] = []
+	for station in _all_stations():
+		if station.team_id == team:
+			list.append(station)
+	return list
+
+
+func _station_turrets_of(station: Node) -> Array[StationTurret]:
+	var list: Array[StationTurret] = []
+	if station == null:
+		return list
+	for child in station.get_children():
+		if child is StationTurret:
+			list.append(child as StationTurret)
+	return list
+
+
+func _turret_count(station: Node) -> int:
+	return _station_turrets_of(station).size()
+
+
+func _hp_band(ship: Ship) -> int:
+	if ship.hp_max <= 0:
+		return 0
+	return int(ceil(100.0 * float(maxi(ship.hp, 0)) / float(ship.hp_max) / float(HP_BAND)))
+
+
+func _hp_pct(ship: Ship) -> int:
+	if ship.hp_max <= 0:
+		return 0
+	return int(100.0 * float(ship.hp) / float(ship.hp_max))
+
+
+func _elapsed() -> float:
+	return float(Time.get_ticks_usec() - _started_usec) / 1_000_000.0
+
+
+func _open_log() -> void:
+	_log_file = FileAccess.open(LOG_PATH, FileAccess.WRITE)
+	var abs_path := ProjectSettings.globalize_path(LOG_PATH)
+	if _log_file == null:
+		var fallback := "res://.godot/space_showcase.log"
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.godot"))
+		_log_file = FileAccess.open(fallback, FileAccess.WRITE)
+		abs_path = ProjectSettings.globalize_path(fallback)
+	if _log_file == null:
+		push_error("space_showcase: cannot write log (%s)" % FileAccess.get_open_error())
+		print("[showcase] log file unavailable")
+		return
+	print("[showcase] log file: %s" % abs_path)
+
+
+func _log(msg: String, to_console: bool = true, flush_now: bool = true) -> void:
+	var line := "[showcase t=%.1f] %s" % [_elapsed(), msg]
+	if to_console:
+		print(line)
+	if _log_file:
+		_log_file.store_line(line)
+		if flush_now:
+			_log_file.flush()
 
 
 func configure_benchmark(opts: Dictionary) -> void:
@@ -101,21 +519,23 @@ func configure_benchmark(opts: Dictionary) -> void:
 			celestial.process_mode = Node.PROCESS_MODE_DISABLED
 			celestial.visible = false
 	if bool(opts.get("no_portal", false)):
-		var portal := _arena.get_node_or_null("SpaceStation/Portal") as CanvasItem
-		if portal:
-			portal.visible = false
-			if portal is Area2D:
-				(portal as Area2D).monitoring = false
+		for station in _all_stations():
+			var portal := station.get_node_or_null("Portal") as CanvasItem
+			if portal:
+				portal.visible = false
+				if portal is Area2D:
+					(portal as Area2D).monitoring = false
 	if bool(opts.get("no_hud", false)):
 		var hud := get_node_or_null("PlayerHud") as CanvasItem
 		if hud:
 			hud.visible = false
 	if bool(opts.get("no_station", false)):
-		var station := _arena.get_node_or_null("SpaceStation") as Node
-		if station:
+		_stations_enabled = false
+		for station in _all_stations():
 			station.process_mode = Node.PROCESS_MODE_DISABLED
 			station.visible = false
 	if bool(opts.get("no_npcs", false)):
+		_reinforcing = false
 		_set_npc_process(false)
 	if opts.has("turret_count"):
 		_scale_turrets(int(opts["turret_count"]))
@@ -127,12 +547,8 @@ func configure_benchmark(opts: Dictionary) -> void:
 
 func _station_turrets() -> Array[StationTurret]:
 	var list: Array[StationTurret] = []
-	var station := _arena.get_node_or_null("SpaceStation") as Node
-	if station == null:
-		return list
-	for child in station.get_children():
-		if child is StationTurret:
-			list.append(child as StationTurret)
+	for station in _all_stations():
+		list.append_array(_station_turrets_of(station))
 	return list
 
 
@@ -149,7 +565,7 @@ func _scale_turrets(count: int) -> void:
 		turrets[i].visible = on
 		turrets[i].process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 		turrets[i].set_physics_process(on)
-	var station := _arena.get_node_or_null("SpaceStation") as Node
+	var station := _all_stations()[0] if not _all_stations().is_empty() else null
 	if station == null or TURRET_SCENE == null:
 		return
 	var extra := count - turrets.size()
@@ -167,9 +583,10 @@ func _scale_turrets(count: int) -> void:
 func _scale_npcs(count: int) -> void:
 	var npcs: Array[Ship] = []
 	for child in _arena.get_children():
-		if child is Ship and child.name != "PlayerShip":
+		if child is Ship:
 			npcs.append(child as Ship)
 	if count <= 0:
+		_reinforcing = false
 		_set_npc_process(false)
 		return
 	for i in npcs.size():
@@ -178,15 +595,15 @@ func _scale_npcs(count: int) -> void:
 		npcs[i].process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 	var extra := count - npcs.size()
 	for i in extra:
-		var team := 1 if (i % 2) == 0 else 0
+		var team := i % TEAM_COUNT
 		var pos := Vector2(420 + (i % 8) * 70, -200 + (i / 8) * 80)
-		_spawn_ship("BenchNpc%d" % i, team, AGGRESSIVE, pos, NodePath())
+		_spawn_ship("BenchNpc%d" % i, team, AGGRESSIVE, pos, NodePath(), false)
 		_extra_npcs += 1
 
 
 func _set_npc_process(on: bool) -> void:
 	for child in _arena.get_children():
-		if child is Ship and child.name != "PlayerShip":
+		if child is Ship:
 			child.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 			(child as CanvasItem).visible = on
 

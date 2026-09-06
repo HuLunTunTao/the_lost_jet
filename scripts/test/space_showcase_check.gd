@@ -31,10 +31,27 @@ func _check_scene() -> PackedStringArray:
 	var arena := _ground.get_node_or_null("Arena")
 	if arena == null:
 		failures.append("missing Arena")
-	elif arena.get_node_or_null("SpaceStation") == null:
-		failures.append("missing SpaceStation")
-	elif arena.get_node_or_null("PlayerShip") == null:
-		failures.append("missing PlayerShip")
+	if arena and arena.get_node_or_null("PlayerShip") != null:
+		failures.append("PlayerShip should be removed; observer-only")
+
+	var station_count := 0
+	var npc_count := 0
+	var teams: Dictionary = {}
+	if arena:
+		for child in arena.get_children():
+			if child is SpaceStation:
+				station_count += 1
+			if child is Ship:
+				npc_count += 1
+				var tid: int = child.team_id
+				teams[tid] = int(teams.get(tid, 0)) + 1
+	if station_count < 6:
+		failures.append("expected at least 6 stations, got %d" % station_count)
+	if npc_count < 24:
+		failures.append("expected spawned NPC fleets, got %d" % npc_count)
+	for team in 3:
+		if not teams.has(team):
+			failures.append("missing ships on team %d" % team)
 
 	var celestial := _ground.get_node_or_null("CelestialLayer")
 	if celestial == null:
@@ -52,23 +69,6 @@ func _check_scene() -> PackedStringArray:
 			failures.append("StarParallax missing Parallax2D")
 		elif planet_parallax.scroll_scale.x <= star_parallax.scroll_scale.x:
 			failures.append("planet scroll_scale should exceed star scroll_scale")
-
-	var npc_count := 0
-	if arena:
-		for child in arena.get_children():
-			if child is Ship and child.name != "PlayerShip":
-				npc_count += 1
-	if npc_count < 6:
-		failures.append("expected spawned NPC squads, got %d" % npc_count)
-
-	var teams: Dictionary = {}
-	if arena:
-		for child in arena.get_children():
-			if child is Ship:
-				var tid: int = child.team_id
-				teams[tid] = int(teams.get(tid, 0)) + 1
-	if not teams.has(0) or not teams.has(1):
-		failures.append("need ships on team 0 and team 1")
 
 	if _ground.get_node_or_null("ObserverCamera") == null:
 		failures.append("missing ObserverCamera")

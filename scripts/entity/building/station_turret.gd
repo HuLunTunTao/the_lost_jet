@@ -70,6 +70,21 @@ func wreck() -> void:
 		col.set_deferred("disabled", true)
 
 
+func restore() -> void:
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	is_destroyed = false
+	hp = hp_max
+	modulate = Color.WHITE
+	collision_layer = 4
+	collision_mask = 0
+	set_physics_process(true)
+	var col := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if col:
+		col.disabled = false
+		col.set_deferred("disabled", false)
+
+
 func _flash() -> void:
 	if is_destroyed:
 		return

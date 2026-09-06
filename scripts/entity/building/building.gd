@@ -88,6 +88,19 @@ func _flash() -> void:
 	_flash_tween.tween_property(self, "modulate", Color.WHITE, 0.18)
 
 
+func restore() -> void:
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	is_destroyed = false
+	hp = hp_max
+	modulate = Color.WHITE
+	collision_layer = 4
+	collision_mask = 0
+	_enable_shapes(self)
+	if not is_in_group("obstacle"):
+		add_to_group("obstacle")
+
+
 func _destroy() -> void:
 	if is_destroyed:
 		return
@@ -109,3 +122,12 @@ func _disable_shapes(n: Node) -> void:
 		col.set_deferred("disabled", true)
 	for child in n.get_children():
 		_disable_shapes(child)
+
+
+func _enable_shapes(n: Node) -> void:
+	if n is CollisionShape2D:
+		var col := n as CollisionShape2D
+		col.disabled = false
+		col.set_deferred("disabled", false)
+	for child in n.get_children():
+		_enable_shapes(child)
