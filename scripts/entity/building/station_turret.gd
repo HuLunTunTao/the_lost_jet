@@ -6,6 +6,8 @@ extends Combatant
 
 const SLOT_SCRIPT: GDScript = preload("res://scripts/entity/ship/weapon_slot.gd")
 const SHIP_GROUP := &"plane"
+const _Roster := preload("res://scripts/ground/combat_roster.gd")
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
 
 @export var hp_max: int = 280
 @export var engage_radius: float = 2000.0
@@ -124,7 +126,9 @@ func _setup_slots() -> void:
 func _physics_process(delta: float) -> void:
 	if is_destroyed or rotation_node == null:
 		return
+	var started := _Probe.begin()
 	var target := _nearest_enemy()
+	_Probe.end(&"StationTurret.nearest_enemy", started)
 	var want := rest_angle
 	if target:
 		want = (target.global_position - global_position).angle()
@@ -143,6 +147,9 @@ func _physics_process(delta: float) -> void:
 func _nearest_enemy() -> Ship:
 	if not is_inside_tree():
 		return null
+	var roster = _Roster.from_node(self)
+	if roster:
+		return roster.nearest_hostile_ship(global_position, team_id, engage_radius)
 	var best: Ship = null
 	var best_d := engage_radius
 	for node in get_tree().get_nodes_in_group(SHIP_GROUP):

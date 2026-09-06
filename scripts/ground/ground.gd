@@ -5,15 +5,24 @@ const PLAYER_HUD_SCENE: PackedScene = preload("res://scene/ui/hud/player_hud.tsc
 const PLANE_HUD_SCENE: PackedScene = preload("res://scene/ui/hud/plane_hud.tscn")
 const PLAYER_HUD_SLOT_NAME := "PlayerHud"
 const PLAYER_HUD_LAYER := 10
+const _Roster := preload("res://scripts/ground/combat_roster.gd")
 
 @export var player_path: NodePath
 @export var player_hud_scene: PackedScene = PLAYER_HUD_SCENE
 
 var player_hud: Node
+var combat_roster = _Roster.new()
 
 
 func _ready() -> void:
+	add_to_group(_Roster.GROUND_GROUP)
 	bind_player_hud()
+
+
+func _physics_process(_delta: float) -> void:
+	if combat_roster == null:
+		combat_roster = _Roster.new()
+	combat_roster.tick(get_tree())
 
 
 func get_player_ship() -> Node:

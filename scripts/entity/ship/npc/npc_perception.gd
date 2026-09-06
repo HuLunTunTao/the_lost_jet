@@ -1,6 +1,9 @@
 class_name NpcPerception
 extends RefCounted
 
+const _Roster := preload("res://scripts/ground/combat_roster.gd")
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+
 ## 低频刷新的战场快照。各 NPC 用随机相位错开，避免同帧尖峰。
 
 var primary_target: Combatant
@@ -57,24 +60,38 @@ func update(ship: Ship, profile: NpcProfile, guard_target, home: Vector2, delta:
 
 
 func _rebuild(ship: Ship, profile: NpcProfile, guard_target, home: Vector2) -> void:
+	var started := _Probe.begin()
 	enemies.clear()
 	allies.clear()
 	if not is_instance_valid(ship) or not ship.is_inside_tree():
 		primary_target = null
+		_Probe.end(&"NpcPerception.rebuild", started)
 		return
-	for node in ship.get_tree().get_nodes_in_group("plane"):
-		var other := live_ship(node)
-		if other == null or other == ship:
-			continue
-		if other.team_id == ship.team_id:
-			allies.append(other)
-		else:
-			enemies.append(other)
+	var roster = _Roster.from_node(ship)
+	if roster:
+		for other in roster.ships:
+			var live := live_ship(other)
+			if live == null or live == ship:
+				continue
+			if live.team_id == ship.team_id:
+				allies.append(live)
+			else:
+				enemies.append(live)
+	else:
+		for node in ship.get_tree().get_nodes_in_group("plane"):
+			var other := live_ship(node)
+			if other == null or other == ship:
+				continue
+			if other.team_id == ship.team_id:
+				allies.append(other)
+			else:
+				enemies.append(other)
 	primary_target = _pick_target(ship, profile, guard_target)
 	if primary_target != null:
 		last_seen_pos = primary_target.global_position
 		last_seen_valid = true
 	_refresh_live_metrics(ship, profile, guard_target, home)
+	_Probe.end(&"NpcPerception.rebuild", started)
 
 
 func _refresh_live_metrics(ship: Ship, profile: NpcProfile, guard_target, home: Vector2) -> void:
@@ -124,6 +141,9 @@ func _pick_target(ship: Ship, profile: NpcProfile, guard_target) -> Combatant:
 	var protectee := live_node2d(guard_target)
 	if profile and profile.duty == NpcProfile.Duty.GUARD and protectee != null:
 		origin = protectee.global_position
+	var roster = _Roster.from_node(ship)
+	if roster:
+		return roster.nearest_hostile_combatant(origin, ship.team_id, ship)
 	var best: Combatant = null
 	var best_d := INF
 	for node in ship.get_tree().get_nodes_in_group(Combatant.GROUP):

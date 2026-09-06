@@ -72,6 +72,8 @@ func _check_scene() -> PackedStringArray:
 
 	if _ground.get_node_or_null("ObserverCamera") == null:
 		failures.append("missing ObserverCamera")
+	if not ("combat_roster" in _ground) or _ground.combat_roster == null:
+		failures.append("Ground missing combat_roster")
 
 	_ground.free()
 	return failures

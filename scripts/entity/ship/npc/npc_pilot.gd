@@ -1,6 +1,8 @@
 class_name NpcPilot
 extends Pilot
 
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+
 ## 战斗 NPC 驾驶员：组装感知、状态机、武器策略与转向，每帧写入 ShipCommand。
 
 @export var profile: NpcProfile
@@ -111,6 +113,7 @@ func _build_state_machine() -> void:
 func poll_command(ship: Node2D) -> ShipCommand:
 	if not (ship is Ship):
 		return command
+	var started := _Probe.begin()
 	var s: Ship = ship
 	var delta := get_process_delta_time()
 	if not _home_set:
@@ -149,4 +152,5 @@ func poll_command(ship: Node2D) -> ShipCommand:
 	for i in 4:
 		command.fire_slots[i] = intent.allow_fire and i < _weapon_policy.fire_slots.size() and _weapon_policy.fire_slots[i]
 		command.fire_held[i] = intent.allow_fire and i < _weapon_policy.fire_held.size() and _weapon_policy.fire_held[i]
+	_Probe.end(&"NpcPilot.poll_command", started)
 	return command

@@ -79,6 +79,11 @@ const BASE_CLOUD_FLUCTUATION := 0.03
 	set(value):
 		surface_cells = clampi(value, 4, 48)
 		_apply_look()
+## 关闭第二层噪声可明显降低 Compatibility 下的填充成本。
+@export var surface_secondary: bool = true:
+	set(value):
+		surface_secondary = value
+		_apply_look()
 
 @export_group("动画速度")
 ## 自转、云层移动、云形变化一起乘这个倍率。
@@ -132,6 +137,7 @@ func _apply_look() -> void:
 	mat.set_shader_parameter("pixel_scale", pixel_cells)
 	mat.set_shader_parameter("cloud_1_cover", cloud_cover)
 	mat.set_shader_parameter("display_cloud_shadows", cloud_shadows)
+	mat.set_shader_parameter("surface_secondary_enabled", surface_secondary)
 	mat.set_shader_parameter("surface_primary_cell_amount", surface_cells)
 	mat.set_shader_parameter("surface_secondary_cell_amount", surface_cells * 2)
 	mat.set_shader_parameter("cloud_1_cell_amount", surface_cells)
