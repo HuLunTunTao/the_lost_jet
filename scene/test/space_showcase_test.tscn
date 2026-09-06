@@ -70,11 +70,24 @@ zoom = Vector2(0.42, 0.42)
 [node name="StatusLayer" type="CanvasLayer" parent="." unique_id=212841933]
 layer = 20
 
+[node name="FpsLabel" type="Label" parent="StatusLayer"]
+offset_left = 16.0
+offset_top = 8.0
+offset_right = 640.0
+offset_bottom = 120.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.28, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 12
+theme_override_fonts/font = ExtResource("10_font")
+theme_override_font_sizes/font_size = 72
+text = "0 FPS"
+
 [node name="Hint" type="Label" parent="StatusLayer" unique_id=618069065]
 offset_left = 16.0
-offset_top = 12.0
+offset_top = 120.0
 offset_right = 720.0
-offset_bottom = 220.0
+offset_bottom = 328.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.85, 0.82, 0.78, 1)
 theme_override_fonts/font = ExtResource("10_font")

@@ -43,6 +43,7 @@ const LOG_PATH := "user://space_showcase.log"
 @onready var _observer: Camera2D = $ObserverCamera
 @onready var _arena: Node2D = $Arena
 @onready var _status_label: Label = $StatusLayer/Hint
+@onready var _fps_label: Label = $StatusLayer/FpsLabel
 
 var _bg_mat: ShaderMaterial
 var _extra_npcs: int = 0
@@ -99,6 +100,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_refresh_fps(delta)
 	_apply_parallax()
 	if _reinforcing:
 		_tick_waves(delta)
@@ -401,6 +403,19 @@ func _log_census(tag: String) -> void:
 		"%d/%d/%d" % [_wave_index[0], _wave_index[1], _wave_index[2]],
 		"  ".join(station_bits),
 	])
+
+
+func _refresh_fps(delta: float) -> void:
+	if _fps_label == null:
+		return
+	var fps := 1.0 / maxf(delta, 0.000001)
+	_fps_label.text = "%d FPS" % int(round(fps))
+	if fps >= 50.0:
+		_fps_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.42, 1.0))
+	elif fps >= 30.0:
+		_fps_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.28, 1.0))
+	else:
+		_fps_label.add_theme_color_override("font_color", Color(1.0, 0.28, 0.22, 1.0))
 
 
 func _refresh_status() -> void:
