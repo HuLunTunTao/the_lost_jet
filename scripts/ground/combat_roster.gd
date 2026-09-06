@@ -82,13 +82,26 @@ func _prune() -> void:
 			combatants[combat_write] = live
 			combat_write += 1
 	combatants.resize(combat_write)
+	_rebuild_ships_by_team()
+	_rebuild_grid()
+
+
+func _rebuild_ships_by_team() -> void:
+	ships_by_team.clear()
+	for ship in ships:
+		if not is_instance_valid(ship) or ship.is_dead:
+			continue
+		var tid := ship.team_id
+		if not ships_by_team.has(tid):
+			ships_by_team[tid] = []
+		(ships_by_team[tid] as Array).append(ship)
 
 
 func nearest_hostile_combatant(from: Vector2, team_id: int, except: Combatant) -> Combatant:
 	var use_cache := spatial_min_count > 0 and combatants.size() >= spatial_min_count
 	if use_cache:
 		_refresh_nn_frame()
-		var key := _nn_key(from, team_id, 0.0)
+		var key := _nn_key(from, team_id, except)
 		if _nn_combat.has(key):
 			var cached: Combatant = _nn_combat[key]
 			if cached != except and is_instance_valid(cached) and not cached.is_combat_dead():
@@ -99,7 +112,7 @@ func nearest_hostile_combatant(from: Vector2, team_id: int, except: Combatant) -
 	else:
 		found = _nearest_hostile_combatant_linear(from, team_id, except)
 	if use_cache:
-		_nn_combat[_nn_key(from, team_id, 0.0)] = found
+		_nn_combat[_nn_key(from, team_id, except)] = found
 	return found
 
 
@@ -127,9 +140,12 @@ func _refresh_nn_frame() -> void:
 	_nn_combat.clear()
 
 
-func _nn_key(from: Vector2, team_id: int, extra: float) -> Vector3i:
+func _nn_key(from: Vector2, team_id: int, except: Combatant) -> Vector4i:
 	var c := _cell(from)
-	return Vector3i(c.x, c.y, team_id * 4096 + int(extra))
+	var exc: int = 0
+	if is_instance_valid(except):
+		exc = except.get_instance_id()
+	return Vector4i(c.x, c.y, team_id, exc)
 
 
 func for_each_hostile_ship(from: Vector2, team_id: int, max_range: float, callback: Callable) -> void:

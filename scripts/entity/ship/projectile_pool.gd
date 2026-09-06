@@ -102,7 +102,10 @@ func _upload_sprites() -> void:
 	if _multimesh == null:
 		return
 	var xf := global_transform.affine_inverse()
-	var n := mini(_live.size(), MAX_SPRITES)
+	var live_n := _live.size()
+	if live_n > MAX_SPRITES:
+		_Probe.note_peak(&"projectile.sprite_cap", float(live_n))
+	var n := mini(live_n, MAX_SPRITES)
 	for i in n:
 		var bullet = _live[i]
 		if not (bullet is Node2D):

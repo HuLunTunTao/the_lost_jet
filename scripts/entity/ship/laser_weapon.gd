@@ -103,9 +103,9 @@ func _prepare_beam(owner_ship: Node, team_id: int) -> void:
 
 
 func _tick_damage(delta: float) -> void:
-	if _beam == null or not _beam._last_hit:
+	if _beam == null or not _beam.is_hitting():
 		return
-	var collider: Object = _beam._hit_collider
+	var collider: Object = _beam.hit_collider()
 	if collider == null:
 		return
 	if collider.get("team_id") == _firing_team_id:

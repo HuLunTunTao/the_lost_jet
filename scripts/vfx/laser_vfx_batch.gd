@@ -21,7 +21,6 @@ var _particle_scale: PackedFloat32Array = PackedFloat32Array()
 var _particle_color: PackedColorArray = PackedColorArray()
 var _particle_count: int = 0
 var _rng := RandomNumberGenerator.new()
-var _line_pts: PackedVector2Array = PackedVector2Array()
 
 
 func _ready() -> void:
@@ -116,12 +115,6 @@ func _upload() -> void:
 
 
 func _draw() -> void:
-	var n := _beams.size() * 2
-	if _line_pts.size() < n:
-		_line_pts.resize(n)
-	var w := 0
-	var color := Color(0.45, 0.975, 1.5, 1.0)
-	var width := 8.0
 	for key in _beams.keys():
 		var b: Dictionary = _beams[key]
 		var bw := float(b["width"])
@@ -131,17 +124,9 @@ func _draw() -> void:
 		var tip: Vector2 = to_local(b["tip"])
 		if origin.distance_squared_to(tip) < 1.0:
 			continue
-		_line_pts[w] = origin
-		_line_pts[w + 1] = tip
-		w += 2
-		width = bw
 		var c: Color = b["color"]
-		color = Color(c.r * 1.5, c.g * 1.5, c.b * 1.5, c.a)
-	if w == 0:
-		return
-	if w != _line_pts.size():
-		_line_pts.resize(w)
-	draw_multiline(_line_pts, color, width, false)
+		var color := Color(c.r * 1.5, c.g * 1.5, c.b * 1.5, c.a)
+		draw_line(origin, tip, color, bw)
 
 
 func _write_instance(mm: MultiMesh, i: int, local: Vector2, scl: float, color: Color) -> void:

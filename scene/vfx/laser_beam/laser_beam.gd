@@ -127,6 +127,14 @@ func note_exceptions_changed() -> void:
 	pass
 
 
+func is_hitting() -> bool:
+	return _last_hit
+
+
+func hit_collider() -> Object:
+	return _hit_collider
+
+
 func cast_beam() -> void:
 	var cast_point := target_position
 	var started := _Probe.begin()

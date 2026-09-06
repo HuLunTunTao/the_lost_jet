@@ -77,6 +77,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	super._process(delta)
 	_score_acc += delta
 	if _score_acc >= SCORE_INTERVAL:
 		_score_acc = 0.0

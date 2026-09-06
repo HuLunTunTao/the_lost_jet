@@ -13,6 +13,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	super._process(_delta)
 	if _cam == null:
 		return
 	if is_instance_valid(_normal) and not _normal.is_dead:
