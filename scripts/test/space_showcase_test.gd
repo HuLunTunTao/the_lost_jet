@@ -145,6 +145,8 @@ func _apply_parallax() -> void:
 	if cam == null or _bg_mat == null:
 		return
 	_bg_mat.set_shader_parameter("offset", cam.global_position)
+	if _bg is SpaceBackground:
+		(_bg as SpaceBackground).request_bake()
 
 
 func _make_roamer_profile() -> NpcProfile:

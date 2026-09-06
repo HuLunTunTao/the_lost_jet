@@ -2,8 +2,9 @@ class_name SpaceBackground
 extends ColorRect
 
 ## 星空着色跑在较低分辨率的 SubViewport 上，再拉伸到全屏。星点仍按设计分辨率采样。
+## bake_divisor=1 时直接在 ColorRect 上绘制，避免 SubViewport 缩放接缝。
 
-@export var bake_divisor: int = 2
+@export var bake_divisor: int = 1
 
 var _vp: SubViewport
 var _inner: ColorRect
@@ -13,13 +14,16 @@ const BAKE_PERIOD := 1.0 / 30.0
 
 
 func _ready() -> void:
+	if _uses_direct_shader():
+		_apply_direct_shader()
+		return
 	_ensure_bake()
 	call_deferred("_sync_sizes")
 	set_process(true)
 
 
 func _process(delta: float) -> void:
-	if _vp == null:
+	if _uses_direct_shader() or _vp == null:
 		return
 	_bake_acc += delta
 	if _bake_acc < BAKE_PERIOD:
@@ -29,13 +33,27 @@ func _process(delta: float) -> void:
 
 
 func shader_material() -> ShaderMaterial:
+	if _uses_direct_shader():
+		return material as ShaderMaterial
 	_ensure_bake()
 	if _inner and _inner.material is ShaderMaterial:
 		return _inner.material as ShaderMaterial
 	return material as ShaderMaterial
 
 
+func _uses_direct_shader() -> bool:
+	return bake_divisor <= 1
+
+
+func _apply_direct_shader() -> void:
+	var mat := material as ShaderMaterial
+	if mat:
+		mat.set_shader_parameter("bake_scale", 1.0)
+
+
 func _ensure_bake() -> void:
+	if _uses_direct_shader():
+		return
 	if _vp != null and is_instance_valid(_vp):
 		return
 	var source := material as ShaderMaterial
@@ -67,14 +85,21 @@ func _ensure_bake() -> void:
 	_view.offset_bottom = 0.0
 	_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_view.stretch_mode = TextureRect.STRETCH_SCALE
-	_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_view.texture = _vp.get_texture()
 	add_child(_view)
 	_sync_sizes()
 
 
+func request_bake() -> void:
+	if _uses_direct_shader():
+		return
+	if _vp != null:
+		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 func _sync_sizes() -> void:
-	if _vp == null:
+	if _uses_direct_shader() or _vp == null:
 		return
 	var px := Vector2i(int(round(size.x)), int(round(size.y)))
 	if px.x < 64 or px.y < 36:
@@ -88,4 +113,4 @@ func _sync_sizes() -> void:
 		_inner.size = Vector2(bake)
 		var mat := _inner.material as ShaderMaterial
 		if mat:
-			mat.set_shader_parameter("screen_size", Vector2(px))
+			mat.set_shader_parameter("bake_scale", float(div))
