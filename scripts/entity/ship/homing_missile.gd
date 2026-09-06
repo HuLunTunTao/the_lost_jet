@@ -5,6 +5,7 @@ extends CharacterBody2D
 ## 爆炸复用舰毁场景，只把火光改成青蓝，不叠整层染色。
 
 const SHIP_GROUP := &"plane"
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
 ## 比舰毁小一截，否则齐射六团火会盖住战场。
 const EXPLOSION_SCALE := 0.15
 ## 节点回收时限；真正观感靠 EXPLOSION_SPEED 把 3s 烟雾压短。
@@ -62,6 +63,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _exploded:
 		return
+	var started := _Probe.begin()
 	lifetime -= delta
 	_steer(delta)
 	rotation = velocity.angle()
@@ -71,11 +73,14 @@ func _physics_process(delta: float) -> void:
 		# 友军船体忽略，障碍和敌人都直接炸。
 		if not (collider is Ship and collider.get("team_id") == team_id):
 			_explode()
+			_Probe.end(&"HomingMissile.physics", started)
 			return
 	if lifetime <= 0.0:
 		_explode()
+		_Probe.end(&"HomingMissile.physics", started)
 		return
 	_check_fuse()
+	_Probe.end(&"HomingMissile.physics", started)
 
 
 func _steer(delta: float) -> void:
@@ -120,6 +125,7 @@ func _explode() -> void:
 func _blast() -> void:
 	if not is_inside_tree():
 		return
+	var started := _Probe.begin()
 	for node in get_tree().get_nodes_in_group(SHIP_GROUP):
 		if not is_instance_valid(node) or not (node is Ship):
 			continue
@@ -130,6 +136,7 @@ func _blast() -> void:
 		if global_position.distance_to(other.global_position) > blast_radius + other.hull_radius():
 			continue
 		CombatDamage.apply_to(other, float(damage), damage_type)
+	_Probe.end(&"HomingMissile.blast", started)
 
 
 func _play_explosion() -> void:

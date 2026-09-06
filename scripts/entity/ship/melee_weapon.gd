@@ -44,6 +44,7 @@ func _do_fire(owner_ship: Node, _direction: Vector2, team_id: int) -> void:
 func _hit_area(owner_ship: Node, team_id: int) -> void:
 	if owner_ship == null or not owner_ship.is_inside_tree():
 		return
+	var started := _Probe.begin()
 	var origin := (owner_ship as Node2D).global_position if owner_ship is Node2D else global_position
 	var pulse_r := pulse_radius_for_ship(owner_ship as Ship) if owner_ship is Ship else 0.0
 	for node in owner_ship.get_tree().get_nodes_in_group(SHIP_GROUP):
@@ -55,6 +56,7 @@ func _hit_area(owner_ship: Node, team_id: int) -> void:
 		if origin.distance_to(other.global_position) > pulse_r + other.hull_radius():
 			continue
 		CombatDamage.apply_to(other, float(damage), damage_type)
+	_Probe.end(&"MeleeWeapon.hit_area", started)
 
 
 func _broadcast_pulse() -> void:
@@ -66,6 +68,7 @@ func _broadcast_pulse() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _play_pulse() -> void:
+	var started := _Probe.begin()
 	var host := _find_owner_ship()
 	if host == null:
 		host = self
@@ -75,4 +78,4 @@ func _play_pulse() -> void:
 	var radius := pulse_radius_for_ship(host as Ship) if host is Ship else 32.0
 	if pulse.has_method("play"):
 		pulse.play(radius, color)
-
+	_Probe.end(&"MeleeWeapon.pulse_vfx", started)

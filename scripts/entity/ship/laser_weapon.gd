@@ -52,11 +52,13 @@ func _do_fire(owner_ship: Node, _direction: Vector2, team_id: int) -> void:
 func _physics_process(delta: float) -> void:
 	if _sustain_left <= 0.0:
 		return
+	var started := _Probe.begin()
 	_sustain_left -= delta
 	if _is_damage_authority() and _beam != null and _beam.is_casting:
 		_tick_damage(delta)
 	if _sustain_left <= 0.0:
 		_broadcast_casting(false)
+	_Probe.end(&"LaserWeapon.physics", started)
 
 
 func _broadcast_casting(casting: bool) -> void:
@@ -142,4 +144,3 @@ func _sync_beam_length() -> void:
 	if _beam.is_inside_tree():
 		scl = maxf(absf(_beam.global_scale.x), 0.05)
 	_beam.max_length = _world_beam_length / scl
-

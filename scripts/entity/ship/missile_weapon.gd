@@ -126,6 +126,7 @@ static func yaw_for_index(index: int) -> float:
 
 
 func _spawn_missile(origin: Vector2, fly_dir: Vector2, team_id: int, target: Combatant, owner_ship: Node) -> void:
+	var started := _Probe.begin()
 	var missile := MISSILE_SCENE.instantiate()
 	var host := get_tree().current_scene if is_inside_tree() else null
 	if host == null and owner_ship is Node and (owner_ship as Node).is_inside_tree():
@@ -138,6 +139,7 @@ func _spawn_missile(origin: Vector2, fly_dir: Vector2, team_id: int, target: Com
 		get_tree().root.add_child(missile, true)
 	if missile.has_method("setup"):
 		missile.setup(origin, fly_dir, team_id, damage, missile_speed, damage_type, blast_radius, target, owner_ship)
+	_Probe.end(&"MissileWeapon.spawn", started)
 
 
 func _origin_of(owner_ship: Node) -> Vector2:

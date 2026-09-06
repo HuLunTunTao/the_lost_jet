@@ -1,6 +1,8 @@
 class_name Weapon
 extends Node2D
 
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+
 var max_ammo: int = 30
 var ammo: int = 30
 var ammo_cost: int = 1
@@ -36,10 +38,12 @@ func ammo_percent() -> int:
 func try_fire(owner_ship: Node, direction: Vector2, team_id: int) -> bool:
 	if not can_fire or ammo < ammo_cost:
 		return false
+	var started := _Probe.begin()
 	ammo -= ammo_cost
 	can_fire = false
 	cooldown_left = cooldown
 	_do_fire(owner_ship, direction, team_id)
+	_Probe.end(&"Weapon.fire", started)
 	return true
 
 

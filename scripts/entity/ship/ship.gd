@@ -1,6 +1,8 @@
 class_name Ship
 extends Combatant
 
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+
 ## 舰体：读 Pilot 的 ShipCommand，负责转向、推进、开火、受击。
 ## 飞行手感对齐 scripts/entity/plane/plane.gd（rotation_speed / 推进 / 燃油 / zeta）。
 
@@ -179,6 +181,7 @@ func _setup_pilot() -> void:
 func _process(delta: float) -> void:
 	if is_dead:
 		return
+	var started := _Probe.begin()
 	var cmd := _pilot.poll_command(self) if _pilot else ShipCommand.new()
 	toward_direction = cmd.aim_direction
 	is_thrusting = cmd.thrusting
@@ -187,6 +190,7 @@ func _process(delta: float) -> void:
 	_move(delta)
 	_damp(delta)
 	_tick_shield(delta)
+	_Probe.end(&"Ship.process", started)
 
 
 func _toward_aim(delta: float) -> void:

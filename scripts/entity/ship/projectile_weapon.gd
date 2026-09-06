@@ -34,6 +34,7 @@ func try_fire(owner_ship: Node, direction: Vector2, team_id: int) -> bool:
 
 
 func _do_fire(owner_ship: Node, direction: Vector2, team_id: int) -> void:
+	var started := _Probe.begin()
 	var bullet := bullet_scene.instantiate()
 	if bullet.has_method("setup"):
 		bullet.setup(global_position, direction, team_id, damage, color, bullet_speed, damage_type)
@@ -43,6 +44,7 @@ func _do_fire(owner_ship: Node, direction: Vector2, team_id: int) -> void:
 	else:
 		get_tree().root.add_child(bullet, true)
 	_add_owner_exception(bullet, owner_ship)
+	_Probe.end(&"ProjectileWeapon.spawn", started)
 
 
 func _add_owner_exception(bullet: Node, owner_ship: Node) -> void:

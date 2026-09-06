@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+
 var speed:int=600
 
 var direction:Vector2
@@ -30,11 +32,14 @@ func setup(new_global_position:Vector2,new_direction:Vector2,new_team_id:int,new
 	modulate=new_color
 
 func _process(delta):
+	var started := _Probe.begin()
 	var collision=move_and_collide(velocity * delta)
 	if collision:
 		var collider=collision.get_collider()
 		if collider is CharacterBody2D:
-			if collider.get("team_id")==team_id: return
+			if collider.get("team_id")==team_id:
+				_Probe.end(&"Bullet.process", started)
+				return
 			if collider.has_method("hit"): # 命中目标，调用目标函数
 				CombatDamage.apply_to(collider, float(damage), damage_type)
 			queue_free()
@@ -42,3 +47,4 @@ func _process(delta):
 			if collider.has_method("hit"):
 				CombatDamage.apply_to(collider, float(damage), damage_type)
 			queue_free()
+	_Probe.end(&"Bullet.process", started)

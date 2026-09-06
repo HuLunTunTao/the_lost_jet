@@ -1,6 +1,8 @@
 class_name CombatRoster
 extends RefCounted
 
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+
 ## 战场共享活体名册。Ground 每 N 个物理帧扫一次组，炮塔/NPC 只读列表。
 
 const GROUND_GROUP := &"ground"
@@ -28,6 +30,7 @@ func rebuild(tree: SceneTree) -> void:
 	combatants.clear()
 	if tree == null:
 		return
+	var started := _Probe.begin()
 	for node in tree.get_nodes_in_group(Combatant.GROUP):
 		var live := Combatant.live(node)
 		if live == null:
@@ -37,6 +40,7 @@ func rebuild(tree: SceneTree) -> void:
 			var ship := live as Ship
 			if not ship.is_dead:
 				ships.append(ship)
+	_Probe.end(&"CombatRoster.rebuild", started)
 
 
 func _prune() -> void:

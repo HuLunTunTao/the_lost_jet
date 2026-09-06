@@ -1,6 +1,8 @@
 class_name ExplosionFx
 extends RefCounted
 
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+
 ## 复用舰毁 Explosion.tscn。导弹只改 Fire* 粒子的色条，不动烟雾，也不叠整层 modulate。
 ## Compatibility 下粒子很贵：同时最多 MAX_LIVE 团；超额跳过画面，伤害仍由调用方结算。
 
@@ -26,6 +28,7 @@ static func play_at(
 		return null
 	if not _try_reserve(host, priority):
 		return null
+	var started := _Probe.begin()
 	var fx := SCENE.instantiate() as Node2D
 	fx.global_position = origin
 	fx.scale = Vector2.ONE * scale
@@ -46,6 +49,7 @@ static func play_at(
 	var tree := fx.get_tree()
 	if tree:
 		tree.create_timer(life).timeout.connect(fx.queue_free)
+	_Probe.end(&"ExplosionFx.play_at", started)
 	return fx
 
 

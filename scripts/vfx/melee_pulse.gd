@@ -1,6 +1,8 @@
 @tool
 extends Node2D
 
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+
 ## 近战脉冲圈：外沿对齐伤害半径。场景里看到的就是开火峰值，然后淡出。
 
 const TEX_SIZE := 64.0
@@ -44,6 +46,7 @@ func play(radius: float, color: Color) -> void:
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint() or not _playing:
 		return
+	var started := _Probe.begin()
 	_age += delta
 	var t := clampf(_age / maxf(duration, 0.001), 0.0, 1.0)
 	var env := 1.0 if t < 0.55 else 1.0 - ((t - 0.55) / 0.45)
@@ -51,6 +54,7 @@ func _process(delta: float) -> void:
 		_material.set_shader_parameter("intensity", _peak_intensity * env)
 	if t >= 1.0:
 		queue_free()
+	_Probe.end(&"MeleePulse.process", started)
 
 
 func _ensure_ring() -> void:

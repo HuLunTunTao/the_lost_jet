@@ -1,6 +1,8 @@
 class_name WeaponSlot
 extends Node2D
 
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+
 @export var bullet_scene: PackedScene
 ## 这个硬点能装的规格。不匹配则拒装，避免巡洋重炮塞进战机槽却无声失败。
 @export var accepted_sizes: Array[WeaponLoadout.Size] = [
@@ -47,7 +49,10 @@ func ammo_percent() -> int:
 func try_fire(direction: Vector2, team_id: int) -> bool:
 	if not is_instance_valid(weapon):
 		return false
-	return weapon.try_fire(_find_owner_ship(), direction, team_id)
+	var started := _Probe.begin()
+	var fired := weapon.try_fire(_find_owner_ship(), direction, team_id)
+	_Probe.end(&"WeaponSlot.try_fire", started)
+	return fired
 
 
 func _ensure_weapon(def: WeaponLoadout) -> void:

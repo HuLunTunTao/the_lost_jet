@@ -1,6 +1,8 @@
 class_name CombatDamage
 extends RefCounted
 
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+
 ## 伤害结算：只问「什么类型、减多少」。
 ## 发射方式（弹体 / 光束 / 圈伤）在 WeaponLoadout.Kind，不在这里。
 
@@ -25,7 +27,9 @@ static func mitigated(raw: float, damage_type: Type, loadout: ShipLoadout) -> in
 static func apply_to(collider: Object, raw: float, damage_type: Type) -> void:
 	if collider == null or not collider.has_method("hit"):
 		return
+	var started := _Probe.begin()
 	if collider is Combatant:
 		(collider as Combatant).hit(raw, damage_type)
 	else:
 		collider.hit(raw)
+	_Probe.end(&"CombatDamage.apply", started)
