@@ -25,6 +25,14 @@ func _initialize() -> void:
 		if absf(float(ok["warmup"]) - 10.0) > 0.001 or absf(float(ok["sample"]) - 170.0) > 0.001:
 			failures.append("long span should be 10/170")
 		print("config %s" % _Config.dump_config(ok))
+	var stress := _Config.parse(PackedStringArray(["--case=npcs_200", "--span=stress60", "--probe=0"]))
+	if not bool(stress.get("ok", false)):
+		failures.append("npcs_200/stress60 should parse: %s" % String(stress.get("error", "")))
+	else:
+		if absf(float(stress["warmup"]) - 5.0) > 0.001 or absf(float(stress["sample"]) - 60.0) > 0.001:
+			failures.append("stress60 should be warmup 5 + sample 60")
+		if _Config.find_case("npcs_250").is_empty() or _Config.find_case("npcs_300").is_empty():
+			failures.append("npcs_250 and npcs_300 cases missing")
 	var hide_npcs := _Config.find_case("hide_npc_ships")
 	var stop_npcs := _Config.find_case("stop_npc_ships")
 	if hide_npcs.is_empty() or stop_npcs.is_empty():

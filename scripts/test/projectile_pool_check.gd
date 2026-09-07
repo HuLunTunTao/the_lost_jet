@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Headless：弹体池 acquire/release 复用同一实例，无同时存活上限。
+## Headless：弹体池 acquire/release 复用节点；动能数组可增长、无同时存活上限。
 
 const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
 const BULLET_SCENE := preload("res://scene/entity/plane/component/bullet.tscn")
@@ -19,6 +19,10 @@ func _initialize() -> void:
 		failures.append("ProjectilePool should not cap MAX_LIVE")
 	if not pool.has_method("acquire") or not pool.has_method("release"):
 		failures.append("pool missing acquire/release")
+		_finish(failures)
+		return
+	if not pool.has_method("spawn_kinetic"):
+		failures.append("pool missing spawn_kinetic")
 		_finish(failures)
 		return
 	var first = pool.acquire(BULLET_SCENE)
@@ -42,6 +46,17 @@ func _initialize() -> void:
 		pool.release(bullet)
 	if second:
 		pool.release(second)
+
+	var before := int(pool.live_count())
+	for _j in 300:
+		pool.spawn_kinetic(Vector2.ZERO, Vector2.RIGHT, 0, 30, Color.WHITE, 600, 1, null)
+	if int(pool.live_count()) != before + 300:
+		failures.append("spawn_kinetic should grow live_count, got %s" % pool.live_count())
+	var start: Vector2 = pool.kinetic_position(0)
+	pool.tick(0.1)
+	var moved: Vector2 = pool.kinetic_position(0)
+	if start.distance_to(moved) < 40.0:
+		failures.append("kinetic bullet should travel over time, start=%s now=%s" % [start, moved])
 	_finish(failures)
 
 

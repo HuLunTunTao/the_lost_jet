@@ -28,7 +28,8 @@ func _ready():
 
 
 func prepare_pooled() -> void:
-	_pool = get_meta(&"projectile_pool", _pool)
+	if has_meta(&"projectile_pool"):
+		_pool = get_meta(&"projectile_pool")
 	set_process(false)
 	set_physics_process(false)
 	_hide_local_sprite()
@@ -58,7 +59,8 @@ func setup(new_global_position: Vector2, new_direction: Vector2, new_team_id: in
 	lifetime = 5.0
 	_alive = true
 	add_to_group(&"projectile")
-	_pool = get_meta(&"projectile_pool", _pool)
+	if has_meta(&"projectile_pool"):
+		_pool = get_meta(&"projectile_pool")
 	if _pool != null:
 		set_process(false)
 	else:

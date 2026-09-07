@@ -139,6 +139,37 @@ func tick(tree: SceneTree) -> void:
 	_Probe.end(&"CombatRoster.flush_pending", started)
 
 
+## 弹体广相：回调附近活体，不按阵营过滤。radius 要盖住空间站半长，不能只按舰圆。
+func for_each_near(from: Vector2, radius: float, callback: Callable) -> void:
+	if callback == null or not callback.is_valid():
+		return
+	_flush_pending()
+	var r_sq := radius * radius
+	# 弹体每发每帧都查；不能走全表线性（showcase 上千弹 × 上百单位会卡死）。
+	if force_linear_queries:
+		for other in combatants:
+			var live := Combatant.live(other)
+			if live == null:
+				continue
+			if from.distance_squared_to(live.global_position) > r_sq:
+				continue
+			callback.call(live)
+		return
+	var origin := _cell(from)
+	var cell_r := maxi(0, int(ceil(radius / CELL)))
+	for dy in range(-cell_r, cell_r + 1):
+		for dx in range(-cell_r, cell_r + 1):
+			var key := origin + Vector2i(dx, dy)
+			if _cell_lower_bound_sq(from, key) > r_sq:
+				continue
+			var bucket: Array = _combat_cells.get(key, [])
+			for other in bucket:
+				var live := Combatant.live(other)
+				if live == null:
+					continue
+				callback.call(live)
+
+
 ## 保留线性查询，因为部分调用方可能依赖回调顺序；最近目标消费者使用上面的精确空间查询。
 func for_each_hostile_ship(from: Vector2, team_id: int, max_range: float, callback: Callable) -> void:
 	if callback == null or not callback.is_valid():

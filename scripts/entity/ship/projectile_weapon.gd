@@ -40,14 +40,21 @@ func _do_fire(owner_ship: Node, direction: Vector2, team_id: int) -> void:
 	if _pool == null or not is_instance_valid(_pool):
 		_pool = _Pool.from_node(self)
 	var pool = _pool
-	var bullet: Node = null
-	if pool:
-		bullet = pool.acquire(bullet_scene)
-		if bullet == null:
-			_Probe.end(&"ProjectileWeapon.spawn", started)
-			return
-	else:
-		bullet = bullet_scene.instantiate()
+	if pool != null and pool.has_method("spawn_kinetic"):
+		# Ground 池：数组弹，无 CharacterBody2D。
+		pool.spawn_kinetic(
+			global_position,
+			direction,
+			team_id,
+			damage,
+			color,
+			bullet_speed,
+			int(damage_type),
+			owner_ship
+		)
+		_Probe.end(&"ProjectileWeapon.spawn", started)
+		return
+	var bullet: Node = bullet_scene.instantiate()
 	if bullet.has_method("setup"):
 		bullet.setup(global_position, direction, team_id, damage, color, bullet_speed, damage_type)
 	var host := get_tree().current_scene

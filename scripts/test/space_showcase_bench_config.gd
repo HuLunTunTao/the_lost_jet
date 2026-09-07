@@ -7,6 +7,7 @@ const SHOWCASE_SCENE := "res://scene/test/space_showcase_test.tscn"
 const SPANS := {
 	"short": {"warmup": 2.0, "sample": 8.0},
 	"medium": {"warmup": 8.0, "sample": 20.0},
+	"stress60": {"warmup": 5.0, "sample": 60.0},
 	"long": {"warmup": 10.0, "sample": 170.0},
 	"endurance": {"warmup": 10.0, "sample": 590.0},
 }
@@ -43,6 +44,9 @@ const CASES: Array[Dictionary] = [
 	{"name": "npcs_30", "opts": {"npc_count": 30}},
 	{"name": "npcs_72", "opts": {"npc_count": 72}},
 	{"name": "npcs_150", "opts": {"npc_count": 150}},
+	{"name": "npcs_200", "opts": {"npc_count": 200}},
+	{"name": "npcs_250", "opts": {"npc_count": 250}},
+	{"name": "npcs_300", "opts": {"npc_count": 300}},
 	# 旧名保留并映射到真实语义，避免再把“隐藏”当成停火。
 	{"name": "no_background_shader", "opts": {"isolate": {"background": "hide"}}},
 	{"name": "no_celestial_shaders", "opts": {"isolate": {"celestial": "stop_script"}}},

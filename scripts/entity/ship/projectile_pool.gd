@@ -1,22 +1,43 @@
 class_name ProjectilePool
 extends Node2D
 
-## Ground 上的弹体池。无 Ground 的验收场景仍 instantiate / queue_free。
-## 不设同时存活上限：池空则 instantiate，用空闲缓存策略。按场景身份分类。
-## 池内弹体隐藏 AnimatedSprite，由本节点 MultiMesh 一次提交。
+## Ground 上的弹体池。动能弹用数组模拟，不再每发一艘 CharacterBody2D。
+## 无 Ground 的验收场景仍 instantiate / queue_free 节点弹。
+## 池内节点弹隐藏 AnimatedSprite；数组弹与节点弹都由本节点 MultiMesh 一次提交。
+## 同队接触：只对敌方结算伤害；友军穿过去，避免旧 move_and_collide 卡在友军身上不退役。
 
 const GROUND_GROUP := &"ground"
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
+const _Hull := preload("res://scripts/entity/ship/npc/npc_hull.gd")
 const BULLET_SHEET: Texture2D = preload("res://resource/img/blue bullet sprite sheet .png")
 const SPRITE_OFFSET := Vector2(23, 0.5)
 const SPRITE_SIZE := Vector2(64, 32)
 const MAX_SPRITES := 2048
+const BULLET_RADIUS := 7.0
+## 舰/炮塔只扫短半径格子；站与炮塔在障碍层，用射线补大外形，避免每发扫 400px。
+const CIRCLE_PAD := 88.0
+## layer 3 障碍（含 Building / StationTurret 的 collision_layer = 4）。
+const OBSTACLE_MASK := 4
+const STEP_PX := 24.0
+const DEFAULT_LIFE := 5.0
 
 var _inactive_by_scene: Dictionary = {}
 var _live: Array = []
-var _live_count: int = 0
+var _node_live: int = 0
 var _mesh_inst: MultiMeshInstance2D
 var _multimesh: MultiMesh
+
+var _pos: PackedVector2Array = PackedVector2Array()
+var _vel: PackedVector2Array = PackedVector2Array()
+var _color: PackedColorArray = PackedColorArray()
+var _life: PackedFloat32Array = PackedFloat32Array()
+var _team: PackedInt32Array = PackedInt32Array()
+var _damage: PackedInt32Array = PackedInt32Array()
+var _dtype: PackedInt32Array = PackedInt32Array()
+var _owner_id: PackedInt64Array = PackedInt64Array()
+var _host_id: PackedInt64Array = PackedInt64Array()
+var _array_live: int = 0
+var _hit_scratch: Array = []
 
 
 func _ready() -> void:
@@ -43,11 +64,61 @@ func idle_count() -> int:
 	var n := 0
 	for key in _inactive_by_scene.keys():
 		n += (_inactive_by_scene[key] as Array).size()
-	return n
+	return n + maxi(0, _pos.size() - _array_live)
 
 
 func live_count() -> int:
-	return _live_count
+	return _array_live + _node_live
+
+
+func kinetic_count() -> int:
+	return _array_live
+
+
+func kinetic_position(index: int) -> Vector2:
+	if index < 0 or index >= _array_live:
+		return Vector2.INF
+	return _pos[index]
+
+
+func spawn_kinetic(
+	origin: Vector2,
+	direction: Vector2,
+	team_id: int,
+	damage: int,
+	color: Color,
+	speed: int,
+	damage_type: int,
+	owner: Node
+) -> void:
+	var dir := direction
+	if dir.length_squared() < 0.0001:
+		dir = Vector2.RIGHT
+	else:
+		dir = dir.normalized()
+	var i := _array_live
+	_ensure_array_cap(i + 1)
+	_pos[i] = origin
+	_vel[i] = dir * float(speed)
+	_color[i] = color
+	_life[i] = DEFAULT_LIFE
+	_team[i] = team_id
+	_damage[i] = damage
+	_dtype[i] = damage_type
+	var owner_id := 0
+	var host_id := 0
+	if owner != null and is_instance_valid(owner):
+		owner_id = owner.get_instance_id()
+		host_id = owner_id
+		if owner.has_method("host_body"):
+			var found: Variant = owner.call("host_body")
+			if found is Node and is_instance_valid(found):
+				host_id = (found as Node).get_instance_id()
+	_owner_id[i] = owner_id
+	_host_id[i] = host_id
+	_array_live += 1
+	_Probe.bump(&"projectile.acquire")
+	_Probe.note_peak(&"projectile.live", float(live_count()))
 
 
 func acquire(scene: PackedScene) -> Node:
@@ -70,10 +141,10 @@ func acquire(scene: PackedScene) -> Node:
 	else:
 		_Probe.bump(&"projectile.reuse")
 	bullet.set_meta(&"projectile_pool", self)
-	_live_count += 1
+	_node_live += 1
 	_live.append(bullet)
 	_Probe.bump(&"projectile.acquire")
-	_Probe.note_peak(&"projectile.live", float(_live_count))
+	_Probe.note_peak(&"projectile.live", float(live_count()))
 	_Probe.note_peak(&"projectile.idle", float(idle_count()))
 	if bullet.has_method("prepare_pooled"):
 		bullet.call("prepare_pooled")
@@ -83,6 +154,8 @@ func acquire(scene: PackedScene) -> Node:
 
 
 func tick(delta: float) -> void:
+	var sim_started := _Probe.begin()
+	_tick_array(delta)
 	var write := 0
 	for i in _live.size():
 		var bullet = _live[i]
@@ -95,36 +168,267 @@ func tick(delta: float) -> void:
 			write += 1
 	if write != _live.size():
 		_live.resize(write)
+	_node_live = write
+	_Probe.end(&"ProjectilePool.sim", sim_started)
 	var upload_started := _Probe.begin()
 	_upload_sprites()
 	_Probe.end(&"ProjectilePool.upload", upload_started)
+
+
+func _tick_array(delta: float) -> void:
+	if _array_live <= 0:
+		return
+	var roster = _roster()
+	var space: PhysicsDirectSpaceState2D = null
+	if is_inside_tree():
+		var world := get_world_2d()
+		if world != null:
+			space = world.direct_space_state
+	var i := 0
+	while i < _array_live:
+		_life[i] -= delta
+		if _life[i] <= 0.0:
+			_retire_array(i)
+			continue
+		var collide_started := _Probe.begin()
+		var hit := _advance_one(i, delta, roster, space)
+		_Probe.end(&"ProjectilePool.collide", collide_started)
+		if hit:
+			_retire_array(i)
+			continue
+		i += 1
+
+
+func _advance_one(i: int, delta: float, roster, space: PhysicsDirectSpaceState2D) -> bool:
+	var travel := _vel[i] * delta
+	var dist := travel.length()
+	var steps := 1
+	if dist > STEP_PX:
+		steps = maxi(1, int(ceil(dist / STEP_PX)))
+	var step := travel / float(steps)
+	_hit_scratch.clear()
+	if roster != null:
+		roster.for_each_near(_pos[i], CIRCLE_PAD + dist, Callable(self, "_append_near"))
+	var p0 := _pos[i]
+	for _s in steps:
+		var p1 := p0 + step
+		if _collide_segment(i, p0, p1, space):
+			_pos[i] = p1
+			return true
+		p0 = p1
+	_pos[i] = p0
+	return false
+
+
+func _collide_segment(i: int, p0: Vector2, p1: Vector2, space: PhysicsDirectSpaceState2D) -> bool:
+	var team := _team[i]
+	var owner_id := _owner_id[i]
+	var host_id := _host_id[i]
+	var dmg := _damage[i]
+	var dtype := _dtype[i]
+	for item in _hit_scratch:
+		if not is_instance_valid(item) or not (item is Combatant):
+			continue
+		var combatant := item as Combatant
+		if _is_shooter_side(combatant, owner_id, host_id):
+			continue
+		if combatant.team_id == team:
+			continue
+		if not _hits_body(combatant, p0, p1):
+			continue
+		CombatDamage.apply_to(combatant, float(dmg), dtype as CombatDamage.Type)
+		return true
+	if space == null:
+		return false
+	var query := PhysicsRayQueryParameters2D.create(p0, p1)
+	query.collision_mask = OBSTACLE_MASK
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	query.hit_from_inside = true
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	var collider = hit.get("collider")
+	if collider == null or not is_instance_valid(collider):
+		return false
+	if collider is Combatant:
+		var combatant := collider as Combatant
+		if _is_shooter_side(combatant, owner_id, host_id):
+			return false
+		if combatant.team_id == team:
+			return false
+		CombatDamage.apply_to(combatant, float(dmg), dtype as CombatDamage.Type)
+		return true
+	if collider is CollisionObject2D and int((collider as CollisionObject2D).collision_layer) & 2 != 0:
+		return false
+	if collider.has_method("hit"):
+		CombatDamage.apply_to(collider, float(dmg), dtype as CombatDamage.Type)
+	return true
+
+
+func _append_near(combatant: Combatant) -> void:
+	_hit_scratch.append(combatant)
+
+
+func _is_shooter_side(combatant: Combatant, owner_id: int, host_id: int) -> bool:
+	var id := combatant.get_instance_id()
+	if id == owner_id or (host_id != 0 and id == host_id):
+		return true
+	if host_id != 0 and combatant.is_in_group("station_turret"):
+		var parent := combatant.get_parent()
+		if parent != null and parent.get_instance_id() == host_id:
+			return true
+	return false
+
+
+func _hits_body(body: Node, p0: Vector2, p1: Vector2) -> bool:
+	if body is Ship or body.is_in_group("station_turret"):
+		if not (body is Node2D):
+			return false
+		var origin := (body as Node2D).global_position
+		var radius := BULLET_RADIUS + _body_radius(body)
+		return _dist_seg_sq(origin, p0, p1) <= radius * radius
+	return _hits_shapes(body, body, p0, p1)
+
+
+func _body_radius(body: Node) -> float:
+	if body is Ship:
+		return maxf((body as Ship).hull_radius(), 16.0)
+	if body is Node2D:
+		var node := body as Node2D
+		var scl := maxf(absf(node.global_scale.x), absf(node.global_scale.y))
+		if body.is_in_group("station_turret"):
+			return 30.0 * scl
+	return 24.0
+
+
+func _hits_shapes(root: Node, node: Node, p0: Vector2, p1: Vector2) -> bool:
+	if node is Area2D:
+		return false
+	if node != root and node is Combatant:
+		return false
+	if node is CollisionShape2D:
+		var col := node as CollisionShape2D
+		if not col.disabled and col.shape != null:
+			if _shape_hits(col.shape, col.global_transform, p0, p1):
+				return true
+	for child in node.get_children():
+		if _hits_shapes(root, child, p0, p1):
+			return true
+	return false
+
+
+func _shape_hits(shape: Shape2D, xf: Transform2D, p0: Vector2, p1: Vector2) -> bool:
+	if _Hull.sdf_shape(shape, xf, p0, BULLET_RADIUS) <= 0.0:
+		return true
+	if _Hull.sdf_shape(shape, xf, p1, BULLET_RADIUS) <= 0.0:
+		return true
+	if shape is CircleShape2D:
+		var r: float = (shape as CircleShape2D).radius * _max_scale(xf) + BULLET_RADIUS
+		return _dist_seg_sq(xf.origin, p0, p1) <= r * r
+	# 矩形走中点再测一次，短步长下足够；不把弹道改成 hitscan。
+	var mid := (p0 + p1) * 0.5
+	return _Hull.sdf_shape(shape, xf, mid, BULLET_RADIUS) <= 0.0
+
+
+func _max_scale(xf: Transform2D) -> float:
+	return maxf(xf.get_scale().x, xf.get_scale().y)
+
+
+func _dist_seg_sq(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var ab_len_sq := ab.length_squared()
+	var t := 0.0
+	if ab_len_sq > 0.0001:
+		t = clampf((p - a).dot(ab) / ab_len_sq, 0.0, 1.0)
+	return p.distance_squared_to(a + ab * t)
+
+
+func _retire_array(i: int) -> void:
+	var last := _array_live - 1
+	if i != last:
+		_pos[i] = _pos[last]
+		_vel[i] = _vel[last]
+		_color[i] = _color[last]
+		_life[i] = _life[last]
+		_team[i] = _team[last]
+		_damage[i] = _damage[last]
+		_dtype[i] = _dtype[last]
+		_owner_id[i] = _owner_id[last]
+		_host_id[i] = _host_id[last]
+	_array_live = last
+	_Probe.bump(&"projectile.release")
+
+
+func _ensure_array_cap(need: int) -> void:
+	var cap := _pos.size()
+	if cap >= need:
+		return
+	var next_cap := 64 if cap == 0 else cap
+	while next_cap < need:
+		next_cap *= 2
+	_pos.resize(next_cap)
+	_vel.resize(next_cap)
+	_color.resize(next_cap)
+	_life.resize(next_cap)
+	_team.resize(next_cap)
+	_damage.resize(next_cap)
+	_dtype.resize(next_cap)
+	_owner_id.resize(next_cap)
+	_host_id.resize(next_cap)
+
+
+func _roster():
+	var parent := get_parent()
+	if parent != null:
+		var roster = parent.get("combat_roster")
+		if roster != null:
+			return roster
+	if is_inside_tree():
+		var ground := get_tree().get_first_node_in_group(GROUND_GROUP)
+		if ground != null:
+			return ground.get("combat_roster")
+	return null
 
 
 func _upload_sprites() -> void:
 	if _multimesh == null:
 		return
 	var xf := global_transform.affine_inverse()
-	var live_n := _live.size()
+	var live_n := _array_live + _live.size()
 	if live_n > MAX_SPRITES:
 		_Probe.note_peak(&"projectile.sprite_cap", float(live_n))
 	var n := mini(live_n, MAX_SPRITES)
-	for i in n:
-		var bullet = _live[i]
+	var written := 0
+	var array_n := mini(_array_live, n)
+	for i in array_n:
+		var vel := _vel[i]
+		var angle := vel.angle() if vel.length_squared() > 0.0001 else 0.0
+		var basis := xf.basis_xform(Vector2.RIGHT.rotated(angle))
+		var origin := xf * (_pos[i] + SPRITE_OFFSET.rotated(angle))
+		var t := Transform2D(basis, Vector2(-basis.y, basis.x), origin)
+		_multimesh.set_instance_transform_2d(written, t)
+		_multimesh.set_instance_color(written, _color[i])
+		written += 1
+	var remain := n - written
+	for j in remain:
+		var bullet = _live[j]
 		if not (bullet is Node2D):
 			continue
 		var node := bullet as Node2D
 		var origin := xf * node.to_global(SPRITE_OFFSET)
 		var basis := xf.basis_xform(Vector2.RIGHT.rotated(node.global_rotation))
 		var t := Transform2D(basis, Vector2(-basis.y, basis.x), origin)
-		_multimesh.set_instance_transform_2d(i, t)
-		_multimesh.set_instance_color(i, node.modulate)
-	_multimesh.visible_instance_count = n
+		_multimesh.set_instance_transform_2d(written, t)
+		_multimesh.set_instance_color(written, node.modulate)
+		written += 1
+	_multimesh.visible_instance_count = written
 
 
 func release(bullet: Node) -> void:
 	if not is_instance_valid(bullet):
 		return
-	_live_count = maxi(0, _live_count - 1)
+	_node_live = maxi(0, _node_live - 1)
 	var parent := bullet.get_parent()
 	if parent:
 		parent.remove_child(bullet)
@@ -152,15 +456,26 @@ func _exit_tree() -> void:
 			if is_instance_valid(bullet):
 				bullet.free()
 	_inactive_by_scene.clear()
-	_live_count = 0
+	_node_live = 0
+	_array_live = 0
+	_pos = PackedVector2Array()
+	_vel = PackedVector2Array()
+	_color = PackedColorArray()
+	_life = PackedFloat32Array()
+	_team = PackedInt32Array()
+	_damage = PackedInt32Array()
+	_dtype = PackedInt32Array()
+	_owner_id = PackedInt64Array()
+	_host_id = PackedInt64Array()
 
 
 static func from_node(node: Node):
 	if node == null:
 		return null
-	var cached = node.get_meta(&"projectile_pool", null)
-	if cached != null and is_instance_valid(cached):
-		return cached
+	if node.has_meta(&"projectile_pool"):
+		var cached = node.get_meta(&"projectile_pool")
+		if cached != null and is_instance_valid(cached):
+			return cached
 	if not node.is_inside_tree():
 		return null
 	var walk: Node = node

@@ -635,17 +635,25 @@ func benchmark_snapshot() -> Dictionary:
 	var projectiles := 0
 	var missiles := 0
 	var explosions := 0
-	if is_inside_tree():
-		projectiles = get_tree().get_nodes_in_group(&"projectile").size()
-		missiles = get_tree().get_nodes_in_group(&"homing_missile").size()
-		explosions = get_tree().get_nodes_in_group(_Fx.FX_GROUP).size()
 	var pool_idle := 0
 	var pool_live := 0
+	var kinetics := 0
 	if projectile_pool != null:
 		if projectile_pool.has_method("idle_count"):
 			pool_idle = int(projectile_pool.call("idle_count"))
 		if projectile_pool.has_method("live_count"):
 			pool_live = int(projectile_pool.call("live_count"))
+		if projectile_pool.has_method("kinetic_count"):
+			kinetics = int(projectile_pool.call("kinetic_count"))
+	if is_inside_tree():
+		# 动能弹在池数组里，不再进 "projectile" 组；节点弹仍计入 live_count。
+		projectiles = pool_live
+		if projectiles <= 0:
+			projectiles = get_tree().get_nodes_in_group(&"projectile").size()
+		if kinetics <= 0:
+			kinetics = maxi(0, projectiles - get_tree().get_nodes_in_group(&"homing_missile").size())
+		missiles = get_tree().get_nodes_in_group(&"homing_missile").size()
+		explosions = get_tree().get_nodes_in_group(_Fx.FX_GROUP).size()
 	var roster_snapshot: Dictionary = {}
 	if combat_roster != null and combat_roster.has_method("get_query_stats"):
 		roster_snapshot = combat_roster.get_query_stats()
@@ -665,6 +673,7 @@ func benchmark_snapshot() -> Dictionary:
 		"wave_ships": _wave_ships,
 		"restores": _restore_count,
 		"projectiles": projectiles,
+		"kinetics": kinetics,
 		"missiles": missiles,
 		"explosions": explosions,
 		"pool_idle": pool_idle,

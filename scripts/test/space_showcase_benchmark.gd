@@ -112,6 +112,10 @@ func _run() -> void:
 	var timeline: Array[Dictionary] = []
 	var env := _collect_env(root)
 	print("env %s" % JSON.stringify(env))
+	var start_snapshot: Dictionary = {}
+	if root.has_method("benchmark_snapshot"):
+		start_snapshot = root.call("benchmark_snapshot")
+		print("start_snapshot %s" % JSON.stringify(start_snapshot))
 	var previous_usec := Time.get_ticks_usec()
 	var sample_started_usec := previous_usec
 	var over_16 := 0
@@ -150,6 +154,7 @@ func _run() -> void:
 			_Probe.note_peak(&"ships", float(snap.get("ships", 0)))
 			_Probe.note_peak(&"turrets", float(snap.get("turrets", 0)))
 			_Probe.note_peak(&"projectiles", float(snap.get("projectiles", 0)))
+			_Probe.note_peak(&"kinetics", float(snap.get("kinetics", 0)))
 			_Probe.note_peak(&"missiles", float(snap.get("missiles", 0)))
 			_Probe.note_peak(&"explosions", float(snap.get("explosions", 0)))
 			_Probe.note_peak(&"pool_idle", float(snap.get("pool_idle", 0)))
@@ -190,6 +195,7 @@ func _run() -> void:
 		"final_snapshot": root.call("benchmark_snapshot") if root.has_method("benchmark_snapshot") else {},
 		"timeline": _timeline_rows(String(_cfg["case"]), timeline),
 		"env": env,
+		"start_snapshot": start_snapshot,
 		"config": _cfg.duplicate(true),
 		"unfocused_frames": unfocused_frames,
 		"zero_draw_frames": zero_draw_frames,
