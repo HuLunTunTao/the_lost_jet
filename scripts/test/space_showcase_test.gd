@@ -450,24 +450,38 @@ func _refresh_fps(delta: float) -> void:
 func _refresh_status() -> void:
 	if _status_label == null:
 		return
-	var lines: PackedStringArray = [
-		"三阵营混战  t=%.1f  观察镜头  滚轮缩放 / 方向键平移" % _elapsed()
-	]
-	for team in TEAM_COUNT:
-		var alive := 0
-		var hp := 0
-		var hp_max := 0
+	var field := _live_field_counts()
+	var team_alive: Array[int] = [0, 0, 0]
+	var team_hp: Array[int] = [0, 0, 0]
+	var team_hp_max: Array[int] = [0, 0, 0]
+	if _arena:
 		for node in _arena.get_children():
 			if not (node is Ship) or (node as Ship).is_dead:
 				continue
 			var ship := node as Ship
-			if ship.team_id != team:
-				continue
-			alive += 1
-			hp += ship.hp
-			hp_max += ship.hp_max
+			var team := clampi(ship.team_id, 0, TEAM_COUNT - 1)
+			team_alive[team] += 1
+			team_hp[team] += ship.hp
+			team_hp_max[team] += ship.hp_max
+	var lines: PackedStringArray = [
+		"三阵营混战  t=%.1f  观察镜头  滚轮缩放 / 方向键平移" % _elapsed(),
+		"单位 %d  小船 %d  大船 %d  炮台 %d  太空站 %d" % [
+			int(field["units"]),
+			int(field["fighters"]),
+			int(field["cruisers"]),
+			int(field["turrets"]),
+			int(field["stations"]),
+		],
+		"弹幕 %d  激光 %d  导弹 %d  爆炸 %d" % [
+			int(field["kinetics"]),
+			int(field["lasers"]),
+			int(field["missiles"]),
+			int(field["explosions"]),
+		],
+	]
+	for team in TEAM_COUNT:
 		lines.append("%s  舰 %d  hp %d/%d  波次 %d" % [
-			TEAM_NAMES[team], alive, hp, hp_max, _wave_index[team]
+			TEAM_NAMES[team], team_alive[team], team_hp[team], team_hp_max[team], _wave_index[team]
 		])
 	lines.append("累计生成 %d  阵亡 %d  站恢复 %d  日志 user://space_showcase.log" % [
 		_spawned_ships, _dead_ships, _restore_count
@@ -476,6 +490,49 @@ func _refresh_status() -> void:
 	if text != _last_status:
 		_status_label.text = text
 		_last_status = text
+
+
+func _live_field_counts() -> Dictionary:
+	var fighters := 0
+	var cruisers := 0
+	var stations := 0
+	if _arena:
+		for child in _arena.get_children():
+			if child is BattlecruiserShip:
+				if not (child as Ship).is_dead:
+					cruisers += 1
+			elif child is Ship:
+				if not (child as Ship).is_dead:
+					fighters += 1
+			elif child is SpaceStation:
+				if not (child as SpaceStation).is_destroyed:
+					stations += 1
+	var turrets := 0
+	for turret in _station_turrets():
+		if not turret.is_destroyed:
+			turrets += 1
+	var kinetics := 0
+	if projectile_pool != null and projectile_pool.has_method("kinetic_count"):
+		kinetics = int(projectile_pool.call("kinetic_count"))
+	var lasers := 0
+	if laser_vfx_batch != null and laser_vfx_batch.has_method("beam_count"):
+		lasers = int(laser_vfx_batch.call("beam_count"))
+	var missiles := 0
+	var explosions := 0
+	if is_inside_tree():
+		missiles = get_tree().get_nodes_in_group(&"homing_missile").size()
+		explosions = get_tree().get_nodes_in_group(_Fx.FX_GROUP).size()
+	return {
+		"fighters": fighters,
+		"cruisers": cruisers,
+		"stations": stations,
+		"turrets": turrets,
+		"units": fighters + cruisers + stations + turrets,
+		"kinetics": kinetics,
+		"lasers": lasers,
+		"missiles": missiles,
+		"explosions": explosions,
+	}
 
 
 func _team_home(team: int) -> Vector2:

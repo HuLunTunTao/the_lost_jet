@@ -58,6 +58,10 @@ func _make_multimesh(count: int, quad_size: Vector2) -> MultiMesh:
 	return mm
 
 
+func beam_count() -> int:
+	return _beams.size()
+
+
 func sync_beam(
 		beam_id: int,
 		origin: Vector2,

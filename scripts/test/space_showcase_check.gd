@@ -87,6 +87,35 @@ func _check_scene() -> PackedStringArray:
 	if not ("projectile_pool" in _ground) or _ground.projectile_pool == null:
 		failures.append("Ground missing projectile_pool")
 
+	if _ground.has_method("_refresh_status"):
+		_ground.call("_refresh_status")
+	var hint := _ground.get_node_or_null("StatusLayer/Hint") as Label
+	if hint == null:
+		failures.append("missing StatusLayer/Hint")
+	else:
+		var text := hint.text
+		for token in ["单位", "小船", "大船", "炮台", "太空站", "弹幕", "激光", "导弹", "爆炸"]:
+			if not token in text:
+				failures.append("status overlay missing %s, got: %s" % [token, text])
+		if _ground.has_method("_live_field_counts"):
+			var field: Dictionary = _ground.call("_live_field_counts")
+			var expected_units := (
+				int(field.get("fighters", 0))
+				+ int(field.get("cruisers", 0))
+				+ int(field.get("turrets", 0))
+				+ int(field.get("stations", 0))
+			)
+			if int(field.get("units", -1)) != expected_units:
+				failures.append("units should equal live fighters+cruisers+turrets+stations")
+			if int(field.get("fighters", 0)) < 1:
+				failures.append("expected live fighters in census, got %s" % field)
+			if int(field.get("cruisers", 0)) < 1:
+				failures.append("expected live cruisers in census, got %s" % field)
+			if int(field.get("stations", 0)) < 6:
+				failures.append("expected 6 live stations in census, got %s" % field.get("stations", 0))
+			if int(field.get("turrets", 0)) < 1:
+				failures.append("expected live turrets in census, got %s" % field)
+
 	_ground.free()
 	return failures
 
