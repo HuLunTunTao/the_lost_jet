@@ -33,6 +33,13 @@ func _initialize() -> void:
 		failures.append("hide_npc_ships must be hide-only")
 	elif String((stop_npcs["opts"]["isolate"] as Dictionary).get("npcs", "")) != "stop_script":
 		failures.append("stop_npc_ships must stop_script")
+	var all_no_fire := _Config.find_case("all_no_fire")
+	if all_no_fire.is_empty():
+		failures.append("all_no_fire case missing")
+	else:
+		var iso: Dictionary = all_no_fire["opts"]["isolate"]
+		if String(iso.get("npcs", "")) != "stop_fire" or String(iso.get("turrets", "")) != "stop_fire":
+			failures.append("all_no_fire must stop NPC and turret fire")
 	if failures.is_empty():
 		print("space_showcase_bench_config_check: OK")
 		quit(0)

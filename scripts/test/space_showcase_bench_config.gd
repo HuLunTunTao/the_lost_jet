@@ -30,6 +30,7 @@ const CASES: Array[Dictionary] = [
 	{"name": "stop_npc_ships", "opts": {"isolate": {"npcs": "stop_script"}}},
 	{"name": "npc_no_collision", "opts": {"isolate": {"npcs": "stop_collision"}}},
 	{"name": "npc_no_fire", "opts": {"isolate": {"npcs": "stop_fire"}}},
+	{"name": "all_no_fire", "opts": {"isolate": {"npcs": "stop_fire", "turrets": "stop_fire"}}},
 	{"name": "turrets_hide", "opts": {"isolate": {"turrets": "hide"}}},
 	{"name": "turrets_stop_physics", "opts": {"isolate": {"turrets": "stop_physics"}}},
 	{"name": "turrets_no_fire", "opts": {"isolate": {"turrets": "stop_fire"}}},
