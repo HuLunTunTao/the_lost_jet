@@ -10,6 +10,7 @@ const MISSILE_ALIGN_DEG := 8.0
 const MISSILE_PAINT_SEC := 0.2
 const SHIP_LAYER_MASK := 2
 const STICKY_SCORE_MARGIN := 35.0
+const SLOT_REUSE_DIST := 48.0
 
 var desired_range: float = 450.0
 var max_range: float = 900.0
@@ -34,52 +35,71 @@ var _pick_range: Array[int] = [0, 0, 0, 0]
 var _pick_close: Array[int] = [0, 0, 0, 0]
 var _friendly_query: PhysicsRayQueryParameters2D
 var _friendly_exclude: Array = []
+var _slot_target_id: int = 0
+var _slot_dist: float = -1.0
+var _slot_use_bold: bool = false
 
 
 func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool, delta: float = 0.016666) -> void:
+	evaluate_slots(ship, profile, target, use_bold)
+	evaluate_fire(ship, profile, target, use_bold, delta)
+
+
+func evaluate_slots(ship: Ship, profile: NpcProfile, target, use_bold: bool) -> void:
 	target = NpcPerception.live_combatant(target)
-	for i in 4:
-		if i < fire_slots.size():
-			fire_slots[i] = false
-		else:
-			fire_slots.append(false)
-		if i < fire_held.size():
-			fire_held[i] = false
-		else:
-			fire_held.append(false)
 	desired_range = 450.0
 	max_range = 900.0
 	primary_slot = 0
-	can_fire_primary = false
 	is_primary_laser = false
 	is_primary_melee = false
 	aim_point = ship.global_position + ship.facing_direction() * 200.0 if ship else Vector2.ZERO
 	if ship == null:
+		_slot_target_id = 0
 		return
 	_sync_slot_cache(ship)
 	var slot_count := mini(4, ship.weapon_slots.size())
 	if slot_count <= 0:
+		_slot_target_id = 0
 		return
-	var dist_sq := 0.0
 	var dist := 0.0
 	if target != null:
-		dist_sq = ship.global_position.distance_squared_to(target.global_position)
-		dist = sqrt(dist_sq)
+		dist = ship.global_position.distance_to(target.global_position)
+	if _slot_choice_reusable(ship, target, dist, use_bold, slot_count):
+		primary_slot = _sticky_slot
+		_apply_primary_ranges(ship, profile, use_bold)
+		return
 	if _sticky_slot >= 0 and _sticky_slot < slot_count and _sticky_still_good(ship, dist, use_bold):
 		primary_slot = _sticky_slot
 	else:
 		primary_slot = _choose_primary(ship, slot_count, dist, use_bold, profile)
-	var pref_max := _slot_ranges_cached(ship, primary_slot)
-	desired_range = pref_max.x
-	max_range = pref_max.y
+	_apply_primary_ranges(ship, profile, use_bold)
+	_slot_target_id = target.get_instance_id() if target != null else 0
+	_slot_dist = dist
+	_slot_use_bold = use_bold
+
+
+func evaluate_fire(ship: Ship, profile: NpcProfile, target, use_bold: bool, delta: float = 0.016666) -> void:
+	var started := _Probe.begin()
+	_clear_triggers()
+	can_fire_primary = false
+	if ship == null:
+		_Probe.end(&"NpcWeaponPolicy.evaluate_fire", started)
+		return
+	if aim_point == Vector2.ZERO:
+		aim_point = ship.global_position + ship.facing_direction() * 200.0
+	target = NpcPerception.live_combatant(target)
+	if target == null:
+		_Probe.end(&"NpcWeaponPolicy.evaluate_fire", started)
+		return
+	var slot_count := mini(4, ship.weapon_slots.size())
+	if slot_count <= 0:
+		_Probe.end(&"NpcWeaponPolicy.evaluate_fire", started)
+		return
+	primary_slot = clampi(primary_slot, 0, slot_count - 1)
 	is_primary_laser = _kind_is(primary_slot, 1)
 	is_primary_melee = _kind_is(primary_slot, 2)
-	if use_bold and profile:
-		desired_range *= profile.bold_range_multiplier
-	if profile and not is_primary_melee:
-		desired_range = maxf(profile.minimum_safe_range, desired_range)
-	if target == null:
-		return
+	var pref_max := _slot_ranges_cached(ship, primary_slot)
+	var dist := ship.global_position.distance_to(target.global_position)
 	var muzzle := _muzzle_of(ship, primary_slot)
 	var bullet_speed := _cached_speed[primary_slot] if primary_slot >= 0 and primary_slot < 4 else 600
 	if is_primary_laser or is_primary_melee or _kind_is(primary_slot, 3):
@@ -93,6 +113,7 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool, delta: fl
 		)
 	var to_aim := aim_point - ship.global_position
 	if to_aim.length_squared() < 0.0001:
+		_Probe.end(&"NpcWeaponPolicy.evaluate_fire", started)
 		return
 	var aim_dir := to_aim.normalized()
 	var facing := ship.facing_direction()
@@ -122,9 +143,48 @@ func evaluate(ship: Ship, profile: NpcProfile, target, use_bold: bool, delta: fl
 			can_fire_primary = false
 	if _kind_is(primary_slot, 3):
 		_tick_missile_trigger(ship, primary_slot, can_fire_primary, delta)
+		_Probe.end(&"NpcWeaponPolicy.evaluate_fire", started)
 		return
 	if can_fire_primary:
 		fire_slots[primary_slot] = true
+	_Probe.end(&"NpcWeaponPolicy.evaluate_fire", started)
+
+
+func _clear_triggers() -> void:
+	for i in 4:
+		if i < fire_slots.size():
+			fire_slots[i] = false
+		else:
+			fire_slots.append(false)
+		if i < fire_held.size():
+			fire_held[i] = false
+		else:
+			fire_held.append(false)
+
+
+func _apply_primary_ranges(ship: Ship, profile: NpcProfile, use_bold: bool) -> void:
+	var pref_max := _slot_ranges_cached(ship, primary_slot)
+	desired_range = pref_max.x
+	max_range = pref_max.y
+	is_primary_laser = _kind_is(primary_slot, 1)
+	is_primary_melee = _kind_is(primary_slot, 2)
+	if use_bold and profile:
+		desired_range *= profile.bold_range_multiplier
+	if profile and not is_primary_melee:
+		desired_range = maxf(profile.minimum_safe_range, desired_range)
+
+
+func _slot_choice_reusable(ship: Ship, target, dist: float, use_bold: bool, slot_count: int) -> bool:
+	if _sticky_slot < 0 or _sticky_slot >= slot_count:
+		return false
+	var target_id := 0
+	if target != null:
+		target_id = int(target.get_instance_id())
+	if target_id != _slot_target_id or use_bold != _slot_use_bold:
+		return false
+	if _slot_dist < 0.0 or absf(dist - _slot_dist) > SLOT_REUSE_DIST:
+		return false
+	return _sticky_still_good(ship, dist, use_bold)
 
 
 func _tick_missile_trigger(ship: Ship, slot: int, can_engage: bool, delta: float) -> void:
@@ -153,6 +213,8 @@ func _tick_missile_trigger(ship: Ship, slot: int, can_engage: bool, delta: float
 
 
 func _sticky_still_good(ship: Ship, dist: float, use_bold: bool) -> bool:
+	if _beam_kind_blocked(_sticky_slot):
+		return false
 	var weapon := _weapon_at(ship, _sticky_slot)
 	if weapon == null or not weapon.can_fire or weapon.ammo < weapon.ammo_cost:
 		return false
@@ -167,6 +229,8 @@ func _sticky_still_good(ship: Ship, dist: float, use_bold: bool) -> bool:
 func _choose_primary(ship: Ship, slot_count: int, dist: float, use_bold: bool, profile: NpcProfile) -> int:
 	var ready_n := 0
 	for i in slot_count:
+		if _beam_kind_blocked(i):
+			continue
 		var weapon := _cached_weapons[i] if i < _cached_weapons.size() else _weapon_at(ship, i)
 		if weapon == null:
 			continue
@@ -176,6 +240,8 @@ func _choose_primary(ship: Ship, slot_count: int, dist: float, use_bold: bool, p
 	var pool_n := 0
 	if ready_n <= 0:
 		for i in slot_count:
+			if _beam_kind_blocked(i):
+				continue
 			_pick_pool[pool_n] = i
 			pool_n += 1
 	else:
@@ -273,6 +339,12 @@ func _is_close_weapon_cached(ship: Ship, index: int) -> bool:
 
 func _kind_is(index: int, kind: int) -> bool:
 	return index >= 0 and index < _cached_kind.size() and _cached_kind[index] == kind
+
+
+func _beam_kind_blocked(index: int) -> bool:
+	if not Weapon.block_laser_and_melee:
+		return false
+	return _kind_is(index, 1) or _kind_is(index, 2)
 
 
 func _sync_slot_cache(ship: Ship) -> void:

@@ -40,6 +40,13 @@ func _initialize() -> void:
 		var iso: Dictionary = all_no_fire["opts"]["isolate"]
 		if String(iso.get("npcs", "")) != "stop_fire" or String(iso.get("turrets", "")) != "stop_fire":
 			failures.append("all_no_fire must stop NPC and turret fire")
+	var projectiles_only := _Config.find_case("projectiles_only")
+	if projectiles_only.is_empty():
+		failures.append("projectiles_only case missing")
+	else:
+		var poi: Dictionary = projectiles_only["opts"]["isolate"]
+		if String(poi.get("weapons", "")) != "projectiles_only":
+			failures.append("projectiles_only must isolate weapons=projectiles_only")
 	if failures.is_empty():
 		print("space_showcase_bench_config_check: OK")
 		quit(0)

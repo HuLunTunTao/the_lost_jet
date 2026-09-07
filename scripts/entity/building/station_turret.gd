@@ -175,7 +175,12 @@ func _physics_process(delta: float) -> void:
 	if bool(get_meta(&"showcase_block_fire", false)):
 		return
 	var dir := facing_direction()
+	var skip_beams := Weapon.block_laser_and_melee
 	for slot in weapon_slots:
+		if skip_beams and is_instance_valid(slot) and is_instance_valid(slot.weapon):
+			var w: Weapon = slot.weapon
+			if w is LaserWeapon or w is MeleeWeapon:
+				continue
 		slot.try_fire(dir, team_id)
 
 

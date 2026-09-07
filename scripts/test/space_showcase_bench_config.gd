@@ -34,6 +34,7 @@ const CASES: Array[Dictionary] = [
 	{"name": "turrets_hide", "opts": {"isolate": {"turrets": "hide"}}},
 	{"name": "turrets_stop_physics", "opts": {"isolate": {"turrets": "stop_physics"}}},
 	{"name": "turrets_no_fire", "opts": {"isolate": {"turrets": "stop_fire"}}},
+	{"name": "projectiles_only", "opts": {"isolate": {"weapons": "projectiles_only"}}},
 	{"name": "turrets_0", "opts": {"turret_count": 0}},
 	{"name": "turrets_12", "opts": {"turret_count": 12}},
 	{"name": "turrets_24", "opts": {"turret_count": 24}},

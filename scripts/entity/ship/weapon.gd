@@ -12,6 +12,8 @@ var can_fire: bool = true
 var cooldown_left: float = 0.0
 var damage_type: CombatDamage.Type = CombatDamage.Type.KINETIC
 var _ammo_regen_bank: float = 0.0
+## Showcase isolate：关掉激光/近战圈伤，只留弹幕与导弹。默认关。
+static var block_laser_and_melee: bool = false
 
 
 func configure_from_loadout(def: WeaponLoadout, _fallback_bullet_scene: PackedScene = null) -> void:
@@ -41,6 +43,8 @@ func ammo_percent() -> int:
 
 
 func try_fire(owner_ship: Node, direction: Vector2, team_id: int) -> bool:
+	if block_laser_and_melee and (self is LaserWeapon or self is MeleeWeapon):
+		return false
 	if not can_fire or ammo < ammo_cost:
 		return false
 	var started := _Probe.begin()

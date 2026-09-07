@@ -263,6 +263,68 @@ func _check_pilot_lod() -> PackedStringArray:
 	return failures
 
 
+func _check_weapon_policy_fire_split() -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var profile = _Profile.new()
+	var ship := SHIP_SCENE.instantiate() as Ship
+	ship.name = "PolicyFireShip"
+	ship.use_player_pilot = false
+	ship.npc_profile = profile
+	ship.team_id = 0
+	ship.position = Vector2(50000, 0)
+	root.add_child(ship)
+	var enemy := SHIP_SCENE.instantiate() as Ship
+	enemy.name = "PolicyFireEnemy"
+	enemy.use_player_pilot = false
+	enemy.team_id = 1
+	enemy.position = Vector2(50180, 0)
+	root.add_child(enemy)
+	if ship.rotation_node == null:
+		ship.rotation_node = ship.get_node_or_null("RotationNode") as Node2D
+	if ship.rotation_node:
+		ship.rotation_node.rotation = 0.0
+	var policy = _WeaponPolicy.new()
+	if not policy.has_method("evaluate_slots") or not policy.has_method("evaluate_fire"):
+		failures.append("NpcWeaponPolicy should split evaluate_slots and evaluate_fire")
+		enemy.free()
+		ship.free()
+		return failures
+	policy.evaluate_slots(ship, profile, enemy, false)
+	var slot: int = policy.primary_slot
+	policy.evaluate_fire(ship, profile, enemy, false, 0.016)
+	var first_fire: bool = slot >= 0 and slot < policy.fire_slots.size() and policy.fire_slots[slot]
+	policy.evaluate_fire(ship, profile, enemy, false, 0.016)
+	if policy.primary_slot != slot:
+		failures.append("evaluate_fire changed primary_slot from %s to %s" % [slot, policy.primary_slot])
+	if first_fire and not policy.fire_slots[slot]:
+		failures.append("second evaluate_fire dropped trigger on slot %s" % slot)
+	var pilot = ship.get_node_or_null("Pilot")
+	if pilot == null or pilot.get_script() != _Pilot:
+		failures.append("PolicyFireShip missing NpcPilot")
+		enemy.free()
+		ship.free()
+		return failures
+	var ground := root.get_tree().get_first_node_in_group("ground")
+	if ground != null and ground.get("combat_roster") != null:
+		ground.combat_roster.rebuild(root.get_tree())
+	pilot.poll_command(ship)
+	pilot.set("_poll_cooldown", 10.0)
+	var perc_cd := 0.0
+	if pilot.perception:
+		pilot.perception.set("_cooldown", 10.0)
+		perc_cd = float(pilot.perception.get("_cooldown"))
+	for i in 4:
+		pilot.command.fire_slots[i] = true
+	pilot.poll_command(ship)
+	if pilot.perception and not is_equal_approx(float(pilot.perception.get("_cooldown")), perc_cd):
+		failures.append("combat fire update should skip perception rebuild")
+	if float(pilot.get("_poll_cooldown")) < 1.0:
+		failures.append("combat fire update should keep decision cooldown, got %s" % pilot.get("_poll_cooldown"))
+	enemy.free()
+	ship.free()
+	return failures
+
+
 func _check_freed_ship_refs() -> PackedStringArray:
 	var failures: PackedStringArray = []
 	var protectee := SHIP_SCENE.instantiate() as Ship
@@ -345,6 +407,7 @@ func _check_duel_runtime() -> void:
 	var failures: PackedStringArray = []
 	failures.append_array(_check_perception_metrics_throttle())
 	failures.append_array(_check_pilot_lod())
+	failures.append_array(_check_weapon_policy_fire_split())
 	failures.append_array(_check_freed_ship_refs())
 	var team0_normal := 0
 	var team1_aggro := 0

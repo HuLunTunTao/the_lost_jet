@@ -24,6 +24,7 @@ var _rng: RandomNumberGenerator
 var _home_set: bool = false
 var _intent: NpcIntent
 var _poll_cooldown: float = 0.0
+var _last_use_bold: bool = false
 
 
 func _ready() -> void:
@@ -131,6 +132,8 @@ func poll_command(ship: Node2D) -> ShipCommand:
 	low_fuel = s.fuel_amount_max > 0.0 and (s.fuel_amount / s.fuel_amount_max) < profile.low_fuel_ratio
 	_poll_cooldown -= delta
 	if _home_set and not _needs_full_poll(s) and _poll_cooldown > 0.0:
+		if _needs_fire_update(s):
+			_apply_fire_update(s, delta)
 		_Probe.end(&"NpcPilot.poll_command", started)
 		return command
 	_poll_cooldown = _poll_interval()
@@ -150,8 +153,10 @@ func poll_command(ship: Node2D) -> ShipCommand:
 		and current != null
 		and current.name == "Attack"
 	)
+	_last_use_bold = use_bold
 	var weapon_started := _Probe.begin()
-	_weapon_policy.evaluate(s, profile, target, use_bold, delta)
+	_weapon_policy.evaluate_slots(s, profile, target, use_bold)
+	_weapon_policy.evaluate_fire(s, profile, target, use_bold, delta)
 	_Probe.end(&"NpcPilot.weapon_policy", weapon_started)
 	_intent.desired_range = _weapon_policy.desired_range
 	if current:
@@ -186,16 +191,40 @@ func _poll_interval() -> float:
 func _needs_full_poll(ship: Ship) -> bool:
 	if perception == null:
 		return true
-	var target = perception.primary_target
-	if is_instance_valid(target) and profile != null:
-		var engage := profile.effective_engage_radius()
-		if ship.global_position.distance_squared_to(target.global_position) <= engage * engage:
-			return true
-	if _is_firing():
-		return true
 	if float(ship.get("_since_last_hit")) < 0.3:
 		return true
 	return false
+
+
+func _needs_fire_update(ship: Ship) -> bool:
+	if _is_firing():
+		return true
+	var target = _live_fire_target()
+	if target == null or profile == null:
+		return false
+	var engage := profile.effective_engage_radius()
+	return ship.global_position.distance_squared_to(target.global_position) <= engage * engage
+
+
+func _live_fire_target():
+	if _intent != null:
+		var from_intent = NpcPerception.live_combatant(_intent.target)
+		if from_intent != null:
+			return from_intent
+	if perception == null:
+		return null
+	return NpcPerception.live_combatant(perception.primary_target)
+
+
+func _apply_fire_update(ship: Ship, delta: float) -> void:
+	var target = _live_fire_target()
+	var weapon_started := _Probe.begin()
+	_weapon_policy.evaluate_fire(ship, profile, target, _last_use_bold, delta)
+	_Probe.end(&"NpcPilot.weapon_policy", weapon_started)
+	var allow := _intent != null and _intent.allow_fire
+	for i in 4:
+		command.fire_slots[i] = allow and i < _weapon_policy.fire_slots.size() and _weapon_policy.fire_slots[i]
+		command.fire_held[i] = allow and i < _weapon_policy.fire_held.size() and _weapon_policy.fire_held[i]
 
 
 func _is_firing() -> bool:

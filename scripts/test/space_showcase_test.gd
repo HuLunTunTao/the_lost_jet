@@ -133,6 +133,7 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	Weapon.block_laser_and_melee = false
 	if _log_file:
 		_log("EXIT ships_spawned=%d wave_ships=%d dead=%d restores=%d" % [
 			_spawned_ships, _wave_ships, _dead_ships, _restore_count
@@ -594,6 +595,8 @@ func configure_benchmark(opts: Dictionary) -> void:
 	if isolate.has("turrets"):
 		for turret in _station_turrets():
 			_apply_isolate(turret, String(isolate["turrets"]))
+	if isolate.has("weapons"):
+		_apply_weapon_isolate(String(isolate["weapons"]))
 	if opts.has("turret_count"):
 		_scale_turrets(int(opts["turret_count"]))
 	if opts.has("npc_count"):
@@ -691,6 +694,33 @@ func _apply_isolate(node: Node, mode: String) -> void:
 			node.set_meta(&"showcase_block_fire", true)
 		_:
 			push_warning("space_showcase: unknown isolate mode %s" % mode)
+
+
+func _apply_weapon_isolate(mode: String) -> void:
+	match mode:
+		"projectiles_only":
+			Weapon.block_laser_and_melee = true
+			_stop_active_beams()
+		_:
+			push_warning("space_showcase: unknown weapon isolate %s" % mode)
+
+
+func _stop_active_beams() -> void:
+	if _arena:
+		for child in _arena.get_children():
+			if child is Ship:
+				_stop_ship_beams(child as Ship)
+	for turret in _station_turrets():
+		if turret.has_method("_stop_laser_weapons"):
+			turret.call("_stop_laser_weapons")
+
+
+func _stop_ship_beams(ship: Ship) -> void:
+	for slot in ship.weapon_slots:
+		if slot == null or not is_instance_valid(slot.weapon):
+			continue
+		if slot.weapon is LaserWeapon:
+			(slot.weapon as LaserWeapon).stop_casting()
 
 
 func _set_node_visible(node: Node, on: bool) -> void:
