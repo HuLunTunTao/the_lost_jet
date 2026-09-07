@@ -23,7 +23,9 @@ const HOME_RADIUS := 1680.0
 const FIGHTER_HP := 12000
 const CRUISER_HP := 18000
 const STATION_HP := 4000
-const INITIAL_FIGHTERS := 8
+# 72 艘初始舰让 Showcase 开场就越过 CombatRoster 的空间索引阈值，
+# 同时保留足够余量给增援，不把场景直接推到极限压力档。
+const INITIAL_FIGHTERS := 22
 const INITIAL_CRUISERS := 2
 const STATIONS_PER_TEAM := 2
 const WAVE_MIN := 5
