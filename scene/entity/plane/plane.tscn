@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" uid="uid://dbc57ujuroopi" path="res://resource/img/plane.png" id="2_3x44m"]
 [ext_resource type="PackedScene" uid="uid://3owm1bforxoy" path="res://scene/vfx/explosion/Explosion.tscn" id="2_mqny0"]
 [ext_resource type="Texture2D" uid="uid://d1doihkca2dfg" path="res://resource/sprite/plane/Spaceship_Asset.png" id="4_ndxhx"]
-[ext_resource type="AudioStream" uid="uid://cecqfpkyd7vs5" path="res://resource/sound/jet.mp3" id="5_wi7oe"]
+[ext_resource type="AudioStream" uid="uid://cecqfpkyd7vs5" path="res://resource/sound/jet.ogg" id="5_wi7oe"]
 [ext_resource type="PackedScene" uid="uid://b8axxlkxagmp7" path="res://scene/tool/gravity_agent.tscn" id="6_3qdih"]
 [ext_resource type="AudioStream" uid="uid://y2fuirmji787" path="res://resource/sound/shut_down.mp3" id="6_7s3lf"]
 [ext_resource type="PackedScene" uid="uid://ixrummby66ru" path="res://scene/entity/plane/component/gun.tscn" id="7_qb3tc"]
@@ -160,7 +160,6 @@ offset_bottom = 23.0
 [node name="jet" type="AudioStreamPlayer" parent="Node"]
 stream = ExtResource("5_wi7oe")
 volume_db = -35.066
-parameters/looping = true
 
 [node name="shut_down" type="AudioStreamPlayer" parent="Node"]
 stream = ExtResource("6_7s3lf")

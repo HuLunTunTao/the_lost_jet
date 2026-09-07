@@ -329,7 +329,6 @@ func _sync_jet_hum(on: bool) -> void:
 		_jet_hum = AudioStreamPlayer.new()
 		_jet_hum.stream = _jet_stream
 		_jet_hum.volume_db = _JET_HUM_BASE_DB
-		_jet_hum.set("parameters/looping", true)
 		get_tree().root.add_child(_jet_hum)
 	_jet_hum.volume_db = _JET_HUM_BASE_DB + 10.0 * log(float(_jet_on_count)) / log(10.0)
 	if not _jet_hum.playing:

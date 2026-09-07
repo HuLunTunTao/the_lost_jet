@@ -38,6 +38,9 @@ var _owner_id: PackedInt64Array = PackedInt64Array()
 var _host_id: PackedInt64Array = PackedInt64Array()
 var _array_live: int = 0
 var _hit_scratch: Array = []
+var _buildings: Array = []
+var _loose_obstacles: Array = []
+var _space: PhysicsDirectSpaceState2D = null
 
 
 func _ready() -> void:
@@ -179,11 +182,7 @@ func _tick_array(delta: float) -> void:
 	if _array_live <= 0:
 		return
 	var roster = _roster()
-	var space: PhysicsDirectSpaceState2D = null
-	if is_inside_tree():
-		var world := get_world_2d()
-		if world != null:
-			space = world.direct_space_state
+	_refresh_static_targets(roster)
 	var i := 0
 	while i < _array_live:
 		_life[i] -= delta
@@ -191,7 +190,7 @@ func _tick_array(delta: float) -> void:
 			_retire_array(i)
 			continue
 		var collide_started := _Probe.begin()
-		var hit := _advance_one(i, delta, roster, space)
+		var hit := _advance_one(i, delta, roster)
 		_Probe.end(&"ProjectilePool.collide", collide_started)
 		if hit:
 			_retire_array(i)
@@ -199,7 +198,30 @@ func _tick_array(delta: float) -> void:
 		i += 1
 
 
-func _advance_one(i: int, delta: float, roster, space: PhysicsDirectSpaceState2D) -> bool:
+func _refresh_static_targets(roster) -> void:
+	_buildings.clear()
+	_loose_obstacles.clear()
+	_space = null
+	if roster != null:
+		for other in roster.combatants:
+			if other is Building and Combatant.live(other) != null:
+				_buildings.append(other)
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	for node in tree.get_nodes_in_group("obstacle"):
+		if node is Combatant or not is_instance_valid(node):
+			continue
+		_loose_obstacles.append(node)
+	if not _loose_obstacles.is_empty():
+		var world := get_world_2d()
+		if world != null:
+			_space = world.direct_space_state
+
+
+func _advance_one(i: int, delta: float, roster) -> bool:
 	var travel := _vel[i] * delta
 	var dist := travel.length()
 	var steps := 1
@@ -212,7 +234,7 @@ func _advance_one(i: int, delta: float, roster, space: PhysicsDirectSpaceState2D
 	var p0 := _pos[i]
 	for _s in steps:
 		var p1 := p0 + step
-		if _collide_segment(i, p0, p1, space):
+		if _collide_segment(i, p0, p1):
 			_pos[i] = p1
 			return true
 		p0 = p1
@@ -220,7 +242,7 @@ func _advance_one(i: int, delta: float, roster, space: PhysicsDirectSpaceState2D
 	return false
 
 
-func _collide_segment(i: int, p0: Vector2, p1: Vector2, space: PhysicsDirectSpaceState2D) -> bool:
+func _collide_segment(i: int, p0: Vector2, p1: Vector2) -> bool:
 	var team := _team[i]
 	var owner_id := _owner_id[i]
 	var host_id := _host_id[i]
@@ -230,39 +252,54 @@ func _collide_segment(i: int, p0: Vector2, p1: Vector2, space: PhysicsDirectSpac
 		if not is_instance_valid(item) or not (item is Combatant):
 			continue
 		var combatant := item as Combatant
-		if _is_shooter_side(combatant, owner_id, host_id):
+		if combatant is Building:
 			continue
-		if combatant.team_id == team:
+		if _try_hit_combatant(combatant, p0, p1, team, owner_id, host_id, dmg, dtype):
+			return true
+	for building in _buildings:
+		if not is_instance_valid(building) or not (building is Node2D):
 			continue
-		if not _hits_body(combatant, p0, p1):
+		if p0.distance_squared_to((building as Node2D).global_position) > 250000.0:
 			continue
-		CombatDamage.apply_to(combatant, float(dmg), dtype as CombatDamage.Type)
-		return true
-	if space == null:
+		if _try_hit_combatant(building as Combatant, p0, p1, team, owner_id, host_id, dmg, dtype):
+			return true
+	if _space == null:
 		return false
 	var query := PhysicsRayQueryParameters2D.create(p0, p1)
 	query.collision_mask = OBSTACLE_MASK
 	query.collide_with_areas = false
 	query.collide_with_bodies = true
 	query.hit_from_inside = true
-	var hit := space.intersect_ray(query)
+	var hit := _space.intersect_ray(query)
 	if hit.is_empty():
 		return false
 	var collider = hit.get("collider")
 	if collider == null or not is_instance_valid(collider):
 		return false
 	if collider is Combatant:
-		var combatant := collider as Combatant
-		if _is_shooter_side(combatant, owner_id, host_id):
-			return false
-		if combatant.team_id == team:
-			return false
-		CombatDamage.apply_to(combatant, float(dmg), dtype as CombatDamage.Type)
-		return true
-	if collider is CollisionObject2D and int((collider as CollisionObject2D).collision_layer) & 2 != 0:
 		return false
 	if collider.has_method("hit"):
 		CombatDamage.apply_to(collider, float(dmg), dtype as CombatDamage.Type)
+	return true
+
+
+func _try_hit_combatant(
+	combatant: Combatant,
+	p0: Vector2,
+	p1: Vector2,
+	team: int,
+	owner_id: int,
+	host_id: int,
+	dmg: int,
+	dtype: int
+) -> bool:
+	if _is_shooter_side(combatant, owner_id, host_id):
+		return false
+	if combatant.team_id == team:
+		return false
+	if not _hits_body(combatant, p0, p1):
+		return false
+	CombatDamage.apply_to(combatant, float(dmg), dtype as CombatDamage.Type)
 	return true
 
 

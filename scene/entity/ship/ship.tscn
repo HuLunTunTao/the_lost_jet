@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://3owm1bforxoy" path="res://scene/vfx/explosion/Explosion.tscn" id="2_boom"]
 [ext_resource type="SpriteFrames" uid="uid://cna4b53cqi0ix" path="res://resource/double_plane_sprite_frame/blue_plane_sprite_frame.tres" id="3_blue"]
 [ext_resource type="SpriteFrames" uid="uid://dao7gprobt8b3" path="res://resource/double_plane_sprite_frame/red_plane_sprite_frame.tres" id="4_red"]
-[ext_resource type="AudioStream" uid="uid://cecqfpkyd7vs5" path="res://resource/sound/jet.mp3" id="5_jet"]
+[ext_resource type="AudioStream" uid="uid://cecqfpkyd7vs5" path="res://resource/sound/jet.ogg" id="5_jet"]
 [ext_resource type="AudioStream" uid="uid://y2fuirmji787" path="res://resource/sound/shut_down.mp3" id="6_shut"]
 [ext_resource type="Script" uid="uid://dacb7010yxp80" path="res://scripts/entity/ship/weapon_slot.gd" id="7_slot"]
 [ext_resource type="PackedScene" uid="uid://d2mh31wu1vnh8" path="res://scene/entity/plane/component/bullet.tscn" id="8_bullet"]
@@ -67,7 +67,6 @@ animation = &"jet0"
 [node name="jet" type="AudioStreamPlayer" parent="Sounds" unique_id=1030844254]
 stream = ExtResource("5_jet")
 volume_db = -35.066
-parameters/looping = true
 
 [node name="shut_down" type="AudioStreamPlayer" parent="Sounds" unique_id=1057148290]
 stream = ExtResource("6_shut")
