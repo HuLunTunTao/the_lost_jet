@@ -57,6 +57,34 @@ func _initialize() -> void:
 	var moved: Vector2 = pool.kinetic_position(0)
 	if start.distance_to(moved) < 40.0:
 		failures.append("kinetic bullet should travel over time, start=%s now=%s" % [start, moved])
+	# MultiMesh 节点在 _ready 里创建；SceneTree._initialize 当帧还没 flush ready。
+	_check_batch_mesh.call_deferred(pool, failures)
+
+
+func _check_batch_mesh(pool, failures: PackedStringArray) -> void:
+	var sprites = pool.get_node_or_null("ProjectileSprites")
+	if sprites == null or not (sprites is MultiMeshInstance2D):
+		failures.append("pool should expose ProjectileSprites MultiMeshInstance2D")
+		_finish(failures)
+		return
+	var mm_inst := sprites as MultiMeshInstance2D
+	if mm_inst.texture is AtlasTexture:
+		failures.append("MultiMesh texture must be the cropped frame PNG, not AtlasTexture")
+	var tex := mm_inst.texture
+	if tex == null or tex.get_width() != 15 or tex.get_height() != 9:
+		failures.append("MultiMesh texture must be 15x9 frame0, got %sx%s" % [
+			tex.get_width() if tex else 0,
+			tex.get_height() if tex else 0,
+		])
+	var mm: MultiMesh = mm_inst.multimesh
+	if mm == null or mm.mesh == null:
+		failures.append("ProjectileSprites missing mesh")
+		_finish(failures)
+		return
+	if not (mm.mesh is QuadMesh):
+		failures.append("ProjectileSprites mesh must be QuadMesh, got %s" % mm.mesh.get_class())
+	elif (mm.mesh as QuadMesh).size != Vector2(15, 9):
+		failures.append("QuadMesh size must be 15x9, got %s" % (mm.mesh as QuadMesh).size)
 	_finish(failures)
 
 

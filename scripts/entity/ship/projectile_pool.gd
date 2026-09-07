@@ -9,9 +9,10 @@ extends Node2D
 const GROUND_GROUP := &"ground"
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
 const _Hull := preload("res://scripts/entity/ship/npc/npc_hull.gd")
-const BULLET_SHEET: Texture2D = preload("res://resource/img/blue bullet sprite sheet .png")
-const SPRITE_OFFSET := Vector2(23, 0.5)
-const SPRITE_SIZE := Vector2(64, 32)
+const BULLET_FRAME0: Texture2D = preload("res://resource/img/blue_bullet_frame0.png")
+## 贴图已裁到可见胶囊 15×9。偏移把胶囊中心放到旧 64×32 图在 (23, 0.5) 时的同一世界位置。
+const SPRITE_OFFSET := Vector2(7, -0.5)
+const SPRITE_SIZE := Vector2(15, 9)
 const MAX_SPRITES := 2048
 const BULLET_RADIUS := 7.0
 ## 舰/炮塔只扫短半径格子；站与炮塔在障碍层，用射线补大外形，避免每发扫 400px。
@@ -47,10 +48,7 @@ func _ready() -> void:
 	z_index = 8
 	_mesh_inst = MultiMeshInstance2D.new()
 	_mesh_inst.name = "ProjectileSprites"
-	var atlas := AtlasTexture.new()
-	atlas.atlas = BULLET_SHEET
-	atlas.region = Rect2(0, 0, SPRITE_SIZE.x, SPRITE_SIZE.y)
-	_mesh_inst.texture = atlas
+	_mesh_inst.texture = BULLET_FRAME0
 	_multimesh = MultiMesh.new()
 	_multimesh.transform_format = MultiMesh.TRANSFORM_2D
 	_multimesh.use_colors = true
