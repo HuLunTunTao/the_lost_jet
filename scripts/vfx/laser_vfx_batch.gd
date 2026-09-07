@@ -6,6 +6,7 @@ extends Node2D
 
 const GROUND_GROUP := &"ground"
 const GROUP := &"laser_vfx_batch"
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
 const PARTICLE_TEX: Texture2D = preload("res://scene/vfx/laser_beam/glowing_circle.png")
 const CAST_COUNT := 8
 const MAX_PARTICLES := 1024
@@ -94,10 +95,12 @@ func sync_beam(
 
 
 func _process(delta: float) -> void:
+	var started := _Probe.begin()
 	_integrate_particles(delta)
 	_upload()
 	if _beams.is_empty() and _particle_count == 0:
 		set_process(false)
+	_Probe.end(&"LaserVfxBatch.update", started)
 
 
 func _upload() -> void:

@@ -4,12 +4,15 @@ extends SceneTree
 
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
+var _entities: Array = []
 
 
 func _initialize() -> void:
 	var failures: PackedStringArray = []
 	var roster = _Roster.new()
+	roster.detailed_stats_enabled = true
 	var ships: Array = []
+	_entities = ships
 	var placements: Array = [
 		{"pos": Vector2(0, 0), "team": 0},
 		{"pos": Vector2(400, 40), "team": 1},
@@ -91,6 +94,40 @@ func _initialize() -> void:
 		if not roster.ships.has(ships[2]):
 			failures.append("revived ship was not re-registered")
 
+		_check_team_buckets(roster, failures)
+		# 构造旧的提前结束反例，不从名册读取参照。
+		ships[0].global_position = Vector2(-1, 128)
+		ships[0].team_id = 1
+		ships[1].global_position = Vector2(-1, 257)
+		ships[1].team_id = 1
+		ships[2].global_position = Vector2(257, 128)
+		ships[2].team_id = 2
+		for ship in ships:
+			ship.force_update_transform()
+		for mode in 3:
+			roster.force_linear_queries = mode == 0
+			roster.force_spatial_queries = mode != 0
+			roster.enable_bucket_cache = mode == 2
+			var pos := Vector2(250, 128)
+			if roster.nearest_hostile_ship(pos, 0, 1000.0) != ships[2]:
+				failures.append("early exit counterexample mode=%d" % mode)
+			if roster.nearest_hostile_ship(pos, 0, 7.0) != null:
+				failures.append("strict range boundary mode=%d" % mode)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 81921
+		for trial in 300:
+			for ship in ships:
+				ship.global_position = Vector2(rng.randf_range(-20000, 20000), rng.randf_range(-20000, 20000))
+				ship.team_id = rng.randi_range(0, 2)
+				ship.force_update_transform()
+			var pos := Vector2(rng.randf_range(-20000, 20000), rng.randf_range(-20000, 20000))
+			for mode in 3:
+				roster.force_linear_queries = mode == 0
+				roster.force_spatial_queries = mode != 0
+				roster.enable_bucket_cache = mode == 2
+				if roster.nearest_hostile_combatant(pos, 0, null) != _linear_combatant(roster, pos, 0, null):
+					failures.append("random nearest mismatch")
+			_check_team_buckets(roster, failures)
 		# 保留诊断用线性模式，便于 A/B 对照。
 		roster.force_linear_queries = true
 		roster.force_spatial_queries = false
@@ -112,10 +149,10 @@ func _initialize() -> void:
 	, CONNECT_ONE_SHOT)
 
 
-func _linear_ship(roster, from: Vector2, team_id: int, max_range: float) -> Ship:
+func _linear_ship(_roster, from: Vector2, team_id: int, max_range: float) -> Ship:
 	var best: Ship = null
 	var best_d := max_range * max_range
-	for ship in roster.ships:
+	for ship in _entities:
 		if not is_instance_valid(ship) or ship.is_dead or ship.team_id == team_id:
 			continue
 		var d := from.distance_squared_to(ship.global_position)
@@ -125,10 +162,10 @@ func _linear_ship(roster, from: Vector2, team_id: int, max_range: float) -> Ship
 	return best
 
 
-func _linear_combatant(roster, from: Vector2, team_id: int, except: Combatant) -> Combatant:
+func _linear_combatant(_roster, from: Vector2, team_id: int, except: Combatant) -> Combatant:
 	var best: Combatant = null
 	var best_d := INF
-	for other in roster.combatants:
+	for other in _entities:
 		var live := Combatant.live(other)
 		if live == null or live == except or live.team_id == team_id:
 			continue
@@ -137,3 +174,15 @@ func _linear_combatant(roster, from: Vector2, team_id: int, except: Combatant) -
 			best_d = d
 			best = live
 	return best
+
+
+func _check_team_buckets(roster, failures: PackedStringArray) -> void:
+	for ship in _entities:
+		if not is_instance_valid(ship) or ship.is_dead:
+			continue
+		if roster.ships.count(ship) != 1 or roster.combatants.count(ship) != 1:
+			failures.append("missing/duplicate live member")
+		for team in roster.ships_by_team:
+			var count: int = roster.ships_by_team[team].count(ship)
+			if count != (1 if team == ship.team_id else 0):
+				failures.append("stale/duplicate team member")

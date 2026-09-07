@@ -119,6 +119,7 @@ func _refresh_live_metrics(ship: Ship, profile: NpcProfile, guard_target, home: 
 			if to_ally.length_squared() > 1.0:
 				flee_acc += to_ally.normalized() * 0.2
 	else:
+		var allies_started := _Probe.begin()
 		var allies_bucket: Array = roster.ships_by_team.get(ship.team_id, [])
 		for other in allies_bucket:
 			var live := live_ship(other)
@@ -127,6 +128,7 @@ func _refresh_live_metrics(ship: Ship, profile: NpcProfile, guard_target, home: 
 			var to_ally := live.global_position - ship.global_position
 			if to_ally.length_squared() > 1.0:
 				flee_acc += to_ally.normalized() * 0.2
+		_Probe.end(&"NpcPerception.allies", allies_started)
 	if home != ship.global_position:
 		var to_home := home - ship.global_position
 		if to_home.length_squared() > 1.0:

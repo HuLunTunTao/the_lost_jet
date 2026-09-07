@@ -95,6 +95,16 @@ func _run() -> void:
 	_Probe.reset()
 	_Probe.count_enabled = true
 	_Probe.enabled = bool(_cfg.get("probe", false))
+	var roster = root.get("combat_roster")
+	if roster != null:
+		for property in roster.get_property_list():
+			if property.name == "detailed_stats_enabled":
+				roster.set("detailed_stats_enabled", _Probe.enabled)
+		if roster.has_method("reset_query_stats"):
+			roster.reset_query_stats()
+	# 截图放在计时区外，避免 GPU 读回污染正式帧时。
+	if DisplayServer.get_name() != "headless" and not out.is_empty():
+		get_root().get_texture().get_image().save_png(_resolve_path(out).path_join("sample_start.png"))
 	var frame_samples: Array[float] = []
 	var process_samples: Array[float] = []
 	var physics_samples: Array[float] = []
@@ -107,6 +117,8 @@ func _run() -> void:
 	var over_16 := 0
 	var over_33 := 0
 	var max_frame_ms := 0.0
+	var unfocused_frames := 0
+	var zero_draw_frames := 0
 	while float(Time.get_ticks_usec() - sample_started_usec) / 1000000.0 < sample:
 		await process_frame
 		var now_usec := Time.get_ticks_usec()
@@ -121,6 +133,11 @@ func _run() -> void:
 		var process_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		var physics_ms := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 		var draw_calls := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		if DisplayServer.get_name() != "headless":
+			if not DisplayServer.window_is_focused():
+				unfocused_frames += 1
+			if draw_calls == 0:
+				zero_draw_frames += 1
 		var bucket: Dictionary = timeline[bucket_index]
 		(bucket["frames"] as Array).append(frame_ms)
 		(bucket["draw_calls"] as Array).append(draw_calls)
@@ -174,7 +191,12 @@ func _run() -> void:
 		"timeline": _timeline_rows(String(_cfg["case"]), timeline),
 		"env": env,
 		"config": _cfg.duplicate(true),
+		"unfocused_frames": unfocused_frames,
+		"zero_draw_frames": zero_draw_frames,
+		"window_run_valid": DisplayServer.get_name() != "headless" and unfocused_frames == 0 and zero_draw_frames == 0,
 	}
+	if DisplayServer.get_name() != "headless" and not out.is_empty():
+		get_root().get_texture().get_image().save_png(_resolve_path(out).path_join("sample_end.png"))
 	_Replay.flush()
 	var objects_before_free := Performance.get_monitor(Performance.OBJECT_COUNT)
 	root.queue_free()
@@ -189,6 +211,13 @@ func _run() -> void:
 
 
 func _collect_env(root: Node) -> Dictionary:
+	var source_status: Array = []
+	var source_diff: Array = []
+	var source_revision: Array = []
+	var project_path := ProjectSettings.globalize_path("res://")
+	OS.execute("git", ["-C", project_path, "status", "--short"], source_status)
+	OS.execute("git", ["-C", project_path, "diff", "--binary", "HEAD"], source_diff)
+	OS.execute("git", ["-C", project_path, "rev-parse", "HEAD"], source_revision)
 	var vp := root.get_viewport() if root else root
 	var visible := Rect2()
 	var vp_size := Vector2i.ZERO
@@ -222,6 +251,9 @@ func _collect_env(root: Node) -> Dictionary:
 		"audio_driver": audio,
 		"probe_timing": bool(_cfg.get("probe", false)),
 		"revision": String(_cfg.get("revision", "")),
+		"source_revision": "".join(source_revision).strip_edges(),
+		"source_status": "".join(source_status),
+		"source_diff_sha256": "".join(source_diff).sha256_text(),
 		"screen_refresh_hz": DisplayServer.screen_get_refresh_rate(),
 		"current_scene": String(current_scene.get_path()) if current_scene else "",
 	}

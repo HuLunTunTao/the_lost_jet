@@ -95,7 +95,9 @@ func tick(delta: float) -> void:
 			write += 1
 	if write != _live.size():
 		_live.resize(write)
+	var upload_started := _Probe.begin()
 	_upload_sprites()
+	_Probe.end(&"ProjectilePool.upload", upload_started)
 
 
 func _upload_sprites() -> void:

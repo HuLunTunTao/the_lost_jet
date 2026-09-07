@@ -19,9 +19,16 @@ var spatial_min_count: int = 140
 var force_linear_queries: bool = false
 var force_spatial_queries: bool = false
 var enable_bucket_cache: bool = true
+var detailed_stats_enabled: bool = false
 
 var query_stats: Dictionary = {
 	"queries": 0,
+	"transform_notifications": 0,
+	"duplicate_notifications": 0,
+	"notification_us": 0,
+	"maintenance_us": 0,
+	"ordering_us": 0,
+	"search_us": 0,
 	"bucket_visits": 0,
 	"candidate_comparisons": 0,
 	"cache_hits": 0,
@@ -38,7 +45,9 @@ var _pending_transforms: Dictionary = {}
 var _pending_states: Dictionary = {}
 var _bucket_cache: Dictionary = {}
 var _cache_clock := 0
-var _version := 0
+var _versions: Dictionary = {}
+var _combat_counts: Dictionary = {}
+var _ship_counts: Dictionary = {}
 var _order_counter := 0
 
 
@@ -55,16 +64,30 @@ func rebuild(tree: SceneTree) -> void:
 
 
 func register(combatant: Combatant) -> void:
+	var started := Time.get_ticks_usec() if detailed_stats_enabled else 0
 	_register(combatant)
+	if detailed_stats_enabled:
+		query_stats["maintenance_us"] += Time.get_ticks_usec() - started
 
 
 func unregister(combatant: Combatant) -> void:
+	var started := Time.get_ticks_usec() if detailed_stats_enabled else 0
 	_unregister(combatant)
+	if detailed_stats_enabled:
+		query_stats["maintenance_us"] += Time.get_ticks_usec() - started
 
 
 func mark_transform_dirty(combatant: Combatant) -> void:
+	var started := Time.get_ticks_usec() if detailed_stats_enabled else 0
 	if combatant != null and _entries.has(combatant.get_instance_id()):
-		_pending_transforms[combatant.get_instance_id()] = combatant
+		var id := combatant.get_instance_id()
+		if detailed_stats_enabled:
+			query_stats["transform_notifications"] += 1
+			if _pending_transforms.has(id):
+				query_stats["duplicate_notifications"] += 1
+		_pending_transforms[id] = combatant
+	if detailed_stats_enabled:
+		query_stats["notification_us"] += Time.get_ticks_usec() - started
 
 
 func mark_team_dirty(combatant: Combatant) -> void:
@@ -80,7 +103,8 @@ func mark_combat_state_dirty(combatant: Combatant) -> void:
 func nearest_hostile_ship(from: Vector2, team_id: int, max_range: float) -> Ship:
 	var started := _Probe.begin()
 	_flush_pending()
-	query_stats["queries"] += 1
+	if detailed_stats_enabled:
+		query_stats["queries"] += 1
 	if not _use_spatial_queries():
 		var linear := _nearest_hostile_ship_linear(from, team_id, max_range)
 		_Probe.end(&"CombatRoster.nearest_hostile_ship", started)
@@ -93,7 +117,8 @@ func nearest_hostile_ship(from: Vector2, team_id: int, max_range: float) -> Ship
 func nearest_hostile_combatant(from: Vector2, team_id: int, except: Combatant) -> Combatant:
 	var started := _Probe.begin()
 	_flush_pending()
-	query_stats["queries"] += 1
+	if detailed_stats_enabled:
+		query_stats["queries"] += 1
 	if not _use_spatial_queries():
 		var linear := _nearest_hostile_combatant_linear(from, team_id, except)
 		_Probe.end(&"CombatRoster.nearest_hostile_combatant", started)
@@ -197,7 +222,7 @@ func _unregister(combatant: Combatant) -> void:
 	_grid_remove(_combat_cells, cell, combatant)
 	if combatant is Ship:
 		_grid_remove(_ship_cells, cell, combatant)
-		_remove_ship_from_team(combatant)
+		_remove_ship_from_team(combatant, int(entry["team"]))
 		_swap_remove(ships, int(entry["ship_index"]), &"ship_index")
 	_swap_remove(combatants, int(entry["combat_index"]), &"combat_index")
 	_entries.erase(id)
@@ -220,16 +245,17 @@ func _swap_remove(items: Array, index: int, index_key: StringName) -> void:
 	items.resize(last_index)
 
 
-func _remove_ship_from_team(ship: Ship) -> void:
-	if not ships_by_team.has(ship.team_id):
+func _remove_ship_from_team(ship: Ship, old_team: int) -> void:
+	if not ships_by_team.has(old_team):
 		return
-	var bucket: Array = ships_by_team[ship.team_id]
+	var bucket: Array = ships_by_team[old_team]
 	bucket.erase(ship)
 	if bucket.is_empty():
-		ships_by_team.erase(ship.team_id)
+		ships_by_team.erase(old_team)
 
 
 func _flush_pending() -> void:
+	var started := Time.get_ticks_usec() if detailed_stats_enabled else 0
 	if _pending_states.is_empty() and _pending_transforms.is_empty():
 		return
 	var states := _pending_states.values()
@@ -254,7 +280,7 @@ func _flush_pending() -> void:
 			_grid_remove(_combat_cells, old_cell, combatant)
 			if combatant is Ship:
 				_grid_remove(_ship_cells, old_cell, combatant)
-				_remove_ship_from_team(combatant)
+				_remove_ship_from_team(combatant, int(entry["team"]))
 				if not ships_by_team.has(combatant.team_id):
 					ships_by_team[combatant.team_id] = []
 				(ships_by_team[combatant.team_id] as Array).append(combatant)
@@ -282,6 +308,9 @@ func _flush_pending() -> void:
 		entry["cell"] = new_cell
 		_mark_index_changed()
 
+	if detailed_stats_enabled:
+		query_stats["maintenance_us"] += Time.get_ticks_usec() - started
+
 
 func _clear_index() -> void:
 	for entry in _entries.values():
@@ -297,15 +326,15 @@ func _clear_index() -> void:
 	_pending_transforms.clear()
 	_pending_states.clear()
 	_bucket_cache.clear()
-	_version += 1
+	_versions.clear()
+	_combat_counts.clear()
+	_ship_counts.clear()
 	_order_counter = 0
 
 
 func _mark_index_changed() -> void:
-	_version += 1
-	_bucket_cache.clear()
-	query_stats["cache_invalidations"] += 1
-	query_stats["index_updates"] += 1
+	if detailed_stats_enabled:
+		query_stats["index_updates"] += 1
 
 
 func _use_spatial_queries() -> bool:
@@ -320,15 +349,20 @@ func _nearest_grid(from: Vector2, team_id: int, max_range: float, ships_only: bo
 	var origin := _cell(from)
 	var type := 1 if ships_only else 0
 	var cell_order := _get_cell_order(origin, team_id, type)
+	var started := Time.get_ticks_usec() if detailed_stats_enabled else 0
 	var best = null
 	var best_d := max_range * max_range
 	var best_order := INF
 	var cells: Dictionary = _ship_cells if ships_only else _combat_cells
-	for key in cell_order:
-		var lower_bound := _cell_lower_bound_sq(from, key)
-		if lower_bound > best_d:
+	for row in cell_order:
+		# 只有排序所用的下界才能证明后续所有桶都不可能更近。
+		if float(row[1]) > best_d:
 			break
-		query_stats["bucket_visits"] += 1
+		var key: Vector2i = row[0]
+		if _cell_lower_bound_sq(from, key) > best_d:
+			continue
+		if detailed_stats_enabled:
+			query_stats["bucket_visits"] += 1
 		var bucket: Array = cells.get(key, [])
 		for other in bucket:
 			var live := Combatant.live(other)
@@ -336,78 +370,114 @@ func _nearest_grid(from: Vector2, team_id: int, max_range: float, ships_only: bo
 				continue
 			if ships_only and not (live is Ship):
 				continue
-			query_stats["candidate_comparisons"] += 1
+			if detailed_stats_enabled:
+				query_stats["candidate_comparisons"] += 1
 			var d := from.distance_squared_to(live.global_position)
-			if d > best_d:
+			if d > best_d or (best == null and d == best_d):
 				continue
 			var entry: Dictionary = _entries.get(live.get_instance_id(), {})
 			var order := int(entry.get("order", live.get_instance_id()))
-			if d < best_d or (is_equal_approx(d, best_d) and order < best_order):
+			if d < best_d or (d == best_d and order < best_order):
 				best_d = d
 				best_order = order
 				best = live
+	if detailed_stats_enabled:
+		query_stats["search_us"] += Time.get_ticks_usec() - started
 	return best
 
 
 func _get_cell_order(origin: Vector2i, team_id: int, type: int) -> Array:
+	var started := Time.get_ticks_usec() if detailed_stats_enabled else 0
 	var key := Vector4i(origin.x, origin.y, team_id, type)
-	if enable_bucket_cache and _bucket_cache.has(key):
-		query_stats["cache_hits"] += 1
+	var version_key := Vector2i(team_id, type)
+	if not _versions.has(version_key):
+		_versions[version_key] = 0
+	var version: int = _versions[version_key]
+	if enable_bucket_cache and _bucket_cache.has(key) and int(_bucket_cache[key]["version"]) == version:
+		if detailed_stats_enabled:
+			query_stats["cache_hits"] += 1
 		_bucket_cache[key]["last"] = _cache_clock
 		_cache_clock += 1
+		if detailed_stats_enabled:
+			query_stats["ordering_us"] += Time.get_ticks_usec() - started
 		return _bucket_cache[key]["cells"]
-	query_stats["cache_misses"] += 1
+	if detailed_stats_enabled:
+		query_stats["cache_misses"] += 1
 	var cells: Dictionary = _ship_cells if type == 1 else _combat_cells
+	var counts: Dictionary = _ship_counts if type == 1 else _combat_counts
 	var result: Array = []
-	for cell in cells.keys():
-		var bucket: Array = cells[cell]
-		var hostile := false
-		for item in bucket:
-			var live := Combatant.live(item)
-			if live != null and live.team_id != team_id:
-				hostile = true
-				break
-		if hostile:
-			result.append(cell)
-	result.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-			var da := _cell_cell_lower_bound_sq(origin, a)
-			var db := _cell_cell_lower_bound_sq(origin, b)
-			if da == db:
-				if a.x == b.x:
-					return a.y < b.y
-				return a.x < b.x
-			return da < db
+	for cell in cells:
+		if (cells[cell] as Array).size() > int(counts[cell].get(team_id, 0)):
+			result.append([cell, _cell_cell_lower_bound_sq(origin, cell)])
+	result.sort_custom(func(a: Array, b: Array) -> bool:
+		if a[1] == b[1]:
+			if a[0].x == b[0].x:
+				return a[0].y < b[0].y
+			return a[0].x < b[0].x
+		return a[1] < b[1]
 	)
-	if not enable_bucket_cache:
-		return result
-	if _bucket_cache.size() >= MAX_BUCKET_CACHE:
-		var oldest_key = null
-		var oldest := INF
-		for cached_key in _bucket_cache.keys():
-			var last := int(_bucket_cache[cached_key]["last"])
-			if last < oldest:
-				oldest = last
-				oldest_key = cached_key
-		if oldest_key != null:
+	if enable_bucket_cache:
+		if not _bucket_cache.has(key) and _bucket_cache.size() >= MAX_BUCKET_CACHE:
+			var oldest_key: Vector4i
+			var oldest := 9223372036854775807
+			for cached_key in _bucket_cache:
+				var last := int(_bucket_cache[cached_key]["last"])
+				if last < oldest:
+					oldest = last
+					oldest_key = cached_key
 			_bucket_cache.erase(oldest_key)
-	_bucket_cache[key] = {"cells": result, "last": _cache_clock, "version": _version}
-	_cache_clock += 1
+		_bucket_cache[key] = {"cells": result, "last": _cache_clock, "version": version}
+		_cache_clock += 1
+	if detailed_stats_enabled:
+		query_stats["ordering_us"] += Time.get_ticks_usec() - started
 	return result
 
 
-func _grid_append(grid: Dictionary, cell: Vector2i, node: Object) -> void:
+func _grid_append(grid: Dictionary, cell: Vector2i, node: Combatant) -> void:
+	var type := 1 if is_same(grid, _ship_cells) else 0
+	var counts: Dictionary = _ship_counts if type == 1 else _combat_counts
 	if not grid.has(cell):
 		grid[cell] = []
+		counts[cell] = {}
+	var teams: Dictionary = counts[cell]
+	var total: int = grid[cell].size()
+	var team := node.team_id
+	_update_versions(type, teams, total, team, 1)
+	teams[team] = int(teams.get(team, 0)) + 1
 	(grid[cell] as Array).append(node)
 
 
-func _grid_remove(grid: Dictionary, cell: Vector2i, node: Object) -> void:
+func _grid_remove(grid: Dictionary, cell: Vector2i, node: Combatant) -> void:
 	if not grid.has(cell):
 		return
+	var type := 1 if is_same(grid, _ship_cells) else 0
+	var counts: Dictionary = _ship_counts if type == 1 else _combat_counts
+	var teams: Dictionary = counts[cell]
 	var bucket: Array = grid[cell]
+	var team: int = _entries[node.get_instance_id()]["team"]
+	_update_versions(type, teams, bucket.size(), team, -1)
+	var count := int(teams[team]) - 1
+	if count == 0:
+		teams.erase(team)
+	else:
+		teams[team] = count
 	bucket.erase(node)
 	if bucket.is_empty():
 		grid.erase(cell)
+		counts.erase(cell)
+
+
+func _update_versions(type: int, teams: Dictionary, total: int, changed_team: int, delta: int) -> void:
+	# 缓存只依赖敌方非空桶集合，桶内成员数量变化不会改变搜索顺序。
+	for key in _versions:
+		if key.y != type:
+			continue
+		var before := total - int(teams.get(key.x, 0))
+		var after := before + (delta if key.x != changed_team else 0)
+		if (before == 0) != (after == 0):
+			_versions[key] += 1
+			if detailed_stats_enabled:
+				query_stats["cache_invalidations"] += 1
 
 
 func _cell(pos: Vector2) -> Vector2i:
@@ -432,28 +502,42 @@ func _cell_cell_lower_bound_sq(a: Vector2i, b: Vector2i) -> float:
 
 
 func _nearest_hostile_ship_linear(from: Vector2, team_id: int, max_range: float) -> Ship:
+	var started := Time.get_ticks_usec() if detailed_stats_enabled else 0
 	var best: Ship = null
+	var best_order := 9223372036854775807
 	var best_d := max_range * max_range
 	for ship in ships:
 		if not is_instance_valid(ship) or ship.is_dead or ship.team_id == team_id:
 			continue
+		if detailed_stats_enabled:
+			query_stats["candidate_comparisons"] += 1
 		var d := from.distance_squared_to(ship.global_position)
-		if d < best_d:
+		if d < best_d or (best != null and d == best_d and int(_entries[ship.get_instance_id()]["order"]) < best_order):
 			best_d = d
 			best = ship
+			best_order = int(_entries[ship.get_instance_id()]["order"])
+	if detailed_stats_enabled:
+		query_stats["search_us"] += Time.get_ticks_usec() - started
 	return best
 
 
 func _nearest_hostile_combatant_linear(from: Vector2, team_id: int, except: Combatant) -> Combatant:
+	var started := Time.get_ticks_usec() if detailed_stats_enabled else 0
 	var best: Combatant = null
+	var best_order := 9223372036854775807
 	var best_d := INF
 	for other in combatants:
 		if not is_instance_valid(other) or other == except or other.team_id == team_id:
 			continue
 		if other.is_combat_dead():
 			continue
+		if detailed_stats_enabled:
+			query_stats["candidate_comparisons"] += 1
 		var d := from.distance_squared_to(other.global_position)
-		if d < best_d:
+		if d < best_d or (best != null and d == best_d and int(_entries[other.get_instance_id()]["order"]) < best_order):
 			best_d = d
 			best = other
+			best_order = int(_entries[other.get_instance_id()]["order"])
+	if detailed_stats_enabled:
+		query_stats["search_us"] += Time.get_ticks_usec() - started
 	return best

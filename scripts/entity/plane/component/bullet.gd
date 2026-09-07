@@ -96,7 +96,9 @@ func batch_tick(delta: float) -> void:
 		_Probe.end(&"Bullet.process", started)
 		_retire()
 		return
+	var collision_started := _Probe.begin()
 	var collision = move_and_collide(velocity * delta)
+	_Probe.end(&"Bullet.move_collision", collision_started)
 	if collision:
 		var collider = collision.get_collider()
 		if collider is CharacterBody2D:
