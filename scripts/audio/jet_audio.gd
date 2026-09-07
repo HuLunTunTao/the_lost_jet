@@ -35,7 +35,8 @@ static func release_owner(owner: Node) -> void:
 
 
 static func play_shut_down() -> void:
-	_ensure_shut()
+	if not _ensure_shut():
+		return
 	if _shut.playing:
 		_shut.stop()
 	_shut.play()
@@ -53,40 +54,64 @@ static func is_shut_down_playing() -> bool:
 static func stop_all() -> void:
 	_thrust_count = 0
 	_owner_thrusting.clear()
-	if is_instance_valid(_hum):
-		_hum.stop()
-		_hum.queue_free()
-		_hum = null
+	_teardown_hum()
 	stop_shut_down()
 
 
 static func _update_hum(owner: Node) -> void:
 	if _thrust_count <= 0:
-		if is_instance_valid(_hum):
-			_hum.stop()
-			_hum.queue_free()
-			_hum = null
+		_teardown_hum()
 		return
-	if not is_instance_valid(_hum):
-		var tree := owner.get_tree()
-		if tree == null:
-			return
-		_hum = AudioStreamPlayer.new()
-		_hum.stream = JET_STREAM
-		_hum.volume_db = JET_HUM_BASE_DB
-		tree.root.add_child(_hum)
+	if not _ensure_hum(owner):
+		return
 	_hum.volume_db = JET_HUM_BASE_DB + 10.0 * log(float(_thrust_count)) / log(10.0)
 	if not _hum.playing:
 		_hum.play()
 
 
-static func _ensure_shut() -> void:
-	if is_instance_valid(_shut):
+static func _teardown_hum() -> void:
+	if not is_instance_valid(_hum):
+		_hum = null
 		return
-	var tree := Engine.get_main_loop() as SceneTree
+	if _hum.is_inside_tree():
+		_hum.stop()
+		_hum.queue_free()
+	_hum = null
+
+
+static func _ensure_hum(owner: Node) -> bool:
+	if is_instance_valid(_hum) and _hum.is_inside_tree():
+		return true
+	_teardown_hum()
+	var tree := _scene_tree(owner)
 	if tree == null:
-		return
+		return false
+	_hum = AudioStreamPlayer.new()
+	_hum.stream = JET_STREAM
+	_hum.volume_db = JET_HUM_BASE_DB
+	tree.root.add_child(_hum)
+	return true
+
+
+static func _ensure_shut(owner: Node = null) -> bool:
+	if is_instance_valid(_shut) and _shut.is_inside_tree():
+		return true
+	if is_instance_valid(_shut):
+		_shut.queue_free()
+		_shut = null
+	var tree := _scene_tree(owner)
+	if tree == null:
+		return false
 	_shut = AudioStreamPlayer.new()
 	_shut.stream = SHUT_STREAM
 	_shut.volume_db = SHUT_VOLUME_DB
 	tree.root.add_child(_shut)
+	return true
+
+
+static func _scene_tree(owner: Node) -> SceneTree:
+	if is_instance_valid(owner):
+		var tree := owner.get_tree()
+		if tree != null:
+			return tree
+	return Engine.get_main_loop() as SceneTree
