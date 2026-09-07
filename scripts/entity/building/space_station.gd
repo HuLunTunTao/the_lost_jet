@@ -8,6 +8,16 @@ extends Building
 @onready var _portal: Area2D = $Portal
 
 @export var portal_print: bool = true
+## 到点自己回满 HP 并唤醒炮台。默认关，战场按站打开。
+@export var auto_restore: bool = false:
+	set(value):
+		auto_restore = value
+		_sync_restore_process()
+@export var restore_interval: float = 40.0
+## 没拆掉时也定时回满；关掉则只在残骸上恢复。
+@export var restore_while_standing: bool = true
+
+signal restored(hp_before: int, was_destroyed: bool, turrets_revived: int)
 
 const HOSTILE_REFRESH_EVERY := 3
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
@@ -17,6 +27,8 @@ var _hostile_tick: int = -1
 var _station_extent: float = -1.0
 var _max_engage: float = -1.0
 var _roster = null
+var restore_count: int = 0
+var _restore_acc: float = 0.0
 
 
 func _ready() -> void:
@@ -27,10 +39,52 @@ func _ready() -> void:
 		if not _portal.body_exited.is_connected(_on_portal_body_exited):
 			_portal.body_exited.connect(_on_portal_body_exited)
 	set_physics_process(true)
+	_sync_restore_process()
+
+
+func _process(delta: float) -> void:
+	if not auto_restore or restore_interval <= 0.0:
+		return
+	_restore_acc += delta
+	if _restore_acc < restore_interval:
+		return
+	_restore_acc = 0.0
+	try_auto_restore()
 
 
 func _physics_process(_delta: float) -> void:
 	_refresh_hostile_if_due()
+
+
+func try_auto_restore() -> bool:
+	if not auto_restore:
+		return false
+	if not restore_while_standing and not _needs_restore():
+		return false
+	var hp_before := hp
+	var was_dead := is_destroyed
+	var turrets_dead := 0
+	for child in get_children():
+		if child is StationTurret and (child as StationTurret).is_destroyed:
+			turrets_dead += 1
+	restore()
+	restore_count += 1
+	restored.emit(hp_before, was_dead, turrets_dead)
+	return true
+
+
+func _needs_restore() -> bool:
+	if is_destroyed or hp < hp_max:
+		return true
+	for child in get_children():
+		if child is StationTurret and (child as StationTurret).is_destroyed:
+			return true
+	return false
+
+
+func _sync_restore_process() -> void:
+	if is_inside_tree():
+		set_process(auto_restore)
 
 
 func cached_roster():

@@ -9,6 +9,8 @@ const _Probe := preload("res://scripts/debug/perf_probe.gd")
 const _Config := preload("res://scripts/test/space_showcase_bench_config.gd")
 const _Replay := preload("res://scripts/debug/combat_replay.gd")
 const _Rng := preload("res://scripts/debug/sim_rng.gd")
+const _Hooks := preload("res://scripts/test/combat_bench_hooks.gd")
+const _Log := preload("res://scripts/test/combat_log.gd")
 
 const TIMELINE_BUCKET_SECONDS := 15.0
 const LEAK_WAIT_FRAMES := 12
@@ -70,8 +72,9 @@ func _run() -> void:
 		return
 	var root := packed.instantiate() as Node
 	var out := String(_cfg.get("out", ""))
-	if not out.is_empty():
-		root.set("_log_path", "%s/showcase.log" % out)
+	var clog := _Log.of(root)
+	if clog and not out.is_empty():
+		clog.set("log_path", "%s/showcase.log" % out)
 	get_root().add_child(root)
 	current_scene = root
 	_apply_display_flags()
@@ -81,11 +84,12 @@ func _run() -> void:
 		return
 	await process_frame
 	await physics_frame
-	if root.has_method("configure_benchmark"):
+	var hooks := _Hooks.host_of(root)
+	if hooks and hooks.has_method("configure_benchmark"):
 		var opts: Dictionary = (_cfg["opts"] as Dictionary).duplicate(true)
 		if not out.is_empty():
 			opts["log_path"] = "%s/showcase.log" % out
-		root.call("configure_benchmark", opts)
+		hooks.call("configure_benchmark", opts)
 	var warmup := float(_cfg["warmup"])
 	var sample := float(_cfg["sample"])
 	var warmup_started_usec := Time.get_ticks_usec()
@@ -113,8 +117,8 @@ func _run() -> void:
 	var env := _collect_env(root)
 	print("env %s" % JSON.stringify(env))
 	var start_snapshot: Dictionary = {}
-	if root.has_method("benchmark_snapshot"):
-		start_snapshot = root.call("benchmark_snapshot")
+	if hooks and hooks.has_method("benchmark_snapshot"):
+		start_snapshot = hooks.call("benchmark_snapshot")
 		print("start_snapshot %s" % JSON.stringify(start_snapshot))
 	var previous_usec := Time.get_ticks_usec()
 	var sample_started_usec := previous_usec
@@ -147,10 +151,10 @@ func _run() -> void:
 		(bucket["draw_calls"] as Array).append(draw_calls)
 		(bucket["process_ms"] as Array).append(process_ms)
 		(bucket["physics_ms"] as Array).append(physics_ms)
-		if (bucket["snapshot"] as Dictionary).is_empty() and root.has_method("benchmark_snapshot"):
-			bucket["snapshot"] = root.call("benchmark_snapshot")
-		if frame_samples.size() % 15 == 0 and root.has_method("benchmark_snapshot"):
-			var snap: Dictionary = root.call("benchmark_snapshot")
+		if (bucket["snapshot"] as Dictionary).is_empty() and hooks and hooks.has_method("benchmark_snapshot"):
+			bucket["snapshot"] = hooks.call("benchmark_snapshot")
+		if frame_samples.size() % 15 == 0 and hooks and hooks.has_method("benchmark_snapshot"):
+			var snap: Dictionary = hooks.call("benchmark_snapshot")
 			_Probe.note_peak(&"ships", float(snap.get("ships", 0)))
 			_Probe.note_peak(&"turrets", float(snap.get("turrets", 0)))
 			_Probe.note_peak(&"projectiles", float(snap.get("projectiles", 0)))
@@ -192,7 +196,7 @@ func _run() -> void:
 		"probe_timing": _Probe.report_line(),
 		"probe_counters": _Probe.counters_line(),
 		"probe": _Probe.to_dict(),
-		"final_snapshot": root.call("benchmark_snapshot") if root.has_method("benchmark_snapshot") else {},
+		"final_snapshot": hooks.call("benchmark_snapshot") if hooks and hooks.has_method("benchmark_snapshot") else {},
 		"timeline": _timeline_rows(String(_cfg["case"]), timeline),
 		"env": env,
 		"start_snapshot": start_snapshot,

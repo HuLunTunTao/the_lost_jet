@@ -6,8 +6,13 @@
 [ext_resource type="PackedScene" path="res://scene/vfx/planet.tscn" id="4_planet"]
 [ext_resource type="PackedScene" uid="uid://8wc7o2dqwe23" path="res://scene/vfx/star.tscn" id="5_star"]
 [ext_resource type="PackedScene" uid="uid://hrlnuxd2n0vy" path="res://scene/ui/hud/player_hud.tscn" id="8_hud"]
+[ext_resource type="PackedScene" path="res://scene/ui/hud/combat_census_hud.tscn" id="11_census"]
 [ext_resource type="PackedScene" path="res://scene/test/observer_camera.tscn" id="9_observer"]
-[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="10_font"]
+[ext_resource type="PackedScene" path="res://scene/ground/fleet_spawner.tscn" id="12_fleet"]
+[ext_resource type="SpriteFrames" path="res://resource/double_plane_sprite_frame/blue_plane_sprite_frame.tres" id="13_blue"]
+[ext_resource type="SpriteFrames" path="res://resource/double_plane_sprite_frame/red_plane_sprite_frame.tres" id="14_red"]
+[ext_resource type="PackedScene" path="res://scene/test/combat_log.tscn" id="15_log"]
+[ext_resource type="PackedScene" path="res://scene/test/combat_bench_hooks.tscn" id="16_bench"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
 shader = ExtResource("2_bg")
@@ -64,35 +69,20 @@ animation_speed = 0.2
 
 [node name="Arena" type="Node2D" parent="." unique_id=1094415884]
 
+[node name="FleetSpawner" parent="." instance=ExtResource("12_fleet")]
+blue_frames = ExtResource("13_blue")
+red_frames = ExtResource("14_red")
+
 [node name="ObserverCamera" parent="." unique_id=1943075117 instance=ExtResource("9_observer")]
 zoom = Vector2(0.42, 0.42)
 
 [node name="PlayerHud" parent="." unique_id=1628306714 instance=ExtResource("8_hud")]
 
-[node name="StatusLayer" type="CanvasLayer" parent="." unique_id=212841933]
-layer = 20
+[node name="CombatCensusHud" parent="." unique_id=212841933 instance=ExtResource("11_census")]
 
-[node name="FpsLabel" type="Label" parent="StatusLayer"]
-offset_left = 16.0
-offset_top = 8.0
-offset_right = 640.0
-offset_bottom = 120.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0.92, 0.28, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
-theme_override_constants/outline_size = 12
-theme_override_fonts/font = ExtResource("10_font")
-theme_override_font_sizes/font_size = 72
-text = "0 FPS"
+[node name="CombatLog" parent="." instance=ExtResource("15_log")]
+log_path = "user://space_showcase.log"
+log_tag = "showcase"
+status_header = "三阵营混战  观察镜头  滚轮缩放 / 方向键平移"
 
-[node name="Hint" type="Label" parent="StatusLayer" unique_id=618069065]
-offset_left = 16.0
-offset_top = 120.0
-offset_right = 820.0
-offset_bottom = 460.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.85, 0.82, 0.78, 1)
-theme_override_fonts/font = ExtResource("10_font")
-theme_override_font_sizes/font_size = 16
-text = "三阵营混战观察场"
-autowrap_mode = 2
+[node name="CombatBenchHooks" parent="." instance=ExtResource("16_bench")]

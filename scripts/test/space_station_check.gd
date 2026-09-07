@@ -106,6 +106,7 @@ func _after_ready() -> void:
 			_failures.append("turret should wreck at 0 hp")
 		if _station.hp != station_hp or _station.is_destroyed:
 			_failures.append("wrecking a turret should not wreck the station")
+	_failures.append_array(_check_auto_restore())
 	_probe_turret = _station.get_node_or_null("TurretRight2") as StationTurret
 	_enemy = SHIP_SCENE.instantiate() as Ship
 	_enemy.name = "ProbeHostile"
@@ -230,6 +231,35 @@ func _probe_was_hit() -> bool:
 	query.collide_with_bodies = true
 	var hit := space.intersect_ray(query)
 	return not hit.is_empty() and hit.collider is StationTurret
+
+
+func _check_auto_restore() -> PackedStringArray:
+	var failures: PackedStringArray = []
+	if _station.auto_restore:
+		failures.append("packed station should leave auto_restore off")
+	if _station.try_auto_restore():
+		failures.append("disabled auto restore should not fire")
+	_station.auto_restore = true
+	_station.restore_while_standing = false
+	var north := _station.get_node_or_null("TurretNorth") as StationTurret
+	if north and north.is_destroyed:
+		if not _station.try_auto_restore():
+			failures.append("wrecked turret should trigger auto restore")
+		elif north.is_destroyed:
+			failures.append("auto restore should revive wrecked turret")
+	else:
+		_station.hit(_station.hp_max)
+		if not _station.is_destroyed:
+			failures.append("station should wreck for restore test")
+		if not _station.try_auto_restore():
+			failures.append("wrecked station should auto restore")
+		if _station.is_destroyed:
+			failures.append("auto restore should clear station wreck")
+	_station.restore_while_standing = false
+	if _station.try_auto_restore():
+		failures.append("healthy station should skip when restore_while_standing=false")
+	_station.auto_restore = false
+	return failures
 
 
 func _finish() -> void:

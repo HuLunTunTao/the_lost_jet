@@ -4,6 +4,7 @@ extends SceneTree
 
 const _Config := preload("res://scripts/test/space_showcase_bench_config.gd")
 const _Rng := preload("res://scripts/debug/sim_rng.gd")
+const _Hooks := preload("res://scripts/test/combat_bench_hooks.gd")
 
 
 func _initialize() -> void:
@@ -23,8 +24,9 @@ func _initialize() -> void:
 func _after_ready(ground: Node) -> void:
 	await physics_frame
 	await process_frame
-	if ground.has_method("configure_benchmark"):
-		ground.call("configure_benchmark", {"isolate": {"weapons": "projectiles_only"}})
+	var hooks := _Hooks.host_of(ground)
+	if hooks and hooks.has_method("configure_benchmark"):
+		hooks.call("configure_benchmark", {"isolate": {"weapons": "projectiles_only"}})
 	await process_frame
 	var start := _totals(ground)
 	print("kinetic_casualty_check start=%s" % JSON.stringify(start))
@@ -79,8 +81,9 @@ func _totals(ground: Node) -> Dictionary:
 					turret_live += 1
 					turret_hp += turret.hp
 	var snap: Dictionary = {}
-	if ground.has_method("benchmark_snapshot"):
-		snap = ground.call("benchmark_snapshot")
+	var hooks := _Hooks.host_of(ground)
+	if hooks and hooks.has_method("benchmark_snapshot"):
+		snap = hooks.call("benchmark_snapshot")
 	return {
 		"ship_hp": ship_hp,
 		"station_hp": station_hp,

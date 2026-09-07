@@ -244,7 +244,7 @@ func _toward_aim(delta: float) -> void:
 
 
 func _try_fire(cmd: ShipCommand) -> void:
-	if bool(get_meta(&"showcase_block_fire", false)):
+	if bool(get_meta(&"bench_block_fire", false)):
 		return
 	var direction := facing_direction()
 	for i in mini(4, weapon_slots.size()):

@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：综合场景含太空站、多队飞船、行星/恒星与 Parallax2D。
 
+const _Census := preload("res://scripts/ground/combat_census.gd")
+
 var _failures: PackedStringArray = []
 var _ground: Node
 
@@ -72,6 +74,23 @@ func _check_scene() -> PackedStringArray:
 
 	if _ground.get_node_or_null("ObserverCamera") == null:
 		failures.append("missing ObserverCamera")
+	if _ground.get_node_or_null("FleetSpawner") == null:
+		failures.append("missing FleetSpawner")
+	else:
+		var fleet = _ground.get_node("FleetSpawner")
+		if int(fleet.spawned_ships) < 24:
+			failures.append("FleetSpawner should have spawned initial ships, got %s" % fleet.spawned_ships)
+	if _ground.get_node_or_null("CombatLog") == null:
+		failures.append("missing CombatLog")
+	if _ground.get_node_or_null("CombatBenchHooks") == null:
+		failures.append("missing CombatBenchHooks")
+	var live_restore := 0
+	if arena:
+		for child in arena.get_children():
+			if child is SpaceStation and bool(child.get("auto_restore")):
+				live_restore += 1
+	if live_restore < 6:
+		failures.append("showcase stations should enable auto_restore, got %d" % live_restore)
 	if not ("combat_roster" in _ground) or _ground.combat_roster == null:
 		failures.append("Ground missing combat_roster")
 	else:
@@ -87,34 +106,41 @@ func _check_scene() -> PackedStringArray:
 	if not ("projectile_pool" in _ground) or _ground.projectile_pool == null:
 		failures.append("Ground missing projectile_pool")
 
-	if _ground.has_method("_refresh_status"):
-		_ground.call("_refresh_status")
-	var hint := _ground.get_node_or_null("StatusLayer/Hint") as Label
-	if hint == null:
-		failures.append("missing StatusLayer/Hint")
+	var hud := _ground.get_node_or_null("CombatCensusHud")
+	if hud == null:
+		failures.append("missing CombatCensusHud")
 	else:
-		var text := hint.text
-		for token in ["单位", "小船", "大船", "炮台", "太空站", "弹幕", "激光", "导弹", "爆炸"]:
-			if not token in text:
-				failures.append("status overlay missing %s, got: %s" % [token, text])
-		if _ground.has_method("_live_field_counts"):
-			var field: Dictionary = _ground.call("_live_field_counts")
-			var expected_units := (
-				int(field.get("fighters", 0))
-				+ int(field.get("cruisers", 0))
-				+ int(field.get("turrets", 0))
-				+ int(field.get("stations", 0))
-			)
-			if int(field.get("units", -1)) != expected_units:
-				failures.append("units should equal live fighters+cruisers+turrets+stations")
-			if int(field.get("fighters", 0)) < 1:
-				failures.append("expected live fighters in census, got %s" % field)
-			if int(field.get("cruisers", 0)) < 1:
-				failures.append("expected live cruisers in census, got %s" % field)
-			if int(field.get("stations", 0)) < 6:
-				failures.append("expected 6 live stations in census, got %s" % field.get("stations", 0))
-			if int(field.get("turrets", 0)) < 1:
-				failures.append("expected live turrets in census, got %s" % field)
+		hud.refresh(true)
+		var clog = _ground.get_node_or_null("CombatLog")
+		if clog and clog.has_method("refresh_status"):
+			clog.call("refresh_status")
+		var census_text := String(hud.census_label.text) if hud.census_label else ""
+		for token in ["单位", "小船", "大船", "炮台", "太空站", "弹幕", "激光", "导弹", "爆炸", "ms"]:
+			if not token in census_text:
+				failures.append("census overlay missing %s, got: %s" % [token, census_text])
+		if hud.fps_label == null or not "FPS" in String(hud.fps_label.text):
+			failures.append("census FPS label missing")
+		var extra := String(hud.extra_label.text) if hud.extra_label else ""
+		if not "三阵营混战" in extra:
+			failures.append("showcase extra text missing, got: %s" % extra)
+		var field: Dictionary = _Census.capture(_ground)
+		var expected_units := (
+			int(field.get("fighters", 0))
+			+ int(field.get("cruisers", 0))
+			+ int(field.get("turrets", 0))
+			+ int(field.get("stations", 0))
+			+ int(field.get("buildings", 0))
+		)
+		if int(field.get("units", -1)) != expected_units:
+			failures.append("units should equal live fighters+cruisers+turrets+stations+buildings")
+		if int(field.get("fighters", 0)) < 1:
+			failures.append("expected live fighters in census, got %s" % field)
+		if int(field.get("cruisers", 0)) < 1:
+			failures.append("expected live cruisers in census, got %s" % field)
+		if int(field.get("stations", 0)) < 6:
+			failures.append("expected 6 live stations in census, got %s" % field.get("stations", 0))
+		if int(field.get("turrets", 0)) < 1:
+			failures.append("expected live turrets in census, got %s" % field)
 
 	_ground.free()
 	return failures

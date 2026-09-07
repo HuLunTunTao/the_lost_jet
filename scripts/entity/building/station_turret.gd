@@ -172,7 +172,7 @@ func _physics_process(delta: float) -> void:
 	var off := absf(rad_to_deg(wrapf(want - rotation_node.rotation, -PI, PI)))
 	if off > align_deg:
 		return
-	if bool(get_meta(&"showcase_block_fire", false)):
+	if bool(get_meta(&"bench_block_fire", false)):
 		return
 	var dir := facing_direction()
 	var skip_beams := Weapon.block_laser_and_melee
