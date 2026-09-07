@@ -55,6 +55,20 @@ func _initialize() -> void:
 			if grid_c != linear_c:
 				failures.append("combatant nearest mismatch from=%s team=%s" % [q.from, q.team])
 
+		var near_a: Array = []
+		var near_b: Array = []
+		roster.collect_near(Vector2(0, 0), 500.0, near_a)
+		roster.for_each_near(Vector2(0, 0), 500.0, func(c: Combatant) -> void: near_b.append(c))
+		if near_a.size() != near_b.size():
+			failures.append("collect_near size %s != for_each_near %s" % [near_a.size(), near_b.size()])
+		else:
+			for i in near_a.size():
+				if near_a[i] != near_b[i]:
+					failures.append("collect_near order mismatch at %s" % i)
+					break
+		if int(roster.index_version) <= 0:
+			failures.append("index_version should increase after rebuild")
+
 		# 缓存只保存格子顺序，不保存最终目标。单位在同一格内移动后，
 		# 下一次查询必须立即看到新位置，无需使索引失效。
 		var cached_from := Vector2(0, 0)

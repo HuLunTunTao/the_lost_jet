@@ -5,6 +5,9 @@ const _Probe := preload("res://scripts/debug/perf_probe.gd")
 const _Rng := preload("res://scripts/debug/sim_rng.gd")
 
 ## 战斗 NPC 驾驶员：组装感知、状态机、武器策略与转向，每帧写入 ShipCommand。
+## 受击只触发一次立即决策（最短间隔 0.1s），避免激光每帧结算把完整轮询打满。
+
+const HIT_REACT_MIN_INTERVAL := 0.1
 
 @export var profile: NpcProfile
 
@@ -25,6 +28,8 @@ var _home_set: bool = false
 var _intent: NpcIntent
 var _poll_cooldown: float = 0.0
 var _last_use_bold: bool = false
+var _hit_react_left: float = 0.0
+var full_poll_count: int = 0
 
 
 func _ready() -> void:
@@ -38,6 +43,7 @@ func _ready() -> void:
 	_intent = NpcIntent.new()
 	_poll_cooldown = _rng.randf() * _poll_interval()
 	_build_state_machine()
+	_connect_host_hit()
 
 
 func set_formation(new_formation, slot: int) -> void:
@@ -124,6 +130,7 @@ func poll_command(ship: Node2D) -> ShipCommand:
 	var started := _Probe.begin()
 	var s: Ship = ship
 	var delta := get_process_delta_time()
+	_hit_react_left = maxf(0.0, _hit_react_left - delta)
 	if not _home_set:
 		home_position = s.global_position
 		_home_set = true
@@ -137,6 +144,7 @@ func poll_command(ship: Node2D) -> ShipCommand:
 		_Probe.end(&"NpcPilot.poll_command", started)
 		return command
 	_poll_cooldown = _poll_interval()
+	full_poll_count += 1
 	perception.update(s, profile, live_guard_target(), home_position, delta)
 	var state_started := _Probe.begin()
 	state_machine.tick(self, s, delta)
@@ -188,12 +196,24 @@ func _poll_interval() -> float:
 	return 1.0 / 6.0
 
 
-func _needs_full_poll(ship: Ship) -> bool:
-	if perception == null:
-		return true
-	if float(ship.get("_since_last_hit")) < 0.3:
-		return true
-	return false
+func _connect_host_hit() -> void:
+	var host := get_parent()
+	if not (host is Ship):
+		return
+	var ship := host as Ship
+	if not ship.took_hit.is_connected(_on_host_hit):
+		ship.took_hit.connect(_on_host_hit)
+
+
+func _on_host_hit() -> void:
+	if _hit_react_left > 0.0:
+		return
+	_poll_cooldown = 0.0
+	_hit_react_left = HIT_REACT_MIN_INTERVAL
+
+
+func _needs_full_poll(_ship: Ship) -> bool:
+	return perception == null
 
 
 func _needs_fire_update(ship: Ship) -> bool:

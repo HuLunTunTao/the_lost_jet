@@ -216,6 +216,11 @@ func _live_cached_target() -> Ship:
 func _nearest_enemy() -> Ship:
 	if not is_inside_tree():
 		return null
+	var parent := get_parent()
+	if parent is SpaceStation:
+		var station := parent as SpaceStation
+		if station.cached_roster() != null:
+			return station.nearest_hostile_for(self)
 	var roster = _cached_roster()
 	if roster:
 		return roster.nearest_hostile_ship(global_position, team_id, engage_radius)

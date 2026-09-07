@@ -20,6 +20,8 @@ var force_linear_queries: bool = false
 var force_spatial_queries: bool = false
 var enable_bucket_cache: bool = true
 var detailed_stats_enabled: bool = false
+## 成员变更（注册/注销/换队/死亡），不含格子移动。弹池用它决定何时重建静态建筑列表。
+var index_version: int = 0
 
 var query_stats: Dictionary = {
 	"queries": 0,
@@ -139,6 +141,36 @@ func tick(tree: SceneTree) -> void:
 	_Probe.end(&"CombatRoster.flush_pending", started)
 
 
+## 弹体广相：把附近活体写入 out，不按阵营过滤。radius 要盖住空间站半长，不能只按舰圆。
+func collect_near(from: Vector2, radius: float, out: Array) -> void:
+	if out == null:
+		return
+	_flush_pending()
+	var r_sq := radius * radius
+	if force_linear_queries:
+		for other in combatants:
+			var live := Combatant.live(other)
+			if live == null:
+				continue
+			if from.distance_squared_to(live.global_position) > r_sq:
+				continue
+			out.append(live)
+		return
+	var origin := _cell(from)
+	var cell_r := maxi(0, int(ceil(radius / CELL)))
+	for dy in range(-cell_r, cell_r + 1):
+		for dx in range(-cell_r, cell_r + 1):
+			var key := origin + Vector2i(dx, dy)
+			if _cell_lower_bound_sq(from, key) > r_sq:
+				continue
+			var bucket: Array = _combat_cells.get(key, [])
+			for other in bucket:
+				var live := Combatant.live(other)
+				if live == null:
+					continue
+				out.append(live)
+
+
 ## 弹体广相：回调附近活体，不按阵营过滤。radius 要盖住空间站半长，不能只按舰圆。
 func for_each_near(from: Vector2, radius: float, callback: Callable) -> void:
 	if callback == null or not callback.is_valid():
@@ -237,6 +269,7 @@ func _register(combatant: Combatant) -> void:
 		if not ships_by_team.has(ship.team_id):
 			ships_by_team[ship.team_id] = []
 		(ships_by_team[ship.team_id] as Array).append(ship)
+	index_version += 1
 	_mark_index_changed()
 	if combatant.has_method("_set_combat_roster"):
 		combatant.call("_set_combat_roster", self)
@@ -259,6 +292,7 @@ func _unregister(combatant: Combatant) -> void:
 	_entries.erase(id)
 	_pending_transforms.erase(id)
 	_pending_states.erase(id)
+	index_version += 1
 	_mark_index_changed()
 	if combatant.has_method("_set_combat_roster"):
 		combatant.call("_set_combat_roster", null)
@@ -319,6 +353,7 @@ func _flush_pending() -> void:
 			_grid_append(_combat_cells, old_cell, combatant)
 			if combatant is Ship:
 				_grid_append(_ship_cells, old_cell, combatant)
+			index_version += 1
 			_mark_index_changed()
 	var transforms := _pending_transforms.values()
 	_pending_transforms.clear()
@@ -361,6 +396,7 @@ func _clear_index() -> void:
 	_combat_counts.clear()
 	_ship_counts.clear()
 	_order_counter = 0
+	index_version += 1
 
 
 func _mark_index_changed() -> void:

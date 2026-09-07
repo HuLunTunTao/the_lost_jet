@@ -20,6 +20,7 @@
 | **类别隔离补测** | `bdfbd66` + 未提交的 `all_no_fire` case | 另有 `space_showcase_bench_config.gd` 增加双停火档 | `bottleneck/`；**全部失焦，FPS 不作正式成绩** |
 | **武器策略拆分窗口测** | HEAD `7d0262b`（已含本文档）+ 未提交的 `npc_pilot.gd` / `npc_weapon_policy.gd` / `npc_pilot_check.gd` | 选槽跟 `decision_hz`，扣扳机每帧；交战不再强制整轮感知+转向 | 三次 30 秒 `policy_split/run1`–`run3`；按游戏进程 PID 前置，不激活编辑器 |
 | **动能数组弹** | HEAD `4776cd8`（策略拆分已提交）+ 未提交的 `projectile_pool` 数组动能 / `spawn_kinetic` / `for_each_near` | Ground 上 `Kind.PROJECTILE` 不再每发 `CharacterBody2D.move_and_collide`；导弹仍是节点 | 三次 30 秒 `kinetic_array/run1`–`run3`；同样只前置 benchmark 子进程 |
+| **受击轮询+弹池+炮塔+buffer** | HEAD `eedd614` + 未提交 P1/P2a/P3/P4（P2b 已撤回） | 受击最多 10 Hz 完整决策；`collect_near`；按站共享寻敌；MultiMesh `buffer` 一次上传 | 三次 30 秒 `opt_p1p4_20260907_233055/window30`；一次 long；headless probe `probe_baseline_p2a` |
 | **200 舰 60s 数组对照** | AFTER：上表动能数组工作区。BEFORE：干净 `4776cd8` 工作树（节点 `CharacterBody2D` 弹）+ 仅同步 `npcs_200` / `stress60` 配置 | 展示规则保留（6 站、72 炮塔、增援）；只把初始 NPC 提到 200 | 三次 60 秒 `npcs200_60s/after_run*` 与 `before_run*`。**压力隔离，不是 72 舰正式基线** |
 
 `bdfbd66` 包含：
@@ -44,6 +45,7 @@
 5. **动能数组弹在 72 舰 30 秒窗口上没有整场 ≥5% 收益。** 中位 100.30 FPS / P95 15.94 ms，对照策略拆分 100.34 / 16.27 ms。三次均 `window_run_valid=true`。不能把 72 舰 30 秒报成帧率提升；P95 略好，在跑间噪声里。这是预期：炮塔很快死光，墙钟被激光/导弹/AI 占住，`move_and_collide` 只有在活着的动能弹很多时才露头。
 6. **同一套数组弹在 200 初始舰、预热 5s + 采样 60s 上过了 5% 整场门槛。** 中位 FPS 13.95 → 17.85（**+27.9%**），P95 194.36 → 101.49 ms。六次均 `window_run_valid=true`。开场活舰约 200（不是 72），峰值动能弹约 600–780。这是压力隔离，不改写第 3.1 / 3.3 / 3.4 节的 72 舰正式数字。
 7. **没有优化前的 180/600 秒对照。** 长测只描述 `bdfbd66` 对应代码的绝对值。十分钟末段约 280 活舰、帧时约 190 ms。增援无上限，不能承诺固定帧率。
+8. **受击轮询 + 弹池 collect_near + 炮塔共享寻敌 + MultiMesh buffer 后，72 舰 30 秒中位 118.04 FPS（+17.6% vs 策略拆分 100.34），三次 `window_run_valid=true`。** P95 13.33 ms，平均过 100、P95 未到 10 ms，部分达标。P2b 按格共享候选已撤回。long 一次 79.33 FPS / 峰值 222 舰。
 
 ---
 
@@ -260,9 +262,60 @@
 
 不自动实施。保持 72 初始舰、增援、AI 频率、射速和画面。
 
-1. 动能弹已改成数组模拟。72 舰 30 秒整场看不出 ≥5%；200 舰 60 秒压力档中位 +27.9% FPS。下一刀更可能是激光射线、仍走节点的导弹，或 AI / 船体 `process`。不要再靠减单位或停火刷分。
-2. 名册网格：只在 180 秒、combatants≥140 时值得再比
-3. 弹池 MultiMesh 上传、障碍射线（非胶囊）与 `for_each_near` 每发扫格
-4. 天体 shader：短窗口无收益
+1. 72 舰 30 秒中位已到 118 FPS；P95 仍约 13 ms。下一刀更可能是激光射线、导弹节点、或 `Ship.process` 里非 AI 部分。不要再靠减单位或停火刷分。
+2. 名册网格：只在 180 秒、combatants≥140 时值得再比。long 后期 210+ 活舰时均帧约 22 ms。
+3. 弹池按格共享候选已试过，候选集膨胀得不偿失；不要无测量再扩大广相半径。
+4. 天体 shader：短窗口无收益。
 
 选槽/扣扳机拆分已在 72 舰 30 秒窗口过 5% 门槛（中位约 100 FPS）。数组动能弹在该协议上仍约 100 FPS；200 初始舰 / 60 秒才量出相对节点弹的 +27.9%。180 秒增援后的绝对值未按数组弹重测。窗口测必须前置游戏 PID，不能激活编辑器。
+
+---
+
+## 7. 2026-09-07 晚：受击轮询 / 弹池广相 / 炮塔共享寻敌 / MultiMesh buffer
+
+代码：HEAD `eedd614` + 未提交 P1–P4。`source_revision=eedd61464aa3e25f01709c636f11613d4a09c9bb`；窗口 30s 三次 `source_diff_sha256=b61793e096ec87f7998eb319654b98ac52f732074deac6b3b0fc4ca1da24a0cc`。原始：`.godot/perf_runs/opt_p1p4_20260907_233055/`。
+
+行为变化（P1，已确认接受）：受击后由「0.3 s 内每帧完整决策」改为「受击瞬间算一次，之后按 `decision_hz`；连续受击最多 10 Hz」。开火位仍每帧 `evaluate_fire`。
+
+P2b（弹体按格共享候选）在 headless 探针里把 `ProjectilePool.collide` 从 13.9 μs 抬到 19.4 μs（格半径过大、候选集膨胀），已撤回。保留 P2a：`collect_near` 无 Callable、`NpcHull.shape_list` 缓存、静态目标按 `index_version` 重建。
+
+### 7.1 Headless 探针 2s+8s（`--probe=1`，非正式 FPS）
+
+对照同日 A/B `ab_ai_20260907_225647/probe_baseline`。
+
+| 叶子 | 优化前 n / avg_us | 优化后 n / avg_us | 备注 |
+|---|---|---|---|
+| `NpcPilot.steering` | 22530 / 12.2 | 4519 / 14.2 | 完整轮询约 1/5 |
+| `NpcPilot.poll_command` | 44712 / 42.8 | 67806 / 18.0 | 热路径变短；帧更多所以 n 更大 |
+| `StationTurret.nearest_enemy` | 10508 / 34.3 | 11439 / 9.7 | 按站共享候选 |
+| `ProjectilePool.collide` | 219808 / 13.9 | 279668 / 13.2 | Callable 去掉；shape_list 命中 9491/9497 |
+| `ProjectilePool.sim`（每帧） | 637 / 5178 | 963 / 4135 | |
+| `LaserVfxBatch.update` | 637 / 515 | 963 / 317 | buffer 上传 |
+| headless mean FPS | 79.6 | 120.3 | 探针开着，只看方向 |
+
+### 7.2 窗口 5s+30s × 3（正式，`probe=0`）
+
+对照第 3.3 节策略拆分中位 100.34 FPS / 16.27 ms P95，以及第 3.4 节动能数组 100.30 / 15.94。三次均 `window_run_valid=true`。结束时活舰约 95–97、炮塔 0–6。
+
+| 跑 | FPS | P95 ms | P99 ms | max ms | >16.67 | >33.33 |
+|---|---:|---:|---:|---:|---:|---:|
+| run1 | 118.04 | 13.38 | 15.79 | 49.96 | 28 | 1 |
+| run2 | 114.70 | 12.85 | 15.02 | 54.39 | 15 | 3 |
+| run3 | 119.09 | 13.33 | 15.79 | 77.36 | 24 | 3 |
+| **中位** | **118.04** | **13.33** | **15.79** |  | **24** | **3** |
+
+相对策略拆分：FPS **+17.6%**（过 5% 整场门槛），P95 −2.94 ms。平均已过 100；P95 仍高于 10 ms，标为部分达标。`sample_start.png` 确认动能弹 MultiMesh、激光线仍在画。
+
+### 7.3 窗口 long（10s+170s × 1）
+
+`window_run_valid=true`，`unfocused_frames=0`。峰值活舰 222、动能弹 370、导弹 30。结束 spawned=291 dead=71 ships=220。后期 15s 桶：t=150 均帧 23.1 ms / 212 舰；t=165 均帧 21.9 ms / 213 舰。
+
+| 跑 | FPS | P95 ms | P99 ms | max ms | >16.67 | >33.33 |
+|---|---:|---:|---:|---:|---:|---:|
+| long1 | 79.33 | 21.62 | 27.70 | 64.51 | 2533 | 20 |
+
+对照第 3.2 节名册修复后 long 中位 40.62 FPS（当时还没有策略拆分/数组弹）。本 long 没有「仅策略拆分」对照，不能把 40→79 全归到本轮四刀。增援仍无上限，不能承诺固定帧率。
+
+### 7.4 正确性
+
+`npc_pilot_check`（含连续受击 0.3s 内触发 ≤4）、`npc_hull_cache_check`、`combat_roster_check`（`collect_near` 与 `for_each_near` 同序）、`projectile_pool_check`、`kinetic_projectile_check`、`kinetic_casualty_check`、`space_station_check`（共享候选与名册同目标）、`station_guard_restore_check`：OK。Headless Dummy 上 `MultiMesh.buffer` 读回为空，布局以窗口截图为准。

@@ -85,7 +85,57 @@ func _check_batch_mesh(pool, failures: PackedStringArray) -> void:
 		failures.append("ProjectileSprites mesh must be QuadMesh, got %s" % mm.mesh.get_class())
 	elif (mm.mesh as QuadMesh).size != Vector2(15, 9):
 		failures.append("QuadMesh size must be 15x9, got %s" % (mm.mesh as QuadMesh).size)
+	failures.append_array(_check_mm_buffer_layout(mm))
 	_finish(failures)
+
+
+func _check_mm_buffer_layout(mm: MultiMesh) -> PackedStringArray:
+	var failures: PackedStringArray = []
+	if mm == null:
+		failures.append("missing MultiMesh for buffer layout check")
+		return failures
+	var t := Transform2D(Vector2(2.0, 0.25), Vector2(-0.5, 1.5), Vector2(11.0, -7.0))
+	var c := Color(0.2, 0.4, 0.6, 0.8)
+	mm.set_instance_transform_2d(0, t)
+	mm.set_instance_color(0, c)
+	var stride := 12
+	var native: PackedFloat32Array = mm.buffer
+	if native.is_empty():
+		print("projectile_pool_check: MultiMesh.buffer empty on this renderer; skip readback")
+		return failures
+	print("projectile_pool_check native_buffer_size=%s first12=%s" % [native.size(), native.slice(0, mini(12, native.size()))])
+	if native.size() != mm.instance_count * stride:
+		failures.append("native buffer size %s expected %s" % [native.size(), mm.instance_count * stride])
+		return failures
+	var packed := native.duplicate()
+	_pack_mm_instance(packed, 0, t, c)
+	mm.buffer = packed
+	mm.visible_instance_count = 1
+	var got := mm.get_instance_transform_2d(0)
+	var got_c := mm.get_instance_color(0)
+	if got.origin.distance_to(t.origin) > 0.01:
+		failures.append("multimesh buffer origin %s expected %s" % [got.origin, t.origin])
+	if got.x.distance_to(t.x) > 0.01 or got.y.distance_to(t.y) > 0.01:
+		failures.append("multimesh buffer axes mismatch got x=%s y=%s" % [got.x, got.y])
+	if absf(got_c.r - c.r) > 0.01 or absf(got_c.a - c.a) > 0.01:
+		failures.append("multimesh buffer color %s expected %s" % [got_c, c])
+	return failures
+
+
+func _pack_mm_instance(buf: PackedFloat32Array, i: int, t: Transform2D, c: Color) -> void:
+	var o := i * 12
+	buf[o] = t.x.x
+	buf[o + 1] = t.x.y
+	buf[o + 2] = 0.0
+	buf[o + 3] = t.origin.x
+	buf[o + 4] = t.y.x
+	buf[o + 5] = t.y.y
+	buf[o + 6] = 0.0
+	buf[o + 7] = t.origin.y
+	buf[o + 8] = c.r
+	buf[o + 9] = c.g
+	buf[o + 10] = c.b
+	buf[o + 11] = c.a
 
 
 func _finish(failures: PackedStringArray) -> void:

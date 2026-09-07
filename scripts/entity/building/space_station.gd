@@ -9,6 +9,15 @@ extends Building
 
 @export var portal_print: bool = true
 
+const HOSTILE_REFRESH_EVERY := 3
+const _Roster := preload("res://scripts/ground/combat_roster.gd")
+
+var _hostile_candidates: Array[Ship] = []
+var _hostile_tick: int = -1
+var _station_extent: float = -1.0
+var _max_engage: float = -1.0
+var _roster = null
+
 
 func _ready() -> void:
 	super._ready()
@@ -17,6 +26,74 @@ func _ready() -> void:
 			_portal.body_entered.connect(_on_portal_body_entered)
 		if not _portal.body_exited.is_connected(_on_portal_body_exited):
 			_portal.body_exited.connect(_on_portal_body_exited)
+	set_physics_process(true)
+
+
+func _physics_process(_delta: float) -> void:
+	_refresh_hostile_if_due()
+
+
+func cached_roster():
+	if _roster != null:
+		return _roster
+	_roster = _Roster.from_node(self)
+	return _roster
+
+
+func nearest_hostile_for(turret: StationTurret) -> Ship:
+	_refresh_hostile_if_due()
+	var origin := global_position
+	var max_r := 2000.0
+	if turret != null and is_instance_valid(turret):
+		origin = turret.global_position
+		max_r = turret.engage_radius
+	var max_r_sq := max_r * max_r
+	var best: Ship = null
+	var best_d := max_r_sq
+	for ship in _hostile_candidates:
+		if not is_instance_valid(ship) or ship.is_dead:
+			continue
+		if ship.team_id == team_id:
+			continue
+		var d := origin.distance_squared_to(ship.global_position)
+		if d < best_d:
+			best_d = d
+			best = ship
+	return best
+
+
+func _refresh_hostile_if_due() -> void:
+	var tick := Engine.get_physics_frames()
+	if _hostile_tick >= 0 and tick - _hostile_tick < HOSTILE_REFRESH_EVERY:
+		return
+	_refresh_hostile_candidates()
+	_hostile_tick = tick
+
+
+func _refresh_hostile_candidates() -> void:
+	_hostile_candidates.clear()
+	var roster = cached_roster()
+	if roster == null:
+		return
+	var radius := _engage_cover_radius()
+	roster.for_each_hostile_ship(global_position, team_id, radius, Callable(self, "_append_hostile"))
+
+
+func _append_hostile(ship: Ship) -> void:
+	_hostile_candidates.append(ship)
+
+
+func _engage_cover_radius() -> float:
+	if _station_extent < 0.0 or _max_engage < 0.0:
+		_station_extent = 0.0
+		_max_engage = 2000.0
+		for child in get_children():
+			if not (child is StationTurret):
+				continue
+			var turret := child as StationTurret
+			_station_extent = maxf(_station_extent, turret.global_position.distance_to(global_position))
+			_max_engage = maxf(_max_engage, turret.engage_radius)
+	return _max_engage + _station_extent
 
 
 func notify_gate(ship: Ship, action: String) -> void:

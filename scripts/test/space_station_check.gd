@@ -4,6 +4,11 @@ extends SceneTree
 
 const STATION_SCENE := preload("res://scene/entity/building/space_station.tscn")
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
+const _Roster := preload("res://scripts/ground/combat_roster.gd")
+
+
+class GroundFixture extends Node2D:
+	var combat_roster
 const PROJECTILE_PATH := "res://scripts/entity/ship/projectile_weapon.gd"
 const LASER_PATH := "res://scripts/entity/ship/laser_weapon.gd"
 const TURRET_SCALE := Vector2(0.56, 0.56)
@@ -67,6 +72,7 @@ func _after_ready() -> void:
 			break
 	if not turrets.is_empty():
 		_failures.append_array(_check_turret_target_stagger(turrets[0]))
+		_failures.append_array(_check_shared_target_matches_roster(turrets[0]))
 	if left.size() == 5 and right.size() == 5:
 		var ys: Array[float] = []
 		for turret in left:
@@ -158,6 +164,52 @@ func _check_turret_target_stagger(turret: StationTurret) -> PackedStringArray:
 		failures.append("turret should keep cached target between refresh frames")
 	first.free()
 	second.free()
+	return failures
+
+
+func _check_shared_target_matches_roster(turret: StationTurret) -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var station := turret.get_parent()
+	if not (station is SpaceStation):
+		failures.append("turret parent should be SpaceStation")
+		return failures
+	var ground := GroundFixture.new()
+	ground.name = "SharedTargetGround"
+	ground.combat_roster = _Roster.new()
+	root.add_child(ground)
+	ground.add_to_group("ground")
+	var ships: Array[Ship] = []
+	var offsets: Array[Vector2] = [
+		Vector2(380, 40),
+		Vector2(900, -80),
+		Vector2(-700, 120),
+		Vector2(220, 1600),
+	]
+	for i in offsets.size():
+		var ship := SHIP_SCENE.instantiate() as Ship
+		ship.name = "SharedHostile%s" % i
+		ship.team_id = 1
+		ship.use_player_pilot = false
+		ship.npc_profile = null
+		root.add_child(ship)
+		ship.global_position = turret.global_position + offsets[i]
+		ship.set_process(false)
+		ship.set_physics_process(false)
+		ships.append(ship)
+	ground.combat_roster.rebuild(root.get_tree())
+	(station as SpaceStation)._roster = ground.combat_roster
+	(station as SpaceStation)._hostile_tick = -1
+	var shared: Ship = (station as SpaceStation).nearest_hostile_for(turret)
+	var linear: Ship = ground.combat_roster.nearest_hostile_ship(turret.global_position, turret.team_id, turret.engage_radius)
+	if shared != linear:
+		failures.append("shared turret target %s != roster %s" % [shared, linear])
+	for ship in ships:
+		if is_instance_valid(ship):
+			ship.free()
+	ground.free()
+	(station as SpaceStation)._roster = null
+	(station as SpaceStation)._hostile_candidates.clear()
+	(station as SpaceStation)._hostile_tick = -1
 	return failures
 
 

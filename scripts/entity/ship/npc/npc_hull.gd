@@ -7,16 +7,20 @@ const _Probe := preload("res://scripts/debug/perf_probe.gd")
 
 static var cache_enabled: bool = true
 static var _shape_cache: Dictionary = {}
+static var _list_cache: Dictionary = {}
 
 
 static func clear_cache() -> void:
 	_shape_cache.clear()
+	_list_cache.clear()
 
 
 static func invalidate(body: Node) -> void:
 	if body == null:
 		return
-	_shape_cache.erase(body.get_instance_id())
+	var id := body.get_instance_id()
+	_shape_cache.erase(id)
+	_list_cache.erase(id)
 
 
 static func bump_epoch(body: Node) -> void:
@@ -154,6 +158,55 @@ static func primary_shape(body: Node) -> Dictionary:
 		}
 	_Probe.end(&"NpcHull.primary_shape", started)
 	return best
+
+
+## 建筑/站体全部物理碰撞形。缓存 CollisionShape2D 节点，每次读当前 global_transform。
+static func shape_list(body: Node) -> Array:
+	var started := _Probe.begin()
+	if body == null or not is_instance_valid(body):
+		_Probe.end(&"NpcHull.shape_list", started)
+		return []
+	if cache_enabled:
+		var cached: Variant = _cached_list(body)
+		if cached != null:
+			_Probe.bump(&"hull.shape_list.cache_hit")
+			_Probe.end(&"NpcHull.shape_list", started)
+			return cached as Array
+	_Probe.bump(&"hull.shape_list.scan")
+	var found: Array[Dictionary] = []
+	_collect_shapes(body, found)
+	if cache_enabled:
+		var cols: Array = []
+		for item in found:
+			cols.append(item.get("node"))
+		_list_cache[body.get_instance_id()] = {
+			"cols": cols,
+			"epoch": int(body.get_meta(&"hull_geom_epoch", 0)),
+		}
+	_Probe.end(&"NpcHull.shape_list", started)
+	return found
+
+
+static func _cached_list(body: Node) -> Variant:
+	var id := body.get_instance_id()
+	if not _list_cache.has(id):
+		return null
+	var cached: Dictionary = _list_cache[id]
+	if int(body.get_meta(&"hull_geom_epoch", 0)) != int(cached.get("epoch", 0)):
+		_list_cache.erase(id)
+		return null
+	var cols: Array = cached.get("cols", [])
+	var items: Array = []
+	for col_v in cols:
+		if not (col_v is CollisionShape2D) or not is_instance_valid(col_v):
+			_list_cache.erase(id)
+			return null
+		var col := col_v as CollisionShape2D
+		if col.disabled or col.shape == null:
+			_list_cache.erase(id)
+			return null
+		items.append({"shape": col.shape, "xf": col.global_transform, "node": col})
+	return items
 
 
 static func _cached_primary(body: Node) -> Dictionary:

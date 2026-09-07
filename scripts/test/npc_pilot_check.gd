@@ -325,6 +325,60 @@ func _check_weapon_policy_fire_split() -> PackedStringArray:
 	return failures
 
 
+func _check_hit_react_throttle() -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var ship := SHIP_SCENE.instantiate() as Ship
+	ship.name = "HitReactShip"
+	ship.use_player_pilot = false
+	ship.npc_profile = _Profile.new()
+	ship.npc_profile.decision_hz = 6.0
+	ship.position = Vector2(40000, 0)
+	root.add_child(ship)
+	var pilot = ship.get_node_or_null("Pilot")
+	if pilot == null or pilot.get_script() != _Pilot:
+		failures.append("HitReactShip missing NpcPilot")
+		ship.free()
+		return failures
+	if ship.rotation_node == null:
+		ship.rotation_node = ship.get_node_or_null("RotationNode") as Node2D
+	pilot.poll_command(ship)
+	pilot.set("full_poll_count", 0)
+	pilot.set("_poll_cooldown", 10.0)
+	pilot.set("_hit_react_left", 0.0)
+	ship.took_hit.emit()
+	if float(pilot.get("_poll_cooldown")) > 0.001:
+		failures.append("took_hit should zero decision cooldown, got %s" % pilot.get("_poll_cooldown"))
+	if float(pilot.get("_hit_react_left")) < 0.09:
+		failures.append("took_hit should arm 0.1s react interval, got %s" % pilot.get("_hit_react_left"))
+	var armed: float = float(pilot.get("_poll_cooldown"))
+	ship.took_hit.emit()
+	if not is_equal_approx(float(pilot.get("_poll_cooldown")), armed):
+		failures.append("second hit inside react interval should not retrigger")
+	pilot.poll_command(ship)
+	if int(pilot.get("full_poll_count")) < 1:
+		failures.append("armed hit should cause one full poll")
+	pilot.set("full_poll_count", 0)
+	pilot.set("_poll_cooldown", 10.0)
+	pilot.set("_hit_react_left", 0.0)
+	var triggers := 0
+	var elapsed := 0.0
+	var dt := 0.016
+	while elapsed < 0.3:
+		ship.took_hit.emit()
+		if float(pilot.get("_poll_cooldown")) < 0.001:
+			triggers += 1
+			pilot.set("_poll_cooldown", 10.0)
+		pilot.set("_hit_react_left", maxf(0.0, float(pilot.get("_hit_react_left")) - dt))
+		elapsed += dt
+	print("npc_pilot_check hit-react triggers over 0.3s dt=0.016: %s" % triggers)
+	if triggers > 4:
+		failures.append("continuous hits should full-poll at most 4 times in 0.3s, got %s" % triggers)
+	if triggers < 1:
+		failures.append("continuous hits should still full-poll at least once")
+	ship.free()
+	return failures
+
+
 func _check_freed_ship_refs() -> PackedStringArray:
 	var failures: PackedStringArray = []
 	var protectee := SHIP_SCENE.instantiate() as Ship
@@ -408,6 +462,7 @@ func _check_duel_runtime() -> void:
 	failures.append_array(_check_perception_metrics_throttle())
 	failures.append_array(_check_pilot_lod())
 	failures.append_array(_check_weapon_policy_fire_split())
+	failures.append_array(_check_hit_react_throttle())
 	failures.append_array(_check_freed_ship_refs())
 	var team0_normal := 0
 	var team1_aggro := 0

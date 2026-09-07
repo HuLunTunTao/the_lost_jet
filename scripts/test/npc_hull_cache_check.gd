@@ -58,6 +58,19 @@ func _after_ready(station: SpaceStation) -> void:
 	var after := _Hull.primary_shape(station)
 	if before.is_empty() or after.is_empty() or before.shape != after.shape:
 		_failures.append("epoch bump should rescan to the same selected shape")
+	_Hull.cache_enabled = false
+	_Hull.clear_cache()
+	var uncached_list: Array = _Hull.shape_list(station)
+	_Hull.cache_enabled = true
+	_Hull.clear_cache()
+	var cached_list: Array = _Hull.shape_list(station)
+	var cached_again: Array = _Hull.shape_list(station)
+	if uncached_list.size() < 1:
+		_failures.append("station shape_list should find collision shapes")
+	if cached_list.size() != uncached_list.size() or cached_again.size() != cached_list.size():
+		_failures.append("cached shape_list size mismatch")
+	elif not cached_list.is_empty() and cached_list[0].shape != uncached_list[0].shape:
+		_failures.append("cached shape_list first shape mismatch")
 	var circle := CircleShape2D.new()
 	circle.radius = 23.0
 	var xf := Transform2D(0.3, Vector2(120, -40))

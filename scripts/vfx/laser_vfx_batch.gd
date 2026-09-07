@@ -22,6 +22,8 @@ var _particle_scale: PackedFloat32Array = PackedFloat32Array()
 var _particle_color: PackedColorArray = PackedColorArray()
 var _particle_count: int = 0
 var _rng := RandomNumberGenerator.new()
+var _mm_buffer: PackedFloat32Array = PackedFloat32Array()
+const MM_STRIDE := 12
 
 
 func _ready() -> void:
@@ -109,12 +111,36 @@ func _upload() -> void:
 			_multimesh.visible_instance_count = 0
 		queue_redraw()
 		return
+	_ensure_mm_buffer()
 	var xf := global_transform.affine_inverse()
 	var i := mini(_particle_count, MAX_PARTICLES)
 	for p_i in i:
-		_write_instance(_multimesh, p_i, xf * _particle_pos[p_i], _particle_scale[p_i], _particle_color[p_i])
+		_pack_mm(p_i, xf * _particle_pos[p_i], _particle_scale[p_i], _particle_color[p_i])
 	_multimesh.visible_instance_count = i
+	_multimesh.buffer = _mm_buffer
 	queue_redraw()
+
+
+func _ensure_mm_buffer() -> void:
+	var need := MAX_PARTICLES * MM_STRIDE
+	if _mm_buffer.size() != need:
+		_mm_buffer.resize(need)
+
+
+func _pack_mm(i: int, local: Vector2, scl: float, color: Color) -> void:
+	var o := i * MM_STRIDE
+	_mm_buffer[o] = scl
+	_mm_buffer[o + 1] = 0.0
+	_mm_buffer[o + 2] = 0.0
+	_mm_buffer[o + 3] = local.x
+	_mm_buffer[o + 4] = 0.0
+	_mm_buffer[o + 5] = scl
+	_mm_buffer[o + 6] = 0.0
+	_mm_buffer[o + 7] = local.y
+	_mm_buffer[o + 8] = color.r
+	_mm_buffer[o + 9] = color.g
+	_mm_buffer[o + 10] = color.b
+	_mm_buffer[o + 11] = color.a
 
 
 func _draw() -> void:
@@ -130,15 +156,6 @@ func _draw() -> void:
 		var c: Color = b["color"]
 		var color := Color(c.r * 1.5, c.g * 1.5, c.b * 1.5, c.a)
 		draw_line(origin, tip, color, bw)
-
-
-func _write_instance(mm: MultiMesh, i: int, local: Vector2, scl: float, color: Color) -> void:
-	_write_transform(mm, i, Transform2D(Vector2(scl, 0.0), Vector2(0.0, scl), local), color)
-
-
-func _write_transform(mm: MultiMesh, i: int, t: Transform2D, c: Color) -> void:
-	mm.set_instance_transform_2d(i, t)
-	mm.set_instance_color(i, c)
 
 
 func _burst_muzzle(origin: Vector2, tip: Vector2, color: Color) -> void:

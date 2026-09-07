@@ -21,6 +21,8 @@ const CIRCLE_PAD := 88.0
 const OBSTACLE_MASK := 4
 const STEP_PX := 24.0
 const DEFAULT_LIFE := 5.0
+const MM_STRIDE := 12
+const STATIC_OBSTACLE_REFRESH := 15
 
 var _inactive_by_scene: Dictionary = {}
 var _live: Array = []
@@ -42,6 +44,10 @@ var _hit_scratch: Array = []
 var _buildings: Array = []
 var _loose_obstacles: Array = []
 var _space: PhysicsDirectSpaceState2D = null
+var _static_index_version: int = -1
+var _static_refresh_age: int = 0
+var _static_ready: bool = false
+var _mm_buffer: PackedFloat32Array = PackedFloat32Array()
 
 
 func _ready() -> void:
@@ -197,13 +203,23 @@ func _tick_array(delta: float) -> void:
 
 
 func _refresh_static_targets(roster) -> void:
-	_buildings.clear()
+	_static_refresh_age += 1
+	var version := -1
+	if roster != null:
+		version = int(roster.index_version)
+	var membership_changed := version != _static_index_version
+	var obstacle_due := (_static_refresh_age % STATIC_OBSTACLE_REFRESH) == 1
+	if _static_ready and not membership_changed and not obstacle_due:
+		return
+	if membership_changed:
+		_buildings.clear()
+		if roster != null:
+			for other in roster.combatants:
+				if other is Building and Combatant.live(other) != null:
+					_buildings.append(other)
+		_static_index_version = version
 	_loose_obstacles.clear()
 	_space = null
-	if roster != null:
-		for other in roster.combatants:
-			if other is Building and Combatant.live(other) != null:
-				_buildings.append(other)
 	if not is_inside_tree():
 		return
 	var tree := get_tree()
@@ -217,6 +233,7 @@ func _refresh_static_targets(roster) -> void:
 		var world := get_world_2d()
 		if world != null:
 			_space = world.direct_space_state
+	_static_ready = true
 
 
 func _advance_one(i: int, delta: float, roster) -> bool:
@@ -228,11 +245,11 @@ func _advance_one(i: int, delta: float, roster) -> bool:
 	var step := travel / float(steps)
 	_hit_scratch.clear()
 	if roster != null:
-		roster.for_each_near(_pos[i], CIRCLE_PAD + dist, Callable(self, "_append_near"))
+		roster.collect_near(_pos[i], CIRCLE_PAD + dist, _hit_scratch)
 	var p0 := _pos[i]
 	for _s in steps:
 		var p1 := p0 + step
-		if _collide_segment(i, p0, p1):
+		if _collide_segment(i, p0, p1, _hit_scratch):
 			_pos[i] = p1
 			return true
 		p0 = p1
@@ -240,13 +257,13 @@ func _advance_one(i: int, delta: float, roster) -> bool:
 	return false
 
 
-func _collide_segment(i: int, p0: Vector2, p1: Vector2) -> bool:
+func _collide_segment(i: int, p0: Vector2, p1: Vector2, near: Array) -> bool:
 	var team := _team[i]
 	var owner_id := _owner_id[i]
 	var host_id := _host_id[i]
 	var dmg := _damage[i]
 	var dtype := _dtype[i]
-	for item in _hit_scratch:
+	for item in near:
 		if not is_instance_valid(item) or not (item is Combatant):
 			continue
 		var combatant := item as Combatant
@@ -301,10 +318,6 @@ func _try_hit_combatant(
 	return true
 
 
-func _append_near(combatant: Combatant) -> void:
-	_hit_scratch.append(combatant)
-
-
 func _is_shooter_side(combatant: Combatant, owner_id: int, host_id: int) -> bool:
 	var id := combatant.get_instance_id()
 	if id == owner_id or (host_id != 0 and id == host_id):
@@ -323,7 +336,13 @@ func _hits_body(body: Node, p0: Vector2, p1: Vector2) -> bool:
 		var origin := (body as Node2D).global_position
 		var radius := BULLET_RADIUS + _body_radius(body)
 		return _dist_seg_sq(origin, p0, p1) <= radius * radius
-	return _hits_shapes(body, body, p0, p1)
+	var items = _Hull.shape_list(body)
+	if items.is_empty():
+		return _hits_shapes(body, body, p0, p1)
+	for item in items:
+		if _shape_hits(item.shape, item.xf, p0, p1):
+			return true
+	return false
 
 
 func _body_radius(body: Node) -> float:
@@ -429,6 +448,7 @@ func _roster():
 func _upload_sprites() -> void:
 	if _multimesh == null:
 		return
+	_ensure_mm_buffer()
 	var xf := global_transform.affine_inverse()
 	var live_n := _array_live + _live.size()
 	if live_n > MAX_SPRITES:
@@ -442,8 +462,7 @@ func _upload_sprites() -> void:
 		var basis := xf.basis_xform(Vector2.RIGHT.rotated(angle))
 		var origin := xf * (_pos[i] + SPRITE_OFFSET.rotated(angle))
 		var t := Transform2D(basis, Vector2(-basis.y, basis.x), origin)
-		_multimesh.set_instance_transform_2d(written, t)
-		_multimesh.set_instance_color(written, _color[i])
+		_pack_mm(written, t, _color[i])
 		written += 1
 	var remain := n - written
 	for j in remain:
@@ -454,10 +473,33 @@ func _upload_sprites() -> void:
 		var origin := xf * node.to_global(SPRITE_OFFSET)
 		var basis := xf.basis_xform(Vector2.RIGHT.rotated(node.global_rotation))
 		var t := Transform2D(basis, Vector2(-basis.y, basis.x), origin)
-		_multimesh.set_instance_transform_2d(written, t)
-		_multimesh.set_instance_color(written, node.modulate)
+		_pack_mm(written, t, node.modulate)
 		written += 1
 	_multimesh.visible_instance_count = written
+	if written > 0:
+		_multimesh.buffer = _mm_buffer
+
+
+func _ensure_mm_buffer() -> void:
+	var need := MAX_SPRITES * MM_STRIDE
+	if _mm_buffer.size() != need:
+		_mm_buffer.resize(need)
+
+
+func _pack_mm(i: int, t: Transform2D, c: Color) -> void:
+	var o := i * MM_STRIDE
+	_mm_buffer[o] = t.x.x
+	_mm_buffer[o + 1] = t.x.y
+	_mm_buffer[o + 2] = 0.0
+	_mm_buffer[o + 3] = t.origin.x
+	_mm_buffer[o + 4] = t.y.x
+	_mm_buffer[o + 5] = t.y.y
+	_mm_buffer[o + 6] = 0.0
+	_mm_buffer[o + 7] = t.origin.y
+	_mm_buffer[o + 8] = c.r
+	_mm_buffer[o + 9] = c.g
+	_mm_buffer[o + 10] = c.b
+	_mm_buffer[o + 11] = c.a
 
 
 func release(bullet: Node) -> void:
@@ -493,6 +535,9 @@ func _exit_tree() -> void:
 	_inactive_by_scene.clear()
 	_node_live = 0
 	_array_live = 0
+	_static_ready = false
+	_static_index_version = -1
+	_mm_buffer = PackedFloat32Array()
 	_pos = PackedVector2Array()
 	_vel = PackedVector2Array()
 	_color = PackedColorArray()
