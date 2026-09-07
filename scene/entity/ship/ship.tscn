@@ -4,8 +4,6 @@
 [ext_resource type="PackedScene" uid="uid://3owm1bforxoy" path="res://scene/vfx/explosion/Explosion.tscn" id="2_boom"]
 [ext_resource type="SpriteFrames" uid="uid://cna4b53cqi0ix" path="res://resource/double_plane_sprite_frame/blue_plane_sprite_frame.tres" id="3_blue"]
 [ext_resource type="SpriteFrames" uid="uid://dao7gprobt8b3" path="res://resource/double_plane_sprite_frame/red_plane_sprite_frame.tres" id="4_red"]
-[ext_resource type="AudioStream" uid="uid://cecqfpkyd7vs5" path="res://resource/sound/jet.ogg" id="5_jet"]
-[ext_resource type="AudioStream" uid="uid://y2fuirmji787" path="res://resource/sound/shut_down.mp3" id="6_shut"]
 [ext_resource type="Script" uid="uid://dacb7010yxp80" path="res://scripts/entity/ship/weapon_slot.gd" id="7_slot"]
 [ext_resource type="PackedScene" uid="uid://d2mh31wu1vnh8" path="res://scene/entity/plane/component/bullet.tscn" id="8_bullet"]
 [ext_resource type="Resource" uid="uid://ci8ksu7h5g3y2" path="res://resource/ship/default_ship_loadout.tres" id="9_loadout"]
@@ -16,15 +14,13 @@ radius = 23.0
 [sub_resource type="CircleShape2D" id="CircleShape2D_pickup"]
 radius = 29.0
 
-[node name="Ship" type="CharacterBody2D" unique_id=1612427805 node_paths=PackedStringArray("jet_sound", "shut_sound") groups=["plane"]]
+[node name="Ship" type="CharacterBody2D" unique_id=1612427805 groups=["plane"]]
 motion_mode = 1
 collision_layer = 2
 collision_mask = 14
 script = ExtResource("1_ship")
 loadout = ExtResource("9_loadout")
 explosion = ExtResource("2_boom")
-jet_sound = NodePath("Sounds/jet")
-shut_sound = NodePath("Sounds/shut_down")
 player_frames = ExtResource("3_blue")
 npc_frames = ExtResource("4_red")
 
@@ -61,16 +57,6 @@ accepted_sizes = Array[int]([0, 1])
 rotation = 1.5708
 sprite_frames = ExtResource("3_blue")
 animation = &"jet0"
-
-[node name="Sounds" type="Node" parent="." unique_id=677082643]
-
-[node name="jet" type="AudioStreamPlayer" parent="Sounds" unique_id=1030844254]
-stream = ExtResource("5_jet")
-volume_db = -35.066
-
-[node name="shut_down" type="AudioStreamPlayer" parent="Sounds" unique_id=1057148290]
-stream = ExtResource("6_shut")
-volume_db = -27.31
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1293127121]
 collision_layer = 2

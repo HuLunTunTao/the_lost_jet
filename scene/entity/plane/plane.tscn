@@ -1,12 +1,10 @@
-[gd_scene load_steps=24 format=3 uid="uid://bivacts15r12f"]
+[gd_scene load_steps=22 format=3 uid="uid://bivacts15r12f"]
 
 [ext_resource type="Script" uid="uid://bftfjveqjln5p" path="res://scripts/entity/plane/plane.gd" id="1_ia32l"]
 [ext_resource type="Texture2D" uid="uid://dbc57ujuroopi" path="res://resource/img/plane.png" id="2_3x44m"]
 [ext_resource type="PackedScene" uid="uid://3owm1bforxoy" path="res://scene/vfx/explosion/Explosion.tscn" id="2_mqny0"]
 [ext_resource type="Texture2D" uid="uid://d1doihkca2dfg" path="res://resource/sprite/plane/Spaceship_Asset.png" id="4_ndxhx"]
-[ext_resource type="AudioStream" uid="uid://cecqfpkyd7vs5" path="res://resource/sound/jet.ogg" id="5_wi7oe"]
 [ext_resource type="PackedScene" uid="uid://b8axxlkxagmp7" path="res://scene/tool/gravity_agent.tscn" id="6_3qdih"]
-[ext_resource type="AudioStream" uid="uid://y2fuirmji787" path="res://resource/sound/shut_down.mp3" id="6_7s3lf"]
 [ext_resource type="PackedScene" uid="uid://ixrummby66ru" path="res://scene/entity/plane/component/gun.tscn" id="7_qb3tc"]
 [ext_resource type="Shader" uid="uid://citj0sqf13cpm" path="res://resource/shader/fx/hit_flash.gdshader" id="9_yd4ly"]
 
@@ -128,14 +126,12 @@ shader_parameter/edge_power = 2.99500013900262
 shader_parameter/inner_ratio = 0.6550000311125
 shader_parameter/feather = 0.54400002514148
 
-[node name="Plane" type="CharacterBody2D" node_paths=PackedStringArray("weapon", "jet_sound", "shut_sound") groups=["plane"]]
+[node name="Plane" type="CharacterBody2D" node_paths=PackedStringArray("weapon") groups=["plane"]]
 collision_layer = 2
 collision_mask = 30
 script = ExtResource("1_ia32l")
 explosion = ExtResource("2_mqny0")
 weapon = NodePath("RotationNode/Gun")
-jet_sound = NodePath("Node/jet")
-shut_sound = NodePath("Node/shut_down")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_ndxhx")
@@ -154,16 +150,6 @@ position = Vector2(33, 0)
 visible = false
 offset_right = 40.0
 offset_bottom = 23.0
-
-[node name="Node" type="Node" parent="."]
-
-[node name="jet" type="AudioStreamPlayer" parent="Node"]
-stream = ExtResource("5_wi7oe")
-volume_db = -35.066
-
-[node name="shut_down" type="AudioStreamPlayer" parent="Node"]
-stream = ExtResource("6_7s3lf")
-volume_db = -27.31
 
 [node name="Area2D" type="Area2D" parent="."]
 collision_layer = 2

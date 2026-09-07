@@ -4,8 +4,6 @@
 [ext_resource type="PackedScene" uid="uid://3owm1bforxoy" path="res://scene/vfx/explosion/Explosion.tscn" id="2_boom"]
 [ext_resource type="SpriteFrames" uid="uid://bchullframes01" path="res://resource/sprite/ship/klaed/battlecruiser_hull_frames.tres" id="3_hull"]
 [ext_resource type="SpriteFrames" uid="uid://bcengineframes01" path="res://resource/sprite/ship/klaed/battlecruiser_engine_frames.tres" id="4_engine"]
-[ext_resource type="AudioStream" uid="uid://cecqfpkyd7vs5" path="res://resource/sound/jet.ogg" id="5_jet"]
-[ext_resource type="AudioStream" uid="uid://y2fuirmji787" path="res://resource/sound/shut_down.mp3" id="6_shut"]
 [ext_resource type="Script" uid="uid://dacb7010yxp80" path="res://scripts/entity/ship/weapon_slot.gd" id="7_slot"]
 [ext_resource type="PackedScene" uid="uid://d2mh31wu1vnh8" path="res://scene/entity/plane/component/bullet.tscn" id="8_bullet"]
 [ext_resource type="Resource" uid="uid://bcruiserload01" path="res://resource/ship/battlecruiser_loadout.tres" id="9_loadout"]
@@ -23,8 +21,6 @@ collision_mask = 14
 script = ExtResource("1_ship")
 loadout = ExtResource("9_loadout")
 explosion = ExtResource("2_boom")
-jet_sound = NodePath("Sounds/jet")
-shut_sound = NodePath("Sounds/shut_down")
 player_frames = ExtResource("3_hull")
 npc_frames = ExtResource("3_hull")
 
@@ -67,16 +63,6 @@ accepted_sizes = Array[int]([1, 2])
 rotation = 1.5708
 sprite_frames = ExtResource("3_hull")
 animation = &"jet0"
-
-[node name="Sounds" type="Node" parent="."]
-
-[node name="jet" type="AudioStreamPlayer" parent="Sounds"]
-stream = ExtResource("5_jet")
-volume_db = -35.066
-
-[node name="shut_down" type="AudioStreamPlayer" parent="Sounds"]
-stream = ExtResource("6_shut")
-volume_db = -27.31
 
 [node name="Area2D" type="Area2D" parent="."]
 collision_layer = 2

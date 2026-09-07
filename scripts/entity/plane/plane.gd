@@ -1,5 +1,7 @@
 class_name JetPlane extends CharacterBody2D
 
+const _JetAudio := preload("res://scripts/audio/jet_audio.gd")
+
 signal got_fuel(size: float)
 
 @onready var sprite: AnimatedSprite2D = $RotationNode/AnimatedSprite2D
@@ -8,12 +10,6 @@ signal got_fuel(size: float)
 
 @export var explosion: PackedScene
 @export var weapon:Node2D
-
-
-
-
-@export var jet_sound: AudioStreamPlayer
-@export var shut_sound: AudioStreamPlayer
 
 var rotation_speed: float = 10.0 # 转向速度
 
@@ -58,6 +54,10 @@ var hp:int=150:
 # 
 var camera:Camera2D
 
+
+
+func _exit_tree() -> void:
+	_JetAudio.release_owner(self)
 
 
 func _ready() -> void:
@@ -118,8 +118,8 @@ func game_over() -> void:
 		is_game_over = true
 		
 		#停止音频
-		jet_sound.stop()
-		shut_sound.stop()
+		_JetAudio.release_owner(self)
+		_JetAudio.stop_shut_down()
 		
 		#隐藏飞机精灵
 		sprite.visible = false
@@ -153,17 +153,15 @@ func move(delta: float) -> void:
 		velocity += toward_direction * propulsion_acceleration * delta
 		
 		has_shut_sound_played = false
-		if not jet_sound.playing:
-			jet_sound.play()
-		if shut_sound.playing:
-			shut_sound.stop()
+		_JetAudio.sync_thrust(self, true)
+		if _JetAudio.is_shut_down_playing():
+			_JetAudio.stop_shut_down()
 	else:
 		sprite.frame = 0
-		if jet_sound.playing:
-			jet_sound.stop()
-		
-		if not shut_sound.playing and not has_shut_sound_played:
-			shut_sound.play()
+		_JetAudio.sync_thrust(self, false)
+
+		if not _JetAudio.is_shut_down_playing() and not has_shut_sound_played:
+			_JetAudio.play_shut_down()
 			has_shut_sound_played = true
 	
 	move_and_slide()

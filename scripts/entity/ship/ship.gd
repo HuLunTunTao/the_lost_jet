@@ -3,14 +3,13 @@ extends Combatant
 
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
 const _Replay := preload("res://scripts/debug/combat_replay.gd")
+const _JetAudio := preload("res://scripts/audio/jet_audio.gd")
 
 ## 舰体：读 Pilot 的 ShipCommand，负责转向、推进、开火、受击。
 ## 飞行手感对齐 scripts/entity/plane/plane.gd（rotation_speed / 推进 / 燃油 / zeta）。
 
 @export var loadout: ShipLoadout
 @export var explosion: PackedScene
-@export var jet_sound: AudioStreamPlayer
-@export var shut_sound: AudioStreamPlayer
 @export var use_player_pilot: bool = false
 @export var npc_profile: NpcProfile
 @export var guard_target_path: NodePath
@@ -50,15 +49,9 @@ var on_safe_area: bool = true
 
 signal took_hit
 
-const _JET_HUM_BASE_DB := -35.066
-
 var _flash_left: float = 0.0
 var _cached_hull_max_length: float = -1.0
 var _sprite_thrust_frame: int = -1
-var _jet_hum_on: bool = false
-static var _jet_hum: AudioStreamPlayer
-static var _jet_stream: AudioStream
-static var _jet_on_count: int = 0
 
 
 func _ready() -> void:
@@ -165,11 +158,6 @@ func _apply_visuals() -> void:
 	_sprite_thrust_frame = 0
 	if rotation_node:
 		rotation_node.modulate = hull_tint
-	if jet_sound:
-		if _jet_stream == null:
-			_jet_stream = jet_sound.stream
-		jet_sound.stop()
-		jet_sound.stream = null
 
 
 func _setup_weapon_slots() -> void:
@@ -189,7 +177,7 @@ func _setup_weapon_slots() -> void:
 
 
 func _exit_tree() -> void:
-	_sync_jet_hum(false)
+	_JetAudio.release_owner(self)
 	super._exit_tree()
 
 
@@ -289,14 +277,14 @@ func _move(delta: float) -> void:
 		_set_thrust_frame(1)
 		velocity += toward_direction * propulsion_acceleration * delta
 		has_shut_sound_played = false
-		_sync_jet_hum(true)
-		if use_player_pilot and shut_sound and shut_sound.playing:
-			shut_sound.stop()
+		_JetAudio.sync_thrust(self, true)
+		if use_player_pilot and _JetAudio.is_shut_down_playing():
+			_JetAudio.stop_shut_down()
 	else:
 		_set_thrust_frame(0)
-		_sync_jet_hum(false)
-		if use_player_pilot and shut_sound and not shut_sound.playing and not has_shut_sound_played:
-			shut_sound.play()
+		_JetAudio.sync_thrust(self, false)
+		if use_player_pilot and not _JetAudio.is_shut_down_playing() and not has_shut_sound_played:
+			_JetAudio.play_shut_down()
 			has_shut_sound_played = true
 	move_and_slide()
 	notify_transform_changed()
@@ -307,32 +295,6 @@ func _set_thrust_frame(frame: int) -> void:
 		return
 	_sprite_thrust_frame = frame
 	sprite.frame = frame
-
-
-func _sync_jet_hum(on: bool) -> void:
-	if on == _jet_hum_on:
-		return
-	_jet_hum_on = on
-	if on:
-		_jet_on_count += 1
-	else:
-		_jet_on_count = maxi(0, _jet_on_count - 1)
-	if _jet_on_count <= 0:
-		if is_instance_valid(_jet_hum):
-			_jet_hum.stop()
-			_jet_hum.queue_free()
-			_jet_hum = null
-		return
-	if not is_instance_valid(_jet_hum):
-		if _jet_stream == null or not is_inside_tree():
-			return
-		_jet_hum = AudioStreamPlayer.new()
-		_jet_hum.stream = _jet_stream
-		_jet_hum.volume_db = _JET_HUM_BASE_DB
-		get_tree().root.add_child(_jet_hum)
-	_jet_hum.volume_db = _JET_HUM_BASE_DB + 10.0 * log(float(_jet_on_count)) / log(10.0)
-	if not _jet_hum.playing:
-		_jet_hum.play()
 
 
 func _damp(delta: float) -> void:
@@ -440,11 +402,9 @@ func _die() -> void:
 	collision_mask = 0
 	_flash_left = 0.0
 	sprite.visible = false
-	_sync_jet_hum(false)
-	if jet_sound:
-		jet_sound.stop()
-	if use_player_pilot and shut_sound:
-		shut_sound.stop()
+	_JetAudio.release_owner(self)
+	if use_player_pilot:
+		_JetAudio.stop_shut_down()
 	if explosion:
 		var host := get_tree().current_scene
 		if host == null:

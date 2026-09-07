@@ -1,5 +1,7 @@
 extends Ground
 
+const _JetAudio := preload("res://scripts/audio/jet_audio.gd")
+
 @export var plane : CharacterBody2D
 
 @export var mode_name : String
@@ -26,8 +28,8 @@ func win()->void:
 	plane.is_game_over=true
 	is_game_over=true
 	
-	plane.jet_sound.stop()
-	plane.shut_sound.stop()
+	_JetAudio.release_owner(plane)
+	_JetAudio.stop_shut_down()
 	var scoreboard_node=scoreboard.instantiate()
 	get_tree().current_scene.add_child(scoreboard_node)
 	print("win")
