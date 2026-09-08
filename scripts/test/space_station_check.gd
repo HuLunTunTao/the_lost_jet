@@ -73,6 +73,7 @@ func _after_ready() -> void:
 	if not turrets.is_empty():
 		_failures.append_array(_check_turret_target_stagger(turrets[0]))
 		_failures.append_array(_check_shared_target_matches_roster(turrets[0]))
+		_failures.append_array(_check_turret_infinite_ammo(turrets[0]))
 	if left.size() == 5 and right.size() == 5:
 		var ys: Array[float] = []
 		for turret in left:
@@ -259,6 +260,24 @@ func _check_auto_restore() -> PackedStringArray:
 	if _station.try_auto_restore():
 		failures.append("healthy station should skip when restore_while_standing=false")
 	_station.auto_restore = false
+	return failures
+
+
+func _check_turret_infinite_ammo(turret: StationTurret) -> PackedStringArray:
+	var failures: PackedStringArray = []
+	_station.turret_infinite_ammo = true
+	if not turret.infinite_ammo:
+		failures.append("station turret_infinite_ammo should apply to turrets")
+	var weapon: Weapon = turret.weapon_slots[0].weapon if not turret.weapon_slots.is_empty() else null
+	if weapon == null:
+		failures.append("turret infinite ammo check missing weapon")
+		return failures
+	weapon.ammo = weapon.ammo_cost
+	if not weapon.has_ammo_for_shot():
+		failures.append("infinite ammo turret should pass has_ammo_for_shot")
+	if weapon.try_fire(turret, Vector2.RIGHT, turret.team_id):
+		if weapon.ammo != weapon.ammo_cost:
+			failures.append("infinite ammo turret try_fire should not consume ammo")
 	return failures
 
 

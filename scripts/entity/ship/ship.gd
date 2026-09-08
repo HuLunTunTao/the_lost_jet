@@ -16,6 +16,10 @@ const _JetAudio := preload("res://scripts/audio/jet_audio.gd")
 @export var player_frames: SpriteFrames
 @export var npc_frames: SpriteFrames
 @export var hull_tint: Color = Color.WHITE
+## 无限燃料：喷气不消耗，并保持满燃料。
+@export var infinite_fuel: bool = false
+## 无限弹药：开火不扣弹，冷却仍生效。
+@export var infinite_ammo: bool = false
 
 @onready var sprite: AnimatedSprite2D = $RotationNode/AnimatedSprite2D
 @onready var rotation_node: Node2D = $RotationNode
@@ -280,6 +284,9 @@ func _try_fire(cmd: ShipCommand) -> void:
 
 
 func _tick_fuel(delta: float) -> void:
+	if infinite_fuel:
+		fuel_amount = fuel_amount_max
+		return
 	fuel_amount += fuel_regen_rate * delta
 	if is_thrusting and fuel_amount > 0.0:
 		fuel_amount -= fuel_usage_rate * delta
@@ -287,7 +294,7 @@ func _tick_fuel(delta: float) -> void:
 
 
 func _move(delta: float) -> void:
-	var had_fuel := fuel_amount > 0.0
+	var had_fuel := infinite_fuel or fuel_amount > 0.0
 	_tick_fuel(delta)
 	if is_thrusting and had_fuel and _wall_contact_normal.length_squared() > 0.0001:
 		# 贴墙时禁止朝墙体内喷气，避免顶墙卡死。

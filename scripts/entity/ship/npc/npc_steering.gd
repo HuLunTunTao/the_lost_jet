@@ -583,7 +583,7 @@ static func arrive(from: Vector2, to: Vector2, max_speed: float, slow_radius: fl
 
 func _weapon_ready(ship: Ship, weapon: NpcWeaponPolicy) -> bool:
 	var w := weapon._weapon_at(ship, weapon.primary_slot)
-	return w != null and w.can_fire and w.ammo >= w.ammo_cost
+	return w != null and w.can_fire and w.has_ammo_for_shot()
 
 
 func _walk_aim_noise(profile: NpcProfile, rng: RandomNumberGenerator, delta: float) -> void:

@@ -25,6 +25,8 @@ const SLOT_ACTIONS: PackedStringArray = [
 @export var rest_angle: float = 0.0
 @export var align_deg: float = 10.0
 @export var debris_modulate: Color = Color(0.45, 0.45, 0.45, 0.85)
+## 无限弹药：开火不扣弹，冷却仍生效。
+@export var infinite_ammo: bool = false
 
 @onready var rotation_node: Node2D = $RotationNode
 

@@ -130,7 +130,7 @@ func evaluate_fire(ship: Ship, profile: NpcProfile, target, use_bold: bool, delt
 	can_fire_primary = (
 		weapon != null
 		and weapon.can_fire
-		and weapon.ammo >= weapon.ammo_cost
+		and weapon.has_ammo_for_shot()
 		and in_max
 		and aligned
 	)
@@ -195,7 +195,7 @@ func _tick_missile_trigger(ship: Ship, slot: int, can_engage: bool, delta: float
 	var missile := weapon as MissileWeapon
 	if missile.has_lock():
 		_missile_hold_time = 0.0
-		if missile.can_fire and missile.ammo >= missile.ammo_cost:
+		if missile.can_fire and missile.has_ammo_for_shot():
 			fire_slots[slot] = true
 		return
 	if not can_engage:
@@ -216,7 +216,7 @@ func _sticky_still_good(ship: Ship, dist: float, use_bold: bool) -> bool:
 	if _beam_kind_blocked(_sticky_slot):
 		return false
 	var weapon := _weapon_at(ship, _sticky_slot)
-	if weapon == null or not weapon.can_fire or weapon.ammo < weapon.ammo_cost:
+	if weapon == null or not weapon.can_fire or not weapon.has_ammo_for_shot():
 		return false
 	var ranges := _slot_ranges_cached(ship, _sticky_slot)
 	if dist > ranges.y:
@@ -234,7 +234,7 @@ func _choose_primary(ship: Ship, slot_count: int, dist: float, use_bold: bool, p
 		var weapon := _cached_weapons[i] if i < _cached_weapons.size() else _weapon_at(ship, i)
 		if weapon == null:
 			continue
-		if weapon.can_fire and weapon.ammo >= weapon.ammo_cost:
+		if weapon.can_fire and weapon.has_ammo_for_shot():
 			_pick_ready[ready_n] = i
 			ready_n += 1
 	var pool_n := 0

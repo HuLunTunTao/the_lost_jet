@@ -136,7 +136,7 @@ func poll_command(ship: Node2D) -> ShipCommand:
 		_home_set = true
 		state_machine.start(self, s)
 		_poll_cooldown = 0.0
-	low_fuel = s.fuel_amount_max > 0.0 and (s.fuel_amount / s.fuel_amount_max) < profile.low_fuel_ratio
+	low_fuel = not s.infinite_fuel and s.fuel_amount_max > 0.0 and (s.fuel_amount / s.fuel_amount_max) < profile.low_fuel_ratio
 	_poll_cooldown -= delta
 	if _home_set and not _needs_full_poll(s) and _poll_cooldown > 0.0:
 		if _needs_fire_update(s):

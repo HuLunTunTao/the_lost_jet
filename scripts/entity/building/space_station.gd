@@ -16,6 +16,12 @@ extends Building
 @export var restore_interval: float = 40.0
 ## 没拆掉时也定时回满；关掉则只在残骸上恢复。
 @export var restore_while_standing: bool = true
+## 本站炮台无限弹药（综合测试用，开火不扣弹）。
+@export var turret_infinite_ammo: bool = false:
+	set(value):
+		turret_infinite_ammo = value
+		if is_inside_tree():
+			_apply_turret_supply()
 
 signal restored(hp_before: int, was_destroyed: bool, turrets_revived: int)
 
@@ -40,6 +46,7 @@ func _ready() -> void:
 			_portal.body_exited.connect(_on_portal_body_exited)
 	set_physics_process(true)
 	_sync_restore_process()
+	_apply_turret_supply()
 
 
 func _process(delta: float) -> void:
@@ -189,6 +196,13 @@ func restore() -> void:
 			(child as StationTurret).restore()
 		elif child.has_method("restore"):
 			child.restore()
+	_apply_turret_supply()
+
+
+func _apply_turret_supply() -> void:
+	for child in get_children():
+		if child is StationTurret:
+			(child as StationTurret).infinite_ammo = turret_infinite_ammo
 
 
 func _destroy() -> void:

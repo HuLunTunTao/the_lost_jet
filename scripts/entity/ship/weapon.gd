@@ -39,16 +39,23 @@ func _enter_tree() -> void:
 func ammo_percent() -> int:
 	if max_ammo <= 0:
 		return 0
+	if _owner_infinite_ammo():
+		return 100
 	return int(100.0 * float(ammo) / float(max_ammo))
+
+
+func has_ammo_for_shot() -> bool:
+	return _owner_infinite_ammo() or ammo >= ammo_cost
 
 
 func try_fire(owner_ship: Node, direction: Vector2, team_id: int) -> bool:
 	if block_laser_and_melee and (self is LaserWeapon or self is MeleeWeapon):
 		return false
-	if not can_fire or ammo < ammo_cost:
+	if not can_fire or not has_ammo_for_shot():
 		return false
 	var started := _Probe.begin()
-	ammo -= ammo_cost
+	if not _owner_infinite_ammo():
+		ammo -= ammo_cost
 	can_fire = false
 	cooldown_left = cooldown
 	set_process(true)
@@ -101,6 +108,15 @@ func _find_owner_ship() -> Node:
 			return node
 		node = node.get_parent()
 	return null
+
+
+func _owner_infinite_ammo() -> bool:
+	var owner := _find_owner_ship()
+	if owner is Ship:
+		return (owner as Ship).infinite_ammo
+	if owner is StationTurret:
+		return (owner as StationTurret).infinite_ammo
+	return false
 
 
 func _is_damage_authority() -> bool:

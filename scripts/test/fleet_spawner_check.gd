@@ -77,8 +77,54 @@ func _check_spawner(spawner, host: Node2D) -> PackedStringArray:
 
 
 func _run_replace_check() -> void:
+	await _check_spawn_supply_flags()
 	await _check_replace_mode()
 	_finish()
+
+
+func _check_spawn_supply_flags() -> void:
+	var host := Node2D.new()
+	host.name = "SupplyArena"
+	root.add_child(host)
+	var spawner = _Spawner.new()
+	spawner.name = "SupplySpawner"
+	spawner.spawn_parent_path = NodePath("../SupplyArena")
+	spawner.team_count = 1
+	spawner.initial_fighters = 1
+	spawner.initial_cruisers = 0
+	spawner.guards_per_team = 0
+	spawner.fighter_hp = 200
+	spawner.fighter_profile = AGGRESSIVE
+	spawner.spawn_infinite_fuel = true
+	spawner.spawn_infinite_ammo = true
+	root.add_child(spawner)
+	spawner.spawn_initial()
+	if host.get_child_count() != 1:
+		_failures.append("supply setup should spawn 1 ship")
+		spawner.free()
+		host.free()
+		return
+	var ship := host.get_child(0) as Ship
+	if not ship.infinite_fuel:
+		_failures.append("spawn_infinite_fuel should apply to spawned ship")
+	if not ship.infinite_ammo:
+		_failures.append("spawn_infinite_ammo should apply to spawned ship")
+	ship.fuel_amount = 1.0
+	ship.is_thrusting = true
+	ship._tick_fuel(1.0)
+	if absf(ship.fuel_amount - ship.fuel_amount_max) > 0.001:
+		_failures.append("infinite fuel ship should stay at max after thrust")
+	var weapon: Weapon = ship.weapon_slots[0].weapon if not ship.weapon_slots.is_empty() else null
+	if weapon:
+		weapon.ammo = weapon.ammo_cost
+		if not weapon.has_ammo_for_shot():
+			_failures.append("infinite ammo weapon should pass has_ammo_for_shot")
+		if weapon.try_fire(ship, Vector2.RIGHT, ship.team_id):
+			if weapon.ammo != weapon.ammo_cost:
+				_failures.append("infinite ammo try_fire should not consume ammo")
+	spawner.free()
+	host.free()
+	await process_frame
 
 
 func _check_replace_mode() -> void:

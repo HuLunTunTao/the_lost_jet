@@ -72,6 +72,8 @@ animation_speed = 0.2
 [node name="FleetSpawner" parent="." instance=ExtResource("12_fleet")]
 blue_frames = ExtResource("13_blue")
 red_frames = ExtResource("14_red")
+spawn_infinite_fuel = true
+spawn_infinite_ammo = true
 
 [node name="ObserverCamera" parent="." unique_id=1943075117 instance=ExtResource("9_observer")]
 zoom = Vector2(0.42, 0.42)
