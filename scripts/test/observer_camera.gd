@@ -13,6 +13,7 @@ const DIR_OF: Dictionary = {
 	KEY_DOWN: Vector2.DOWN,
 }
 const PICK_MASK := 6
+const _Notify := preload("res://scripts/ui/hud/notification_hud.gd")
 
 @export var move_speed: float = 520.0
 @export var sprint_multiplier: float = 2.6
@@ -30,6 +31,7 @@ var subject: Node = null
 var _target_zoom: float = 0.5
 var _last_press_ms: Dictionary = {}
 var _sprint: Dictionary = {}
+var _last_notify_key: String = ""
 
 
 func _ready() -> void:
@@ -297,6 +299,55 @@ func _sync_view() -> void:
 			(hud as ShipAmmoHud).subject = subject if show else null
 	if show and subject is Node2D:
 		global_position = (subject as Node2D).global_position
+	_notify_mode_change()
+
+
+func _notify_mode_change() -> void:
+	var key := _mode_notify_key()
+	if key == _last_notify_key:
+		return
+	_last_notify_key = key
+	var svc := get_tree().root.get_node_or_null("NotificationService") if get_tree() else null
+	if svc == null:
+		return
+	match mode:
+		Mode.OBSERVE:
+			svc.call(
+				"show",
+				"观察模式",
+				"左键选择单位 · 滚轮缩放 · 方向键平移",
+				3.0,
+				_Notify.Style.NEUTRAL,
+			)
+		Mode.FOLLOW:
+			svc.call(
+				"show",
+				"跟踪 · %s" % _subject_label(),
+				"F 接管操作 · Esc 返回观察",
+				3.2,
+				_Notify.Style.TRACK,
+			)
+		Mode.CONTROL:
+			svc.call(
+				"show",
+				"操作中 · %s" % _subject_label(),
+				"Esc 返回跟踪",
+				0.0,
+				_Notify.Style.CONTROL,
+			)
+
+
+func _mode_notify_key() -> String:
+	var sid := str(subject.get_instance_id()) if is_instance_valid(subject) else "none"
+	return "%s:%s" % [mode, sid]
+
+
+func _subject_label() -> String:
+	if not is_instance_valid(subject):
+		return "单位"
+	if subject is StationTurret:
+		return "炮台"
+	return subject.name
 
 
 func _hud() -> Node:

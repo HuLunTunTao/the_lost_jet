@@ -23,6 +23,7 @@ config/icon="res://icon.svg"
 
 Global="*res://scripts/autoload/global.gd"
 SceneManager="*res://scripts/autoload/scene_manager.gd"
+NotificationService="*res://scripts/autoload/notification_service.gd"
 VfxPrewarm="*res://scene/vfx/vfx_prewarm.tscn"
 
 [display]
