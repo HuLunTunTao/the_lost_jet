@@ -62,9 +62,10 @@ static func acquire_sprite() -> Node2D:
 	if not _pool_ready:
 		warm_sprite_pool()
 	while not _sprite_pool.is_empty():
-		var fx := _sprite_pool.pop_back() as Node2D
-		if is_instance_valid(fx):
-			return fx
+		var raw: Variant = _sprite_pool.pop_back()
+		if not is_instance_valid(raw):
+			continue
+		return raw as Node2D
 	return SPRITE_SCENE.instantiate() as Node2D
 
 
