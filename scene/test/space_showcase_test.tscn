@@ -75,6 +75,7 @@ red_frames = ExtResource("14_red")
 
 [node name="ObserverCamera" parent="." unique_id=1943075117 instance=ExtResource("9_observer")]
 zoom = Vector2(0.42, 0.42)
+player_hud_path = NodePath("../PlayerHud")
 
 [node name="PlayerHud" parent="." unique_id=1628306714 instance=ExtResource("8_hud")]
 
@@ -83,6 +84,6 @@ zoom = Vector2(0.42, 0.42)
 [node name="CombatLog" parent="." instance=ExtResource("15_log")]
 log_path = "user://space_showcase.log"
 log_tag = "showcase"
-status_header = "三阵营混战  观察镜头  滚轮缩放 / 方向键平移"
+status_header = "三阵营混战  观察镜头  左键选单位 / F操作 / Esc返回  滚轮缩放 / 方向键平移"
 
 [node name="CombatBenchHooks" parent="." instance=ExtResource("16_bench")]

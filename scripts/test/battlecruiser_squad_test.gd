@@ -12,4 +12,4 @@ func _ready() -> void:
 		cam.make_current()
 	var hud := get_node_or_null("PlayerHud")
 	if hud is ShipAmmoHud and player is Ship:
-		(hud as ShipAmmoHud).ship = player
+		(hud as ShipAmmoHud).subject = player

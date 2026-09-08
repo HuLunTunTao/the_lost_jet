@@ -4,12 +4,20 @@ extends Combatant
 ## 固定炮台：底座不动，炮塔 360° 转向，自动打附近非同队舰。
 ## 自己有碰撞和 HP，被打掉只废这一座，不拆整栋站。
 
+signal wrecked
+
 const SLOT_SCRIPT: GDScript = preload("res://scripts/entity/ship/weapon_slot.gd")
 const SHIP_GROUP := &"plane"
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
 const _Hull := preload("res://scripts/entity/ship/npc/npc_hull.gd")
 const TARGET_REFRESH_EVERY := 3
+const SLOT_ACTIONS: PackedStringArray = [
+	"fire_slot_0",
+	"fire_slot_1",
+	"fire_slot_2",
+	"fire_slot_3",
+]
 
 @export var hp_max: int = 280
 @export var engage_radius: float = 2000.0
@@ -29,6 +37,7 @@ var _flash_tween: Tween
 var _cached_target: Ship
 var _roster = null
 var _scan_age: int = 0
+var player_controlled: bool = false
 
 
 func _ready() -> void:
@@ -64,9 +73,11 @@ func wreck() -> void:
 	if is_destroyed:
 		return
 	is_destroyed = true
+	player_controlled = false
 	_notify_combat_state_changed()
 	_cached_target = null
 	_stop_laser_weapons()
+	wrecked.emit()
 	if _flash_tween != null and _flash_tween.is_valid():
 		_flash_tween.kill()
 	modulate = debris_modulate
@@ -108,6 +119,7 @@ func _stop_laser_weapons() -> void:
 func _flash() -> void:
 	if is_destroyed:
 		return
+	took_hit.emit()
 	if _flash_tween != null and _flash_tween.is_valid():
 		_flash_tween.kill()
 	modulate = Color(1.0, 0.55, 0.55, 1.0)
@@ -161,6 +173,9 @@ func _setup_slots() -> void:
 func _physics_process(delta: float) -> void:
 	if is_destroyed or rotation_node == null:
 		return
+	if player_controlled:
+		_player_control(delta)
+		return
 	var target := _current_target()
 	var want := rest_angle
 	if target:
@@ -181,6 +196,32 @@ func _physics_process(delta: float) -> void:
 			var w: Weapon = slot.weapon
 			if w is LaserWeapon or w is MeleeWeapon:
 				continue
+		slot.try_fire(dir, team_id)
+
+
+func _player_control(delta: float) -> void:
+	var want := rotation_node.rotation
+	if get_window() and get_window().has_focus():
+		var to_mouse := get_global_mouse_position() - global_position
+		if to_mouse.length_squared() > 0.0001:
+			want = to_mouse.angle()
+	var delta_a := wrapf(want - rotation_node.rotation, -PI, PI)
+	rotation_node.rotation += clampf(delta_a, -turn_speed * delta, turn_speed * delta)
+	if bool(get_meta(&"bench_block_fire", false)):
+		return
+	if get_window() == null or not get_window().has_focus():
+		return
+	var dir := facing_direction()
+	var skip_beams := Weapon.block_laser_and_melee
+	for i in weapon_slots.size():
+		var slot = weapon_slots[i]
+		if slot == null or not is_instance_valid(slot) or not is_instance_valid(slot.weapon):
+			continue
+		var weapon: Weapon = slot.weapon
+		if skip_beams and (weapon is LaserWeapon or weapon is MeleeWeapon):
+			continue
+		if i >= SLOT_ACTIONS.size() or not Input.is_action_just_pressed(SLOT_ACTIONS[i]):
+			continue
 		slot.try_fire(dir, team_id)
 
 

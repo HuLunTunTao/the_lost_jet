@@ -27,7 +27,7 @@ const _SHIP_GROUP := &"plane"
 @export var hit_intensity: float = 1.0
 @export var hidden_when_idle: bool = true
 
-var _owner_ship: Ship
+var _owner_unit: Node2D
 var _ring: Sprite2D
 var _arrows: Array[Sprite2D] = []
 var _flash_tween: Tween
@@ -63,17 +63,20 @@ static func enemy_needs_arrow(screen_distance: float, ring_r: float) -> bool:
 	return screen_distance > ring_r
 
 
-func bind_ship(ship: Ship) -> void:
-	if _owner_ship != null and _owner_ship.took_hit.is_connected(_on_owner_took_hit):
-		_owner_ship.took_hit.disconnect(_on_owner_took_hit)
-	_owner_ship = ship
-	if _owner_ship != null:
-		_owner_ship.took_hit.connect(_on_owner_took_hit)
-	set_process(_owner_ship != null)
+func bind_unit(unit: Node) -> void:
+	if _owner_unit != null and is_instance_valid(_owner_unit) and _owner_unit.has_signal("took_hit"):
+		if _owner_unit.took_hit.is_connected(_on_owner_took_hit):
+			_owner_unit.took_hit.disconnect(_on_owner_took_hit)
+	_owner_unit = unit as Node2D if unit is Node2D else null
+	if _owner_unit != null and _owner_unit.has_signal("took_hit"):
+		_owner_unit.took_hit.connect(_on_owner_took_hit)
+	set_process(_owner_unit != null)
+	if _owner_unit == null:
+		_apply_idle_look()
 
 
 func _process(_delta: float) -> void:
-	if _owner_ship == null or not is_instance_valid(_owner_ship):
+	if _owner_unit == null or not is_instance_valid(_owner_unit):
 		_apply_idle_look()
 		return
 	_sync_ring_to_viewport()
@@ -152,7 +155,7 @@ func _make_white_square() -> ImageTexture:
 
 
 func _update_from_enemies() -> void:
-	var origin := _owner_ship.global_position
+	var origin := _owner_unit.global_position
 	var enemies := _collect_nearby_enemies(origin, nearby_range)
 	if enemies.is_empty():
 		_proximity_intensity = 0.0
@@ -181,10 +184,10 @@ func _update_from_enemies() -> void:
 
 
 func _sync_screen_position() -> void:
-	var viewport := _owner_ship.get_viewport()
+	var viewport := _owner_unit.get_viewport()
 	if viewport == null:
 		return
-	global_position = viewport.get_canvas_transform() * _owner_ship.global_position
+	global_position = viewport.get_canvas_transform() * _owner_unit.global_position
 
 
 func _alert_factor(nearest_dist: float) -> float:
@@ -208,10 +211,10 @@ func _collect_nearby_enemies(origin: Vector2, scan_range: float) -> Array[Dictio
 		canvas = viewport.get_canvas_transform()
 	var origin_screen := canvas * origin
 	for node in get_tree().get_nodes_in_group(_SHIP_GROUP):
-		if node == _owner_ship or not is_instance_valid(node) or not (node is Ship):
+		if node == _owner_unit or not is_instance_valid(node) or not (node is Ship):
 			continue
 		var other := node as Ship
-		if other.is_dead or other.team_id == _owner_ship.team_id:
+		if other.is_dead or other.team_id == int(_owner_unit.get("team_id")):
 			continue
 		var offset := other.global_position - origin
 		var distance := offset.length()

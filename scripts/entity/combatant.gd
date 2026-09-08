@@ -6,6 +6,8 @@ extends CharacterBody2D
 
 const GROUP := &"combatant"
 
+signal took_hit
+
 var _team_id: int = 0
 var _combat_roster
 

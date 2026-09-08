@@ -1,7 +1,7 @@
 extends Ground
 
 ## 综合验收：三阵营持续混战、多座可全量恢复的太空站、远景行星/恒星。
-## 无玩家机，只用 ObserverCamera。日志和压测钩子是子节点测试组件。
+## 无玩家机。ObserverCamera：观察（无玩家 HUD）/ 跟踪 / 操作。日志和压测钩子是子节点测试组件。
 
 const STATION_SCENE: PackedScene = preload("res://scene/entity/building/space_station.tscn")
 const GUARD: NpcProfile = preload("res://resource/ship/npc/guard.tres")
@@ -24,8 +24,6 @@ var _bg_mat: ShaderMaterial
 func _ready() -> void:
 	player_path = NodePath()
 	super._ready()
-	if player_hud is CanvasItem:
-		(player_hud as CanvasItem).visible = false
 	if _bg:
 		if _bg.has_method("shader_material"):
 			_bg_mat = _bg.call("shader_material") as ShaderMaterial

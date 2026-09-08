@@ -98,4 +98,4 @@ func _apply_hud_binding() -> void:
 	if player_hud is ShipAmmoHud:
 		var player := get_player_ship()
 		if player is Ship:
-			(player_hud as ShipAmmoHud).ship = player
+			(player_hud as ShipAmmoHud).subject = player

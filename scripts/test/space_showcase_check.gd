@@ -74,6 +74,11 @@ func _check_scene() -> PackedStringArray:
 
 	if _ground.get_node_or_null("ObserverCamera") == null:
 		failures.append("missing ObserverCamera")
+	var player_hud := _ground.get_node_or_null("PlayerHud")
+	if player_hud == null:
+		failures.append("missing PlayerHud")
+	elif player_hud.visible:
+		failures.append("observer start should hide PlayerHud")
 	if _ground.get_node_or_null("FleetSpawner") == null:
 		failures.append("missing FleetSpawner")
 	else:

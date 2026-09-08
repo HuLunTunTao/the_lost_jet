@@ -13,15 +13,22 @@ var shield_ratio: float = 1.0
 func refresh(from: Variant = null) -> void:
 	hp_ratio = 0.0
 	shield_ratio = 0.0
-	var ship: Ship = from as Ship if is_instance_valid(from) and from is Ship else null
-	if ship != null:
-		if ship.hp_max > 0:
-			hp_ratio = clampf(float(ship.hp) / float(ship.hp_max), 0.0, 1.0)
-		if ship.shield_max > 0.0:
-			shield_ratio = clampf(ship.shield / ship.shield_max, 0.0, 1.0)
+	var hp := 0
+	var hp_max := 0
+	if is_instance_valid(from):
+		if "hp" in from:
+			hp = int(from.hp)
+		if "hp_max" in from:
+			hp_max = int(from.hp_max)
+		if from is Ship:
+			var ship := from as Ship
+			if ship.shield_max > 0.0:
+				shield_ratio = clampf(ship.shield / ship.shield_max, 0.0, 1.0)
+	if hp_max > 0:
+		hp_ratio = clampf(float(hp) / float(hp_max), 0.0, 1.0)
 	if _hp_label == null:
 		return
-	_hp_label.text = "船体"
+	_hp_label.text = "炮台" if from is StationTurret else "船体"
 	_shield_label.text = "护盾"
 	_hp_bar.value = hp_ratio * 100.0
 	_shield_bar.value = shield_ratio * 100.0

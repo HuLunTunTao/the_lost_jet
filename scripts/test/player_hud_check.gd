@@ -92,7 +92,7 @@ func _check_hud_states() -> PackedStringArray:
 	if _hud == null or _ship == null:
 		failures.append("hud or ship missing")
 		return failures
-	_hud.ship = _ship
+	_hud.subject = _ship
 	if _ship.weapon_slots.size() < 1 or _ship.weapon_slots[0].weapon == null:
 		failures.append("ship weapons not ready")
 		return failures

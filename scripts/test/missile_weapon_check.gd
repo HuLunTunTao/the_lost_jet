@@ -181,8 +181,8 @@ func _check_operator_only_fx(expect_paint: bool, expect_lock: bool) -> PackedStr
 	var other_hud := packed.instantiate() as ShipAmmoHud
 	root.add_child(owner_hud)
 	root.add_child(other_hud)
-	owner_hud.ship = _attacker
-	other_hud.ship = _victim
+	owner_hud.subject = _attacker
+	other_hud.subject = _victim
 	owner_hud.refresh()
 	other_hud.refresh()
 	var owner_line := owner_hud.get_node_or_null("LockPaint") as Line2D

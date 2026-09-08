@@ -47,8 +47,6 @@ var _pilot: Pilot
 var is_in_black_hole: bool = false
 var on_safe_area: bool = true
 
-signal took_hit
-
 var _flash_left: float = 0.0
 var _cached_hull_max_length: float = -1.0
 var _sprite_thrust_frame: int = -1
@@ -194,6 +192,20 @@ func _setup_pilot() -> void:
 		_pilot = IdlePilot.new()
 	_pilot.name = "Pilot"
 	add_child(_pilot)
+
+
+func set_player_controlled(on: bool) -> void:
+	if on == use_player_pilot and _pilot != null:
+		if on and _pilot is PlayerMousePilot:
+			return
+		if not on and not (_pilot is PlayerMousePilot):
+			return
+	use_player_pilot = on
+	if _pilot != null and is_instance_valid(_pilot):
+		remove_child(_pilot)
+		_pilot.queue_free()
+		_pilot = null
+	_setup_pilot()
 
 
 func _process(delta: float) -> void:
