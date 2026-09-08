@@ -5,11 +5,11 @@
 [ext_resource type="PackedScene" path="res://scene/entity/building/station_turret.tscn" id="3_turret"]
 [ext_resource type="Shader" uid="uid://ce30cdmet3krm" path="res://resource/shader/fx/station_portal.gdshader" id="4_portal"]
 
-[sub_resource type="RectangleShape2D" id="Rect_left"]
-size = Vector2(72, 318)
+[sub_resource type="ConvexPolygonShape2D" id="Poly_left"]
+points = PackedVector2Array(-36, -159, 8, -159, 36, -131, 36, 131, 8, 159, -36, 159)
 
-[sub_resource type="RectangleShape2D" id="Rect_right"]
-size = Vector2(72, 318)
+[sub_resource type="ConvexPolygonShape2D" id="Poly_right"]
+points = PackedVector2Array(-8, -159, 36, -159, 36, 159, -8, 159, -36, 131, -36, -131)
 
 [sub_resource type="RectangleShape2D" id="Rect_bridge_l"]
 size = Vector2(70, 54)
@@ -40,11 +40,11 @@ texture = ExtResource("2_hull")
 
 [node name="CollideLeft" type="CollisionShape2D" parent="." unique_id=1533122398]
 position = Vector2(-170, 0)
-shape = SubResource("Rect_left")
+shape = SubResource("Poly_left")
 
 [node name="CollideRight" type="CollisionShape2D" parent="." unique_id=1161661679]
 position = Vector2(170, 0)
-shape = SubResource("Rect_right")
+shape = SubResource("Poly_right")
 
 [node name="CollideBridgeL" type="CollisionShape2D" parent="." unique_id=1070793935]
 position = Vector2(-115, 0)

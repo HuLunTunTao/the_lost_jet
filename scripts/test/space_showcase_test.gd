@@ -48,6 +48,7 @@ func _ready() -> void:
 			]
 		)
 	_spawn_stations()
+	_setup_nav_grid()
 	if _fleet:
 		_fleet.spawn_initial()
 	_apply_parallax()
@@ -117,3 +118,13 @@ func _spawn_station(team: int, index: int, pos: Vector2) -> SpaceStation:
 	if _log:
 		_log.watch_station(station)
 	return station
+
+
+func _setup_nav_grid() -> void:
+	if nav_grid != null:
+		return
+	var grid := NpcNavGrid.new()
+	grid.name = "NavGrid"
+	grid.bounds = Rect2(-2400, -2400, 4800, 4800)
+	add_child(grid)
+	nav_grid = grid

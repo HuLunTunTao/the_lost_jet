@@ -80,11 +80,13 @@ static func _teardown_hum() -> void:
 
 
 static func _ensure_hum(owner: Node) -> bool:
+	if is_instance_valid(owner) and (owner.is_queued_for_deletion() or not owner.is_inside_tree()):
+		return false
 	if is_instance_valid(_hum) and _hum.is_inside_tree():
 		return true
 	_teardown_hum()
 	var tree := _scene_tree(owner)
-	if tree == null:
+	if tree == null or not is_instance_valid(tree.root):
 		return false
 	_hum = AudioStreamPlayer.new()
 	_hum.stream = JET_STREAM
@@ -94,13 +96,15 @@ static func _ensure_hum(owner: Node) -> bool:
 
 
 static func _ensure_shut(owner: Node = null) -> bool:
+	if is_instance_valid(owner) and (owner.is_queued_for_deletion() or not owner.is_inside_tree()):
+		return false
 	if is_instance_valid(_shut) and _shut.is_inside_tree():
 		return true
 	if is_instance_valid(_shut):
 		_shut.queue_free()
 		_shut = null
 	var tree := _scene_tree(owner)
-	if tree == null:
+	if tree == null or not is_instance_valid(tree.root):
 		return false
 	_shut = AudioStreamPlayer.new()
 	_shut.stream = SHUT_STREAM

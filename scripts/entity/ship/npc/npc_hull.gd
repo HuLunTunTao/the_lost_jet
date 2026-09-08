@@ -8,11 +8,13 @@ const _Probe := preload("res://scripts/debug/perf_probe.gd")
 static var cache_enabled: bool = true
 static var _shape_cache: Dictionary = {}
 static var _list_cache: Dictionary = {}
+static var _extent_cache: Dictionary = {}
 
 
 static func clear_cache() -> void:
 	_shape_cache.clear()
 	_list_cache.clear()
+	_extent_cache.clear()
 
 
 static func invalidate(body: Node) -> void:
@@ -21,6 +23,7 @@ static func invalidate(body: Node) -> void:
 	var id := body.get_instance_id()
 	_shape_cache.erase(id)
 	_list_cache.erase(id)
+	_extent_cache.erase(id)
 
 
 static func bump_epoch(body: Node) -> void:
@@ -30,14 +33,53 @@ static func bump_epoch(body: Node) -> void:
 	invalidate(body)
 
 
+## 计算物体相对自身原点的最远碰撞包围半径。
+static func hull_extent_radius(body: Node) -> float:
+	if body == null or not is_instance_valid(body):
+		return 16.0
+	var id := body.get_instance_id()
+	if cache_enabled and _extent_cache.has(id):
+		var item: Dictionary = _extent_cache[id]
+		if int(body.get_meta(&"hull_geom_epoch", 0)) == int(item.get("epoch", 0)):
+			return float(item.get("radius", 16.0))
+	var origin := Vector2.ZERO
+	if body is Node2D:
+		origin = (body as Node2D).global_position
+	var shapes := shape_list(body)
+	var max_ext := 16.0
+	if shapes.is_empty():
+		if body.has_method("hull_radius"):
+			max_ext = float(body.call("hull_radius"))
+	else:
+		for s in shapes:
+			max_ext = maxf(max_ext, _shape_extent(s.shape, s.xf, origin))
+	if cache_enabled:
+		_extent_cache[id] = {
+			"radius": max_ext,
+			"epoch": int(body.get_meta(&"hull_geom_epoch", 0)),
+		}
+	return max_ext
+
+
 static func query_body(body: Node, from: Vector2, inflate: float) -> Dictionary:
-	var prim := primary_shape(body)
-	if prim.is_empty():
+	var shapes := shape_list(body)
+	if shapes.is_empty():
 		var origin := Vector2.ZERO
 		if body is Node2D:
 			origin = (body as Node2D).global_position
 		return _query_disk(origin, 16.0, from, inflate)
-	return query_shape(prim.shape, prim.xf, from, inflate)
+	if shapes.size() == 1:
+		var item: Dictionary = shapes[0]
+		return query_shape(item.shape, item.xf, from, inflate)
+	var best_q: Dictionary = {}
+	var min_sdf := INF
+	for item in shapes:
+		var q: Dictionary = query_shape(item.shape, item.xf, from, inflate)
+		var s: float = float(q.get("sdf", INF))
+		if s < min_sdf:
+			min_sdf = s
+			best_q = q
+	return best_q
 
 
 static func query_shape(shape: Shape2D, xf: Transform2D, from: Vector2, inflate: float) -> Dictionary:
@@ -366,3 +408,30 @@ static func _sign_or(v: float, fallback: float) -> float:
 	if absf(v) < 0.0001:
 		return fallback
 	return signf(v)
+
+
+static func _shape_extent(shape: Shape2D, xf: Transform2D, origin: Vector2) -> float:
+	var scl := xf.get_scale()
+	var maxs := maxf(absf(scl.x), absf(scl.y))
+	if shape is CircleShape2D:
+		return origin.distance_to(xf.origin) + (shape as CircleShape2D).radius * maxs
+	if shape is RectangleShape2D:
+		var he: Vector2 = (shape as RectangleShape2D).size * 0.5
+		var farthest := 0.0
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				var p := xf * Vector2(he.x * sx, he.y * sy)
+				farthest = maxf(farthest, origin.distance_to(p))
+		return farthest
+	if shape is CapsuleShape2D:
+		var cap := shape as CapsuleShape2D
+		var along := cap.height * 0.5
+		var a := xf * Vector2(0.0, -along)
+		var b := xf * Vector2(0.0, along)
+		return maxf(origin.distance_to(a), origin.distance_to(b)) + cap.radius * maxs
+	if shape is ConvexPolygonShape2D:
+		var farthest_p := 0.0
+		for v in (shape as ConvexPolygonShape2D).points:
+			farthest_p = maxf(farthest_p, origin.distance_to(xf * v))
+		return farthest_p
+	return origin.distance_to(xf.origin) + 16.0 * maxs

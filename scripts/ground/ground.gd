@@ -16,6 +16,8 @@ var player_hud: Node
 var combat_roster = _Roster.new()
 var projectile_pool
 var laser_vfx_batch
+## 战场 A* 栅格；进攻绕障接近时由 NpcAttackState 读取。
+var nav_grid: NpcNavGrid
 
 
 func _ready() -> void:

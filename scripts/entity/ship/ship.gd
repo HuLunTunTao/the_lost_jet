@@ -50,6 +50,8 @@ var on_safe_area: bool = true
 var _flash_left: float = 0.0
 var _cached_hull_max_length: float = -1.0
 var _sprite_thrust_frame: int = -1
+## 上一物理帧贴墙接触法线（由 move_and_slide 汇总），用于阻断向墙喷气。
+var _wall_contact_normal: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -285,6 +287,10 @@ func _tick_fuel(delta: float) -> void:
 func _move(delta: float) -> void:
 	var had_fuel := fuel_amount > 0.0
 	_tick_fuel(delta)
+	if is_thrusting and had_fuel and _wall_contact_normal.length_squared() > 0.0001:
+		# 贴墙时禁止朝墙体内喷气，避免顶墙卡死。
+		if toward_direction.dot(_wall_contact_normal) < -0.1:
+			is_thrusting = false
 	if is_thrusting and had_fuel:
 		_set_thrust_frame(1)
 		velocity += toward_direction * propulsion_acceleration * delta
@@ -299,7 +305,27 @@ func _move(delta: float) -> void:
 			_JetAudio.play_shut_down()
 			has_shut_sound_played = true
 	move_and_slide()
+	_apply_wall_slide_relief(delta)
 	notify_transform_changed()
+
+
+func _apply_wall_slide_relief(delta: float) -> void:
+	_wall_contact_normal = Vector2.ZERO
+	var slide_count := get_slide_collision_count()
+	if slide_count <= 0:
+		return
+	for i in slide_count:
+		_wall_contact_normal += get_slide_collision(i).get_normal()
+	if _wall_contact_normal.length_squared() < 0.0001:
+		return
+	_wall_contact_normal = _wall_contact_normal.normalized()
+	if velocity.length_squared() >= 1225.0:
+		return
+	if is_thrusting and toward_direction.dot(_wall_contact_normal) < -0.1:
+		is_thrusting = false
+		_JetAudio.sync_thrust(self, false)
+		_set_thrust_frame(0)
+	velocity += _wall_contact_normal * minf(40.0, 120.0 * delta)
 
 
 func _set_thrust_frame(frame: int) -> void:

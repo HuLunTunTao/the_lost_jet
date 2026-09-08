@@ -18,6 +18,7 @@ var _rebuild_queued: bool = false
 
 func _ready() -> void:
 	_ready_done = true
+	add_to_group(&"nav_grid")
 	call_deferred("rebuild")
 
 

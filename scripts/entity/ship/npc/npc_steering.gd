@@ -103,6 +103,10 @@ func compute(
 		# 巡航不瞄准开火，始终按去向推进。
 		_commit = Commit.THRUST
 		_thrust_hold_left = maxf(_thrust_hold_left, 0.05)
+	elif intent.mode == NpcIntent.Mode.ATTACK and not intent.allow_fire:
+		# 进攻绕障接近：与巡航相同，只推进不瞄准。
+		_commit = Commit.THRUST
+		_thrust_hold_left = maxf(_thrust_hold_left, 0.05)
 	elif intent.mode == NpcIntent.Mode.GUARD and intent.orbit_radius > 1.0 and (not want_aim or escape_inward):
 		# 无射击窗口（或正在向心撞保护对象）时按圆环速度飞。
 		_commit = Commit.THRUST
@@ -291,6 +295,8 @@ func _slew_toward(raw: Vector2, delta: float) -> void:
 func _desired_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector2:
 	match intent.mode:
 		NpcIntent.Mode.ATTACK:
+			if not intent.allow_fire:
+				return _approach_velocity(ship, intent, max_speed)
 			return _attack_velocity(ship, intent, max_speed)
 		NpcIntent.Mode.FLEE:
 			var flee_dir := (intent.move_goal - ship.global_position)
@@ -381,6 +387,20 @@ func _avoid_blocked(ship: Ship, v: Vector2, grid) -> Vector2:
 	return best
 
 
+func _approach_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector2:
+	var goal := intent.move_goal
+	var grid = intent.nav_grid
+	if grid != null and grid.has_method(&"has_line_of_sight"):
+		if not grid.has_line_of_sight(ship.global_position, goal):
+			var path: PackedVector2Array = grid.find_path(ship.global_position, goal, false)
+			if path.size() >= 2:
+				goal = path[1]
+	var v := arrive(ship.global_position, goal, max_speed * 0.85)
+	if grid != null:
+		v = _avoid_blocked(ship, v, grid)
+	return v
+
+
 func _attack_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector2:
 	var hold := intent.move_goal
 	var v_arrive := arrive(ship.global_position, hold, max_speed)
@@ -388,7 +408,14 @@ func _attack_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector
 	intent.target = attack_target
 	if attack_target == null:
 		return v_arrive
-	var offset := ship.global_position - attack_target.global_position
+	var center_pos := attack_target.global_position
+	if attack_target is Building:
+		center_pos = attack_target.global_position
+	elif attack_target is StationTurret:
+		var parent = attack_target.get_parent()
+		if parent is Building:
+			center_pos = (parent as Building).global_position
+	var offset := ship.global_position - center_pos
 	var dist := offset.length()
 	var radial := offset / dist if dist > 0.001 else Vector2.RIGHT
 	var tangent_ccw := Vector2(-radial.y, radial.x)
