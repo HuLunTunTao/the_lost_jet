@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Headless：FleetSpawner 不依赖 Showcase，能刷初始舰和增援波。
+## Headless：FleetSpawner 不依赖 Showcase，能刷初始舰、波次增援与 REPLACE 原地补员。
 
 const _Spawner := preload("res://scripts/ground/fleet_spawner.gd")
 const AGGRESSIVE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres")
@@ -37,7 +37,7 @@ func _after_ready(spawner, host: Node2D) -> void:
 	_failures.append_array(_check_spawner(spawner, host))
 	spawner.free()
 	host.free()
-	_finish()
+	_run_replace_check.call_deferred()
 
 
 func _check_spawner(spawner, host: Node2D) -> PackedStringArray:
@@ -74,6 +74,56 @@ func _check_spawner(spawner, host: Node2D) -> PackedStringArray:
 	if int(spawner.wave_index[0]) != 1:
 		failures.append("wave index should advance")
 	return failures
+
+
+func _run_replace_check() -> void:
+	await _check_replace_mode()
+	_finish()
+
+
+func _check_replace_mode() -> void:
+	var host := Node2D.new()
+	host.name = "ReplaceArena"
+	root.add_child(host)
+	var spawner = _Spawner.new()
+	spawner.name = "ReplaceSpawner"
+	spawner.spawn_parent_path = NodePath("../ReplaceArena")
+	spawner.team_count = 1
+	spawner.initial_fighters = 1
+	spawner.initial_cruisers = 0
+	spawner.guards_per_team = 0
+	spawner.fighter_hp = 200
+	spawner.fighter_profile = AGGRESSIVE
+	spawner.reinforcing = true
+	spawner.reinforcement_mode = _Spawner.ReinforcementMode.REPLACE
+	spawner.replace_delay_sec = 0.05
+	root.add_child(spawner)
+	spawner.spawn_initial()
+	if host.get_child_count() != 1:
+		_failures.append("replace setup should spawn 1 ship, got %d" % host.get_child_count())
+		spawner.free()
+		host.free()
+		return
+	var ship := host.get_child(0) as Ship
+	var pos := ship.global_position
+	var spawned_before := int(spawner.spawned_ships)
+	ship.hit(99999)
+	for _i in 8:
+		await process_frame
+	if host.get_child_count() != 1:
+		_failures.append("replace mode should keep 1 live ship, got %d" % host.get_child_count())
+	if int(spawner.wave_ships) != 0:
+		_failures.append("replace mode should not spawn wave ships")
+	if int(spawner.spawned_ships) <= spawned_before:
+		_failures.append("replace mode should increment spawned_ships after respawn")
+	var replacement := host.get_child(0) as Ship
+	if replacement.global_position.distance_to(pos) > 1.0:
+		_failures.append("replacement should spawn at death position")
+	spawner.tick_waves(1.0)
+	if int(spawner.wave_ships) != 0:
+		_failures.append("replace mode tick_waves should stay idle")
+	spawner.free()
+	host.free()
 
 
 func _finish() -> void:

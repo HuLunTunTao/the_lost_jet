@@ -53,6 +53,8 @@ var _sprite_thrust_frame: int = -1
 ## 上一物理帧贴墙接触法线（由 move_and_slide 汇总），用于阻断向墙喷气。
 var _wall_contact_normal: Vector2 = Vector2.ZERO
 
+signal died
+
 
 func _ready() -> void:
 	super._ready()
@@ -449,4 +451,5 @@ func _die() -> void:
 			host = get_tree().root
 		# 舰毁优先占爆炸名额，齐射粒子让路。
 		ExplosionFx.play_at(host, global_position, 1.0, 3.0, false, 1.0, true)
+	died.emit()
 	queue_free()

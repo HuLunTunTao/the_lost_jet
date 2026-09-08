@@ -14,6 +14,7 @@ const SPANS := {
 
 const CASES: Array[Dictionary] = [
 	{"name": "baseline", "opts": {}},
+	{"name": "reinforce_replace", "opts": {"reinforcement_mode": "replace"}},
 	{"name": "roster_linear", "opts": {"combat_roster": {"force_linear_queries": true}}},
 	{"name": "roster_spatial", "opts": {"combat_roster": {"force_spatial_queries": true}}},
 	{"name": "roster_spatial_no_cache", "opts": {"combat_roster": {"force_spatial_queries": true, "enable_bucket_cache": false}}},

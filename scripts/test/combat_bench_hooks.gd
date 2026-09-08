@@ -92,6 +92,8 @@ func configure_benchmark(opts: Dictionary) -> void:
 		_scale_turrets(int(opts["turret_count"]))
 	if opts.has("npc_count"):
 		_scale_npcs(int(opts["npc_count"]))
+	if opts.has("reinforcement_mode"):
+		_apply_reinforcement_mode(String(opts["reinforcement_mode"]))
 
 
 func benchmark_snapshot() -> Dictionary:
@@ -160,6 +162,7 @@ func benchmark_snapshot() -> Dictionary:
 		"roster": roster_snapshot,
 		"isolate": isolate_applied,
 		"reinforcing": bool(fleet.reinforcing) if fleet and "reinforcing" in fleet else false,
+		"reinforcement_mode": _reinforcement_mode_token(fleet),
 	}
 
 
@@ -363,3 +366,24 @@ func _station_turrets() -> Array[StationTurret]:
 	for station in _all_stations():
 		list.append_array(_station_turrets_of(station))
 	return list
+
+
+func _apply_reinforcement_mode(token: String) -> void:
+	var fleet := _fleet_node()
+	if fleet == null or not ("reinforcement_mode" in fleet):
+		return
+	match token:
+		"replace":
+			fleet.reinforcement_mode = FleetSpawner.ReinforcementMode.REPLACE
+		"waves":
+			fleet.reinforcement_mode = FleetSpawner.ReinforcementMode.WAVES
+		_:
+			push_warning("CombatBenchHooks: unknown reinforcement_mode %s" % token)
+
+
+func _reinforcement_mode_token(fleet: Node) -> String:
+	if fleet == null or not ("reinforcement_mode" in fleet):
+		return "waves"
+	if int(fleet.reinforcement_mode) == FleetSpawner.ReinforcementMode.REPLACE:
+		return "replace"
+	return "waves"

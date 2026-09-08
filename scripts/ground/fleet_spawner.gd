@@ -1,12 +1,20 @@
 class_name FleetSpawner
 extends Node2D
 
-## 按阵营刷初始舰和增援波。挂到 Ground 下，把船丢进 spawn_parent（默认兄弟 Arena）。
+## 按阵营刷初始舰和增援。挂到 Ground 下，把船丢进 spawn_parent（默认兄弟 Arena）。
+## WAVES：定时波次增援；REPLACE：舰毁后延迟原地同型补员，维持场上数量。
 
-signal ship_spawned(ship: Ship, is_cruiser: bool, is_wave: bool)
-signal wave_spawned(team: int, wave_index: int, count: int)
+enum ReinforcementMode {
+	WAVES, ## 定时波次增援（默认）
+	REPLACE, ## 摧毁后延迟原地同型补员
+}
 
 const _Rng := preload("res://scripts/debug/sim_rng.gd")
+const FLEET_SPAWN_RECIPE := &"fleet_spawn_recipe"
+
+signal ship_spawned(ship: Ship, is_cruiser: bool, is_wave: bool)
+signal ship_replaced(ship: Ship, is_cruiser: bool)
+signal wave_spawned(team: int, wave_index: int, count: int)
 
 @export var fighter_scene: PackedScene = preload("res://scene/entity/ship/ship.tscn")
 @export var cruiser_scene: PackedScene = preload("res://scene/entity/ship/battlecruiser_ship.tscn")
@@ -27,6 +35,11 @@ const _Rng := preload("res://scripts/debug/sim_rng.gd")
 ]
 @export var blue_frames: SpriteFrames
 @export var red_frames: SpriteFrames
+## 增援模式：波次增援，或摧毁后原地同型补员。
+@export var reinforcement_mode: ReinforcementMode = ReinforcementMode.WAVES:
+	set(value):
+		reinforcement_mode = value
+		_sync_process()
 @export var reinforcing: bool = true:
 	set(value):
 		reinforcing = value
@@ -36,6 +49,8 @@ const _Rng := preload("res://scripts/debug/sim_rng.gd")
 @export var wave_interval: float = 20.0
 @export var wave_first_delay: float = 12.0
 @export var wave_team_stagger: float = 5.0
+## REPLACE 模式：舰毁爆炸后延迟多少秒原地补员。
+@export var replace_delay_sec: float = 0.5
 @export var spawn_initial_on_ready: bool = false
 
 var spawned_ships: int = 0
@@ -54,7 +69,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if reinforcing:
+	if reinforcing and reinforcement_mode == ReinforcementMode.WAVES:
 		tick_waves(delta)
 
 
@@ -78,7 +93,7 @@ func spawn_initial() -> void:
 
 
 func tick_waves(delta: float) -> void:
-	if not reinforcing:
+	if not reinforcing or reinforcement_mode != ReinforcementMode.WAVES:
 		return
 	_ensure_team_slots()
 	for team in team_count:
@@ -154,6 +169,7 @@ func spawn_ship(
 	var home := team_home(team)
 	if rot and home.length_squared() > 0.0001:
 		rot.rotation = (-home).angle()
+	_register_managed_ship(ship, team, profile, guard_path, is_cruiser)
 	spawned_ships += 1
 	ship_spawned.emit(ship, is_cruiser, is_wave)
 	return ship
@@ -198,6 +214,59 @@ func _spawn_team_fleet(team: int) -> void:
 		)
 
 
+func _register_managed_ship(
+		ship: Ship,
+		team: int,
+		profile: NpcProfile,
+		guard_path: NodePath,
+		is_cruiser: bool
+	) -> void:
+	ship.set_meta(FLEET_SPAWN_RECIPE, {
+		"team": team,
+		"profile": profile,
+		"guard_path": guard_path,
+		"is_cruiser": is_cruiser,
+	})
+	ship.died.connect(_on_managed_ship_died.bind(ship), CONNECT_ONE_SHOT)
+
+
+func _on_managed_ship_died(ship: Ship) -> void:
+	if reinforcement_mode != ReinforcementMode.REPLACE or not reinforcing:
+		return
+	if ship == null or not is_instance_valid(ship):
+		return
+	if not ship.has_meta(FLEET_SPAWN_RECIPE):
+		return
+	var recipe: Dictionary = ship.get_meta(FLEET_SPAWN_RECIPE)
+	var pos := ship.global_position
+	_schedule_replace(recipe, pos)
+
+
+func _schedule_replace(recipe: Dictionary, pos: Vector2) -> void:
+	if not is_inside_tree():
+		return
+	var delay := maxf(replace_delay_sec, 0.0)
+	var timer := get_tree().create_timer(delay)
+	timer.timeout.connect(_spawn_replace.bind(recipe, pos), CONNECT_ONE_SHOT)
+
+
+func _spawn_replace(recipe: Dictionary, pos: Vector2) -> void:
+	if not is_inside_tree() or not reinforcing or reinforcement_mode != ReinforcementMode.REPLACE:
+		return
+	var team := int(recipe.get("team", 0))
+	var is_cruiser := bool(recipe.get("is_cruiser", false))
+	var profile := recipe.get("profile") as NpcProfile
+	var guard_path: NodePath = recipe.get("guard_path", NodePath())
+	if profile == null:
+		profile = fighter_profile
+	_serial += 1
+	var kind := "Cruiser" if is_cruiser else "Fighter"
+	var ship_name := "T%d-R-%s-%d" % [team, kind, _serial]
+	var ship := spawn_ship(ship_name, team, profile, pos, guard_path, is_cruiser, false)
+	if ship:
+		ship_replaced.emit(ship, is_cruiser)
+
+
 func _apply_hp(ship: Ship, is_cruiser: bool) -> void:
 	var hp := cruiser_hp if is_cruiser else fighter_hp
 	if hp <= 0:
@@ -220,4 +289,4 @@ func _ensure_team_slots() -> void:
 
 
 func _sync_process() -> void:
-	set_process(reinforcing and is_inside_tree())
+	set_process(reinforcing and reinforcement_mode == ReinforcementMode.WAVES and is_inside_tree())
