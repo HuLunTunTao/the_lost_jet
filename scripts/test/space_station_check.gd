@@ -70,6 +70,7 @@ func _after_ready() -> void:
 		if w.get_script().resource_path != LASER_PATH:
 			_failures.append("%s W is %s" % [turret.name, w.get_script().resource_path])
 			break
+	_failures.append_array(_check_station_invincible())
 	if not turrets.is_empty():
 		_failures.append_array(_check_turret_target_stagger(turrets[0]))
 		_failures.append_array(_check_shared_target_matches_roster(turrets[0]))
@@ -263,6 +264,17 @@ func _check_auto_restore() -> PackedStringArray:
 	return failures
 
 
+func _check_station_invincible() -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var hp_before := _station.hp
+	_station.invincible = true
+	_station.hit(99999)
+	if _station.hp != hp_before:
+		failures.append("invincible station should ignore hit damage")
+	_station.invincible = false
+	return failures
+
+
 func _check_turret_infinite_ammo(turret: StationTurret) -> PackedStringArray:
 	var failures: PackedStringArray = []
 	_station.turret_infinite_ammo = true
@@ -278,6 +290,13 @@ func _check_turret_infinite_ammo(turret: StationTurret) -> PackedStringArray:
 	if weapon.try_fire(turret, Vector2.RIGHT, turret.team_id):
 		if weapon.ammo != weapon.ammo_cost:
 			failures.append("infinite ammo turret try_fire should not consume ammo")
+	_station.turret_invincible = true
+	var hp_before := turret.hp
+	turret.hit(99999)
+	if turret.hp != hp_before:
+		failures.append("turret_invincible should apply to turrets")
+	_station.turret_invincible = false
+	turret.invincible = false
 	return failures
 
 

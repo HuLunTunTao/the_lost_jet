@@ -20,6 +20,8 @@ var _combat_roster
 		_team_id = value
 		if _combat_roster != null:
 			_combat_roster.mark_team_dirty(self)
+## 无敌：不受 hit 伤害（默认关）。
+@export var invincible: bool = false
 
 
 func _ready() -> void:

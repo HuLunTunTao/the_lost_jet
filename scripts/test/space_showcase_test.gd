@@ -115,6 +115,8 @@ func _spawn_station(team: int, index: int, pos: Vector2) -> SpaceStation:
 	station.restore_interval = STATION_RESTORE_INTERVAL
 	station.restore_while_standing = true
 	station.turret_infinite_ammo = true
+	station.turret_invincible = true
+	station.invincible = true
 	_arena.add_child(station)
 	if _log:
 		_log.watch_station(station)

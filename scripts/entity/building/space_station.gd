@@ -22,6 +22,12 @@ extends Building
 		turret_infinite_ammo = value
 		if is_inside_tree():
 			_apply_turret_supply()
+## 本站炮台无敌（综合测试用，不受 hit 伤害）。
+@export var turret_invincible: bool = false:
+	set(value):
+		turret_invincible = value
+		if is_inside_tree():
+			_apply_turret_supply()
 
 signal restored(hp_before: int, was_destroyed: bool, turrets_revived: int)
 
@@ -202,7 +208,9 @@ func restore() -> void:
 func _apply_turret_supply() -> void:
 	for child in get_children():
 		if child is StationTurret:
-			(child as StationTurret).infinite_ammo = turret_infinite_ammo
+			var turret := child as StationTurret
+			turret.infinite_ammo = turret_infinite_ammo
+			turret.invincible = turret_invincible
 
 
 func _destroy() -> void:

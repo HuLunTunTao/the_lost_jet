@@ -62,7 +62,7 @@ func _ensure_local_camera() -> void:
 
 
 func hit(value, damage_type: CombatDamage.Type = CombatDamage.Type.UNTYPED) -> void:
-	if is_dead:
+	if is_dead or invincible:
 		return
 	hp = max(0, hp - CombatDamage.mitigated(float(value), damage_type, loadout))
 	start_flash_rpc.rpc()

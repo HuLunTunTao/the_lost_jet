@@ -368,7 +368,7 @@ func _tick_shield(delta: float) -> void:
 
 
 func hit(value, damage_type: CombatDamage.Type = CombatDamage.Type.UNTYPED) -> void:
-	if is_dead:
+	if is_dead or invincible:
 		return
 	## UNTYPED（黑洞/危险区）不吃甲；武器命中带 KINETIC/ENERGY/EXPLOSIVE。
 	var dmg := CombatDamage.mitigated(float(value), damage_type, loadout)

@@ -39,7 +39,7 @@ func is_combat_dead() -> bool:
 
 
 func hit(value, _damage_type: CombatDamage.Type = CombatDamage.Type.UNTYPED) -> void:
-	if is_destroyed:
+	if is_destroyed or invincible:
 		return
 	hp = maxi(0, hp - int(value))
 	_flash()
