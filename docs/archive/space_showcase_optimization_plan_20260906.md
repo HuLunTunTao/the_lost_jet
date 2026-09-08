@@ -1,8 +1,10 @@
 # Space Showcase 性能优化实施计划
 
+> **已归档（2026-09-08）**。P0–P4 大多已实施；现状见 [`../performance/space_showcase_status.md`](../performance/space_showcase_status.md)。文首「待实施」已过时。
+
 日期：2026-09-06  
 研究基线：`9ce9139`，实施前重新记录实际 revision 与工作区差异。  
-状态：待实施。本文中的预算与预期均不是已经实现的收益。  
+状态：~~待实施~~ **已归档**（多数任务已完成）。本文中的预算与预期均不是已经实现的收益。  
 适用场景：`res://scene/test/space_showcase_test.tscn`。  
 技术约束：Godot 4.7、GDScript、GL Compatibility，遵守仓库 `AGENTS.md`。
 
@@ -268,7 +270,7 @@ CPU 主线程和 GPU 各争取 7–8 ms 内，留调度余量；二者存在流�
 
 ## 13. 参考资料
 
-- 旧报告：`docs/performance/space_showcase_baseline.md`，使用时以本文列出的历史限制为准。
+- 旧报告：[`docs/archive/space_showcase_baseline_20260906.md`](../archive/space_showcase_baseline_20260906.md)，使用时以本文列出的历史限制为准。
 - [Godot：Using Servers](https://docs.godotengine.org/en/stable/tutorials/performance/using_servers.html)。
 - [Godot：Multiple resolutions](https://docs.godotengine.org/en/stable/tutorials/rendering/multiple_resolutions.html)。
 - [Godot：Physics interpolation introduction](https://docs.godotengine.org/en/stable/tutorials/physics/interpolation/physics_interpolation_introduction.html)。

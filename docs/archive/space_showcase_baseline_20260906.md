@@ -1,5 +1,7 @@
 # `space_showcase_test.tscn` 性能基线
 
+> **已归档（2026-09-08）**。当前协议见 [`../performance/README.md`](../performance/README.md)。下文含过时场景描述（如 6 NPC + 1 巡洋）、1280×720 与数字 case 参数。
+
 日期：2026-09-06  
 环境：Godot 4.7.2 stable，macOS，GL Compatibility，headless，单独进程运行每个 case。
 
