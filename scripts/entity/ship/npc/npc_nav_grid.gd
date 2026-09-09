@@ -22,6 +22,23 @@ func _ready() -> void:
 	call_deferred("rebuild")
 
 
+## 从 Ship 向上找 Ground.nav_grid，或场景内 nav_grid 组。
+static func find_for_ship(ship: Ship):
+	if ship == null or not ship.is_inside_tree():
+		return null
+	var node: Node = ship
+	while node != null:
+		if node is Ground:
+			var ground := node as Ground
+			if ground.nav_grid != null:
+				return ground.nav_grid
+		node = node.get_parent()
+	for grid_node in ship.get_tree().get_nodes_in_group(&"nav_grid"):
+		if grid_node.has_method(&"has_line_of_sight"):
+			return grid_node
+	return null
+
+
 func rebuild() -> void:
 	if not is_inside_tree():
 		return

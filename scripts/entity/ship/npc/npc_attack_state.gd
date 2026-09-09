@@ -31,7 +31,7 @@ func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
 	intent.mode = NpcIntent.Mode.ATTACK
 	intent.allow_fire = intent.target != null
 	intent.allow_thrust = not pilot.low_fuel
-	intent.nav_grid = _find_nav_grid(ship)
+	intent.nav_grid = NpcNavGrid.find_for_ship(ship)
 	var range_keep: float = intent.desired_range
 	var target := NpcPerception.live_combatant(intent.target)
 	intent.target = target
@@ -139,22 +139,6 @@ static func _host_building(target: Combatant) -> Building:
 		var parent = target.get_parent()
 		if parent is Building:
 			return parent as Building
-	return null
-
-
-static func _find_nav_grid(ship: Ship):
-	if ship == null or not ship.is_inside_tree():
-		return null
-	var node: Node = ship
-	while node != null:
-		if node is Ground:
-			var ground := node as Ground
-			if ground.nav_grid != null:
-				return ground.nav_grid
-		node = node.get_parent()
-	for grid_node in ship.get_tree().get_nodes_in_group(&"nav_grid"):
-		if grid_node.has_method(&"has_line_of_sight"):
-			return grid_node
 	return null
 
 

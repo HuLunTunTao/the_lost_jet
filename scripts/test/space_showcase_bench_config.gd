@@ -11,6 +11,7 @@ const SPANS := {
 	"long": {"warmup": 10.0, "sample": 170.0},
 	"endurance": {"warmup": 10.0, "sample": 590.0},
 	"marathon_short": {"warmup": 10.0, "sample": 180.0},
+	"marathon_36m": {"warmup": 10.0, "sample": 2160.0},
 	"marathon": {"warmup": 60.0, "sample": 25200.0},
 }
 
@@ -141,7 +142,7 @@ static func parse(args: PackedStringArray) -> Dictionary:
 
 
 static func is_marathon_span(span: String) -> bool:
-	return span == "marathon" or span == "marathon_short"
+	return span == "marathon" or span == "marathon_short" or span == "marathon_36m"
 
 
 static func dump_config(cfg: Dictionary) -> String:

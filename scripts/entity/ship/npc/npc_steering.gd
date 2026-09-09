@@ -107,6 +107,10 @@ func compute(
 		# 进攻绕障接近：与巡航相同，只推进不瞄准。
 		_commit = Commit.THRUST
 		_thrust_hold_left = maxf(_thrust_hold_left, 0.05)
+	elif intent.mode == NpcIntent.Mode.FLEE or intent.mode == NpcIntent.Mode.RETURN:
+		# 撤退/返航优先绕开建筑，与绕障接近相同只推进。
+		_commit = Commit.THRUST
+		_thrust_hold_left = maxf(_thrust_hold_left, 0.05)
 	elif intent.mode == NpcIntent.Mode.GUARD and intent.orbit_radius > 1.0 and (not want_aim or escape_inward):
 		# 无射击窗口（或正在向心撞保护对象）时按圆环速度飞。
 		_commit = Commit.THRUST
@@ -299,12 +303,9 @@ func _desired_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vecto
 				return _approach_velocity(ship, intent, max_speed)
 			return _attack_velocity(ship, intent, max_speed)
 		NpcIntent.Mode.FLEE:
-			var flee_dir := (intent.move_goal - ship.global_position)
-			if flee_dir.length_squared() < 0.0001:
-				flee_dir = ship.facing_direction()
-			return flee_dir.normalized() * max_speed
+			return _flee_velocity(ship, intent, max_speed)
 		NpcIntent.Mode.RETURN:
-			return arrive(ship.global_position, intent.move_goal, max_speed)
+			return _approach_velocity(ship, intent, max_speed)
 		NpcIntent.Mode.GUARD:
 			if intent.orbit_radius > 1.0:
 				return _orbit_follow_velocity(ship, intent, max_speed)
@@ -385,6 +386,16 @@ func _avoid_blocked(ship: Ship, v: Vector2, grid) -> Vector2:
 			best = cand * v.length()
 			_avoid_sign = 1.0 if ang > 0.0 else -1.0
 	return best
+
+
+func _flee_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector2:
+	var flee_dir := intent.move_goal - ship.global_position
+	if flee_dir.length_squared() < 0.0001:
+		flee_dir = ship.facing_direction()
+	var v := flee_dir.normalized() * max_speed
+	if intent.nav_grid != null:
+		v = _avoid_blocked(ship, v, intent.nav_grid)
+	return v
 
 
 func _approach_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector2:

@@ -2,11 +2,11 @@ class_name FleetSpawner
 extends Node2D
 
 ## 按阵营刷初始舰和增援。挂到 Ground 下，把船丢进 spawn_parent（默认兄弟 Arena）。
-## WAVES：定时波次增援；REPLACE：舰毁后延迟原地同型补员，维持场上数量。
+## WAVES：定时波次增援；REPLACE：舰毁后延迟在舰队 home 同槽补员，维持场上数量。
 
 enum ReinforcementMode {
 	WAVES, ## 定时波次增援
-	REPLACE, ## 摧毁后延迟原地同型补员（Showcase 默认）
+	REPLACE, ## 摧毁后延迟在舰队 home 同槽补员（Showcase 默认）
 }
 
 const _Rng := preload("res://scripts/debug/sim_rng.gd")
@@ -51,7 +51,7 @@ signal unit_died(uid: String, team: int, kind: String, pos: Vector2, recipe: Dic
 @export var wave_interval: float = 20.0
 @export var wave_first_delay: float = 12.0
 @export var wave_team_stagger: float = 5.0
-## REPLACE 模式：舰毁爆炸后延迟多少秒原地补员。
+## REPLACE 模式：舰毁爆炸后延迟多少秒在舰队 home 补员。
 @export var replace_delay_sec: float = 0.5
 ## 生成舰启用无限燃料（综合测试用，喷气不消耗）。
 @export var spawn_infinite_fuel: bool = false
@@ -258,18 +258,18 @@ func _on_managed_ship_died(ship: Ship) -> void:
 	var uid := String(ship.get_meta(FLEET_UID, ship.name))
 	var kind := "cruiser" if bool(recipe.get("is_cruiser", false)) else "fighter"
 	unit_died.emit(uid, int(recipe.get("team", 0)), kind, pos, recipe)
-	_schedule_replace(recipe, pos)
+	_schedule_replace(recipe)
 
 
-func _schedule_replace(recipe: Dictionary, pos: Vector2) -> void:
+func _schedule_replace(recipe: Dictionary) -> void:
 	if not is_inside_tree():
 		return
 	var delay := maxf(replace_delay_sec, 0.0)
 	var timer := get_tree().create_timer(delay)
-	timer.timeout.connect(_spawn_replace.bind(recipe, pos), CONNECT_ONE_SHOT)
+	timer.timeout.connect(_spawn_replace.bind(recipe), CONNECT_ONE_SHOT)
 
 
-func _spawn_replace(recipe: Dictionary, pos: Vector2) -> void:
+func _spawn_replace(recipe: Dictionary) -> void:
 	if not is_inside_tree() or not reinforcing or reinforcement_mode != ReinforcementMode.REPLACE:
 		return
 	var team := int(recipe.get("team", 0))
@@ -281,10 +281,33 @@ func _spawn_replace(recipe: Dictionary, pos: Vector2) -> void:
 	_serial += 1
 	var kind := "Cruiser" if is_cruiser else "Fighter"
 	var uid := String(recipe.get("uid", ""))
+	var pos := _replace_spawn_pos(team, is_cruiser, uid)
 	var ship_name := "T%d-R-%s-%d" % [team, kind, _serial]
 	var ship := spawn_ship(ship_name, team, profile, pos, guard_path, is_cruiser, false, uid)
 	if ship:
 		ship_replaced.emit(ship, is_cruiser)
+
+
+## REPLACE 补员位置：与初始舰队同 uid 槽位，在 team home 前方展开。
+func _replace_spawn_pos(team: int, is_cruiser: bool, uid: String) -> Vector2:
+	var home := team_home(team)
+	var inward := -home.normalized() if home.length_squared() > 0.0001 else Vector2.DOWN
+	var side := inward.rotated(PI * 0.5)
+	var lane := _uid_spawn_lane(uid, is_cruiser)
+	if is_cruiser:
+		return home + inward * 280.0 + side * (lane - 0.5) * 220.0
+	return home + inward * 520.0 + side * lane * 70.0
+
+
+func _uid_spawn_lane(uid: String, is_cruiser: bool) -> float:
+	var parts := uid.split("-")
+	if parts.size() >= 3 and String(parts[2]).is_valid_int():
+		var idx := int(parts[2])
+		if is_cruiser:
+			return float(idx)
+		var n := maxi(initial_fighters, 1)
+		return float(idx) - float(n - 1) * 0.5
+	return float(hash(uid) % 1000) / 100.0 - 5.0
 
 
 func _apply_hp(ship: Ship, is_cruiser: bool) -> void:

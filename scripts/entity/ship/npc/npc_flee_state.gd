@@ -32,4 +32,12 @@ func fill_intent(pilot, ship: Ship, intent: NpcIntent) -> void:
 	var dir: Vector2 = pilot.perception.flee_direction
 	if dir.length_squared() < 0.0001:
 		dir = -ship.facing_direction()
-	intent.move_goal = ship.global_position + dir.normalized() * 420.0
+	var goal := ship.global_position + dir.normalized() * 420.0
+	intent.nav_grid = NpcNavGrid.find_for_ship(ship)
+	var grid = intent.nav_grid
+	if grid != null and grid.has_method(&"find_path"):
+		if grid.has_method(&"has_line_of_sight") and not grid.has_line_of_sight(ship.global_position, goal):
+			var path: PackedVector2Array = grid.find_path(ship.global_position, goal, false)
+			if path.size() >= 2:
+				goal = path[1]
+	intent.move_goal = goal

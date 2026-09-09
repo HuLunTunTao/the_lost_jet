@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Headless：FleetSpawner 不依赖 Showcase，能刷初始舰、波次增援与 REPLACE 原地补员。
+## Headless：FleetSpawner 不依赖 Showcase，能刷初始舰、波次增援与 REPLACE home 补员。
 
 const _Spawner := preload("res://scripts/ground/fleet_spawner.gd")
 const AGGRESSIVE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres")
@@ -152,7 +152,8 @@ func _check_replace_mode() -> void:
 		host.free()
 		return
 	var ship := host.get_child(0) as Ship
-	var pos := ship.global_position
+	var death_pos := ship.global_position
+	var home_pos := spawner._replace_spawn_pos(0, false, String(ship.get_meta(_Spawner.FLEET_UID, ship.name)))
 	var spawned_before := int(spawner.spawned_ships)
 	ship.hit(99999)
 	for _i in 8:
@@ -164,8 +165,11 @@ func _check_replace_mode() -> void:
 	if int(spawner.spawned_ships) <= spawned_before:
 		_failures.append("replace mode should increment spawned_ships after respawn")
 	var replacement := host.get_child(0) as Ship
-	if replacement.global_position.distance_to(pos) > 1.0:
-		_failures.append("replacement should spawn at death position")
+	if replacement.global_position.distance_to(home_pos) > 1.0:
+		_failures.append("replacement should spawn at fleet home slot, not death pos (home dist %.1f death dist %.1f)" % [
+			replacement.global_position.distance_to(home_pos),
+			replacement.global_position.distance_to(death_pos),
+		])
 	spawner.tick_waves(1.0)
 	if int(spawner.wave_ships) != 0:
 		_failures.append("replace mode tick_waves should stay idle")
