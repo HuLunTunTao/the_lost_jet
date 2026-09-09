@@ -5,16 +5,18 @@ extends Node2D
 ## WAVES：定时波次增援；REPLACE：舰毁后延迟原地同型补员，维持场上数量。
 
 enum ReinforcementMode {
-	WAVES, ## 定时波次增援（默认）
-	REPLACE, ## 摧毁后延迟原地同型补员
+	WAVES, ## 定时波次增援
+	REPLACE, ## 摧毁后延迟原地同型补员（Showcase 默认）
 }
 
 const _Rng := preload("res://scripts/debug/sim_rng.gd")
 const FLEET_SPAWN_RECIPE := &"fleet_spawn_recipe"
+const FLEET_UID := &"fleet_uid"
 
 signal ship_spawned(ship: Ship, is_cruiser: bool, is_wave: bool)
 signal ship_replaced(ship: Ship, is_cruiser: bool)
 signal wave_spawned(team: int, wave_index: int, count: int)
+signal unit_died(uid: String, team: int, kind: String, pos: Vector2, recipe: Dictionary)
 
 @export var fighter_scene: PackedScene = preload("res://scene/entity/ship/ship.tscn")
 @export var cruiser_scene: PackedScene = preload("res://scene/entity/ship/battlecruiser_ship.tscn")
@@ -23,9 +25,9 @@ signal wave_spawned(team: int, wave_index: int, count: int)
 @export var spawn_parent_path: NodePath = NodePath("../Arena")
 @export var team_count: int = 3
 @export var home_radius: float = 1680.0
-@export var initial_fighters: int = 22
+@export var initial_fighters: int = 48
 @export var initial_cruisers: int = 2
-@export var guards_per_team: int = 4
+@export var guards_per_team: int = 0
 @export var fighter_hp: int = 12000
 @export var cruiser_hp: int = 18000
 @export var team_tints: Array[Color] = [
@@ -36,7 +38,7 @@ signal wave_spawned(team: int, wave_index: int, count: int)
 @export var blue_frames: SpriteFrames
 @export var red_frames: SpriteFrames
 ## 增援模式：波次增援，或摧毁后原地同型补员。
-@export var reinforcement_mode: ReinforcementMode = ReinforcementMode.WAVES:
+@export var reinforcement_mode: ReinforcementMode = ReinforcementMode.REPLACE:
 	set(value):
 		reinforcement_mode = value
 		_sync_process()
@@ -140,7 +142,8 @@ func spawn_ship(
 		pos: Vector2,
 		guard_path: NodePath,
 		is_cruiser: bool,
-		is_wave: bool = false
+		is_wave: bool = false,
+		uid: String = ""
 	) -> Ship:
 	var packed := cruiser_scene if is_cruiser else fighter_scene
 	if packed == null:
@@ -153,6 +156,9 @@ func spawn_ship(
 		ship.free()
 		return null
 	ship.name = ship_name
+	if uid.is_empty():
+		uid = ship_name
+	ship.set_meta(FLEET_UID, uid)
 	ship.team_id = team
 	ship.position = pos
 	ship.npc_profile = profile
@@ -175,7 +181,7 @@ func spawn_ship(
 	var home := team_home(team)
 	if rot and home.length_squared() > 0.0001:
 		rot.rotation = (-home).angle()
-	_register_managed_ship(ship, team, profile, guard_path, is_cruiser)
+	_register_managed_ship(ship, team, profile, guard_path, is_cruiser, uid)
 	spawned_ships += 1
 	ship_spawned.emit(ship, is_cruiser, is_wave)
 	return ship
@@ -199,8 +205,9 @@ func _spawn_team_fleet(team: int) -> void:
 	var side := inward.rotated(PI * 0.5)
 	for i in initial_cruisers:
 		var pos := home + inward * 280.0 + side * (float(i) - 0.5) * 220.0
+		var uid := "T%d-C-%d" % [team, i]
 		spawn_ship(
-			"T%d-Cruiser-%d" % [team, i], team, fighter_profile, pos, NodePath(), true, false
+			"T%d-Cruiser-%d" % [team, i], team, fighter_profile, pos, NodePath(), true, false, uid
 		)
 	for i in initial_fighters:
 		var station: SpaceStation = stations[i % stations.size()] if not stations.is_empty() else null
@@ -215,8 +222,9 @@ func _spawn_team_fleet(team: int) -> void:
 		else:
 			var lane := (float(i) - float(initial_fighters - 1) * 0.5)
 			pos = home + inward * 520.0 + side * lane * 70.0
+		var uid := "T%d-F-%d" % [team, i]
 		spawn_ship(
-			"T%d-Fighter-%d" % [team, i], team, profile, pos, guard_path, false, false
+			"T%d-Fighter-%d" % [team, i], team, profile, pos, guard_path, false, false, uid
 		)
 
 
@@ -225,13 +233,15 @@ func _register_managed_ship(
 		team: int,
 		profile: NpcProfile,
 		guard_path: NodePath,
-		is_cruiser: bool
+		is_cruiser: bool,
+		uid: String
 	) -> void:
 	ship.set_meta(FLEET_SPAWN_RECIPE, {
 		"team": team,
 		"profile": profile,
 		"guard_path": guard_path,
 		"is_cruiser": is_cruiser,
+		"uid": uid,
 	})
 	ship.died.connect(_on_managed_ship_died.bind(ship), CONNECT_ONE_SHOT)
 
@@ -245,6 +255,9 @@ func _on_managed_ship_died(ship: Ship) -> void:
 		return
 	var recipe: Dictionary = ship.get_meta(FLEET_SPAWN_RECIPE)
 	var pos := ship.global_position
+	var uid := String(ship.get_meta(FLEET_UID, ship.name))
+	var kind := "cruiser" if bool(recipe.get("is_cruiser", false)) else "fighter"
+	unit_died.emit(uid, int(recipe.get("team", 0)), kind, pos, recipe)
 	_schedule_replace(recipe, pos)
 
 
@@ -267,8 +280,9 @@ func _spawn_replace(recipe: Dictionary, pos: Vector2) -> void:
 		profile = fighter_profile
 	_serial += 1
 	var kind := "Cruiser" if is_cruiser else "Fighter"
+	var uid := String(recipe.get("uid", ""))
 	var ship_name := "T%d-R-%s-%d" % [team, kind, _serial]
-	var ship := spawn_ship(ship_name, team, profile, pos, guard_path, is_cruiser, false)
+	var ship := spawn_ship(ship_name, team, profile, pos, guard_path, is_cruiser, false, uid)
 	if ship:
 		ship_replaced.emit(ship, is_cruiser)
 

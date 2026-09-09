@@ -1,6 +1,5 @@
 extends Node
 
-
 #var pre_path:String="res://"
 var pre_path:String="./"
 

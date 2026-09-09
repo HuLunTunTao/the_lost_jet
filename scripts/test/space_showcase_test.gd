@@ -37,13 +37,13 @@ func _ready() -> void:
 		_fleet.guard_profile = _make_guard_profile()
 	if _log:
 		_log.write(
-			"START teams=%d stations/team=%d fighters=%d cruisers=%d wave=%d-%d restore=%.0fs"
+			"START teams=%d stations/team=%d fighters=%d cruisers=%d mode=%s replace_delay=%.1fs restore=%.0fs"
 			% [
 				TEAM_COUNT, STATIONS_PER_TEAM,
 				int(_fleet.initial_fighters) if _fleet else 0,
 				int(_fleet.initial_cruisers) if _fleet else 0,
-				int(_fleet.wave_min) if _fleet else 0,
-				int(_fleet.wave_max) if _fleet else 0,
+				"REPLACE" if _fleet and int(_fleet.reinforcement_mode) == FleetSpawner.ReinforcementMode.REPLACE else "WAVES",
+				float(_fleet.replace_delay_sec) if _fleet else 0.0,
 				STATION_RESTORE_INTERVAL,
 			]
 		)
@@ -117,6 +117,7 @@ func _spawn_station(team: int, index: int, pos: Vector2) -> SpaceStation:
 	station.turret_infinite_ammo = true
 	station.turret_invincible = true
 	station.invincible = true
+	station.set_meta(&"fleet_uid", "ST%d-%d" % [team, index])
 	_arena.add_child(station)
 	if _log:
 		_log.watch_station(station)

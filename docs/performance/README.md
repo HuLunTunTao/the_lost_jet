@@ -7,8 +7,8 @@
 `res://scene/test/space_showcase_test.tscn`（`scripts/test/space_showcase_test.gd`）
 
 - 三阵营混战，无玩家机，`ObserverCamera` 观察
-- 初始 **72 舰**（22 战机 + 2 巡洋 × 3 队）、**6 空间站**、**72 炮塔**
-- 增援与空间站恢复按场景规则持续进行
+- 初始 **150 舰**（48 战机 + 2 巡洋 × 3 队）、**6 空间站**、**72 炮塔**
+- **REPLACE** 增援（舰毁后 0.5s 原地同型补员），`guards_per_team=0`
 
 **不能**靠减单位、停火、降 AI 频率、降内部分辨率或停增援来刷正式成绩。隔离 case 只用于定位瓶颈。
 
@@ -71,6 +71,10 @@
 | `stress60` | 5s | 60s | 高压（如 `npcs_200`） |
 | `long` | 10s | 170s | 约 3 分钟正式长测 |
 | `endurance` | 10s | 590s | 约 10 分钟耐久 |
+| `marathon_short` | 10s | 180s | 长跑记录短验（3 分钟） |
+| `marathon` | 60s | 25200s | 7 小时长跑 + 流式 CSV |
+
+`marathon` / `marathon_short` 启用 `MarathonRecorder`：输出目录下 `perf_frames.csv`、`perf_agg.csv`、`units.csv`、`buckets.csv`、`events.csv`、`unit_registry.jsonl`、`config.json`；不写全量 `samples.csv`。
 
 ## 常用 case
 

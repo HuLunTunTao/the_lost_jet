@@ -24,6 +24,7 @@ func _initialize() -> void:
 	spawner.fighter_profile = AGGRESSIVE
 	spawner.guard_profile = AGGRESSIVE
 	spawner.reinforcing = false
+	spawner.reinforcement_mode = _Spawner.ReinforcementMode.WAVES
 	spawner.wave_min = 5
 	spawner.wave_max = 5
 	spawner.wave_first_delay = 0.0

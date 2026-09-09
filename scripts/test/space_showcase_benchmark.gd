@@ -12,6 +12,8 @@ const _Rng := preload("res://scripts/debug/sim_rng.gd")
 const _Hooks := preload("res://scripts/test/combat_bench_hooks.gd")
 const _Log := preload("res://scripts/test/combat_log.gd")
 
+const _Marathon := preload("res://scripts/test/marathon_recorder.gd")
+
 const TIMELINE_BUCKET_SECONDS := 15.0
 const LEAK_WAIT_FRAMES := 12
 
@@ -92,6 +94,8 @@ func _run() -> void:
 		hooks.call("configure_benchmark", opts)
 	var warmup := float(_cfg["warmup"])
 	var sample := float(_cfg["sample"])
+	var marathon_span := _Config.is_marathon_span(String(_cfg.get("span", "")))
+	var marathon = null
 	var warmup_started_usec := Time.get_ticks_usec()
 	while float(Time.get_ticks_usec() - warmup_started_usec) / 1000000.0 < warmup:
 		await process_frame
@@ -107,13 +111,17 @@ func _run() -> void:
 		if roster.has_method("reset_query_stats"):
 			roster.reset_query_stats()
 	# 截图放在计时区外，避免 GPU 读回污染正式帧时。
-	if DisplayServer.get_name() != "headless" and not out.is_empty():
+	if DisplayServer.get_name() != "headless" and not out.is_empty() and not marathon_span:
 		get_root().get_texture().get_image().save_png(_resolve_path(out).path_join("sample_start.png"))
 	var frame_samples: Array[float] = []
 	var process_samples: Array[float] = []
 	var physics_samples: Array[float] = []
 	var draw_call_samples: Array[float] = []
 	var timeline: Array[Dictionary] = []
+	if marathon_span and not out.is_empty():
+		marathon = _Marathon.new()
+		marathon.begin(root, _resolve_path(out), _cfg.duplicate(true))
+		marathon.register_static_units()
 	var env := _collect_env(root)
 	print("env %s" % JSON.stringify(env))
 	var start_snapshot: Dictionary = {}
@@ -132,72 +140,81 @@ func _run() -> void:
 		var now_usec := Time.get_ticks_usec()
 		var frame_ms: float = float(now_usec - previous_usec) / 1000.0
 		previous_usec = now_usec
-		var elapsed_s := float(now_usec - sample_started_usec) / 1000000.0
-		var bucket_index := int(floor(elapsed_s / TIMELINE_BUCKET_SECONDS))
-		while timeline.size() <= bucket_index:
-			timeline.append({
-				"frames": [], "draw_calls": [], "process_ms": [], "physics_ms": [], "snapshot": {}
-			})
 		var process_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		var physics_ms := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 		var draw_calls := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		if marathon:
+			marathon.tick_frame(frame_ms, process_ms, physics_ms, int(draw_calls))
 		if DisplayServer.get_name() != "headless":
 			if not DisplayServer.window_is_focused():
 				unfocused_frames += 1
 			if draw_calls == 0:
 				zero_draw_frames += 1
-		var bucket: Dictionary = timeline[bucket_index]
-		(bucket["frames"] as Array).append(frame_ms)
-		(bucket["draw_calls"] as Array).append(draw_calls)
-		(bucket["process_ms"] as Array).append(process_ms)
-		(bucket["physics_ms"] as Array).append(physics_ms)
-		if (bucket["snapshot"] as Dictionary).is_empty() and hooks and hooks.has_method("benchmark_snapshot"):
-			bucket["snapshot"] = hooks.call("benchmark_snapshot")
-		if frame_samples.size() % 15 == 0 and hooks and hooks.has_method("benchmark_snapshot"):
-			var snap: Dictionary = hooks.call("benchmark_snapshot")
-			_Probe.note_peak(&"ships", float(snap.get("ships", 0)))
-			_Probe.note_peak(&"turrets", float(snap.get("turrets", 0)))
-			_Probe.note_peak(&"projectiles", float(snap.get("projectiles", 0)))
-			_Probe.note_peak(&"kinetics", float(snap.get("kinetics", 0)))
-			_Probe.note_peak(&"missiles", float(snap.get("missiles", 0)))
-			_Probe.note_peak(&"explosions", float(snap.get("explosions", 0)))
-			_Probe.note_peak(&"pool_idle", float(snap.get("pool_idle", 0)))
-			_Probe.note_peak(&"objects", Performance.get_monitor(Performance.OBJECT_COUNT))
-			_Probe.note_peak(&"nodes", Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
-		frame_samples.append(frame_ms)
-		process_samples.append(process_ms)
-		physics_samples.append(physics_ms)
-		draw_call_samples.append(draw_calls)
-		max_frame_ms = maxf(max_frame_ms, frame_ms)
-		if frame_ms > 16.67:
-			over_16 += 1
-		if frame_ms > 33.33:
-			over_33 += 1
+		if not marathon_span:
+			var elapsed_s := float(now_usec - sample_started_usec) / 1000000.0
+			var bucket_index := int(floor(elapsed_s / TIMELINE_BUCKET_SECONDS))
+			while timeline.size() <= bucket_index:
+				timeline.append({
+					"frames": [], "draw_calls": [], "process_ms": [], "physics_ms": [], "snapshot": {}
+				})
+			var bucket: Dictionary = timeline[bucket_index]
+			(bucket["frames"] as Array).append(frame_ms)
+			(bucket["draw_calls"] as Array).append(draw_calls)
+			(bucket["process_ms"] as Array).append(process_ms)
+			(bucket["physics_ms"] as Array).append(physics_ms)
+			if (bucket["snapshot"] as Dictionary).is_empty() and hooks and hooks.has_method("benchmark_snapshot"):
+				bucket["snapshot"] = hooks.call("benchmark_snapshot")
+			if frame_samples.size() % 15 == 0 and hooks and hooks.has_method("benchmark_snapshot"):
+				var snap: Dictionary = hooks.call("benchmark_snapshot")
+				_Probe.note_peak(&"ships", float(snap.get("ships", 0)))
+				_Probe.note_peak(&"turrets", float(snap.get("turrets", 0)))
+				_Probe.note_peak(&"projectiles", float(snap.get("projectiles", 0)))
+				_Probe.note_peak(&"kinetics", float(snap.get("kinetics", 0)))
+				_Probe.note_peak(&"missiles", float(snap.get("missiles", 0)))
+				_Probe.note_peak(&"explosions", float(snap.get("explosions", 0)))
+				_Probe.note_peak(&"pool_idle", float(snap.get("pool_idle", 0)))
+				_Probe.note_peak(&"objects", Performance.get_monitor(Performance.OBJECT_COUNT))
+				_Probe.note_peak(&"nodes", Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+			frame_samples.append(frame_ms)
+			process_samples.append(process_ms)
+			physics_samples.append(physics_ms)
+			draw_call_samples.append(draw_calls)
+			max_frame_ms = maxf(max_frame_ms, frame_ms)
+			if frame_ms > 16.67:
+				over_16 += 1
+			if frame_ms > 33.33:
+				over_33 += 1
 
 	var wall_s := float(Time.get_ticks_usec() - sample_started_usec) / 1000000.0
-	var sample_count := frame_samples.size()
-	var mean_fps := float(sample_count) / maxf(wall_s, 0.000001)
+	var marathon_summary: Dictionary = {}
+	if marathon:
+		marathon_summary = marathon.finish(wall_s)
+	var sample_count := int(marathon_summary.get("sample_count", frame_samples.size()))
+	var mean_fps := float(marathon_summary.get("mean_fps", float(sample_count) / maxf(wall_s, 0.000001)))
 	var row := {
 		"case": String(_cfg["case"]),
+		"span": String(_cfg.get("span", "")),
 		"mean_fps": mean_fps,
 		"wall_s": wall_s,
 		"sample_count": sample_count,
-		"avg_frame_ms": _average(frame_samples),
-		"p95_frame_ms": _percentile(frame_samples, 0.95),
-		"p99_frame_ms": _percentile(frame_samples, 0.99),
-		"max_frame_ms": max_frame_ms,
-		"over_16_67": over_16,
-		"over_33_33": over_33,
-		"avg_process_ms": _average(process_samples),
+		"avg_frame_ms": float(marathon_summary.get("avg_frame_ms", _average(frame_samples))),
+		"p95_frame_ms": float(marathon_summary.get("p95_frame_ms", _percentile(frame_samples, 0.95))),
+		"p99_frame_ms": float(marathon_summary.get("p99_frame_ms", _percentile(frame_samples, 0.99))),
+		"max_frame_ms": float(marathon_summary.get("max_frame_ms", max_frame_ms)),
+		"over_16_67": int(marathon_summary.get("over_16_67", over_16)),
+		"over_33_33": int(marathon_summary.get("over_33_33", over_33)),
+		"avg_process_ms": float(marathon_summary.get("avg_process_ms", _average(process_samples))),
 		"p95_process_ms": _percentile(process_samples, 0.95),
-		"avg_physics_ms": _average(physics_samples),
+		"avg_physics_ms": float(marathon_summary.get("avg_physics_ms", _average(physics_samples))),
 		"p95_physics_ms": _percentile(physics_samples, 0.95),
 		"avg_draw_calls": _average(draw_call_samples),
 		"probe_timing": _Probe.report_line(),
 		"probe_counters": _Probe.counters_line(),
 		"probe": _Probe.to_dict(),
 		"final_snapshot": hooks.call("benchmark_snapshot") if hooks and hooks.has_method("benchmark_snapshot") else {},
-		"timeline": _timeline_rows(String(_cfg["case"]), timeline),
+		"timeline": [] if marathon_span else _timeline_rows(String(_cfg["case"]), timeline),
+		"marathon": marathon_span,
+		"marathon_line_counts": marathon_summary.get("line_counts", {}),
 		"env": env,
 		"start_snapshot": start_snapshot,
 		"config": _cfg.duplicate(true),
@@ -205,7 +222,7 @@ func _run() -> void:
 		"zero_draw_frames": zero_draw_frames,
 		"window_run_valid": DisplayServer.get_name() != "headless" and unfocused_frames == 0 and zero_draw_frames == 0,
 	}
-	if DisplayServer.get_name() != "headless" and not out.is_empty():
+	if DisplayServer.get_name() != "headless" and not out.is_empty() and not marathon_span:
 		get_root().get_texture().get_image().save_png(_resolve_path(out).path_join("sample_end.png"))
 	_Replay.flush()
 	var objects_before_free := Performance.get_monitor(Performance.OBJECT_COUNT)
@@ -215,7 +232,7 @@ func _run() -> void:
 		await process_frame
 	row["objects_before_free"] = objects_before_free
 	row["objects_after_free"] = Performance.get_monitor(Performance.OBJECT_COUNT)
-	_write_outputs(row, frame_samples, process_samples, physics_samples)
+	_write_outputs(row, frame_samples, process_samples, physics_samples, marathon_span)
 	_print_summary(row)
 	quit(0)
 
@@ -314,7 +331,7 @@ func _print_summary(row: Dictionary) -> void:
 		])
 
 
-func _write_outputs(row: Dictionary, frames: Array[float], process_ms: Array[float], physics_ms: Array[float]) -> void:
+func _write_outputs(row: Dictionary, frames: Array[float], process_ms: Array[float], physics_ms: Array[float], skip_samples: bool = false) -> void:
 	var out := String(_cfg.get("out", ""))
 	if out.is_empty():
 		return
@@ -322,6 +339,9 @@ func _write_outputs(row: Dictionary, frames: Array[float], process_ms: Array[flo
 	DirAccess.make_dir_recursive_absolute(abs_out)
 	_write_text("%s/summary.json" % abs_out, JSON.stringify(row, "\t"))
 	_write_text("%s/env.json" % abs_out, JSON.stringify(row["env"], "\t"))
+	if skip_samples:
+		print("wrote_outputs %s (marathon streaming, no samples.csv)" % abs_out)
+		return
 	var csv := PackedStringArray(["frame_index,frame_ms,process_ms,physics_ms"])
 	for i in frames.size():
 		csv.append("%d,%.4f,%.4f,%.4f" % [i, frames[i], process_ms[i], physics_ms[i]])

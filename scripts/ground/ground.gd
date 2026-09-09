@@ -96,7 +96,9 @@ func _apply_hud_binding() -> void:
 		return
 	if player_hud is CanvasLayer:
 		(player_hud as CanvasLayer).layer = PLAYER_HUD_LAYER
-	Global.hud = player_hud
+	var global_node := get_tree().root.get_node_or_null(^"Global")
+	if global_node:
+		global_node.set("hud", player_hud)
 	if player_hud is ShipAmmoHud:
 		var player := get_player_ship()
 		if player is Ship:

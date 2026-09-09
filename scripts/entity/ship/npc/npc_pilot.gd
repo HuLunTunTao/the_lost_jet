@@ -77,6 +77,12 @@ func set_guard_target(node) -> void:
 	guard_target = node as Node2D
 
 
+func current_mode_name() -> String:
+	if _intent == null:
+		return "IDLE"
+	return NpcIntent.Mode.keys()[int(_intent.mode)]
+
+
 ## 保护对象死后 queue_free，必须清掉，否则下一帧会把已释放 Object 传给类型形参。
 func live_guard_target() -> Node2D:
 	if not is_instance_valid(guard_target):

@@ -10,6 +10,8 @@ const SPANS := {
 	"stress60": {"warmup": 5.0, "sample": 60.0},
 	"long": {"warmup": 10.0, "sample": 170.0},
 	"endurance": {"warmup": 10.0, "sample": 590.0},
+	"marathon_short": {"warmup": 10.0, "sample": 180.0},
+	"marathon": {"warmup": 60.0, "sample": 25200.0},
 }
 
 const CASES: Array[Dictionary] = [
@@ -136,6 +138,10 @@ static func parse(args: PackedStringArray) -> Dictionary:
 	if float(cfg["sample"]) <= 0.0:
 		return _fail("sample duration must be > 0")
 	return cfg
+
+
+static func is_marathon_span(span: String) -> bool:
+	return span == "marathon" or span == "marathon_short"
 
 
 static func dump_config(cfg: Dictionary) -> String:

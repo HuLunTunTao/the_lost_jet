@@ -31,6 +31,18 @@ func _initialize() -> void:
 	else:
 		if absf(float(stress["warmup"]) - 5.0) > 0.001 or absf(float(stress["sample"]) - 60.0) > 0.001:
 			failures.append("stress60 should be warmup 5 + sample 60")
+	var marathon_short := _Config.parse(PackedStringArray(["--case=baseline", "--span=marathon_short", "--probe=0"]))
+	if not bool(marathon_short.get("ok", false)):
+		failures.append("marathon_short should parse: %s" % String(marathon_short.get("error", "")))
+	elif absf(float(marathon_short["warmup"]) - 10.0) > 0.001 or absf(float(marathon_short["sample"]) - 180.0) > 0.001:
+		failures.append("marathon_short should be 10/180")
+	var marathon := _Config.parse(PackedStringArray(["--case=baseline", "--span=marathon", "--probe=0"]))
+	if not bool(marathon.get("ok", false)):
+		failures.append("marathon should parse: %s" % String(marathon.get("error", "")))
+	elif absf(float(marathon["warmup"]) - 60.0) > 0.001 or absf(float(marathon["sample"]) - 25200.0) > 0.001:
+		failures.append("marathon should be 60/25200")
+	elif not _Config.is_marathon_span("marathon"):
+		failures.append("is_marathon_span should recognize marathon")
 		if _Config.find_case("npcs_250").is_empty() or _Config.find_case("npcs_300").is_empty():
 			failures.append("npcs_250 and npcs_300 cases missing")
 	var hide_npcs := _Config.find_case("hide_npc_ships")

@@ -4,6 +4,10 @@ extends SceneTree
 
 const _Census := preload("res://scripts/ground/combat_census.gd")
 
+const EXPECTED_SHIPS := 150
+const EXPECTED_FIGHTERS_PER_TEAM := 48
+const EXPECTED_CRUISERS_PER_TEAM := 2
+
 var _failures: PackedStringArray = []
 var _ground: Node
 
@@ -49,11 +53,15 @@ func _check_scene() -> PackedStringArray:
 				teams[tid] = int(teams.get(tid, 0)) + 1
 	if station_count < 6:
 		failures.append("expected at least 6 stations, got %d" % station_count)
-	if npc_count < 24:
-		failures.append("expected spawned NPC fleets, got %d" % npc_count)
+	if npc_count < EXPECTED_SHIPS:
+		failures.append("expected %d spawned NPC ships, got %d" % [EXPECTED_SHIPS, npc_count])
 	for team in 3:
 		if not teams.has(team):
 			failures.append("missing ships on team %d" % team)
+		elif int(teams[team]) != EXPECTED_FIGHTERS_PER_TEAM + EXPECTED_CRUISERS_PER_TEAM:
+			failures.append("team %d expected %d ships, got %d" % [
+				team, EXPECTED_FIGHTERS_PER_TEAM + EXPECTED_CRUISERS_PER_TEAM, int(teams[team])
+			])
 
 	var celestial := _ground.get_node_or_null("CelestialLayer")
 	if celestial == null:
@@ -83,8 +91,12 @@ func _check_scene() -> PackedStringArray:
 		failures.append("missing FleetSpawner")
 	else:
 		var fleet = _ground.get_node("FleetSpawner")
-		if int(fleet.spawned_ships) < 24:
-			failures.append("FleetSpawner should have spawned initial ships, got %s" % fleet.spawned_ships)
+		if int(fleet.spawned_ships) < EXPECTED_SHIPS:
+			failures.append("FleetSpawner should have spawned %d ships, got %s" % [EXPECTED_SHIPS, fleet.spawned_ships])
+		if int(fleet.reinforcement_mode) != FleetSpawner.ReinforcementMode.REPLACE:
+			failures.append("FleetSpawner should use REPLACE reinforcement")
+		if int(fleet.guards_per_team) != 0:
+			failures.append("FleetSpawner guards_per_team should be 0")
 	if _ground.get_node_or_null("CombatLog") == null:
 		failures.append("missing CombatLog")
 	if _ground.get_node_or_null("CombatBenchHooks") == null:
