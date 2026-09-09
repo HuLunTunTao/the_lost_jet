@@ -1,6 +1,6 @@
 # 文档归档
 
-此处为**历史**设计稿、基线报告与实施计划，数字与当前代码/协议可能不一致。Agent 只需读 [`../performance/README.md`](../performance/README.md) 与 [`../performance/roster_review.md`](../performance/roster_review.md)。
+此处为**历史**设计稿、基线报告与实施计划，数字与当前代码/协议可能不一致。当时多为 **72 舰、站体可摧毁、有限弹药**。现行正式场景是 **150 舰 + 72 炮塔 + 无限弹药/燃料 + 站体无敌 + REPLACE home 补员**，见 [`../performance/README.md`](../performance/README.md) 与 [`../performance/roster_review.md`](../performance/roster_review.md)。
 
 | 文件 | 日期 | 说明 |
 |------|------|------|

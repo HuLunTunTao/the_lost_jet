@@ -5,8 +5,8 @@ extends RefCounted
 const SHOWCASE_SCENE := "res://scene/test/space_showcase_test.tscn"
 
 const SPANS := {
-	"short": {"warmup": 2.0, "sample": 8.0},
-	"medium": {"warmup": 8.0, "sample": 20.0},
+	"short": {"warmup": 3.0, "sample": 12.0},
+	"medium": {"warmup": 5.0, "sample": 45.0},
 	"stress60": {"warmup": 5.0, "sample": 60.0},
 	"long": {"warmup": 10.0, "sample": 170.0},
 	"endurance": {"warmup": 10.0, "sample": 590.0},

@@ -8,9 +8,16 @@
 
 - 三阵营混战，无玩家机，`ObserverCamera` 观察
 - 初始 **150 舰**（48 战机 + 2 巡洋 × 3 队）、**6 空间站**、**72 炮塔**
-- **REPLACE** 增援（舰毁后 0.5s 原地同型补员），`guards_per_team=0`
+- 舰船与炮台 **无限弹药、无限燃料**；**太空站与炮台无敌**（舰船可被击毁）
+- **REPLACE** 增援：舰毁后 0.5s 在本队 **fleet home 同槽**补同型（不是阵亡点），`guards_per_team=0`
 
-**不能**靠减单位、停火、降 AI 频率、降内部分辨率或停增援来刷正式成绩。隔离 case 只用于定位瓶颈。
+**REPLACE 地点**（`FleetSpawner._replace_spawn_pos`，与开局槽位相同）：
+
+- 各队 home：`team_home(team)`，半径 `home_radius=1680`，三队均分圆周。队 0 在正上方 `(0, -1680)`，队 1 / 2 各转 120°。
+- 朝向战场中心（`inward = -home.normalized()`）展开：巡洋 `home + inward*280`，战机 `home + inward*520`；横向按该 uid 的初始序号排开（战机间距 70）。
+- 活舰数维持约 150；累计 `spawned_ships` 随补员增加。
+
+**不能**靠减单位、停火、关无限资源、取消站体无敌、降 AI 频率、降内部分辨率或停增援来刷正式成绩。隔离 case 只用于定位瓶颈。`npcs_72` 等减配 case **不能**当正式过线。
 
 ## 工具链
 
@@ -64,22 +71,22 @@
 
 ## 时长（span）
 
-| span | 预热 | 采样 | 用途 |
-|------|------|------|------|
-| `short` | 2s | 8s | 快速回归 |
-| `medium` | 8s | 20s | 中等窗口 A/B |
-| `stress60` | 5s | 60s | 高压（如 `npcs_200`） |
-| `long` | 10s | 170s | 约 3 分钟正式长测 |
-| `endurance` | 10s | 590s | 约 10 分钟耐久 |
-| `marathon_short` | 10s | 180s | 长跑记录短验（3 分钟） |
-| `marathon` | 60s | 25200s | 7 小时长跑 + 流式 CSV |
+| span | 预热 | 采样 | 墙钟合计 | 用途 |
+|------|------|------|---------|------|
+| `short` | 3s | 12s | **15s** | 正式短测 / 快速回归 |
+| `medium` | 5s | 45s | **50s** | 正式中测 / 窗口 A/B |
+| `stress60` | 5s | 60s | 65s | 高压隔离（如 `npcs_200`） |
+| `long` | 10s | 170s | **180s** | 正式长测；报 15s 桶与时间–FPS |
+| `endurance` | 10s | 590s | 600s | 约 10 分钟耐久 |
+| `marathon_short` | 10s | 180s | 190s | 长跑记录短验 |
+| `marathon` | 60s | 25200s | — | 7 小时长跑 + 流式 CSV |
 
 `marathon` / `marathon_short` 启用 `MarathonRecorder`：输出目录下 `perf_frames.csv`、`perf_agg.csv`、`units.csv`、`buckets.csv`、`events.csv`、`unit_registry.jsonl`、`config.json`；不写全量 `samples.csv`。
 
 ## 常用 case
 
-- **正式验收**：`baseline`
-- **规模**：`npcs_72`、`npcs_150`、`npcs_200` …
+- **正式验收**：`baseline`（即 150 舰 + 72 炮塔 + 无限弹药/燃料 + 站体无敌 + REPLACE home）
+- **规模**（诊断减配/加压，非正式过线）：`npcs_72`、`npcs_150`、`npcs_200` …
 - **炮塔**：`turrets_0` / `12` / `24` / `48`、`turrets_no_fire`
 - **视觉**：`hide_celestial`、`hide_background`、`hide_npc_ships`
 - **名册**：`roster_linear`、`roster_spatial`、`roster_spatial_no_cache`
@@ -135,8 +142,8 @@ bash 的 `$!` 是 Cygwin PID，不是 Win32 PID；监控脚本会按 `-ProcessNa
 
 1. **插 AC**（电池供电跑间噪声大）；关其它重负载；可选先采空闲基线。
 2. **Phase A 门禁**（headless，不挂监控）：`godot --headless --path . --script res://scripts/test/space_showcase_check.gd` 等 check，全部 `OK`。
-3. **Phase B headless 诊断**：`bash scripts/test/win/run_case.sh headless baseline short`（2s+8s，监控 `-GpuEvery 0`，避免监控拖慢 CPU 测量）。
-4. **Phase C 窗口正式/隔离**：`bash scripts/test/win/run_case.sh window baseline medium`（8s+20s，`--vsync=0 --max-fps=0`）。**全程前台、勿动鼠标/不切焦点**；校验 `summary.json` 里 `window_run_valid=true`。
+3. **Phase B headless 诊断**：`bash scripts/test/win/run_case.sh headless baseline short`（3s+12s=15s，监控 `-GpuEvery 0`，避免监控拖慢 CPU 测量）。
+4. **Phase C 窗口正式/隔离**：`bash scripts/test/win/run_case.sh window baseline medium`（5s+45s=50s，`--vsync=0 --max-fps=0`）。**全程前台、勿动鼠标/不切焦点**；校验 `summary.json` 里 `window_run_valid=true`。
 
 ```bash
 # headless 隔离 / 规模

@@ -23,7 +23,18 @@ func _initialize() -> void:
 		failures.append("valid baseline/long should parse: %s" % String(ok.get("error", "")))
 	else:
 		if absf(float(ok["warmup"]) - 10.0) > 0.001 or absf(float(ok["sample"]) - 170.0) > 0.001:
-			failures.append("long span should be 10/170")
+			failures.append("long span should be 10/170 (wall 180s)")
+		print("config %s" % _Config.dump_config(ok))
+	var short_ok := _Config.parse(PackedStringArray(["--case=baseline", "--span=short", "--probe=0"]))
+	if not bool(short_ok.get("ok", false)):
+		failures.append("short should parse")
+	elif absf(float(short_ok["warmup"]) - 3.0) > 0.001 or absf(float(short_ok["sample"]) - 12.0) > 0.001:
+		failures.append("short span should be 3/12 (wall 15s)")
+	var medium_ok := _Config.parse(PackedStringArray(["--case=baseline", "--span=medium", "--probe=0"]))
+	if not bool(medium_ok.get("ok", false)):
+		failures.append("medium should parse")
+	elif absf(float(medium_ok["warmup"]) - 5.0) > 0.001 or absf(float(medium_ok["sample"]) - 45.0) > 0.001:
+		failures.append("medium span should be 5/45 (wall 50s)")
 		print("config %s" % _Config.dump_config(ok))
 	var stress := _Config.parse(PackedStringArray(["--case=npcs_200", "--span=stress60", "--probe=0"]))
 	if not bool(stress.get("ok", false)):
