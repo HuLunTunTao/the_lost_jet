@@ -7,7 +7,13 @@ const _Census := preload("res://scripts/ground/combat_census.gd")
 
 @export var fps_interval: float = 0.2
 @export var census_interval: float = 0.35
+## 有 CombatLog 时与其共用开局时钟；空则自 _ready 起算
+@export var combat_log_path: NodePath = NodePath("../CombatLog")
+## H 切换左上角 overlay；有 ObserverCamera 时由相机统一处理，此处应关闭
+@export var toggle_input_enabled: bool = true
+@export var toggle_key: Key = KEY_H
 
+@onready var elapsed_label: Label = $ElapsedLabel
 @onready var fps_label: Label = $FpsLabel
 @onready var census_label: Label = $CensusLabel
 @onready var extra_label: Label = $ExtraLabel
@@ -21,16 +27,71 @@ var _fps_acc: float = 0.0
 var _census_acc: float = 0.0
 var _fps_band: int = -1
 var _last_census := ""
+var _started_usec: int = 0
+var _last_elapsed_text := ""
+
+var overlay_visible: bool = true:
+	set(value):
+		if overlay_visible == value:
+			return
+		overlay_visible = value
+		_apply_overlay_visible()
 
 
 func _ready() -> void:
+	_started_usec = Time.get_ticks_usec()
 	layer = maxi(layer, 20)
-	set_process(true)
+	_apply_overlay_visible()
 	_apply_extra()
 	refresh(true)
+	call_deferred("_defer_toggle_input_owner")
+
+
+func _defer_toggle_input_owner() -> void:
+	var cam := get_viewport().get_camera_2d() if get_viewport() else null
+	if cam is ObserverCamera:
+		toggle_input_enabled = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not toggle_input_enabled:
+		return
+	if _is_toggle_key(event):
+		toggle_overlay()
+		get_viewport().set_input_as_handled()
+
+
+func _is_toggle_key(event: InputEvent) -> bool:
+	return (
+		event is InputEventKey
+		and event.pressed
+		and not event.echo
+		and event.keycode == toggle_key
+	)
+
+
+func set_overlay_visible(on: bool) -> void:
+	overlay_visible = on
+
+
+func toggle_overlay() -> bool:
+	overlay_visible = not overlay_visible
+	return overlay_visible
+
+
+func _apply_overlay_visible() -> void:
+	visible = true
+	for label in [elapsed_label, fps_label, census_label, extra_label]:
+		if label:
+			label.visible = overlay_visible
+	if extra_label and overlay_visible:
+		extra_label.visible = not extra_text.is_empty()
+	set_process(overlay_visible)
 
 
 func _process(delta: float) -> void:
+	if not overlay_visible:
+		return
 	_fps_acc += delta
 	_census_acc += delta
 	var force_fps := _fps_acc >= fps_interval
@@ -43,9 +104,17 @@ func _process(delta: float) -> void:
 		refresh(force_census)
 
 
+func elapsed() -> float:
+	var clog := get_node_or_null(combat_log_path) if not combat_log_path.is_empty() else null
+	if clog and clog.has_method("elapsed"):
+		return float(clog.call("elapsed"))
+	return float(Time.get_ticks_usec() - _started_usec) / 1_000_000.0
+
+
 func refresh(update_census: bool = true) -> void:
 	if not is_node_ready():
 		return
+	_apply_elapsed()
 	var snap: Dictionary = _Census.capture(self)
 	_apply_fps(snap)
 	if not update_census:
@@ -64,6 +133,16 @@ func refresh(update_census: bool = true) -> void:
 
 func set_extra_text(text: String) -> void:
 	extra_text = text
+
+
+func _apply_elapsed() -> void:
+	if elapsed_label == null:
+		return
+	var text := "%.1fs" % elapsed()
+	if text == _last_elapsed_text:
+		return
+	_last_elapsed_text = text
+	elapsed_label.text = text
 
 
 func _apply_fps(snap: Dictionary) -> void:
@@ -91,4 +170,4 @@ func _apply_extra() -> void:
 	if extra_label == null:
 		return
 	extra_label.text = extra_text
-	extra_label.visible = not extra_text.is_empty()
+	extra_label.visible = overlay_visible and not extra_text.is_empty()

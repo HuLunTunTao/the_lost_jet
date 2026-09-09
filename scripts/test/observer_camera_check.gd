@@ -4,6 +4,7 @@ extends SceneTree
 
 const CAMERA_SCRIPT := preload("res://scripts/test/observer_camera.gd")
 const HUD_SCENE := preload("res://scene/ui/hud/player_hud.tscn")
+const CENSUS_SCENE := preload("res://scene/ui/hud/combat_census_hud.tscn")
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 const TURRET_SCENE := preload("res://scene/entity/building/station_turret.tscn")
 const AGGRESSIVE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres")
@@ -21,9 +22,13 @@ func _initialize() -> void:
 	var hud := HUD_SCENE.instantiate()
 	hud.name = "PlayerHud"
 	host.add_child(hud)
+	var census := CENSUS_SCENE.instantiate()
+	census.name = "CombatCensusHud"
+	host.add_child(census)
 	var camera = CAMERA_SCRIPT.new()
 	camera.name = "ObserverCamera"
 	camera.player_hud_path = NodePath("../PlayerHud")
+	camera.census_hud_path = NodePath("../CombatCensusHud")
 	host.add_child(camera)
 	var ship := SHIP_SCENE.instantiate() as Ship
 	ship.name = "ObsFighter"
@@ -35,11 +40,11 @@ func _initialize() -> void:
 	turret.name = "ObsTurret"
 	turret.position = Vector2(-80, 0)
 	host.add_child(turret)
-	process_frame.connect(_after_ready.bind(host, camera, hud, ship, turret), CONNECT_ONE_SHOT)
+	process_frame.connect(_after_ready.bind(host, camera, hud, census, ship, turret), CONNECT_ONE_SHOT)
 
 
-func _after_ready(host: Node2D, camera, hud, ship: Ship, turret: StationTurret) -> void:
-	_failures.append_array(_check_modes(camera, hud, ship, turret))
+func _after_ready(host: Node2D, camera, hud, census, ship: Ship, turret: StationTurret) -> void:
+	_failures.append_array(_check_modes(camera, hud, census, ship, turret))
 	camera.free()
 	hud.free()
 	if is_instance_valid(ship):
@@ -50,11 +55,16 @@ func _after_ready(host: Node2D, camera, hud, ship: Ship, turret: StationTurret) 
 	_finish()
 
 
-func _check_modes(camera, hud, ship: Ship, turret: StationTurret) -> PackedStringArray:
+func _check_modes(camera, hud, census, ship: Ship, turret: StationTurret) -> PackedStringArray:
 	var failures: PackedStringArray = []
 	if not camera.has_method("select_unit") or not camera.has_method("enter_control") or not camera.has_method("step_back"):
 		failures.append("ObserverCamera missing select_unit/enter_control/step_back")
 		return failures
+	if not camera.has_method("toggle_ui_hidden"):
+		failures.append("ObserverCamera missing toggle_ui_hidden")
+		return failures
+	if not census.fps_label.visible:
+		failures.append("census overlay should start visible")
 	if int(camera.get("mode")) != MODE_OBSERVE:
 		failures.append("start mode should be OBSERVE, got %s" % camera.get("mode"))
 	if hud.visible:
@@ -65,6 +75,14 @@ func _check_modes(camera, hud, ship: Ship, turret: StationTurret) -> PackedStrin
 		failures.append("select ship should follow, got %s" % camera.get("mode"))
 	if not hud.visible:
 		failures.append("follow ship should show PlayerHud")
+	camera.toggle_ui_hidden()
+	if hud.visible or census.fps_label.visible:
+		failures.append("ui hidden should hide both census and PlayerHud")
+	camera.toggle_ui_hidden()
+	if not census.fps_label.visible:
+		failures.append("ui shown should restore census overlay")
+	if not hud.visible:
+		failures.append("ui shown in follow mode should restore PlayerHud")
 	if hud.subject != ship:
 		failures.append("HUD should bind the followed ship")
 	if hud.fuel_row and not hud.fuel_row.visible:

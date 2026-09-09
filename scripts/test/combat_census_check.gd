@@ -157,6 +157,16 @@ func _check_census() -> PackedStringArray:
 			failures.append("hud extra text not applied")
 		if hud.fps_label == null or not "FPS" in hud.fps_label.text:
 			failures.append("hud fps label missing")
+		if hud.elapsed_label == null or not hud.elapsed_label.text.ends_with("s"):
+			failures.append("hud elapsed label missing, got %s" % [
+				hud.elapsed_label.text if hud.elapsed_label else "null"
+			])
+		hud.set_overlay_visible(false)
+		if hud.fps_label.visible or hud.census_label.visible:
+			failures.append("set_overlay_visible(false) should hide census labels")
+		hud.toggle_overlay()
+		if not hud.fps_label.visible:
+			failures.append("toggle_overlay() should restore census labels")
 		hud.free()
 
 	fighter.free()

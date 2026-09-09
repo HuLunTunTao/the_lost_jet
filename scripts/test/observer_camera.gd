@@ -24,6 +24,8 @@ const _Notify := preload("res://scripts/ui/hud/notification_hud.gd")
 @export var zoom_smooth: float = 10.0
 @export var pick_radius: float = 72.0
 @export var player_hud_path: NodePath = NodePath("../PlayerHud")
+@export var census_hud_path: NodePath = NodePath("../CombatCensusHud")
+@export var ui_toggle_key: Key = KEY_H
 
 var mode: Mode = Mode.OBSERVE
 var subject: Node = null
@@ -32,6 +34,7 @@ var _target_zoom: float = 0.5
 var _last_press_ms: Dictionary = {}
 var _sprint: Dictionary = {}
 var _last_notify_key: String = ""
+var _ui_hidden: bool = false
 
 
 func _ready() -> void:
@@ -85,6 +88,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if key.pressed and key.keycode == KEY_ESCAPE and mode != Mode.OBSERVE:
 		step_back()
+		get_viewport().set_input_as_handled()
+		return
+	if key.pressed and key.keycode == ui_toggle_key:
+		toggle_ui_hidden()
 		get_viewport().set_input_as_handled()
 		return
 	if not ARROWS.has(key.keycode):
@@ -167,6 +174,19 @@ func step_back() -> void:
 		return
 	if mode == Mode.FOLLOW:
 		_observe()
+
+
+func toggle_ui_hidden() -> bool:
+	_ui_hidden = not _ui_hidden
+	_apply_ui_hidden()
+	return _ui_hidden
+
+
+func set_ui_hidden(hidden: bool) -> void:
+	if _ui_hidden == hidden:
+		return
+	_ui_hidden = hidden
+	_apply_ui_hidden()
 
 
 func try_pick_at(world_pos: Vector2) -> Node:
@@ -292,7 +312,7 @@ func _as_selectable(node: Variant) -> Node:
 
 func _sync_view() -> void:
 	var hud := _hud()
-	var show := mode != Mode.OBSERVE and _is_selectable(subject)
+	var show := not _ui_hidden and mode != Mode.OBSERVE and _is_selectable(subject)
 	if hud:
 		_set_hud_visible(hud, show)
 		if hud is ShipAmmoHud:
@@ -300,6 +320,29 @@ func _sync_view() -> void:
 	if show and subject is Node2D:
 		global_position = (subject as Node2D).global_position
 	_notify_mode_change()
+
+
+func _apply_ui_hidden() -> void:
+	var census := _census_hud()
+	if census and census.has_method("set_overlay_visible"):
+		census.call("set_overlay_visible", not _ui_hidden)
+	elif census is CanvasItem:
+		(census as CanvasItem).visible = not _ui_hidden
+	_sync_view()
+	_notify_ui_hidden()
+
+
+func _notify_ui_hidden() -> void:
+	var svc := get_tree().root.get_node_or_null("NotificationService") if get_tree() else null
+	if svc == null:
+		return
+	svc.call(
+		"show",
+		"HUD",
+		"已隐藏 · H 恢复" if _ui_hidden else "已显示",
+		2.0,
+		_Notify.Style.NEUTRAL,
+	)
 
 
 func _notify_mode_change() -> void:
@@ -315,7 +358,7 @@ func _notify_mode_change() -> void:
 			svc.call(
 				"show",
 				"观察模式",
-				"左键选择单位 · 滚轮缩放 · 方向键平移",
+				"左键选择单位 · 滚轮缩放 · 方向键平移 · H 隐藏 HUD",
 				3.0,
 				_Notify.Style.NEUTRAL,
 			)
@@ -354,6 +397,12 @@ func _hud() -> Node:
 	if player_hud_path.is_empty():
 		return null
 	return get_node_or_null(player_hud_path)
+
+
+func _census_hud() -> Node:
+	if census_hud_path.is_empty():
+		return null
+	return get_node_or_null(census_hud_path)
 
 
 func _set_hud_visible(hud: Node, on: bool) -> void:
