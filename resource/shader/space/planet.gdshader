@@ -112,6 +112,15 @@ bool inside_disk(vec2 uv, float radius) {
 	return dot(d, d) <= radius * radius;
 }
 
+// 表体/云层：在整数像素格上判圆，放大后才是正圆的像素轮廓。
+bool inside_pixel_disk(vec2 uv, float radius) {
+	vec2 cell = floor(uv * pixel_scale);
+	vec2 origin = (vec2(pixel_scale) - vec2(1.0)) * 0.5;
+	vec2 d = cell - origin;
+	float r = radius * pixel_scale;
+	return dot(d, d) <= r * r;
+}
+
 vec3 modulo(vec3 divident, vec3 divisor) {
 	vec3 positiveDivident = mod(divident, divisor) + divisor;
 	return mod(positiveDivident, divisor);
@@ -151,7 +160,7 @@ mat3 generate_rotation_matrix(float theta) {
 }
 
 vec2 calculate_grid_uv(vec2 uv) {
-	return round(uv * pixel_scale) / pixel_scale;
+	return (floor(uv * pixel_scale) + vec2(0.5)) / pixel_scale;
 }
 
 vec3 get_nearest_colour(in sampler2D palette, in vec3 target) {
@@ -304,14 +313,14 @@ float apply_surface_noise(
 	return clamp(perlin + ((noise - 0.5) * strength), 0.0, 1.0);
 }
 
-vec4 surface(vec2 uv, mat3 rot_p, mat3 rot_p2, mat3 rot_p3) {
-	if (!inside_disk(uv, surface_radius)) {
+vec4 surface(vec2 disk_uv, vec2 sample_uv, mat3 rot_p, mat3 rot_p2, mat3 rot_p3) {
+	if (!inside_pixel_disk(disk_uv, surface_radius)) {
 		return vec4(0.0);
 	}
 
-	float w = calculate_z(uv, surface_radius);
+	float w = calculate_z(sample_uv, surface_radius);
 	float perlin = seamless_noise(
-		uv,
+		sample_uv,
 		w,
 		surface_primary_period,
 		rot_p,
@@ -319,7 +328,7 @@ vec4 surface(vec2 uv, mat3 rot_p, mat3 rot_p2, mat3 rot_p3) {
 	);
 	perlin = clamp(((perlin - 0.5) * surface_primary_strength) + 0.5, 0.0, 1.0);
 
-	vec3 uvw = rot_p * vec3(uv, w);
+	vec3 uvw = rot_p * vec3(sample_uv, w);
 	vec4 bump = texture(surface_bump_map, uvw.xy);
 	if (bump.a > 0.0) {
 		perlin = clamp(perlin + ((bump.r - 0.5) * surface_bump_strength), 0.0, 1.0);
@@ -329,7 +338,7 @@ vec4 surface(vec2 uv, mat3 rot_p, mat3 rot_p2, mat3 rot_p3) {
 		perlin = apply_surface_noise(
 			perlin,
 			surface_secondary_period,
-			uv,
+			sample_uv,
 			w,
 			rot_p * rot_p2,
 			surface_secondary_cell_amount,
@@ -340,7 +349,7 @@ vec4 surface(vec2 uv, mat3 rot_p, mat3 rot_p2, mat3 rot_p3) {
 		perlin = apply_surface_noise(
 			perlin,
 			surface_tertiary_period,
-			uv,
+			sample_uv,
 			w,
 			rot_p * rot_p3,
 			surface_tertiary_cell_amount,
@@ -376,14 +385,15 @@ vec4 surface(vec2 uv, mat3 rot_p, mat3 rot_p2, mat3 rot_p3) {
 		last_cutoff = cutoff;
 	}
 
-	float light = calculate_light(uv, surface_radius);
+	float light = calculate_light(sample_uv, surface_radius);
 	color.rgb = color.rgb * light;
 	return color;
 }
 
 vec4 clouds(
 	float cover,
-	vec2 uv,
+	vec2 disk_uv,
+	vec2 sample_uv,
 	vec3 period,
 	int cell_amount,
 	vec3 noise_period,
@@ -395,11 +405,11 @@ vec4 clouds(
 	float fluctuation_speed,
 	bool shadow
 ) {
-	if (cover == 0.0 || !inside_disk(uv, radius)) {
+	if (cover == 0.0 || !inside_pixel_disk(disk_uv, radius)) {
 		return vec4(0.0);
 	}
 
-	float w = calculate_z(uv, radius);
+	float w = calculate_z(sample_uv, radius);
 	float theta = TIME * fluctuation_speed;
 	mat3 rot_0 = mat3(
 		vec3(1.0, 0.0, 0.0),
@@ -407,8 +417,8 @@ vec4 clouds(
 		vec3(0.0, sin(theta), cos(theta))
 	);
 
-	float perlin = seamless_noise(uv, w, period, rot_0 * rot_p, cell_amount);
-	float noise = seamless_noise(uv, w, noise_period, rot_0 * rot_p, noise_cell_amount);
+	float perlin = seamless_noise(sample_uv, w, period, rot_0 * rot_p, cell_amount);
+	float noise = seamless_noise(sample_uv, w, noise_period, rot_0 * rot_p, noise_cell_amount);
 	perlin = clamp(perlin + ((noise - 0.5) * noise_strength), 0.0, 1.0);
 
 	float base_cutoff = 1.0 - cover;
@@ -450,7 +460,7 @@ vec4 clouds(
 		}
 	}
 
-	float light = calculate_light(uv, radius);
+	float light = calculate_light(sample_uv, radius);
 	color.rgb = color.rgb * light;
 	return color;
 }
@@ -497,7 +507,7 @@ void fragment() {
 		surface_tertiary_rotation + (TIME * surface_tertiary_rotation_speed)
 	);
 
-	vec4 color = surface(grid_uv, srot, srot2, srot3);
+	vec4 color = surface(UV, grid_uv, srot, srot2, srot3);
 	vec4 clouds_1_shadows = vec4(0.0);
 	vec4 clouds_1 = vec4(0.0);
 	if (cloud_1_cover > 0.0) {
@@ -505,6 +515,7 @@ void fragment() {
 		if (display_cloud_shadows) {
 			clouds_1_shadows = clouds(
 				cloud_1_cover,
+				UV,
 				grid_uv,
 				cloud_1_period,
 				cloud_1_cell_amount,
@@ -520,6 +531,7 @@ void fragment() {
 		}
 		clouds_1 = clouds(
 			cloud_1_cover,
+			UV,
 			grid_uv,
 			cloud_1_period,
 			cloud_1_cell_amount,
@@ -541,6 +553,7 @@ void fragment() {
 		if (display_cloud_shadows) {
 			clouds_2_shadows = clouds(
 				cloud_2_cover,
+				UV,
 				grid_uv,
 				cloud_2_period,
 				cloud_2_cell_amount,
@@ -556,6 +569,7 @@ void fragment() {
 		}
 		clouds_2 = clouds(
 			cloud_2_cover,
+			UV,
 			grid_uv,
 			cloud_2_period,
 			cloud_2_cell_amount,

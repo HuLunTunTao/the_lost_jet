@@ -9,6 +9,7 @@ extends Node2D
 const BASE_SURFACE_ROTATION := 0.04
 const BASE_CLOUD_ROTATION := 0.03
 const BASE_CLOUD_FLUCTUATION := 0.03
+const _DEFAULT_MAT: ShaderMaterial = preload("res://resource/shader/space/planet_material.tres")
 
 @export_group("大小")
 @export_range(64.0, 4000.0, 8.0, "or_greater", "suffix:px") var body_diameter: float = 720.0:
@@ -100,6 +101,8 @@ const BASE_CLOUD_FLUCTUATION := 0.03
 		_apply_look()
 
 
+@onready var core: Sprite2D = $Core
+
 var _cell_vp: SubViewport
 var _cell_rect: ColorRect
 var _bake_acc: float = 0.0
@@ -110,30 +113,36 @@ func _ready() -> void:
 	_ensure_cell_viewport()
 	_apply_size()
 	_apply_look()
-	set_process(not Engine.is_editor_hint())
+	set_process(true)
 
 
 func _process(delta: float) -> void:
-	if _cell_vp == null:
+	if _cell_vp == null or Engine.is_editor_hint():
 		return
 	_bake_acc += delta
 	if _bake_acc < BAKE_PERIOD:
 		return
 	_bake_acc = 0.0
-	_cell_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_request_bake()
 
 
 func _cell_count() -> int:
-	return maxi(int(round(pixel_cells)), 16)
+	var cells := maxi(int(round(pixel_cells)), 16)
+	# 奇数格让圆心落在一个像素正中，像素圆才不会左右不对称。
+	if cells % 2 == 0:
+		cells += 1
+	return cells
 
 
 func _ensure_cell_viewport() -> void:
 	var sprite := _core()
 	if sprite == null:
 		return
+	_recover_cell_viewport()
 	if _cell_vp != null and is_instance_valid(_cell_vp):
+		_bind_core_to_bake(sprite)
 		return
-	var source_mat := sprite.material as ShaderMaterial
+	var source_mat := _source_material(sprite)
 	_cell_vp = SubViewport.new()
 	_cell_vp.name = "CellViewport"
 	_cell_vp.disable_3d = true
@@ -141,7 +150,7 @@ func _ensure_cell_viewport() -> void:
 	_cell_vp.handle_input_locally = false
 	_cell_vp.gui_disable_input = true
 	_cell_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
-	_cell_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_cell_vp.render_target_update_mode = _bake_update_mode()
 	_cell_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	_cell_rect = ColorRect.new()
 	_cell_rect.name = "Bake"
@@ -150,11 +159,51 @@ func _ensure_cell_viewport() -> void:
 		var copy := source_mat.duplicate() as ShaderMaterial
 		copy.set_meta("space_planet_owned", true)
 		_cell_rect.material = copy
-	sprite.material = null
 	_cell_vp.add_child(_cell_rect)
 	add_child(_cell_vp)
+	_bind_core_to_bake(sprite)
+	_request_bake()
+
+
+func _recover_cell_viewport() -> void:
+	if _cell_vp != null and is_instance_valid(_cell_vp):
+		if _cell_rect == null or not is_instance_valid(_cell_rect):
+			_cell_rect = _cell_vp.get_node_or_null("Bake") as ColorRect
+		return
+	var existing := get_node_or_null("CellViewport") as SubViewport
+	if existing == null:
+		return
+	_cell_vp = existing
+	_cell_rect = existing.get_node_or_null("Bake") as ColorRect
+	_cell_vp.render_target_update_mode = _bake_update_mode()
+
+
+func _source_material(sprite: Sprite2D) -> ShaderMaterial:
+	var source_mat := sprite.material as ShaderMaterial
+	if source_mat != null:
+		return source_mat
+	if _cell_rect and _cell_rect.material is ShaderMaterial:
+		return _cell_rect.material as ShaderMaterial
+	return _DEFAULT_MAT
+
+
+func _bind_core_to_bake(sprite: Sprite2D) -> void:
+	sprite.material = null
 	sprite.texture = _cell_vp.get_texture()
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func _bake_update_mode() -> SubViewport.UpdateMode:
+	return SubViewport.UPDATE_ALWAYS if Engine.is_editor_hint() else SubViewport.UPDATE_ONCE
+
+
+func _request_bake() -> void:
+	if _cell_vp == null or not is_instance_valid(_cell_vp):
+		return
+	if Engine.is_editor_hint():
+		_cell_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	else:
+		_cell_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _apply_size() -> void:
@@ -170,6 +219,7 @@ func _apply_size() -> void:
 		_cell_rect.size = Vector2(cells, cells)
 	var s := body_diameter / float(cells)
 	sprite.scale = Vector2(s, s)
+	_request_bake()
 
 
 func _apply_look() -> void:
@@ -188,7 +238,7 @@ func _apply_look() -> void:
 	mat.set_shader_parameter("atmosphere_palette", _row_palette([
 		atmosphere_inner_color, atmosphere_outer_color
 	]))
-	mat.set_shader_parameter("pixel_scale", pixel_cells)
+	mat.set_shader_parameter("pixel_scale", float(_cell_count()))
 	mat.set_shader_parameter("cloud_1_cover", cloud_cover)
 	mat.set_shader_parameter("display_cloud_shadows", cloud_shadows)
 	mat.set_shader_parameter("surface_secondary_enabled", surface_secondary)
@@ -199,6 +249,7 @@ func _apply_look() -> void:
 	mat.set_shader_parameter("cloud_1_rotation_speed", BASE_CLOUD_ROTATION * animation_speed)
 	mat.set_shader_parameter("cloud_1_fluctuation_speed", BASE_CLOUD_FLUCTUATION * animation_speed)
 	mat.set_shader_parameter("sun_direction", sun_direction)
+	_request_bake()
 
 
 func _row_palette(colors: Array) -> ImageTexture:
@@ -211,6 +262,8 @@ func _row_palette(colors: Array) -> ImageTexture:
 
 
 func _core() -> Sprite2D:
+	if core:
+		return core
 	return get_node_or_null("Core") as Sprite2D
 
 

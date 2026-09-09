@@ -64,11 +64,11 @@ func _check_scene() -> PackedStringArray:
 	var vp := planet.get_node_or_null("CellViewport") as SubViewport
 	if vp == null or vp.size.x < 16:
 		failures.append("planet CellViewport should match pixel_cells")
-	elif absf(float(vp.size.x) - 48.0) > 0.5:
-		failures.append("pixel_cells should resize CellViewport, got %s" % vp.size)
+	elif absf(float(vp.size.x) - 49.0) > 0.5:
+		failures.append("pixel_cells should resize CellViewport to odd bake size, got %s" % vp.size)
 	if planet.get_node_or_null("VfxPrewarmEntry") == null:
 		failures.append("planet missing VfxPrewarmEntry")
-	if absf(core.scale.x - 400.0 / 48.0) > 0.05:
+	if absf(core.scale.x - 400.0 / 49.0) > 0.05:
 		failures.append("body_diameter did not scale Core from cell bake")
 	planet.free()
 	return failures
