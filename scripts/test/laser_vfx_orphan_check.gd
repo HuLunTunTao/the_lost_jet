@@ -144,10 +144,15 @@ func _lazy_batch_ready() -> void:
 		return
 	if not _lazy_ground.ship.weapon_slots[1].try_fire(Vector2.RIGHT, _lazy_ground.ship.team_id):
 		_failures.append("lazy: first W try_fire failed")
-	process_frame.connect(_lazy_batch_fired, CONNECT_ONE_SHOT)
+	# 光束条目由 LaserBeam2D._physics_process 写入，等一个物理帧再断言。
+	physics_frame.connect(_lazy_batch_fired, CONNECT_ONE_SHOT)
 
 
 func _lazy_batch_fired() -> void:
+	process_frame.connect(_lazy_batch_settled, CONNECT_ONE_SHOT)
+
+
+func _lazy_batch_settled() -> void:
 	var beam := _lazy_ground.ship.get_node_or_null("RotationNode/WeaponSlot1/Weapon/LaserBeam2D") as LaserBeam2D
 	var batch = _lazy_ground.laser_vfx_batch
 	if beam._batch == null:

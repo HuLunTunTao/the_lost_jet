@@ -113,16 +113,36 @@ func _upload() -> void:
 	if _particle_count == 0:
 		if _multimesh:
 			_multimesh.visible_instance_count = 0
+			_multimesh.custom_aabb = AABB(Vector3.ZERO, Vector3.ZERO)
 		queue_redraw()
 		return
 	_ensure_mm_buffer()
 	var xf := global_transform.affine_inverse()
 	var i := mini(_particle_count, MAX_PARTICLES)
+	var min_local := Vector2(INF, INF)
+	var max_local := Vector2(-INF, -INF)
 	for p_i in i:
-		_pack_mm(p_i, xf * _particle_pos[p_i], _particle_scale[p_i], _particle_color[p_i])
+		var local := xf * _particle_pos[p_i]
+		_pack_mm(p_i, local, _particle_scale[p_i], _particle_color[p_i])
+		min_local = min_local.min(local)
+		max_local = max_local.max(local)
+	_sync_particle_aabb(i, min_local, max_local)
 	_multimesh.visible_instance_count = i
 	_multimesh.buffer = _mm_buffer
 	queue_redraw()
+
+
+## MultiMesh 的 AABB 在相机远离原点后会过期，整批粒子被视锥剔除、看起来"不显示"。
+## 按当前粒子范围重设 custom_aabb；粒子只是小圆点，用固定半径兜住即可。
+func _sync_particle_aabb(count: int, min_local: Vector2, max_local: Vector2) -> void:
+	if count <= 0 or not is_finite(min_local.x):
+		_multimesh.custom_aabb = AABB(Vector3.ZERO, Vector3.ZERO)
+		return
+	var pad := PARTICLE_TEX.get_size().length() + 8.0
+	min_local -= Vector2(pad, pad)
+	max_local += Vector2(pad, pad)
+	var size := Vector2(maxf(max_local.x - min_local.x, 1.0), maxf(max_local.y - min_local.y, 1.0))
+	_multimesh.custom_aabb = AABB(Vector3(min_local.x, min_local.y, -1.0), Vector3(size.x, size.y, 2.0))
 
 
 func _ensure_mm_buffer() -> void:

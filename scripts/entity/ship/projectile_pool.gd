@@ -456,6 +456,8 @@ func _upload_sprites() -> void:
 	var n := mini(live_n, MAX_SPRITES)
 	var written := 0
 	var array_n := mini(_array_live, n)
+	var min_pos := Vector2(INF, INF)
+	var max_pos := Vector2(-INF, -INF)
 	for i in array_n:
 		var vel := _vel[i]
 		var angle := vel.angle() if vel.length_squared() > 0.0001 else 0.0
@@ -464,6 +466,8 @@ func _upload_sprites() -> void:
 		var t := Transform2D(basis, Vector2(-basis.y, basis.x), origin)
 		_pack_mm(written, t, _color[i])
 		written += 1
+		min_pos = min_pos.min(origin)
+		max_pos = max_pos.max(origin)
 	var remain := n - written
 	for j in remain:
 		var bullet = _live[j]
@@ -475,9 +479,25 @@ func _upload_sprites() -> void:
 		var t := Transform2D(basis, Vector2(-basis.y, basis.x), origin)
 		_pack_mm(written, t, node.modulate)
 		written += 1
+		min_pos = min_pos.min(origin)
+		max_pos = max_pos.max(origin)
+	_sync_sprite_aabb(written, min_pos, max_pos)
 	_multimesh.visible_instance_count = written
 	if written > 0:
 		_multimesh.buffer = _mm_buffer
+
+
+## MultiMesh 的 AABB 在相机远离原点后会过期，导致弹体被视锥剔除、看起来"不显示"。
+## 每帧按真实弹位重设 custom_aabb，避免整批 MultiMesh 被整块裁掉。
+func _sync_sprite_aabb(written: int, min_pos: Vector2, max_pos: Vector2) -> void:
+	if written <= 0:
+		_multimesh.custom_aabb = AABB(Vector3.ZERO, Vector3.ZERO)
+		return
+	var pad := SPRITE_SIZE.length() + 4.0
+	min_pos -= Vector2(pad, pad)
+	max_pos += Vector2(pad, pad)
+	var size := Vector2(maxf(max_pos.x - min_pos.x, 1.0), maxf(max_pos.y - min_pos.y, 1.0))
+	_multimesh.custom_aabb = AABB(Vector3(min_pos.x, min_pos.y, -1.0), Vector3(size.x, size.y, 2.0))
 
 
 func _ensure_mm_buffer() -> void:

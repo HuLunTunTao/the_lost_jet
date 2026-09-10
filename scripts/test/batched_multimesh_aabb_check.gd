@@ -1,0 +1,84 @@
+extends SceneTree
+
+## Headless：合批 MultiMesh 的 custom_aabb 必须覆盖当前所有实例。
+## 相机远离原点后 AABB 过期会让弹体/激光粒子被视锥剔除，看起来"不显示"。
+
+const _PoolScript: GDScript = preload("res://scripts/entity/ship/projectile_pool.gd")
+const _BatchScript: GDScript = preload("res://scripts/vfx/laser_vfx_batch.gd")
+
+const FAR_A := Vector2(1500, -900)
+const FAR_B := Vector2(2400, -1400)
+
+var _failures: PackedStringArray = []
+var _pool
+var _batch
+
+
+func _initialize() -> void:
+	var host := Node2D.new()
+	host.name = "AabbGround"
+	root.add_child(host)
+
+	_pool = _PoolScript.new()
+	_pool.name = "ProjectilePool"
+	host.add_child(_pool)
+
+	_batch = _BatchScript.new()
+	_batch.name = "LaserVfxBatch"
+	host.add_child(_batch)
+
+	process_frame.connect(_run, CONNECT_ONE_SHOT)
+
+
+func _run() -> void:
+	_check_pool_aabb()
+	_check_laser_aabb()
+	if _failures.is_empty():
+		print("batched_multimesh_aabb_check: OK")
+		quit(0)
+	else:
+		for line in _failures:
+			push_error("batched_multimesh_aabb_check: " + line)
+		quit(1)
+
+
+func _check_pool_aabb() -> void:
+	_pool.spawn_kinetic(FAR_A, Vector2.RIGHT, 0, 30, Color.WHITE, 0, 0, null)
+	_pool.spawn_kinetic(FAR_B, Vector2.DOWN, 1, 30, Color.WHITE, 0, 0, null)
+	_pool._upload_sprites()
+	var aabb: AABB = _pool._multimesh.custom_aabb
+	_require_covered("projectile pool", aabb, FAR_A, "far bullet A")
+	_require_covered("projectile pool", aabb, FAR_B, "far bullet B")
+	# 清空后应收成空 AABB，避免整批永远不被剔除
+	_pool._array_live = 0
+	_pool._upload_sprites()
+	var empty: AABB = _pool._multimesh.custom_aabb
+	if empty.size.x > 0.0 or empty.size.y > 0.0:
+		_failures.append("projectile pool: empty pool keeps non-zero custom_aabb %s" % empty)
+
+
+func _check_laser_aabb() -> void:
+	# 每束只会在创建时爆枪口粒子，用两个不同 beam_id 得到两组远离的粒子
+	_batch.sync_beam(1, FAR_A, FAR_A + Vector2(200, 0), 8.0, Color.WHITE, false, Vector2.ZERO, true)
+	_batch.sync_beam(2, FAR_B, FAR_B + Vector2(200, 0), 8.0, Color.WHITE, false, Vector2.ZERO, true)
+	_batch._upload()
+	var aabb: AABB = _batch._multimesh.custom_aabb
+	_require_covered("laser batch", aabb, FAR_A, "far muzzle burst A")
+	_require_covered("laser batch", aabb, FAR_B, "far muzzle burst B")
+
+	_batch._particle_count = 0
+	_batch._beams.clear()
+	_batch._upload()
+	var empty: AABB = _batch._multimesh.custom_aabb
+	if empty.size.x > 0.0 or empty.size.y > 0.0:
+		_failures.append("laser batch: empty batch keeps non-zero custom_aabb %s" % empty)
+
+
+func _require_covered(tag: String, aabb: AABB, point: Vector2, label: String) -> void:
+	if aabb.size.x <= 0.0 or aabb.size.y <= 0.0:
+		_failures.append("%s: custom_aabb empty, %s would be culled" % [tag, label])
+		return
+	var min_v := Vector2(aabb.position.x, aabb.position.y)
+	var max_v := min_v + Vector2(aabb.size.x, aabb.size.y)
+	if point.x < min_v.x or point.y < min_v.y or point.x > max_v.x or point.y > max_v.y:
+		_failures.append("%s: custom_aabb %s..%s misses %s %s" % [tag, min_v, max_v, label, point])
