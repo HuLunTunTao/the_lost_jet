@@ -56,10 +56,16 @@ func _exit_tree() -> void:
 	_release_batch()
 
 
+## 进入合批后本地粒子不再需要绘制，尽早删掉以免和 LaserVfxBatch 重复出粒子。
+## fill 只隐藏不释放：合批画线仍要读它的 width / default_color。
 func _hide_local_vfx() -> void:
 	if fill:
 		fill.visible = false
 		fill.antialiased = false
+	_drop_local_particles()
+
+
+func _drop_local_particles() -> void:
 	for node in [casting_particles, collision_particles, beam_particles]:
 		if node == null:
 			continue
@@ -222,10 +228,20 @@ func _release_batch() -> void:
 
 
 func _sync_batch(active: bool, cast_point: Vector2, hit: bool, hit_normal: Vector2) -> void:
+	var just_joined := false
 	if _batch == null:
+		# Ground 的 _ready 晚于船体子节点，_ready 时可能还没有 LaserVfxBatch；
+		# 首次开火时再找一次，否则本地 GPUParticles 会一直发射并与合批粒子重叠。
 		_batch = _Batch.from_node(self)
+		just_joined = _batch != null
 	if _batch == null:
 		return
+	if just_joined:
+		if fill:
+			fill.visible = false
+			fill.antialiased = false
+		_drop_local_particles()
+		_set_fill_end(_last_cast_point)
 	if not active:
 		_batch.sync_beam(get_instance_id(), Vector2.ZERO, Vector2.ZERO, 0.0, Color.WHITE, false, Vector2.ZERO, false)
 		return
