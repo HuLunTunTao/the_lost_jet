@@ -15,6 +15,10 @@ extends Node
 @export var arena_path: NodePath = NodePath("../Arena")
 @export var fleet_path: NodePath = NodePath("../FleetSpawner")
 @export var census_hud_path: NodePath = NodePath("../CombatCensusHud")
+## 控制台回显；压测时应关掉，避免 HIT 刷屏拖慢 CLI
+@export var echo_to_console: bool = true
+## 每行立刻 flush；压测时应关掉，结束时再刷盘
+@export var flush_each_line: bool = true
 
 var dead_ships: int = 0
 var restore_count: int = 0
@@ -131,11 +135,11 @@ func close_log() -> void:
 
 func write(msg: String, to_console: bool = true, flush_now: bool = true) -> void:
 	var line := "[%s t=%.1f] %s" % [log_tag, elapsed(), msg]
-	if to_console:
+	if to_console and echo_to_console:
 		print(line)
 	if _log_file:
 		_log_file.store_line(line)
-		if flush_now:
+		if flush_now and flush_each_line:
 			_log_file.flush()
 
 

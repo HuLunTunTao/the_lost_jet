@@ -8,11 +8,17 @@ const SPEED_ON := 28.0
 const SPEED_OFF := 10.0
 const SPEED_OVER := 18.0
 const TURN_THEN_THRUST_DEG := 50.0
+const TURN_THEN_THRUST_OFF_DEG := 62.0
 const HEADING_ALIGN_DEG := 28.0
+const V_SMOOTH_GO_ON := 14.0
+const V_SMOOTH_GO_OFF := 8.0
 const SHOOT_WINDOW_SEC := 0.5
 const THRUST_HOLD_SEC := 0.4
 const ARRIVE_SLOW_RADIUS := 140.0
 const AIM_SLEW_DEG_PER_SEC := 420.0
+## 射击跟踪比机动更慢，避免预瞄点每帧跳变导致机头甩动。
+const AIM_TRACK_DEG_PER_SEC := 200.0
+const AIM_POINT_SMOOTH_TAU := 0.14
 const NOISE_TAU := 0.5
 const ORBIT_FLIP_SPEED := 45.0
 const RANGE_DEADZONE := 36.0
@@ -36,10 +42,14 @@ var _shoot_window_left: float = 0.0
 var _thrust_hold_left: float = THRUST_HOLD_SEC
 var _orbit_sign: float = 0.0
 var _noise_rad: float = 0.0
-var _smoothed_aim: Vector2 = Vector2.ZERO
+var _heading_target: Vector2 = Vector2.RIGHT
 var _v_smooth: Vector2 = Vector2.ZERO
 var _avoid_sign: float = 1.0
 var _was_thrusting: bool = false
+var _want_thrust_speed: bool = false
+var _use_v_smooth_go: bool = false
+var _smoothed_aim_point: Vector2 = Vector2.ZERO
+var _aim_smooth_target_id: int = 0
 
 
 func compute(
@@ -56,23 +66,26 @@ func compute(
 	var v_des := _desired_velocity(ship, intent, max_speed)
 	_lowpass_velocity(v_des, delta)
 
-	var shot_dir := _shot_dir(ship, intent, weapon)
+	var shot_dir := _shot_dir(ship, intent, weapon, delta)
 	var go_dir := shot_dir
 	if intent.orbit_radius > 1.0:
 		# 护航推进只沿圆环，不跟射击方向（射击方向常穿过保护对象）。
-		if _v_smooth.length() >= 8.0:
+		_update_v_smooth_go_hysteresis(10.0, 6.0)
+		if _use_v_smooth_go:
 			go_dir = _v_smooth.normalized()
 		else:
 			go_dir = _orbit_heading(ship, intent)
 		go_dir = _reject_inward_heading(ship, intent, go_dir)
-	elif _v_smooth.length() >= 12.0:
-		go_dir = _v_smooth.normalized()
-	elif not intent.allow_fire:
-		var to_goal := intent.move_goal - ship.global_position
-		if to_goal.length_squared() > 1.0:
-			go_dir = to_goal.normalized()
-		else:
-			go_dir = ship.facing_direction()
+	else:
+		_update_v_smooth_go_hysteresis(V_SMOOTH_GO_ON, V_SMOOTH_GO_OFF)
+		if _use_v_smooth_go:
+			go_dir = _v_smooth.normalized()
+		elif not intent.allow_fire:
+			var to_goal := intent.move_goal - ship.global_position
+			if to_goal.length_squared() > 1.0:
+				go_dir = to_goal.normalized()
+			else:
+				go_dir = ship.facing_direction()
 
 	var along := ship.velocity.dot(go_dir)
 	var want_spd := _v_smooth.length()
@@ -123,15 +136,13 @@ func compute(
 	var face := ship.facing_direction()
 	if _commit == Commit.AIM:
 		raw = shot_dir if intent.allow_fire else go_dir
-		var nose_err := absf(rad_to_deg(face.angle_to(raw)))
 		# 射击航向与去向接近时边瞄边推，像玩家按住鼠标对准再喷气。
-		thrusting = need_speed and aligned_for_both and nose_err < TURN_THEN_THRUST_DEG
+		thrusting = need_speed and aligned_for_both and _thrust_aligned(face, raw)
 		if thrusting and intent.orbit_radius > 1.0 and _heading_toward_center(ship, intent, shot_dir):
 			thrusting = false
 	else:
 		raw = go_dir
-		var turn_err := absf(rad_to_deg(face.angle_to(go_dir)))
-		thrusting = need_speed and turn_err < TURN_THEN_THRUST_DEG
+		thrusting = need_speed and _thrust_aligned(face, go_dir)
 		if escape_inward and intent.allow_thrust:
 			thrusting = face.dot(go_dir) > 0.15
 	var ring_dist := ship.global_position.distance_to(intent.orbit_center)
@@ -143,25 +154,124 @@ func compute(
 
 	if raw.length_squared() < 0.0001:
 		raw = face
-	_slew_toward(raw, delta)
-	if intent.mode != NpcIntent.Mode.TRAVEL:
+	_want_thrust_speed = need_speed
+	_blend_heading_toward(raw, delta, _heading_blend_rate(intent))
+	_finish_aim(face, profile, intent, rng, delta)
+	_was_thrusting = thrusting
+
+
+## 决策冷却期间：只把航向目标限速插值 toward 廉价 peek，不跑 nav/速度场。
+func tick(
+		ship: Ship,
+		profile: NpcProfile,
+		intent: NpcIntent,
+		weapon: NpcWeaponPolicy,
+		delta: float,
+		rng: RandomNumberGenerator
+	) -> void:
+	delta = maxf(delta, 0.0001)
+	intent.target = NpcPerception.live_combatant(intent.target)
+	var peek := _peek_heading_target(ship, intent, weapon, delta)
+	var face := ship.facing_direction()
+	_blend_heading_toward(peek, delta, _heading_blend_rate(intent))
+	thrusting = _want_thrust_speed and _thrust_aligned(face, _heading_target)
+	_finish_aim(face, profile, intent, rng, delta)
+	_was_thrusting = thrusting
+
+
+func _finish_aim(
+		face: Vector2,
+		profile: NpcProfile,
+		intent: NpcIntent,
+		rng: RandomNumberGenerator,
+		delta: float
+	) -> void:
+	if intent.mode != NpcIntent.Mode.TRAVEL and _commit != Commit.AIM:
 		_walk_aim_noise(profile, rng, delta)
+	elif _commit == Commit.AIM:
+		# 瞄准时不叠加随机游走，避免与跟踪打架。
+		var k := 1.0 - exp(-delta / 0.08)
+		_noise_rad = lerpf(_noise_rad, 0.0, k)
 	else:
 		_noise_rad = 0.0
-	aim_direction = _smoothed_aim.rotated(_noise_rad)
+	aim_direction = _heading_target.rotated(_noise_rad)
 	if aim_direction.length_squared() < 0.0001:
 		aim_direction = face
 	else:
 		aim_direction = aim_direction.normalized()
-	_was_thrusting = thrusting
 
 
-func _shot_dir(ship: Ship, intent: NpcIntent, weapon: NpcWeaponPolicy) -> Vector2:
+func _peek_heading_target(ship: Ship, intent: NpcIntent, weapon: NpcWeaponPolicy, delta: float) -> Vector2:
+	var shot_dir := _shot_dir(ship, intent, weapon, delta)
+	if _commit == Commit.AIM and intent.allow_fire:
+		return shot_dir
+	if intent.orbit_radius > 1.0:
+		return _reject_inward_heading(ship, intent, _orbit_heading(ship, intent))
+	if _use_v_smooth_go and _v_smooth.length_squared() >= 36.0:
+		return _v_smooth.normalized()
+	var to_goal := intent.move_goal - ship.global_position
+	if to_goal.length_squared() > 1.0:
+		return to_goal.normalized()
+	if shot_dir.length_squared() > 0.0001:
+		return shot_dir
+	return ship.facing_direction()
+
+
+func _update_v_smooth_go_hysteresis(on_speed: float, off_speed: float) -> void:
+	if _v_smooth.length() > on_speed:
+		_use_v_smooth_go = true
+	elif _v_smooth.length() < off_speed:
+		_use_v_smooth_go = false
+
+
+func _blend_heading_toward(target: Vector2, delta: float, deg_per_sec: float = AIM_SLEW_DEG_PER_SEC) -> void:
+	if target.length_squared() < 0.0001:
+		return
+	target = target.normalized()
+	if _heading_target.length_squared() < 0.0001:
+		_heading_target = target
+		return
+	var max_step := deg_to_rad(deg_per_sec) * delta
+	var da := wrapf(target.angle() - _heading_target.angle(), -PI, PI)
+	_heading_target = Vector2.from_angle(_heading_target.angle() + clampf(da, -max_step, max_step))
+
+
+func _heading_blend_rate(intent: NpcIntent) -> float:
+	if _commit == Commit.AIM and intent.allow_fire:
+		return AIM_TRACK_DEG_PER_SEC
+	return AIM_SLEW_DEG_PER_SEC
+
+
+func _smooth_aim_point(raw: Vector2, target_id: int, delta: float) -> Vector2:
+	if raw == Vector2.ZERO:
+		return _smoothed_aim_point
+	if target_id != _aim_smooth_target_id or _smoothed_aim_point == Vector2.ZERO:
+		_aim_smooth_target_id = target_id
+		_smoothed_aim_point = raw
+		return raw
+	var k := 1.0 - exp(-delta / AIM_POINT_SMOOTH_TAU)
+	_smoothed_aim_point = _smoothed_aim_point.lerp(raw, k)
+	return _smoothed_aim_point
+
+
+func _thrust_aligned(face: Vector2, heading: Vector2) -> bool:
+	if heading.length_squared() < 0.0001:
+		return false
+	var err := absf(rad_to_deg(face.angle_to(heading)))
+	if _was_thrusting:
+		return err < TURN_THEN_THRUST_OFF_DEG
+	return err < TURN_THEN_THRUST_DEG
+
+
+func _shot_dir(ship: Ship, intent: NpcIntent, weapon: NpcWeaponPolicy, delta: float) -> Vector2:
 	var shot_target := NpcPerception.live_combatant(intent.target)
 	intent.target = shot_target
 	if shot_target != null:
 		if weapon and weapon.aim_point != Vector2.ZERO:
-			var to_shot := weapon.aim_point - ship.global_position
+			var aim_pt := weapon.aim_point
+			if intent.allow_fire:
+				aim_pt = _smooth_aim_point(aim_pt, shot_target.get_instance_id(), delta)
+			var to_shot := aim_pt - ship.global_position
 			if to_shot.length_squared() > 0.0001:
 				return to_shot.normalized()
 		var to_t := shot_target.global_position - ship.global_position
@@ -284,16 +394,6 @@ func _lowpass_velocity(v_des: Vector2, delta: float) -> void:
 		return
 	var k := 1.0 - exp(-delta / V_SMOOTH_TAU)
 	_v_smooth = _v_smooth.lerp(v_des, k)
-
-
-func _slew_toward(raw: Vector2, delta: float) -> void:
-	raw = raw.normalized()
-	if _smoothed_aim.length_squared() < 0.0001:
-		_smoothed_aim = raw
-		return
-	var max_step := deg_to_rad(AIM_SLEW_DEG_PER_SEC) * delta
-	var da := wrapf(raw.angle() - _smoothed_aim.angle(), -PI, PI)
-	_smoothed_aim = Vector2.from_angle(_smoothed_aim.angle() + clampf(da, -max_step, max_step))
 
 
 func _desired_velocity(ship: Ship, intent: NpcIntent, max_speed: float) -> Vector2:

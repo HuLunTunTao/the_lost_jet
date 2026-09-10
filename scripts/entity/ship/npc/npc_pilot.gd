@@ -147,6 +147,8 @@ func poll_command(ship: Node2D) -> ShipCommand:
 	if _home_set and not _needs_full_poll(s) and _poll_cooldown > 0.0:
 		if _needs_fire_update(s):
 			_apply_fire_update(s, delta)
+		# 感知/状态机仍按 decision_hz 节拍；冷却期只做瞄准插值，不做 nav/速度场。
+		_apply_steering(s, delta, false)
 		_Probe.end(&"NpcPilot.poll_command", started)
 		return command
 	_poll_cooldown = _poll_interval()
@@ -178,17 +180,7 @@ func poll_command(ship: Node2D) -> ShipCommand:
 	else:
 		_intent.move_goal = s.global_position
 
-	var steer_started := _Probe.begin()
-	_steering.compute(s, profile, _intent, _weapon_policy, delta, _rng)
-	_Probe.end(&"NpcPilot.steering", steer_started)
-	command.aim_direction = _steering.aim_direction
-	if command.aim_direction.length_squared() < 0.0001:
-		command.aim_direction = s.facing_direction()
-	else:
-		command.aim_direction = command.aim_direction.normalized()
-	command.thrusting = _steering.thrusting and _intent.allow_thrust
-	if low_fuel and _intent.mode != NpcIntent.Mode.FLEE:
-		command.thrusting = false
+	_apply_steering(s, delta)
 	for i in 4:
 		command.fire_slots[i] = _intent.allow_fire and i < _weapon_policy.fire_slots.size() and _weapon_policy.fire_slots[i]
 		command.fire_held[i] = _intent.allow_fire and i < _weapon_policy.fire_held.size() and _weapon_policy.fire_held[i]
@@ -240,6 +232,25 @@ func _live_fire_target():
 	if perception == null:
 		return null
 	return NpcPerception.live_combatant(perception.primary_target)
+
+
+func _apply_steering(s: Ship, delta: float, full: bool = true) -> void:
+	if _intent == null:
+		return
+	var steer_started := _Probe.begin()
+	if full:
+		_steering.compute(s, profile, _intent, _weapon_policy, delta, _rng)
+	else:
+		_steering.tick(s, profile, _intent, _weapon_policy, delta, _rng)
+	_Probe.end(&"NpcPilot.steering", steer_started)
+	command.aim_direction = _steering.aim_direction
+	if command.aim_direction.length_squared() < 0.0001:
+		command.aim_direction = s.facing_direction()
+	else:
+		command.aim_direction = command.aim_direction.normalized()
+	command.thrusting = _steering.thrusting and _intent.allow_thrust
+	if low_fuel and _intent.mode != NpcIntent.Mode.FLEE:
+		command.thrusting = false
 
 
 func _apply_fire_update(ship: Ship, delta: float) -> void:

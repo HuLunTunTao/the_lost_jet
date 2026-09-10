@@ -77,6 +77,9 @@ func _run() -> void:
 	var clog := _Log.of(root)
 	if clog and not out.is_empty():
 		clog.set("log_path", "%s/showcase.log" % out)
+		# 正式帧时不要被 HIT print/flush 污染
+		clog.set("echo_to_console", false)
+		clog.set("flush_each_line", false)
 	get_root().add_child(root)
 	current_scene = root
 	_apply_display_flags()
