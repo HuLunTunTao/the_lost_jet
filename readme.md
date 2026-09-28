@@ -1,9 +1,38 @@
 # The Lost Jet Jet
 
-Godot 4.7 2D 太空战斗项目（面向后续太空歌剧 RPG）。当前可玩核心是 `Ship` 战斗与综合测试场景。
+Godot 4.7 2D 太空战斗项目（面向后续太空歌剧 RPG）。当前可玩核心是操作飞船进行战斗与观察NPC自主战斗。
 
-- **开发约定**：[`AGENTS.md`](../AGENTS.md)
-- **性能测评**：[`docs/performance/README.md`](performance/README.md)（怎么跑）、[`roster_review.md`](performance/roster_review.md)（成绩与原则）
-- **素材来源**：[`docs/asset_sources.md`](asset_sources.md)
+当前正在着重优化228单位场景下的游戏性能，目的是优化FPS。
 
-旧 JetPlane / 缩圈大逃杀设计笔记已归档至 [`docs/archive/legacy_jetplane_notes.md`](archive/legacy_jetplane_notes.md)。
+![测试场景截图](docs/images/image.png)
+
+# 当前主测试场景
+
+主测试场景：[text](scene/test/space_showcase_test.tscn)
+
+主测试场景下，分为三个阵营。每个阵营各只派一定数量的单位。
+所有单位无限弹药。
+飞船单位被击杀后立即在出生点重生。空间站被摧毁后40s重生，炮塔随空间站重生。
+
+## 舰船（NPC）
+
+| 项目 | 每队 | × 3 队 | 合计 |
+|------|------|--------|------|
+| 战机 `initial_fighters` | 48 | | 144 |
+| 巡洋舰 `initial_cruisers` | 2 | | 6 |
+| **舰船总数** | 50 | | **150** |
+
+## 建筑与炮塔
+
+| 项目 | 数值 |
+|------|------|
+| 阵营 `TEAM_COUNT` | 3 |
+| 每队太空站 `STATIONS_PER_TEAM` | 2 |
+| **太空站** | **6** |
+| 每站炮塔（场景固定） | 12 |
+| **炮塔** | **72** |
+
+常见口径：**150 舰 + 72 炮塔 + 6 站 = 228**
+
+
+
