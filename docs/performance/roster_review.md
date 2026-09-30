@@ -6,7 +6,7 @@
 
 **macOS 正式环境**：M1 Pro，Godot 4.7.2，GL Compatibility，2200×1200 前台窗口，CoreAudio，`probe=0`，`window_run_valid=true`。
 
-**Windows 快速基线**（Ryzen 6600H + 660M，`c0334b1`，电池）：见 [`windows_baseline.md`](windows_baseline.md)。跨机数字不可直接比。
+跨机数字不可直接比。个人机器的原始基线不在本仓库。
 
 ---
 
@@ -35,10 +35,6 @@
 | **正式长测** | `baseline`，`long` 180s ×1 | **38.95** | **33.95** | 未过线（单次，待 ×3） |
 
 长测单次（HEAD `9cc4157`，2026-09-09）：mean **38.95 FPS** / P95 **33.95 ms** / P99 41.54 ms，`window_run_valid=true`，峰值舰/弹 **150 / 477**。原始数据 `.godot/perf_runs/long_150_20260909/run1/`；时间–FPS 图 [`charts/long_baseline_20260909_150_long.html`](charts/long_baseline_20260909_150_long.html)。
-
-### Windows（Ryzen 6600H，快速基线，非正式过线）
-
-`c0334b1` 上 `medium` 窗口 baseline 约 **116.5 FPS** / P95 **12.13 ms**（单跑、电池）。那是 **旧 72 舰协议**，详见 [`windows_baseline.md`](windows_baseline.md)。现行 150 舰协议尚未在本机重测。
 
 ---
 

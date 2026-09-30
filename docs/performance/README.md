@@ -176,8 +176,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test/win/bench_monit
 - headless 退出时 Dummy RID / ObjectDB 泄漏日志可忽略（`exitcode=0` 即可）。
 - `turrets_48` 语义是炮塔目标 **48**（低于场景峰值 ~69），是**减配**不是加压。
 
-更完整的本机实测记录（Ryzen 6600H + Radeon 660M，2026-09-08）见 [`windows_baseline.md`](windows_baseline.md)。
-
 ## 输出
 
 `--out` 目录含 `summary.json`、`env.json`（含 git revision）、`samples.csv`；窗口模式另有 `sample_start.png` / `sample_end.png`。stdout 行：`summary case=... mean_fps=... p95=...`。
