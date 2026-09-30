@@ -1,10 +1,22 @@
 # The Lost Jet Jet
 
-Godot 4.7 2D 太空战斗项目（面向后续太空歌剧 RPG）。当前可玩核心是操作飞船进行战斗与观察NPC自主战斗。
+Godot 4.7 2D 太空战斗项目。当前可玩核心是操作飞船进行战斗与观察NPC自主战斗。
 
 当前正在着重优化228单位场景下的游戏性能，目的是优化FPS。
 
 ![测试场景截图](docs/images/image.png)
+
+## 录屏演示
+
+`space_showcase_test` 主测试场景实机录屏（228 单位混战）：
+
+观战：
+
+![主测试场景观战录屏](docs/images/space_showcase_demo_1.gif)
+
+操作：
+
+![ 玩家操作 ](docs/images/space_showcase_demo_2.gif)
 
 # 当前主测试场景
 
@@ -33,6 +45,3 @@ Godot 4.7 2D 太空战斗项目（面向后续太空歌剧 RPG）。当前可玩
 | **炮塔** | **72** |
 
 常见口径：**150 舰 + 72 炮塔 + 6 站 = 228**
-
-
-
