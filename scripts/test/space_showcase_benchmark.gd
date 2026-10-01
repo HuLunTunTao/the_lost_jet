@@ -73,6 +73,22 @@ func _run() -> void:
 		quit(1)
 		return
 	var root := packed.instantiate() as Node
+	# 原生候选查询只在明确指定的实验基准中启用；产品 Ground 仍用原索引。
+	var candidate_backend := OS.get_environment("COMBAT_CANDIDATE_BACKEND")
+	if candidate_backend == "native":
+		var candidate_script := load("res://scripts/test/projectile_candidate_roster.gd") as GDScript
+		root.set("combat_roster", candidate_script.new())
+	elif candidate_backend not in ["", "script"]:
+		printerr("space_showcase_benchmark: unknown candidate backend")
+		quit(2)
+		return
+	# 细分模拟探针只实例化测试子类；正式池没有逐候选计时分支。
+	if OS.get_environment("COMBAT_SIM_DETAIL") == "1" and _Probe.enabled:
+		var profile_script := load("res://scripts/test/profiled_projectile_pool.gd") as GDScript
+		var profile_pool := profile_script.new() as Node
+		profile_pool.name = "ProjectilePool"
+		root.add_child(profile_pool)
+		root.set("projectile_pool", profile_pool)
 	var out := String(_cfg.get("out", ""))
 	var clog := _Log.of(root)
 	if clog and not out.is_empty():
@@ -258,6 +274,7 @@ func _collect_env(root: Node) -> Dictionary:
 	var renderer := String(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
 	var audio := String(ProjectSettings.get_setting("audio/driver/driver", ""))
 	var draw_backend := "unavailable"
+	var candidate_roster: Variant = root.get("combat_roster") if root != null else null
 	if root != null:
 		var pool: Variant = root.get("projectile_pool")
 		if pool != null and pool.has_method("active_draw_backend"):
@@ -265,6 +282,10 @@ func _collect_env(root: Node) -> Dictionary:
 	return {
 		"combat_draw_backend": draw_backend,
 		"combat_draw_backend_requested": OS.get_environment("COMBAT_DRAW_BACKEND"),
+		"combat_sim_detail": OS.get_environment("COMBAT_SIM_DETAIL") == "1",
+		"combat_candidate_backend": "native" if OS.get_environment("COMBAT_CANDIDATE_BACKEND") == "native" else "script",
+		"candidate_roster_script": candidate_roster.get_script().resource_path if candidate_roster != null else "",
+		"candidate_force_linear": bool(candidate_roster.force_linear_queries) if candidate_roster != null else false,
 		"os": OS.get_name(),
 		"processor": OS.get_processor_name(),
 		"cpu_count": OS.get_processor_count(),

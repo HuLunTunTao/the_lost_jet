@@ -1,0 +1,37 @@
+#pragma once
+
+#include "projectile_draw.h"
+
+#include <cstdint>
+#include <unordered_map>
+#include <vector>
+
+namespace combat {
+
+struct CandidateCell {
+	int32_t x = 0;
+	int32_t y = 0;
+	bool operator==(const CandidateCell &other) const {
+		return x == other.x && y == other.y;
+	}
+};
+
+struct CandidateCellHash {
+	std::size_t operator()(CandidateCell cell) const;
+};
+
+// 实验接口：只存 ObjectID 的整数值，不存 Node 指针。桶内顺序由调用者提供，查询不遍历哈希表。
+class CombatCandidateIndex {
+	std::unordered_map<CandidateCell, std::vector<int64_t>, CandidateCellHash> _buckets;
+
+public:
+	// 原查询的格子边长；上层协议需固定并明确验证，不能悄悄用更紧的距离筛选。
+	static constexpr double CELL_SIZE = 256.0;
+	static constexpr int32_t MAX_CELL_RADIUS = 64;
+	void clear();
+	void append(CandidateCell cell, int64_t id);
+	// 按 dy、dx、桶内顺序返回整桶候选；无阵营/生命/精确距离过滤。超出协议范围明确失败。
+	bool query(Vec2 from, double radius, std::vector<int64_t> &out) const;
+};
+
+} // namespace combat

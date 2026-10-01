@@ -1,0 +1,273 @@
+extends SceneTree
+
+## 同一套合同分别运行原查询、原查询+细分探针与原生候选接口；不把帧尾扣血当作等价。
+const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
+const _ProfilePool := preload("res://scripts/test/profiled_projectile_pool.gd")
+const _CandidateRoster := preload("res://scripts/test/projectile_candidate_roster.gd")
+const _Probe := preload("res://scripts/debug/perf_probe.gd")
+var _failures: PackedStringArray = []
+var _events: Array = []
+
+
+class Fixture extends Node2D:
+	var combat_roster
+	var projectile_pool
+
+
+class CircleTarget extends Combatant:
+	var hp: int = 100
+	var dead: bool = false
+	var events: Array = []
+	var on_hit: Callable
+	var notify_death: bool = true
+
+	func _ready() -> void:
+		super._ready()
+		add_to_group(&"station_turret")
+		collision_layer = 0
+
+	func is_combat_dead() -> bool:
+		return dead
+
+	func hit(value, _dtype: CombatDamage.Type = CombatDamage.Type.UNTYPED) -> void:
+		if dead:
+			return
+		events.append([String(name), int(value)])
+		hp -= int(value)
+		if hp <= 0:
+			dead = true
+			if notify_death:
+				_notify_combat_state_changed()
+		if on_hit.is_valid():
+			on_hit.call()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for mode in ["script", "profile", "native"]:
+		_Probe.enabled = mode == "profile"
+		_check_candidate_order(mode)
+		_check_step_order(mode)
+		_check_death_and_swap(mode)
+		_check_callback_mutation(mode)
+		_check_callback_spawn(mode)
+		_check_expiry_swap(mode)
+		_check_query_equivalence(mode)
+		_check_unnotified_state(mode)
+		_check_empty_rebuild(mode)
+	_check_native_boundary()
+	if _failures.is_empty():
+		print("projectile_collision_contract_check: OK")
+		quit.call_deferred(0)
+	else:
+		for failure in _failures:
+			push_error(failure)
+		quit.call_deferred(1)
+
+
+func _fixture(mode: String) -> Fixture:
+	_events = []
+	var fixture := Fixture.new()
+	fixture.name = "CollisionFixture"
+	fixture.combat_roster = _CandidateRoster.new()
+	fixture.combat_roster.candidate_backend = "native" if mode == "native" else "script"
+	fixture.projectile_pool = _ProfilePool.new() if mode == "profile" else _Pool.new()
+	root.add_child(fixture)
+	fixture.add_to_group(&"ground")
+	fixture.add_child(fixture.projectile_pool)
+	return fixture
+
+
+func _target(fixture: Fixture, label: String, position: Vector2, hp: int = 100) -> CircleTarget:
+	var target := CircleTarget.new()
+	target.name = label
+	target.events = _events
+	target.hp = hp
+	target.team_id = 1
+	fixture.add_child(target)
+	target.global_position = position
+	fixture.combat_roster.register(target)
+	return target
+
+
+func _spawn(fixture: Fixture, damage: int = 10) -> void:
+	fixture.projectile_pool.spawn_kinetic(Vector2.ZERO, Vector2.RIGHT, 0, damage, Color.WHITE, 600,
+		int(CombatDamage.Type.KINETIC), null)
+
+
+func _expect(condition: bool, message: String) -> void:
+	if not condition:
+		_failures.append(message)
+
+
+func _finish_case(fixture: Fixture, mode: String) -> void:
+	_expect(fixture.combat_roster.last_error.is_empty(), mode + ": native query error")
+	fixture.free()
+
+
+func _check_candidate_order(mode: String) -> void:
+	var fixture := _fixture(mode)
+	_target(fixture, "FarFirst", Vector2(42, 0))
+	_target(fixture, "NearSecond", Vector2(28, 0))
+	_spawn(fixture)
+	fixture.projectile_pool.tick(1.0 / 60.0)
+	_expect(_events == [["FarFirst", 10]], mode + ": changed candidate order to nearest")
+	_finish_case(fixture, mode)
+
+
+func _check_step_order(mode: String) -> void:
+	var fixture := _fixture(mode)
+	_target(fixture, "FarFirst", Vector2(100, 0))
+	_target(fixture, "NearSecond", Vector2(45, 0))
+	_spawn(fixture)
+	fixture.projectile_pool.tick(1.0 / 6.0)
+	_expect(_events == [["NearSecond", 10]], mode + ": candidate priority over earlier segment")
+	_finish_case(fixture, mode)
+
+
+func _check_death_and_swap(mode: String) -> void:
+	var fixture := _fixture(mode)
+	_target(fixture, "Front", Vector2(45, 0), 10)
+	_target(fixture, "Back", Vector2(90, 0))
+	_spawn(fixture)
+	_spawn(fixture)
+	fixture.projectile_pool.tick(0.1)
+	_expect(_events == [["Front", 10], ["Back", 10]], mode + ": death not visible to next bullet")
+	_expect(fixture.projectile_pool.kinetic_count() == 0, mode + ": death fixture did not retire both")
+	_finish_case(fixture, mode)
+
+
+func _check_callback_mutation(mode: String) -> void:
+	var fixture := _fixture(mode)
+	var front := _target(fixture, "Front", Vector2(45, 0), 10)
+	var back := _target(fixture, "Back", Vector2(90, 0))
+	front.on_hit = func() -> void: back.global_position = Vector2(1000, 0)
+	_spawn(fixture)
+	_spawn(fixture)
+	fixture.projectile_pool.tick(0.1)
+	_expect(_events == [["Front", 10]], mode + ": used stale geometry after damage callback")
+	_expect(fixture.projectile_pool.kinetic_count() == 1, mode + ": moved target should leave bullet alive")
+	_finish_case(fixture, mode)
+
+
+func _check_callback_spawn(mode: String) -> void:
+	var fixture := _fixture(mode)
+	var target := _target(fixture, "Target", Vector2(45, 0))
+	target.on_hit = func() -> void:
+		target.on_hit = Callable()
+		_spawn(fixture, 3)
+	_spawn(fixture, 1)
+	_spawn(fixture, 2)
+	fixture.projectile_pool.tick(0.1)
+	_expect(_events == [["Target", 1], ["Target", 3], ["Target", 2]], mode + ": callback spawn/swap order changed")
+	_finish_case(fixture, mode)
+
+
+func _check_expiry_swap(mode: String) -> void:
+	var fixture := _fixture(mode)
+	_target(fixture, "Target", Vector2(45, 0))
+	for damage in [1, 2, 3]:
+		_spawn(fixture, damage)
+	fixture.projectile_pool._life[0] = 0.01
+	fixture.projectile_pool.tick(0.1)
+	_expect(_events == [["Target", 3], ["Target", 2]], mode + ": expiry swap order changed")
+	_finish_case(fixture, mode)
+
+
+func _check_query_equivalence(mode: String) -> void:
+	var fixture := _fixture(mode)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 61002
+	for i in 150:
+		_target(fixture, "Target%s" % i, Vector2(rng.randf_range(-1200, 1200), rng.randf_range(-1200, 1200)))
+	for i in 100:
+		var point := Vector2(rng.randf_range(-1500, 1500), rng.randf_range(-1500, 1500))
+		var radius := rng.randf_range(0, 900)
+		var reference: Array = []
+		fixture.combat_roster.candidate_backend = "script"
+		fixture.combat_roster.collect_near(point, radius, reference)
+		var actual: Array = []
+		fixture.combat_roster.candidate_backend = "native" if mode == "native" else "script"
+		fixture.combat_roster.collect_near(point, radius, actual)
+		_expect(reference == actual, mode + ": bucket/query order differs at %s" % i)
+	for x in [-256.00003, -256.0, -0.0001, 0.0, 255.99998, 256.0]:
+		for radius in [0.0, 1.0, 88.0, 255.99999, 256.0, 256.00001]:
+			var reference: Array = []
+			fixture.combat_roster.candidate_backend = "script"
+			fixture.combat_roster.collect_near(Vector2(x, x), radius, reference)
+			var actual: Array = []
+			fixture.combat_roster.candidate_backend = "native" if mode == "native" else "script"
+			fixture.combat_roster.collect_near(Vector2(x, x), radius, actual)
+			_expect(reference == actual, mode + ": cell boundary/query order differs")
+	# 成员、格子与团队改变后仍按更新后的桶序；全表 swap-remove 不等于桶序。
+	var first: Combatant = fixture.get_node("Target0")
+	first.global_position = Vector2(10, 10)
+	first.notify_transform_changed()
+	first.team_id = 0
+	fixture.get_node("Target1").free()
+	var updated: Array = []
+	fixture.combat_roster.candidate_backend = "script"
+	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, updated)
+	var actual_updated: Array = []
+	fixture.combat_roster.candidate_backend = "native" if mode == "native" else "script"
+	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, actual_updated)
+	_expect(updated == actual_updated, mode + ": stale index after move/team/free")
+	fixture.combat_roster.force_linear_queries = true
+	var linear: Array = []
+	fixture.combat_roster.collect_near(Vector2.ZERO, 2000, linear)
+	_expect(linear.has(first), mode + ": query should not filter team")
+	_finish_case(fixture, mode)
+
+
+func _check_native_boundary() -> void:
+	var query: RefCounted = ClassDB.instantiate(&"CombatCandidateQuery")
+	var empty: Dictionary = query.call("query", Vector2.ZERO, 88.0)
+	_expect(not empty["ok"], "query accepted missing snapshot")
+	_expect(query.call("replace_snapshot", PackedInt64Array([20, 10]), PackedInt32Array([0, 0, 0, 0])), "valid snapshot rejected")
+	var saved: Dictionary = query.call("query", Vector2.ZERO, 0.0)
+	_expect(saved["ids"] == PackedInt64Array([20, 10]), "bucket order differs")
+	_expect(not query.call("replace_snapshot", PackedInt64Array([10, 10]), PackedInt32Array([0, 0, 0, 0])), "duplicate IDs accepted")
+	_expect(not query.call("replace_snapshot", PackedInt64Array([0]), PackedInt32Array([0, 0])), "zero ID accepted")
+	_expect(not query.call("replace_snapshot", PackedInt64Array([1]), PackedInt32Array([0])), "odd cell length accepted")
+	var retained: Dictionary = query.call("query", Vector2.ZERO, 0.0)
+	_expect(retained["ids"] == saved["ids"], "invalid snapshot replaced good index")
+	query.call("replace_snapshot", PackedInt64Array([30]), PackedInt32Array([5, 5]))
+	query.call("query", Vector2(1280, 1280), 88.0)
+	_expect(saved["ids"] == PackedInt64Array([20, 10]), "previous result mutated")
+	for radius in [-1.0, INF, NAN, 16385.0]:
+		var bad: Dictionary = query.call("query", Vector2.ZERO, radius)
+		_expect(not bad["ok"], "invalid/unsupported radius accepted")
+	var bad_point: Dictionary = query.call("query", Vector2.INF, 88.0)
+	_expect(not bad_point["ok"], "non-finite query accepted")
+
+
+func _check_unnotified_state(mode: String) -> void:
+	var fixture := _fixture(mode)
+	var target := _target(fixture, "Target", Vector2(20, 0))
+	var out: Array = []
+	fixture.combat_roster.collect_near(Vector2.ZERO, 88, out)
+	target.dead = true
+	out.clear()
+	fixture.combat_roster.collect_near(Vector2.ZERO, 88, out)
+	_expect(out.is_empty(), mode + ": cached liveness after unnotified death")
+	target.dead = false
+	out.clear()
+	fixture.combat_roster.collect_near(Vector2.ZERO, 88, out)
+	_expect(out == [target], mode + ": cached dead state after unnotified revival")
+	_finish_case(fixture, mode)
+
+
+func _check_empty_rebuild(mode: String) -> void:
+	var fixture := _fixture(mode)
+	var target := _target(fixture, "Target", Vector2(20, 0))
+	var out: Array = []
+	fixture.combat_roster.collect_near(Vector2.ZERO, 88, out)
+	target.remove_from_group(Combatant.GROUP)
+	fixture.combat_roster.rebuild(self)
+	out.clear()
+	fixture.combat_roster.collect_near(Vector2.ZERO, 88, out)
+	_expect(out.is_empty(), mode + ": empty rebuild kept old snapshot IDs")
+	_finish_case(fixture, mode)

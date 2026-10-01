@@ -1,0 +1,27 @@
+#pragma once
+
+#include "core/combat_candidate_index.h"
+
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
+#include <godot_cpp/variant/packed_int64_array.hpp>
+#include <godot_cpp/variant/vector2.hpp>
+
+class CombatCandidateQuery : public godot::RefCounted {
+	GDCLASS(CombatCandidateQuery, godot::RefCounted)
+
+	combat::CombatCandidateIndex _index;
+	std::vector<int64_t> _scratch;
+	godot::PackedInt64Array _output;
+	bool _ready = false;
+
+protected:
+	static void _bind_methods();
+
+public:
+	// cells 为交错 x/y；ids 必须唯一非零，输入顺序保持每个桶的原顺序。校验失败保留旧索引。
+	bool replace_snapshot(const godot::PackedInt64Array &ids, const godot::PackedInt32Array &cells);
+	// 原型只支持空间路径及 cell radius ≤64；失败明确返回，绝不截断候选。
+	godot::Dictionary query(godot::Vector2 from, double radius);
+};

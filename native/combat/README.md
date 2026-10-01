@@ -2,6 +2,8 @@
 
 首个内核是 `ProjectileDrawBuilder`：把弹体位置、速度、颜色批量转换成 MultiMesh 绘制数据。弹体模拟与伤害继续由现有 ProjectilePool 管理。
 
+另有实验内核 `CombatCandidateQuery`：保存原空间桶顺序的数值 ID 索引，返回附近候选。仅通过专用验收与基准脚本启用；普通 Ground/CombatRoster 尚未切换。候选后的短段碰撞、伤害与回收仍执行原脚本。
+
 ## 构建
 
 Python 3.9+、SCons 4+。本机优先 `mlpython3119`；其他机器使用其 Python 命令。Mac 用 Apple Clang，Windows 在 Visual Studio 开发者终端使用 MSVC，iOS 需要 Xcode SDK。
@@ -56,6 +58,30 @@ clang++ -std=c++17 -Wall -Wextra -Wpedantic -fno-exceptions -fno-rtti -ffp-contr
 ```
 
 格式工具锁定 clang-format 22.1.7，配置位于本目录。clang-tidy 使用生成的 `compile_commands.json`，只检查自有源码。
+
+## 候选查询接口试点
+
+```sh
+mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite checks
+mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite profile
+mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite interface
+mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite battle
+mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite battle --span medium
+mlpython3119 scripts/test/summarize_cpp_collision.py
+```
+
+原始数据在 `.godot/perf_runs/cpp_collision_v2/`。窗口驱动目前仅面向 macOS。双方绘制后端固定 native，战场对照只改变候选查询。细分探针采用测试子类与原方法哈希守卫，避免给正式 Pool 加计时分支；细分探针本身有明显开销，不能据其 FPS 判断收益。
+
+快照字段为唯一非零的 int64 ID 与交错的 int32 格子 x/y；当前协议固定格长 256、查询 cell radius ≤64，超出范围明确失败。只按 dy/dx/桶内顺序输出整桶，不额外按精确距离或阵营裁剪。C++ 不保存 Node，脚本每次解析候选时检查存活，变更后立即使快照失效。强制线性查询使用原脚本，正式 native 对照拒绝这种回退。
+
+微测包括首次快照成本的单独记录、每批查询中的重分桶/快照重建、跨语言返回和对象解析。全量快照不适合每次查询前都变更成员/格子/队伍的负载；正式默认启用前需完善增量更新或明确的后端选择策略。
+
+纯核心内存检查：
+
+```sh
+clang++ -std=c++17 -Wall -Wextra -Wpedantic -fno-exceptions -fno-rtti -ffp-contract=off -fsanitize=address,undefined -g -I native/combat native/combat/core/combat_candidate_index.cpp native/combat/tests/combat_candidate_index_test.cpp -o /tmp/combat_candidate_index_test
+/tmp/combat_candidate_index_test
+```
 
 Mac 使用 Homebrew clang-tidy 时，需补充 Apple Clang 隐式使用的 SDK/标准库路径。例如本机命令（其他 Xcode 安装位置需替换）：
 

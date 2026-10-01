@@ -1,3 +1,4 @@
+#include "combat_candidate_query.h"
 #include "projectile_draw_builder.h"
 
 #include <godot_cpp/core/class_db.hpp>
@@ -6,6 +7,7 @@
 static void initialize_combat(godot::ModuleInitializationLevel level) {
 	if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
 		GDREGISTER_CLASS(ProjectileDrawBuilder);
+		GDREGISTER_CLASS(CombatCandidateQuery);
 	}
 }
 
