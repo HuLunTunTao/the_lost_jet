@@ -12,3 +12,11 @@ build/
 AGENTS.md
 CLAUDE.md
 /AGENTS/
+
+# Native dependencies and build products (reproducible from native/combat).
+/native/combat/vendor/
+/native/combat/bin/
+/native/combat/.sconsign.dblite
+/native/combat/compile_commands.json
+/native/combat/**/*.o
+/native/combat/**/*.os

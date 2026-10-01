@@ -257,7 +257,14 @@ func _collect_env(root: Node) -> Dictionary:
 	var win := DisplayServer.window_get_size()
 	var renderer := String(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
 	var audio := String(ProjectSettings.get_setting("audio/driver/driver", ""))
+	var draw_backend := "unavailable"
+	if root != null:
+		var pool: Variant = root.get("projectile_pool")
+		if pool != null and pool.has_method("active_draw_backend"):
+			draw_backend = String(pool.call("active_draw_backend"))
 	return {
+		"combat_draw_backend": draw_backend,
+		"combat_draw_backend_requested": OS.get_environment("COMBAT_DRAW_BACKEND"),
 		"os": OS.get_name(),
 		"processor": OS.get_processor_name(),
 		"cpu_count": OS.get_processor_count(),

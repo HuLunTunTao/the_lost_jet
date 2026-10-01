@@ -48,6 +48,29 @@ var _static_index_version: int = -1
 var _static_refresh_age: int = 0
 var _static_ready: bool = false
 var _mm_buffer: PackedFloat32Array = PackedFloat32Array()
+## native 必须成功加载；script 用于对照；auto 在没有扩展的工作区使用脚本。
+var draw_backend: String = "auto"
+var _draw_builder: RefCounted
+var _draw_backend_resolved: bool = false
+
+
+func configure_draw_backend(backend: String) -> bool:
+	if backend not in ["auto", "script", "native"]:
+		push_error("ProjectilePool: unknown draw backend %s" % backend)
+		return false
+	draw_backend = backend
+	_draw_builder = null
+	_draw_backend_resolved = true
+	if backend != "script" and ClassDB.class_exists(&"ProjectileDrawBuilder"):
+		_draw_builder = ClassDB.instantiate(&"ProjectileDrawBuilder") as RefCounted
+	if backend == "native" and _draw_builder == null:
+		push_error("ProjectilePool: native draw backend unavailable")
+		return false
+	return true
+
+
+func active_draw_backend() -> String:
+	return "native" if _draw_builder != null else "script"
 
 
 func _ready() -> void:
@@ -448,6 +471,13 @@ func _roster():
 func _upload_sprites() -> void:
 	if _multimesh == null:
 		return
+	if not _draw_backend_resolved:
+		var selected := OS.get_environment("COMBAT_DRAW_BACKEND")
+		if selected.is_empty():
+			selected = draw_backend
+		if not configure_draw_backend(selected):
+			get_tree().quit(2)
+			return
 	_ensure_mm_buffer()
 	var xf := global_transform.affine_inverse()
 	var live_n := _array_live + _live.size()
@@ -458,16 +488,24 @@ func _upload_sprites() -> void:
 	var array_n := mini(_array_live, n)
 	var min_pos := Vector2(INF, INF)
 	var max_pos := Vector2(-INF, -INF)
-	for i in array_n:
-		var vel := _vel[i]
-		var angle := vel.angle() if vel.length_squared() > 0.0001 else 0.0
-		var basis := xf.basis_xform(Vector2.RIGHT.rotated(angle))
-		var origin := xf * (_pos[i] + SPRITE_OFFSET.rotated(angle))
-		var t := Transform2D(basis, Vector2(-basis.y, basis.x), origin)
-		_pack_mm(written, t, _color[i])
-		written += 1
-		min_pos = min_pos.min(origin)
-		max_pos = max_pos.max(origin)
+	var build_started := _Probe.begin()
+	var draw_data: Dictionary
+	if _draw_builder != null:
+		# 放掉脚本持有的旧输出；渲染端可能仍共享数据，不能假设 ptrw 永远不复制。
+		_mm_buffer = PackedFloat32Array()
+		draw_data = _draw_builder.call("build", _pos, _vel, _color, array_n, xf, MAX_SPRITES, SPRITE_OFFSET)
+	else:
+		draw_data = build_script_draw_data(array_n, xf, MAX_SPRITES)
+	_Probe.end(&"ProjectilePool.draw_build", build_started)
+	if not bool(draw_data.get("ok", false)):
+		push_error("ProjectilePool: draw build failed: %s" % draw_data.get("error", "unknown"))
+		get_tree().quit(2)
+		return
+	_mm_buffer = draw_data["buffer"]
+	written = int(draw_data["written"])
+	if written > 0:
+		min_pos = draw_data["min"]
+		max_pos = draw_data["max"]
 	var remain := n - written
 	for j in remain:
 		var bullet = _live[j]
@@ -483,8 +521,31 @@ func _upload_sprites() -> void:
 		max_pos = max_pos.max(origin)
 	_sync_sprite_aabb(written, min_pos, max_pos)
 	_multimesh.visible_instance_count = written
+	var submit_started := _Probe.begin()
 	if written > 0:
 		_multimesh.buffer = _mm_buffer
+	_Probe.end(&"ProjectilePool.draw_submit", submit_started)
+
+
+## 原脚本循环作为差分参考；测试容量可放大，正式池仍使用 MAX_SPRITES。
+func build_script_draw_data(count: int, xf: Transform2D, capacity: int) -> Dictionary:
+	if count < 0 or capacity < 0 or count > capacity or count > _pos.size() or count > _vel.size() or count > _color.size():
+		return {"ok": false, "error": "invalid draw input"}
+	if _mm_buffer.size() != capacity * MM_STRIDE:
+		_mm_buffer.resize(capacity * MM_STRIDE)
+	var min_pos := Vector2(INF, INF)
+	var max_pos := Vector2(-INF, -INF)
+	for i in count:
+		var vel := _vel[i]
+		var angle := vel.angle() if vel.length_squared() > 0.0001 else 0.0
+		var basis := xf.basis_xform(Vector2.RIGHT.rotated(angle))
+		var origin := xf * (_pos[i] + SPRITE_OFFSET.rotated(angle))
+		var t := Transform2D(basis, Vector2(-basis.y, basis.x), origin)
+		_pack_mm(i, t, _color[i])
+		min_pos = min_pos.min(origin)
+		max_pos = max_pos.max(origin)
+	return {"ok": true, "buffer": _mm_buffer, "written": count,
+		"min": min_pos if count > 0 else Vector2.ZERO, "max": max_pos if count > 0 else Vector2.ZERO}
 
 
 ## MultiMesh 的 AABB 在相机远离原点后会过期，导致弹体被视锥剔除、看起来"不显示"。
@@ -509,10 +570,11 @@ func _ensure_mm_buffer() -> void:
 func _pack_mm(i: int, t: Transform2D, c: Color) -> void:
 	var o := i * MM_STRIDE
 	_mm_buffer[o] = t.x.x
-	_mm_buffer[o + 1] = t.x.y
+	# MultiMesh 按矩阵行打包；Transform2D.x/y 是列，不能直接顺序展开。
+	_mm_buffer[o + 1] = t.y.x
 	_mm_buffer[o + 2] = 0.0
 	_mm_buffer[o + 3] = t.origin.x
-	_mm_buffer[o + 4] = t.y.x
+	_mm_buffer[o + 4] = t.x.y
 	_mm_buffer[o + 5] = t.y.y
 	_mm_buffer[o + 6] = 0.0
 	_mm_buffer[o + 7] = t.origin.y
@@ -557,6 +619,8 @@ func _exit_tree() -> void:
 	_array_live = 0
 	_static_ready = false
 	_static_index_version = -1
+	_draw_builder = null
+	_draw_backend_resolved = false
 	_mm_buffer = PackedFloat32Array()
 	_pos = PackedVector2Array()
 	_vel = PackedVector2Array()

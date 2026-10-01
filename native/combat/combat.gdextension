@@ -1,0 +1,22 @@
+[configuration]
+entry_symbol = "combat_library_init"
+compatibility_minimum = "4.7"
+reloadable = true
+
+[libraries]
+macos.debug.arm64 = "res://native/combat/bin/libcombat.macos.template_debug.arm64.dylib"
+macos.release.arm64 = "res://native/combat/bin/libcombat.macos.template_release.arm64.dylib"
+macos.debug.x86_64 = "res://native/combat/bin/libcombat.macos.template_debug.x86_64.dylib"
+macos.release.x86_64 = "res://native/combat/bin/libcombat.macos.template_release.x86_64.dylib"
+windows.debug.x86_64 = "res://native/combat/bin/combat.windows.template_debug.x86_64.dll"
+windows.release.x86_64 = "res://native/combat/bin/combat.windows.template_release.x86_64.dll"
+ios.debug.arm64 = "res://native/combat/bin/libcombat.ios.template_debug.arm64.a"
+ios.release.arm64 = "res://native/combat/bin/libcombat.ios.template_release.arm64.a"
+
+[dependencies]
+ios.debug.arm64 = {
+"res://native/combat/bin/libgodot-cpp.ios.template_debug.arm64.a": ""
+}
+ios.release.arm64 = {
+"res://native/combat/bin/libgodot-cpp.ios.template_release.arm64.a": ""
+}

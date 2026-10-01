@@ -1,0 +1,94 @@
+extends SceneTree
+
+## 真实窗口加载 F6 场景，注入同一输入动作验证 QWER、推进、击杀与 HUD 绑定。
+var _failures: PackedStringArray = []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var scene := load("res://scene/test/ship_loadout_test.tscn") as PackedScene
+	var ground := scene.instantiate() as Ground
+	root.add_child(ground)
+	current_scene = ground
+	await create_timer(2.0).timeout
+	var player := ground.get_player_ship() as Ship
+	if player == null or not root.has_focus():
+		_failures.append("player or focused window missing")
+		_finish()
+		return
+	for npc in ground.get_node("NpcShips").get_children():
+		npc.process_mode = Node.PROCESS_MODE_DISABLED
+	var target := ground.get_node("NpcShips/NpcShip6") as Ship
+	target.global_position = player.global_position + Vector2(80, 0)
+	target.hp = 100000
+	target.shield = 0.0
+	Input.warp_mouse(player.get_viewport().get_canvas_transform() * target.global_position)
+	await create_timer(1.0).timeout
+	print("aim focus=%s mouse=%s ship=%s facing=%s" % [player.get_window().has_focus(), player.get_global_mouse_position(), player.global_position, player.facing_direction()])
+	if player.facing_direction().dot(Vector2.RIGHT) < 0.95:
+		_failures.append("mouse aim did not turn toward target")
+	for slot in 4:
+		var weapon := player.weapon_slots[slot].weapon
+		var before := weapon.ammo
+		var press := InputEventAction.new()
+		press.action = "fire_slot_%s" % slot
+		press.pressed = true
+		Input.parse_input_event(press)
+		await create_timer(0.1).timeout
+		press.pressed = false
+		Input.parse_input_event(press)
+		await create_timer(0.15).timeout
+		if weapon.ammo >= before:
+			_failures.append("slot %s did not spend ammo" % slot)
+	var origin := player.global_position
+	Input.action_press("move_forward")
+	await create_timer(0.3).timeout
+	Input.action_release("move_forward")
+	if player.global_position.distance_to(origin) < 1.0:
+		_failures.append("thrust did not move ship")
+	for slot in player.weapon_slots:
+		if slot.weapon is LaserWeapon:
+			(slot.weapon as LaserWeapon).stop_casting()
+	# 冷却结束后重置固定目标位置，只用动能弹完成最后的击杀。
+	await create_timer(0.6).timeout
+	target.global_position = player.global_position + Vector2(100, 0)
+	target.hp = 1
+	target.shield = 0.0
+	player.velocity = Vector2.ZERO
+	Input.warp_mouse(player.get_viewport().get_canvas_transform() * target.global_position)
+	await create_timer(0.2).timeout
+	var shot := InputEventAction.new()
+	shot.action = "fire_slot_0"
+	shot.pressed = true
+	Input.parse_input_event(shot)
+	await create_timer(0.1).timeout
+	shot.pressed = false
+	Input.parse_input_event(shot)
+	await create_timer(0.6).timeout
+	if is_instance_valid(target) and not target.is_dead:
+		_failures.append("stationary target not killed by kinetic shot")
+	var hud := ground.player_hud as ShipAmmoHud
+	if hud == null or hud.subject != player or hud.slot_rows.size() != 4:
+		_failures.append("HUD not bound to player/four slots")
+	var out := OS.get_environment("CPP_DRAW_OUT")
+	DirAccess.make_dir_recursive_absolute(out)
+	root.get_texture().get_image().save_png(out.path_join("loadout.png"))
+	print("ship_loadout_draw_check backend=%s" % ground.projectile_pool.active_draw_backend())
+	ground.queue_free()
+	scene = null
+	await process_frame
+	await process_frame
+	_finish()
+
+
+func _finish() -> void:
+	if _failures.is_empty():
+		print("ship_loadout_draw_check: OK")
+		quit.call_deferred(0)
+	else:
+		for failure in _failures:
+			push_error(failure)
+		quit.call_deferred(1)

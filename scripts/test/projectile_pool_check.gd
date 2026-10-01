@@ -125,10 +125,10 @@ func _check_mm_buffer_layout(mm: MultiMesh) -> PackedStringArray:
 func _pack_mm_instance(buf: PackedFloat32Array, i: int, t: Transform2D, c: Color) -> void:
 	var o := i * 12
 	buf[o] = t.x.x
-	buf[o + 1] = t.x.y
+	buf[o + 1] = t.y.x
 	buf[o + 2] = 0.0
 	buf[o + 3] = t.origin.x
-	buf[o + 4] = t.y.x
+	buf[o + 4] = t.x.y
 	buf[o + 5] = t.y.y
 	buf[o + 6] = 0.0
 	buf[o + 7] = t.origin.y

@@ -1,0 +1,32 @@
+import json
+from pathlib import Path
+
+root = Path(Dir("#").abspath)
+lock = json.loads((root / "dependency.json").read_text())
+env = Environment(tools=["default"], PLATFORM="")
+env["build_profile"] = str(root / "build_profile.json")
+env = SConscript("vendor/godot-cpp/SConstruct", {"env": env, "api_version": lock["api_version"]})
+env = env.Clone()
+env.Append(CPPPATH=["."])
+if env.get("is_msvc", False):
+    env.Append(CCFLAGS=["/W4"])
+else:
+    env.Append(CCFLAGS=["-Wall", "-Wextra", "-Wpedantic", "-ffp-contract=off"])
+    env.Append(CCFLAGS=["-isystem", "vendor/godot-cpp/include", "-isystem", "vendor/godot-cpp/gen/include"])
+sources = Glob("core/*.cpp") + Glob("godot/*.cpp")
+objects = []
+for source in sources:
+    compiler = env.Clone()
+    if str(source).startswith("core/"):
+        compiler.Append(CCFLAGS=["/GR-"] if env.get("is_msvc", False) else ["-fno-rtti"])
+    target = "build/" + env["suffix"].lstrip(".") + "/" + str(source).removesuffix(".cpp")
+    objects += (compiler.Object(target, source) if env["platform"] == "ios" else compiler.SharedObject(target, source))
+name = "bin/combat" + env["suffix"]
+if env["platform"] == "ios":
+    library = env.StaticLibrary(name + ".a", objects)
+    # 静态归档不会自动包含 LIBS；iOS 导出需要同时携带绑定归档。
+    binding = env.Install("bin", env["LIBS"][-1])
+    Default(binding)
+else:
+    library = env.SharedLibrary(name + env.subst("$SHLIBSUFFIX"), objects)
+Default(library)
