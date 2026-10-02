@@ -185,3 +185,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test/win/bench_monit
 - 战斗/HUD/武器：F6 `scene/test/ship_loadout_test.tscn`
 - 综合场景：`space_showcase_check.gd` 等现有 check
 - `Ground` 子类 `_process` 必须 `super._process(delta)`，否则池弹不 tick
+
+自动化启动脚本默认设置 `AUTOMATED_TEST_MUTE_AUDIO=1`，只静音测试进程的 Master 总线，保留音频驱动；编辑器/F6 手动运行保持声音。音效专项验收可将该变量设为 `0`。临时测试命令也应传入此标记；A/B 使用相同设置，`summary.json` 的 `env.audio_master_muted` 记录实际静音状态。

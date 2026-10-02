@@ -40,6 +40,7 @@ def run(name, script, detail="0", user_args=(), candidate="script", window=False
     out = base / name
     out.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
+    env.setdefault("AUTOMATED_TEST_MUTE_AUDIO", "1")
     env.update(COMBAT_DRAW_BACKEND="native", COMBAT_SIM_DETAIL=detail,
                COMBAT_CANDIDATE_BACKEND=candidate, COMBAT_NPC_BACKEND=npc_backend or args.npc_backend, CPP_COLLISION_ORDER=order, CPP_COLLISION_TARGETS=str(targets),
                CPP_DRAW_TEST_SCRIPT="res://scripts/test/" + script + ".gd", CPP_COLLISION_OUT=str(out), CPP_DRAW_OUT=str(out))
@@ -55,10 +56,11 @@ def run(name, script, detail="0", user_args=(), candidate="script", window=False
                "native/combat/bin/libcombat.macos.template_debug.arm64.dylib"]
     fingerprints = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in sources}
     (out / "command.json").write_text(json.dumps({"command": command, "detail": detail,
+        "audio_mute_requested": env["AUTOMATED_TEST_MUTE_AUDIO"],
         "candidate_backend": candidate, "npc_backend": npc_backend or args.npc_backend, "source_sha256": fingerprints}, indent=2))
     print("start", name, flush=True)
     with (out / "stdout.log").open("w") as log:
-        task_keys = ["COMBAT_DRAW_BACKEND", "COMBAT_SIM_DETAIL", "COMBAT_CANDIDATE_BACKEND", "COMBAT_NPC_BACKEND", "CPP_COLLISION_ORDER",
+        task_keys = ["AUTOMATED_TEST_MUTE_AUDIO", "COMBAT_DRAW_BACKEND", "COMBAT_SIM_DETAIL", "COMBAT_CANDIDATE_BACKEND", "COMBAT_NPC_BACKEND", "CPP_COLLISION_ORDER",
                      "CPP_COLLISION_TARGETS", "CPP_DRAW_TEST_SCRIPT", "CPP_COLLISION_OUT", "CPP_DRAW_OUT"]
         app_environment = [value for key in task_keys for value in ["--env", key + "=" + env[key]]]
         launch_command = (["open", "-n", "-W", "-a", str(Path(args.godot).parents[2])] + app_environment +

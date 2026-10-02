@@ -14,6 +14,8 @@ MODE="${1:?usage: run_case.sh <headless|window> <case> <span>}"
 CASE="${2:?case}"
 SPAN="${3:?span}"
 
+# 自动化进程默认静音；设为 0 可验收音效，不影响编辑器启动的游戏。
+export AUTOMATED_TEST_MUTE_AUDIO="${AUTOMATED_TEST_MUTE_AUDIO:-1}"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 GODOT="${GODOT:?set GODOT to your Godot_v4.7.2-stable_win64.exe path}"

@@ -4,6 +4,8 @@
 #   scripts/test/run_space_showcase_bench.sh --case=baseline --span=short --runs=3
 set -euo pipefail
 
+# 自动化进程默认静音；设为 0 可验收音效，不影响编辑器启动的游戏。
+export AUTOMATED_TEST_MUTE_AUDIO="${AUTOMATED_TEST_MUTE_AUDIO:-1}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot/Godot.app/Contents/MacOS/Godot}"
 CASE="baseline"

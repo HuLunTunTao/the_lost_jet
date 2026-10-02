@@ -23,6 +23,7 @@ def run(name, backend, engine_args, user_args=(), values=None, window=False):
     output = base / name
     output.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
+    env.setdefault("AUTOMATED_TEST_MUTE_AUDIO", "1")
     env.update(COMBAT_DRAW_BACKEND=backend, CPP_DRAW_OUT=str(output))
     env.update(values or {})
     # -s 提前解析旧 PlaneHud/JetPlane 会在自动加载注册前引用 Global；延迟到树初始化后。
@@ -55,7 +56,7 @@ def run(name, backend, engine_args, user_args=(), values=None, window=False):
             process.terminate()
             process.wait(timeout=10)
             raise RuntimeError("Godot exceeded timeout: " + name)
-    (output / "command.json").write_text(json.dumps({"command": command, "backend": backend, "values": values,
+    (output / "command.json").write_text(json.dumps({"command": command, "audio_mute_requested": env["AUTOMATED_TEST_MUTE_AUDIO"], "backend": backend, "values": values,
                                                      "seconds": time.perf_counter() - started, "exit_code": code}, indent=2))
     log_text = (output / "stdout.log").read_text()
     if code != 0 or "SCRIPT ERROR" in log_text:

@@ -21,6 +21,9 @@ var _cfg: Dictionary = {}
 
 
 func _initialize() -> void:
+	# 只有自动化启动器传入标记时静音，编辑器手动运行保留声音。
+	if OS.get_environment("AUTOMATED_TEST_MUTE_AUDIO") == "1":
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Master"), true)
 	_cfg = _Config.parse(OS.get_cmdline_user_args())
 	if not bool(_cfg.get("ok", false)):
 		printerr("space_showcase_benchmark: %s" % String(_cfg.get("error", "parse failed")))
@@ -308,6 +311,7 @@ func _collect_env(root: Node) -> Dictionary:
 		"physics_ticks": Engine.physics_ticks_per_second,
 		"window_focused": DisplayServer.window_is_focused(),
 		"audio_driver": audio,
+		"audio_master_muted": AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Master")),
 		"probe_timing": bool(_cfg.get("probe", false)),
 		"revision": String(_cfg.get("revision", "")),
 		"source_revision": "".join(source_revision).strip_edges(),

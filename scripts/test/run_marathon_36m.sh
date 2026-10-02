@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # 36 分钟 marathon（2160s 采样 + 10s 预热），验证 FLEE 聚堆是否缓解。
 set -euo pipefail
+# 自动化进程默认静音；设为 0 可验收音效，不影响编辑器启动的游戏。
+export AUTOMATED_TEST_MUTE_AUDIO="${AUTOMATED_TEST_MUTE_AUDIO:-1}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot/Godot.app/Contents/MacOS/Godot}"
 OUT="${1:-$ROOT/.godot/perf_runs/marathon_36m_$(date +%Y%m%d_%H%M%S)}"

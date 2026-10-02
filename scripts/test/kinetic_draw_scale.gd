@@ -16,6 +16,9 @@ var _output: String = ""
 
 
 func _ready() -> void:
+	# 独立规模场景不经过 SceneTree 测试入口，同样仅响应自动化静音标记。
+	if OS.get_environment("AUTOMATED_TEST_MUTE_AUDIO") == "1":
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Master"), true)
 	super._ready()
 	var count_value := OS.get_environment("CPP_DRAW_COUNT")
 	if not count_value.is_empty():
@@ -79,7 +82,7 @@ func _finish(now: int) -> void:
 		"p95_frame_ms": _frames[int((_frames.size() - 1) * 0.95)], "wall_s": wall, "sample_count": _frames.size(),
 		"unfocused_frames": _unfocused, "zero_draw_frames": _zero_draw,
 		"window_run_valid": DisplayServer.get_name() != "headless" and _unfocused == 0 and _zero_draw == 0,
-		"audio_driver": AudioServer.get_driver_name(), "engine": Engine.get_version_info()}
+		"audio_driver": AudioServer.get_driver_name(), "audio_master_muted": AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Master")), "engine": Engine.get_version_info()}
 	DirAccess.make_dir_recursive_absolute(_output)
 	var file := FileAccess.open(_output.path_join("summary.json"), FileAccess.WRITE)
 	file.store_string(JSON.stringify(row, "\t"))
