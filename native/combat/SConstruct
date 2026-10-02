@@ -13,15 +13,21 @@ if env.get("is_msvc", False):
 else:
     env.Append(CCFLAGS=["-Wall", "-Wextra", "-Wpedantic", "-ffp-contract=off"])
     env.Append(CCFLAGS=["-isystem", "vendor/godot-cpp/include", "-isystem", "vendor/godot-cpp/gen/include"])
+sanitizers = ARGUMENTS.get("sanitizers", "")
+if sanitizers:
+    if env["platform"] != "macos" or sanitizers != "address,undefined":
+        raise ValueError("sanitizer target supports macOS address,undefined only")
+    env.Append(CCFLAGS=["-fsanitize=" + sanitizers, "-fno-omit-frame-pointer"],
+               LINKFLAGS=["-fsanitize=" + sanitizers], CPPDEFINES=["NPC_SANITIZED", "ASAN_ENABLED", "UBSAN_ENABLED"])
 sources = Glob("core/*.cpp") + Glob("godot/*.cpp")
 objects = []
 for source in sources:
     compiler = env.Clone()
     if str(source).startswith("core/"):
         compiler.Append(CCFLAGS=["/GR-"] if env.get("is_msvc", False) else ["-fno-rtti"])
-    target = "build/" + env["suffix"].lstrip(".") + "/" + str(source).removesuffix(".cpp")
+    target = "build/" + ("asan/" if sanitizers else "") + env["suffix"].lstrip(".") + "/" + str(source).removesuffix(".cpp")
     objects += (compiler.Object(target, source) if env["platform"] == "ios" else compiler.SharedObject(target, source))
-name = "bin/combat" + env["suffix"]
+name = "bin/combat" + env["suffix"] + (".asan" if sanitizers else "")
 if env["platform"] == "ios":
     library = env.StaticLibrary(name + ".a", objects)
     # 静态归档不会自动包含 LIBS；iOS 导出需要同时携带绑定归档。

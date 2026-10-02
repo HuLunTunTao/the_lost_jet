@@ -1,0 +1,316 @@
+#include "npc_support.h"
+#include <algorithm>
+#include <cmath>
+#include <godot_cpp/classes/area2d.hpp>
+#include <godot_cpp/classes/capsule_shape2d.hpp>
+#include <godot_cpp/classes/circle_shape2d.hpp>
+#include <godot_cpp/classes/collision_shape2d.hpp>
+#include <godot_cpp/classes/convex_polygon_shape2d.hpp>
+#include <godot_cpp/classes/rectangle_shape2d.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/core/object.hpp>
+#include <limits>
+
+namespace npc {
+using namespace godot;
+Object *resolve(uint64_t value) {
+	return value ? ObjectDB::get_instance(value) : nullptr;
+}
+uint64_t id(Object *o) {
+	return o ? o->get_instance_id() : 0;
+}
+bool kind(Object *o, const char *name) {
+	if (!o)
+		return false;
+	Ref<Script> script = o->get_script();
+	while (script.is_valid()) {
+		if (script->get_global_name() == StringName(name))
+			return true;
+		script = script->get_base_script();
+	}
+	return false;
+}
+Object *live(Object *o) {
+	Node *node = Object::cast_to<Node>(o);
+	return node && kind(o, "Combatant") && o->has_method("is_combat_dead") && !bool(o->call("is_combat_dead"))
+			   ? o
+			   : nullptr;
+}
+Vector2 position(Object *o) {
+	auto *node = Object::cast_to<Node2D>(o);
+	return node ? node->get_global_position() : Vector2();
+}
+Vector2 velocity(Object *o) {
+	return o && o->has_method("combat_velocity") ? Vector2(o->call("combat_velocity")) : Vector2();
+}
+Vector2 facing(Object *o) {
+	return o ? Vector2(o->call("facing_direction")) : Vector2(1, 0);
+}
+double number(Object *o, const char *key, double fallback) {
+	Variant v = o ? o->get(key) : Variant();
+	return v.get_type() == Variant::NIL ? fallback : double(v);
+}
+int64_t integer(Object *o, const char *key, int64_t fallback) {
+	Variant v = o ? o->get(key) : Variant();
+	// 协议整数保持 int64，不经过 double 再窄化，避免极端资源值触发未定义行为。
+	return v.get_type() == Variant::INT ? int64_t(v) : fallback;
+}
+bool boolean(Object *o, const char *key) {
+	return o && bool(o->get(key));
+}
+Object *object(Object *o, const char *key) {
+	return o ? static_cast<Object *>(o->get(key)) : nullptr;
+}
+Object *roster(Object *ship) {
+	auto *source = Object::cast_to<Node>(ship);
+	if (!source || !source->is_inside_tree())
+		return nullptr;
+	// 与 CombatRoster.from_node 同序：分组优先、跳过空名册，再回退首个地面。
+	for (Node *node = source; node; node = node->get_parent()) {
+		if (node->is_in_group("ground")) {
+			if (Object *value = object(node, "combat_roster"))
+				return value;
+		}
+	}
+	Node *ground = source->get_tree()->get_first_node_in_group("ground");
+	return object(ground, "combat_roster");
+}
+Object *nav_grid(Object *ship) {
+	auto *node = Object::cast_to<Node>(ship);
+	while (node) {
+		if (kind(node, "Ground")) {
+			Object *grid = object(node, "nav_grid");
+			if (grid)
+				return grid;
+		}
+		node = node->get_parent();
+	}
+	auto *source = Object::cast_to<Node>(ship);
+	if (!source || !source->is_inside_tree())
+		return nullptr;
+	Array grids = source->get_tree()->get_nodes_in_group("nav_grid");
+	for (int64_t i = 0; i < grids.size(); ++i) {
+		Object *grid = grids[i];
+		if (grid && grid->has_method("has_line_of_sight"))
+			return grid;
+	}
+	return nullptr;
+}
+Object *host_building(Object *target) {
+	if (kind(target, "Building"))
+		return target;
+	if (kind(target, "StationTurret")) {
+		auto *node = Object::cast_to<Node>(target);
+		if (node && kind(node->get_parent(), "Building"))
+			return node->get_parent();
+	}
+	return nullptr;
+}
+static void collect(Node *node, Node *root, std::vector<Shape> &out) {
+	if (!node || Object::cast_to<Area2D>(node) || (node != root && kind(node, "Combatant")))
+		return;
+	auto *col = Object::cast_to<CollisionShape2D>(node);
+	if (col && !col->is_disabled() && col->get_shape().is_valid())
+		out.push_back({col->get_shape(), col->get_global_transform()});
+	for (int i = 0; i < node->get_child_count(); ++i)
+		collect(node->get_child(i), root, out);
+}
+std::vector<Shape> shapes(Object *body) {
+	std::vector<Shape> out;
+	auto *node = Object::cast_to<Node>(body);
+	collect(node, node, out);
+	return out;
+}
+static double scale(const Transform2D &xf) {
+	Vector2 s = xf.get_scale();
+	return std::max(std::abs(double(s.x)), std::abs(double(s.y)));
+}
+double half_extent(const Shape &s) {
+	if (s.shape.is_null())
+		return 16.0;
+	if (auto *circle = Object::cast_to<CircleShape2D>(s.shape.ptr()))
+		return circle->get_radius() * scale(s.xf);
+	if (auto *rect = Object::cast_to<RectangleShape2D>(s.shape.ptr())) {
+		Vector2 he = rect->get_size() * 0.5;
+		Vector2 sc = s.xf.get_scale();
+		return std::min(std::abs(double(he.x * sc.x)), std::abs(double(he.y * sc.y)));
+	}
+	if (auto *cap = Object::cast_to<CapsuleShape2D>(s.shape.ptr()))
+		return cap->get_radius() * scale(s.xf);
+	return 16.0 * scale(s.xf);
+}
+Shape primary(Object *body) {
+	Shape best;
+	double radius = -1;
+	for (const Shape &s : shapes(body)) {
+		double r = half_extent(s);
+		if (r > radius) {
+			best = s;
+			radius = r;
+		}
+	}
+	return best;
+}
+double extent(Object *body) {
+	double result = 16.0;
+	Vector2 origin = position(body);
+	auto list = shapes(body);
+	if (list.empty() && body && body->has_method("hull_radius"))
+		return body->call("hull_radius");
+	for (const Shape &s : list) {
+		if (auto *circle = Object::cast_to<CircleShape2D>(s.shape.ptr()))
+			result =
+				std::max(result, double(origin.distance_to(s.xf.get_origin())) + circle->get_radius() * scale(s.xf));
+		else if (auto *rect = Object::cast_to<RectangleShape2D>(s.shape.ptr())) {
+			Vector2 h = rect->get_size() * 0.5;
+			for (double x : {-1.0, 1.0})
+				for (double y : {-1.0, 1.0})
+					result = std::max(result, double(origin.distance_to(s.xf.xform(Vector2(h.x * x, h.y * y)))));
+		} else if (auto *cap = Object::cast_to<CapsuleShape2D>(s.shape.ptr())) {
+			double h = cap->get_height() * 0.5;
+			result = std::max(result, std::max(double(origin.distance_to(s.xf.xform(Vector2(0, -h)))),
+											   double(origin.distance_to(s.xf.xform(Vector2(0, h))))) +
+										  cap->get_radius() * scale(s.xf));
+		} else if (auto *poly = Object::cast_to<ConvexPolygonShape2D>(s.shape.ptr())) {
+			auto points = poly->get_points();
+			for (int64_t i = 0; i < points.size(); ++i)
+				result = std::max(result, double(origin.distance_to(s.xf.xform(points[i]))));
+		} else
+			result = std::max(result, double(origin.distance_to(s.xf.get_origin())) + 16.0 * scale(s.xf));
+	}
+	return result;
+}
+static double sign_or(double x) {
+	return std::abs(x) < 0.0001 ? 1.0 : (x > 0 ? 1.0 : -1.0);
+}
+Surface query(const Shape &s, Vector2 from, double inflate) {
+	inflate = std::max(inflate, 0.0);
+	Vector2 origin = s.xf.get_origin();
+	double rot = s.xf.get_rotation();
+	Vector2 sc = s.xf.get_scale();
+	Vector2 p = (from - origin).rotated(-rot);
+	Vector2 n(1, 0);
+	double sdf;
+	if (auto *rect = Object::cast_to<RectangleShape2D>(s.shape.ptr())) {
+		Vector2 h = rect->get_size() * 0.5;
+		h = Vector2(std::abs(h.x * sc.x), std::abs(h.y * sc.y));
+		Vector2 q(std::abs(p.x) - h.x, std::abs(p.y) - h.y);
+		if (q.x > 0 && q.y > 0) {
+			double len = q.length();
+			sdf = len;
+			n = len > 0.0001 ? q / len : Vector2(1, 0);
+			n = Vector2(n.x * (p.x > 0 ? 1 : p.x < 0 ? -1 : 0), n.y * (p.y > 0 ? 1 : p.y < 0 ? -1 : 0));
+		} else if (q.x > q.y) {
+			sdf = q.x;
+			n = Vector2(sign_or(p.x), 0);
+		} else {
+			sdf = q.y;
+			n = Vector2(0, sign_or(p.y));
+		}
+		sdf -= inflate;
+		n = n.rotated(rot).normalized();
+	} else if (auto *cap = Object::cast_to<CapsuleShape2D>(s.shape.ptr())) {
+		double rad = cap->get_radius() * scale(s.xf);
+		double half = std::max(cap->get_height() * std::abs(double(sc.y)) * 0.5 - rad, 0.0);
+		Vector2 d = p - Vector2(0, std::clamp(double(p.y), -half, half));
+		double len = d.length();
+		if (len > 0.0001) {
+			n = d / len;
+			sdf = len - rad;
+		} else
+			sdf = -rad;
+		sdf -= inflate;
+		n = n.rotated(rot).normalized();
+	} else {
+		auto *circle = Object::cast_to<CircleShape2D>(s.shape.ptr());
+		double rad = circle ? circle->get_radius() * scale(s.xf) : 16.0 * scale(s.xf);
+		rad = std::max(rad + inflate, 1.0);
+		Vector2 d = from - origin;
+		double len = d.length();
+		if (len > 0.0001)
+			n = d / len;
+		return {origin + n * rad, n, len - rad};
+	}
+	return {from - n * sdf, n, sdf};
+}
+Surface query_body(Object *body, Vector2 from, double inflate) {
+	auto list = shapes(body);
+	if (list.empty()) {
+		Vector2 d = from - position(body);
+		double len = d.length(), r = std::max(16.0 + inflate, 1.0);
+		Vector2 n = len > 0.0001 ? d / len : Vector2(1, 0);
+		return {position(body) + n * r, n, len - r};
+	}
+	Surface best;
+	best.sdf = std::numeric_limits<double>::infinity();
+	for (const auto &s : list) {
+		Surface q = query(s, from, inflate);
+		if (q.sdf < best.sdf)
+			best = q;
+	}
+	return best;
+}
+Vector2 ray_surface(const Shape &s, Vector2 origin, Vector2 dir, double inflate) {
+	dir = dir.length_squared() < 0.0001 ? Vector2(1, 0) : dir.normalized();
+	if (query(s, origin, inflate).sdf >= 0)
+		return origin;
+	if (auto *circle = Object::cast_to<CircleShape2D>(s.shape.ptr())) {
+		double r = std::max(circle->get_radius() * scale(s.xf) + inflate, 1.0);
+		Vector2 oc = origin - s.xf.get_origin();
+		double b = oc.dot(dir), c = oc.dot(oc) - r * r, disc = b * b - c;
+		if (disc < 0)
+			return s.xf.get_origin() + dir * r;
+		double t = -b + std::sqrt(disc);
+		if (t < 0)
+			t = -b - std::sqrt(disc);
+		return origin + dir * std::max(t, 0.0);
+	}
+	double lo = 0, hi = 8000;
+	for (int i = 0; i < 28; ++i) {
+		double t = (lo + hi) * 0.5;
+		if (query(s, origin + dir * t, inflate).sdf < 0)
+			lo = t;
+		else
+			hi = t;
+	}
+	return origin + dir * hi;
+}
+bool blocked_building(Object *ship, Object *target, Object *building) {
+	Vector2 from = position(ship), to = position(target), segment = to - from;
+	double len = segment.length();
+	if (len < 8)
+		return false;
+	Vector2 dir = segment / len;
+	double inflate = double(ship->call("hull_radius")) * 0.35;
+	for (int i = 1; i < 4; ++i)
+		if (query_body(building, from + dir * (len * i / 4.0), inflate).sdf < 0)
+			return true;
+	return false;
+}
+Object *blocker(Object *ship, Object *target) {
+	auto *node = Object::cast_to<Node>(ship);
+	if (!node || !target || !node->is_inside_tree())
+		return nullptr;
+	Array obstacles = node->get_tree()->get_nodes_in_group("obstacle");
+	for (int64_t i = 0; i < obstacles.size(); ++i) {
+		Object *b = live(obstacles[i]);
+		if (kind(b, "Building") && blocked_building(ship, target, b))
+			return b;
+	}
+	return nullptr;
+}
+Vector2 approach(Object *ship, Object *target, Vector2 goal, Object *grid) {
+	if (grid && grid->has_method("find_path")) {
+		PackedVector2Array path = grid->call("find_path", position(ship), goal, false);
+		if (path.size() >= 2)
+			return path[1];
+	}
+	if (Object *b = blocker(ship, target)) {
+		Vector2 away = position(target) - position(b);
+		if (away.length_squared() < 1)
+			away = Vector2(1, 0);
+		return position(b) + away.normalized() * (extent(b) + 96.0);
+	}
+	return goal;
+}
+} // namespace npc

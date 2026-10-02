@@ -115,6 +115,10 @@ func _run() -> void:
 	_Probe.enabled = bool(_cfg.get("probe", false))
 	var roster = root.get("combat_roster")
 	if roster != null:
+		# 候选内部计时仅在细分诊断启用，正式与粗粒度路径保持关闭。
+		roster.profile_capture_enabled = _Probe.enabled and OS.get_environment("COMBAT_SIM_DETAIL") == "1"
+		for key in roster.capture_stats:
+			roster.capture_stats[key] = 0
 		for property in roster.get_property_list():
 			if property.name == "detailed_stats_enabled":
 				roster.set("detailed_stats_enabled", _Probe.enabled)
@@ -221,6 +225,8 @@ func _run() -> void:
 		"probe_timing": _Probe.report_line(),
 		"probe_counters": _Probe.counters_line(),
 		"probe": _Probe.to_dict(),
+		"candidate_profile": roster.capture_stats.duplicate() if roster != null else {},
+		"npc_native_errors": NpcPilot.native_errors,
 		"final_snapshot": hooks.call("benchmark_snapshot") if hooks and hooks.has_method("benchmark_snapshot") else {},
 		"timeline": [] if marathon_span else _timeline_rows(String(_cfg["case"]), timeline),
 		"marathon": marathon_span,
@@ -274,6 +280,9 @@ func _collect_env(root: Node) -> Dictionary:
 		"combat_draw_backend": draw_backend,
 		"combat_draw_backend_requested": OS.get_environment("COMBAT_DRAW_BACKEND"),
 		"combat_sim_detail": OS.get_environment("COMBAT_SIM_DETAIL") == "1",
+		"combat_npc_backend": OS.get_environment("COMBAT_NPC_BACKEND"),
+		"npc_native_created": NpcPilot.native_created,
+		"npc_script_created": NpcPilot.script_created,
 		"combat_candidate_backend": candidate_roster.active_candidate_backend() if candidate_roster != null else "unavailable",
 		"candidate_last_error": candidate_roster.last_error if candidate_roster != null else "",
 		"candidate_roster_script": candidate_roster.get_script().resource_path if candidate_roster != null else "",

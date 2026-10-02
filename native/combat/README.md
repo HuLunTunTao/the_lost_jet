@@ -97,3 +97,32 @@ Mac 使用 Homebrew clang-tidy 时，需补充 Apple Clang 隐式使用的 SDK/�
   --extra-arg=-isystem/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/c++/v1 \
   native/combat/core/projectile_draw.cpp native/combat/godot/projectile_draw_builder.cpp native/combat/godot/register_types.cpp
 ```
+
+## NPC 决策
+
+`NpcController` 在一次 `poll` 中运行感知、Idle/Attack/Flee/Guard/Return/Travel 状态、转向、四槽武器选择与开火决策。`NpcPilot` 选择后端并写入同一个 `ShipCommand`，执行端依然是现有 Ship/Weapon。共享 CombatRoster、导航网格和编队/护航组织提供世界数据，不复制成第二套世界。参数继续从 NpcProfile/WeaponLoadout 读取；新增舰船或现有 Kind 的武器通常只改资源。新增决策规则或发射 Kind 需要同步修改原生策略及脚本参考并跑差分。
+
+`COMBAT_NPC_BACKEND=script/native/auto` 独立选择 NPC 后端。默认 auto 在已验收的 macOS arm64 且类存在时使用 native；Intel macOS、Windows/iOS 运行验收完成前使用 script。强制 native 不可用或调用失败会退出，不能以静默回退完成测评。脚本决策类保留作回归参考，native 不逐阶段调用它们；读取内部状态使用 `NpcPilot.native_inspect()`，旧 `state_machine/perception` 字段仅脚本后端可用。
+
+主线程运行，目标/武器/网格跨帧只存 ObjectID，使用时解析；不保存场景节点裸指针。配置是资源，决策状态由控制器独占，命令由 Pilot 持有。保留原决策频率、随机相位、冷却、命中响应和即时执行顺序；未降低 AI 频率或改变战场规模。
+
+以下命令在 Mac mini 独立测试目录运行。正式性能使用 template_release 扩展；官方调试宿主按清单选择 debug 文件名时，仅在独立性能目录将 release 产物复制成该加载文件名，并记录实际库 SHA256；不可据文件名把 debug 产物当成 release。窗口 A/B 固定绘制及候选后端 native，只切换 NPC；每档默认三组独立进程交错运行，失焦成绩拒绝。
+
+```sh
+COMBAT_NPC_BACKEND=native CPP_DRAW_TEST_SCRIPT=res://scripts/test/npc_native_contract_check.gd /Applications/Godot/Godot.app/Contents/MacOS/Godot --headless --path . -s res://scripts/test/deferred_check_runner.gd
+python3 scripts/test/run_cpp_collision_experiments.py --suite npc-battle --span short --launch-services
+python3 scripts/test/run_cpp_collision_experiments.py --suite npc-battle --span medium --launch-services
+python3 scripts/test/run_cpp_collision_experiments.py --suite npc-battle --span long --launch-services
+```
+
+差分在同一场景、同一输入与随机流下覆盖四种性格、两种攻击风格、六种状态、战机/巡洋舰配装、建筑、轮廓变化、导航和释放重建目标，并比较命令、状态、选槽与随机流；另检验非法类型/长度/时间步/非有限值/枚举的拒绝行为。既有 `npc_pilot_check` 的三个私有缓存检查临时使用脚本参考，双舰实战部分使用指定后端，原生私有状态由差分覆盖。
+
+本机可以编译专用 ASan/UBSan 扩展，再传至远程独立目录；不能覆盖正式性能目录的库：
+
+```sh
+mlpython3119 native/combat/build.py --label npc_asan platform=macos arch=arm64 target=template_debug sanitizers=address,undefined
+```
+
+产物为 `bin/libcombat.macos.template_debug.arm64.asan.dylib`，自有对象缓存独立于正常构建。在专用目录将其复制为清单要求的正常库名，并在导入资源和运行 Godot 时均预加载 Xcode 对应的 `libclang_rt.asan_osx_dynamic.dylib`：设置 `DYLD_INSERT_LIBRARIES`、`ASAN_OPTIONS=detect_leaks=0:halt_on_error=1`、`UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1`。验收同时设置 `NPC_REQUIRE_SANITIZERS=1`，防止误用正常库。检测覆盖自有扩展源码，普通 Godot 与预编译绑定没有因此全部获得检测；关闭泄漏检查不代表整个宿主无泄漏。该库不能用于正式性能成绩。
+
+编队集成对照可用 `NPC_CHECK_SEED=1 COMBAT_NPC_BACKEND=native CPP_DRAW_TEST_SCRIPT=res://scripts/test/npc_formation_deterministic_check.gd /Applications/Godot/Godot.app/Contents/MacOS/Godot --headless --fixed-fps 60 --path . -s res://scripts/test/deferred_check_runner.gd`；后端换 script、种子换 2/3 作对照。该验收按实际模拟时间检查 90 秒到达，沿用原编队路径与反向次数阈值。旧 `npc_formation_check` 在无帧限制、time_scale=6、16 秒墙钟截止的跑法下两端均可能超时，不能以重试隐藏；固定步进是验收配置，不用于正式性能计分。

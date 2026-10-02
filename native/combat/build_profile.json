@@ -1,3 +1,22 @@
 {
-  "enabled_classes": ["RefCounted", "OS"]
+  "enabled_classes": [
+    "RefCounted",
+    "OS",
+    "Node2D",
+    "Script",
+    "Resource",
+    "RandomNumberGenerator",
+    "SceneTree",
+    "Shape2D",
+    "Area2D",
+    "CollisionShape2D",
+    "CircleShape2D",
+    "RectangleShape2D",
+    "CapsuleShape2D",
+    "ConvexPolygonShape2D",
+    "PhysicsRayQueryParameters2D",
+    "PhysicsDirectSpaceState2D",
+    "World2D",
+    "CollisionObject2D"
+  ]
 }

@@ -30,12 +30,46 @@ var _poll_cooldown: float = 0.0
 var _last_use_bold: bool = false
 var _hit_react_left: float = 0.0
 var full_poll_count: int = 0
+## 后端由环境或测试指定；auto 在已验收的 macOS arm64 使用原生，其他平台保留脚本。
+var decision_backend: String = "auto"
+var _native_controller: RefCounted
+static var native_created: int = 0
+static var script_created: int = 0
+static var native_errors: int = 0
+
+func _init() -> void:
+	var requested := OS.get_environment("COMBAT_NPC_BACKEND")
+	if not requested.is_empty():
+		decision_backend = requested
+
+static func native_auto_supported() -> bool:
+	return OS.get_name() == "macOS" and OS.has_feature("arm64")
+
+func active_decision_backend() -> String:
+	return "native" if _native_controller != null else "script"
+
+func native_inspect() -> Dictionary:
+	return _native_controller.call("inspect") if _native_controller != null else {}
+
 
 
 func _ready() -> void:
 	if profile == null:
 		profile = NpcProfile.new()
 	_rng = _Rng.stream("npc_phase:%s" % str(get_parent().name if get_parent() else name))
+	if decision_backend == "native" or (decision_backend == "auto" and native_auto_supported() and ClassDB.class_exists(&"NpcController")):
+		if not ClassDB.class_exists(&"NpcController"):
+			_native_failure("NpcController unavailable; rebuild extension")
+			return
+		_native_controller = ClassDB.instantiate(&"NpcController") as RefCounted
+		var initial := "Travel" if formation != null else "Guard" if escort != null or profile.duty == NpcProfile.Duty.GUARD else "Idle"
+		if not bool(_native_controller.call("setup", profile, _rng, initial)):
+			_native_failure("NpcController setup failed")
+			return
+		native_created += 1
+		_connect_host_hit()
+		return
+	script_created += 1
 	perception = NpcPerception.new()
 	perception.setup(profile.decision_hz, _rng)
 	_weapon_policy = NpcWeaponPolicy.new()
@@ -49,6 +83,9 @@ func _ready() -> void:
 func set_formation(new_formation, slot: int) -> void:
 	formation = new_formation
 	formation_slot = slot
+	if _native_controller != null:
+		_native_controller.call("transition", "Travel")
+		return
 	if state_machine == null or not _home_set:
 		return
 	var ship := get_parent()
@@ -63,6 +100,9 @@ func set_escort(new_escort, slot: int) -> void:
 		var protectee = new_escort.get("protectee")
 		if protectee != null:
 			set_guard_target(protectee)
+	if _native_controller != null:
+		_native_controller.call("transition", "Guard")
+		return
 	if state_machine == null or not _home_set:
 		return
 	var ship := get_parent()
@@ -78,6 +118,8 @@ func set_guard_target(node) -> void:
 
 
 func current_mode_name() -> String:
+	if _native_controller != null:
+		return NpcIntent.Mode.keys()[int(native_inspect()["mode"])]
 	if _intent == null:
 		return "IDLE"
 	return NpcIntent.Mode.keys()[int(_intent.mode)]
@@ -131,11 +173,20 @@ func _build_state_machine() -> void:
 
 
 func poll_command(ship: Node2D) -> ShipCommand:
+	if _native_controller != null:
+		var started := _Probe.begin()
+		if not bool(_native_controller.call("poll", ship, self, command, get_process_delta_time(), Weapon.block_laser_and_melee)):
+			_native_failure("NpcController poll failed")
+		_Probe.end(&"NpcPilot.poll_command", started)
+		return command
+	return _poll_script(ship, get_process_delta_time())
+
+## 同输入差分入口，保持原决策时钟；正式调用仍使用 get_process_delta_time。
+func _poll_script(ship: Node2D, delta: float) -> ShipCommand:
 	if not (ship is Ship):
 		return command
 	var started := _Probe.begin()
 	var s: Ship = ship
-	var delta := get_process_delta_time()
 	_hit_react_left = maxf(0.0, _hit_react_left - delta)
 	if not _home_set:
 		home_position = s.global_position
@@ -204,6 +255,9 @@ func _connect_host_hit() -> void:
 
 
 func _on_host_hit() -> void:
+	if _native_controller != null:
+		_native_controller.call("notify_hit")
+		return
 	if _hit_react_left > 0.0:
 		return
 	_poll_cooldown = 0.0
@@ -271,3 +325,13 @@ func _is_firing() -> bool:
 		if i < command.fire_held.size() and command.fire_held[i]:
 			return true
 	return false
+
+
+func _native_failure(message: String) -> void:
+	native_errors += 1
+	push_error("NpcPilot native: " + message)
+	get_tree().quit(2)
+
+func _exit_tree() -> void:
+	# RefCounted 不持有节点；场景退出时先释放驾驶员状态与物理查询资源。
+	_native_controller = null

@@ -20,8 +20,19 @@ func _run() -> void:
 		_failures.append("player or focused window missing")
 		_finish()
 		return
+	var requested_npc := OS.get_environment("COMBAT_NPC_BACKEND")
+	var expect_native_npc := requested_npc == "native" or ((requested_npc.is_empty() or requested_npc == "auto") and NpcPilot.native_auto_supported())
+	var npc_count: int = 0
 	for npc in ground.get_node("NpcShips").get_children():
+		var pilot := npc.get_node_or_null("Pilot") as NpcPilot
+		if pilot != null:
+			npc_count += 1
+			if pilot.active_decision_backend() != ("native" if expect_native_npc else "script"):
+				_failures.append("loadout NPC used unexpected decision backend")
 		npc.process_mode = Node.PROCESS_MODE_DISABLED
+	if npc_count == 0 or NpcPilot.native_errors > 0:
+		_failures.append("loadout NPC backend unavailable or unhealthy")
+	print("loadout NPC backend=%s pilots=%s" % ["native" if expect_native_npc else "script", npc_count])
 	var target := ground.get_node("NpcShips/NpcShip6") as Ship
 	target.global_position = player.global_position + Vector2(80, 0)
 	target.hp = 100000

@@ -11,14 +11,18 @@ import time
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser()
-parser.add_argument("--suite", choices=["profile", "checks", "interface", "battle", "smoke"], required=True)
+parser.add_argument("--suite", choices=["profile", "checks", "interface", "battle", "smoke", "npc-battle"], required=True)
 parser.add_argument("--runs", type=int, default=3)
 parser.add_argument("--targets", default="150,600,2400")
 parser.add_argument("--span", choices=["short", "medium", "long"], default="short")
 parser.add_argument("--godot", default="/Applications/Godot/Godot.app/Contents/MacOS/Godot")
 parser.add_argument("--launch-services", action="store_true")
+parser.add_argument("--profile-backend", choices=["script", "native", "auto"], default="native")
+parser.add_argument("--profile-window", action="store_true")
+parser.add_argument("--out-base", type=Path)
+parser.add_argument("--npc-backend", choices=["script", "native", "auto"], default="script")
 args = parser.parse_args()
-base = root / ".godot/perf_runs/cpp_collision_incremental"
+base = args.out_base.resolve() if args.out_base else root / ".godot/perf_runs/cpp_collision_incremental"
 
 
 def check_profile_source():
@@ -32,12 +36,12 @@ def check_profile_source():
             raise RuntimeError("profile copy is stale: " + name)
 
 
-def run(name, script, detail="0", user_args=(), candidate="script", window=False, order="script_first", targets=150):
+def run(name, script, detail="0", user_args=(), candidate="script", window=False, order="script_first", targets=150, npc_backend=None):
     out = base / name
     out.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env.update(COMBAT_DRAW_BACKEND="native", COMBAT_SIM_DETAIL=detail,
-               COMBAT_CANDIDATE_BACKEND=candidate, CPP_COLLISION_ORDER=order, CPP_COLLISION_TARGETS=str(targets),
+               COMBAT_CANDIDATE_BACKEND=candidate, COMBAT_NPC_BACKEND=npc_backend or args.npc_backend, CPP_COLLISION_ORDER=order, CPP_COLLISION_TARGETS=str(targets),
                CPP_DRAW_TEST_SCRIPT="res://scripts/test/" + script + ".gd", CPP_COLLISION_OUT=str(out), CPP_DRAW_OUT=str(out))
     command = [args.godot, "--path", str(root), "--log-file", str(out / "engine.log")]
     command += (["--display-driver", "macos", "--rendering-method", "gl_compatibility", "--resolution", "2200x1200"]
@@ -51,10 +55,10 @@ def run(name, script, detail="0", user_args=(), candidate="script", window=False
                "native/combat/bin/libcombat.macos.template_debug.arm64.dylib"]
     fingerprints = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in sources}
     (out / "command.json").write_text(json.dumps({"command": command, "detail": detail,
-        "candidate_backend": candidate, "source_sha256": fingerprints}, indent=2))
+        "candidate_backend": candidate, "npc_backend": npc_backend or args.npc_backend, "source_sha256": fingerprints}, indent=2))
     print("start", name, flush=True)
     with (out / "stdout.log").open("w") as log:
-        task_keys = ["COMBAT_DRAW_BACKEND", "COMBAT_SIM_DETAIL", "COMBAT_CANDIDATE_BACKEND", "CPP_COLLISION_ORDER",
+        task_keys = ["COMBAT_DRAW_BACKEND", "COMBAT_SIM_DETAIL", "COMBAT_CANDIDATE_BACKEND", "COMBAT_NPC_BACKEND", "CPP_COLLISION_ORDER",
                      "CPP_COLLISION_TARGETS", "CPP_DRAW_TEST_SCRIPT", "CPP_COLLISION_OUT", "CPP_DRAW_OUT"]
         app_environment = [value for key in task_keys for value in ["--env", key + "=" + env[key]]]
         launch_command = (["open", "-n", "-W", "-a", str(Path(args.godot).parents[2])] + app_environment +
@@ -91,6 +95,13 @@ def run(name, script, detail="0", user_args=(), candidate="script", window=False
         if window:
             if row["env"]["combat_candidate_backend"] != candidate:
                 raise RuntimeError("unexpected candidate backend: " + name)
+            expected_npc = npc_backend or args.npc_backend
+            if row.get("npc_native_errors", 0):
+                raise RuntimeError("native NPC error: " + name)
+            if expected_npc == "native" and (row["env"].get("npc_native_created", 0) <= 0 or row["env"].get("npc_script_created", 0) != 0):
+                raise RuntimeError("native NPC experiment used script fallback: " + name)
+            if expected_npc == "script" and row["env"].get("npc_native_created", 0) != 0:
+                raise RuntimeError("script NPC experiment used native: " + name)
             if not row.get("window_run_valid", False):
                 raise RuntimeError("invalid foreground window run: " + name)
             if candidate == "native" and (row["env"]["candidate_force_linear"] or row["env"].get("candidate_last_error") or
@@ -98,7 +109,7 @@ def run(name, script, detail="0", user_args=(), candidate="script", window=False
                 raise RuntimeError("native candidate experiment used script fallback: " + name)
             print("done", name, "FPS=", row["mean_fps"], "P95=", row["p95_frame_ms"], flush=True)
         else:
-            print("done", name, "sim_avg_us=", row["probe"]["timing"]["ProjectilePool.sim"]["avg_us"], flush=True)
+            print("done", name, "sim_avg_us=", row["probe"]["timing"].get("ProjectilePool.sim", {}).get("avg_us", "probe disabled"), flush=True)
     else:
         print("done", name, flush=True)
 
@@ -106,9 +117,13 @@ def run(name, script, detail="0", user_args=(), candidate="script", window=False
 if args.suite == "profile":
     check_profile_source()
     for repeat in range(args.runs):
-        for mode in (["coarse", "detail"] if repeat % 2 == 0 else ["detail", "coarse"]):
+        # 独立进程轮换顺序；plain 用来观察探针扰动，不混入带探针正式成绩。
+        modes = ["plain", "coarse", "detail"]
+        modes = modes[repeat % 3:] + modes[:repeat % 3]
+        for mode in modes:
             run(f"profile/{mode}_{repeat + 1}", "space_showcase_benchmark", "1" if mode == "detail" else "0",
-                ["--case=baseline", "--span=short", "--probe=1", "--seed=1", "--vsync=0", "--max-fps=0"])
+                ["--case=baseline", "--span=" + args.span, "--probe=0" if mode == "plain" else "--probe=1",
+                 "--seed=1", "--vsync=0", "--max-fps=0"], candidate=args.profile_backend, window=args.profile_window)
 elif args.suite == "checks":
     check_profile_source()
     for check in ["kinetic_projectile_check", "projectile_collision_contract_check", "batched_multimesh_aabb_check",
@@ -123,6 +138,12 @@ elif args.suite == "interface":
             run(f"interface/targets_{targets}_run_{repeat + 1}", "projectile_collision_interface_benchmark",
                 order="native_first" if repeat % 2 else "script_first", targets=targets)
 
+elif args.suite == "npc-battle":
+    for repeat in range(args.runs):
+        for backend in (["script", "native"] if repeat % 2 == 0 else ["native", "script"]):
+            run(f"npc_battle_{args.span}/{backend}_{repeat + 1}", "space_showcase_benchmark",
+                user_args=["--case=baseline", "--span=" + args.span, "--probe=0", "--seed=1", "--vsync=0", "--max-fps=0"],
+                candidate="native", npc_backend=backend, window=True)
 else:
     for repeat in range(args.runs):
         for backend in (["script", "native"] if repeat % 2 == 0 else ["native", "script"]):

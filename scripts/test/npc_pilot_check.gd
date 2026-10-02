@@ -460,9 +460,13 @@ func _check_hp_apply() -> PackedStringArray:
 func _check_duel_runtime() -> void:
 	var failures: PackedStringArray = []
 	failures.append_array(_check_perception_metrics_throttle())
+	# 这三项直接检查旧后端私有缓存；场景驾驶员沿用用户选择的后端，原生另有同输入差分。
+	var requested_backend := OS.get_environment("COMBAT_NPC_BACKEND")
+	OS.set_environment("COMBAT_NPC_BACKEND", "script")
 	failures.append_array(_check_pilot_lod())
 	failures.append_array(_check_weapon_policy_fire_split())
 	failures.append_array(_check_hit_react_throttle())
+	OS.set_environment("COMBAT_NPC_BACKEND", requested_backend)
 	failures.append_array(_check_freed_ship_refs())
 	var team0_normal := 0
 	var team1_aggro := 0
