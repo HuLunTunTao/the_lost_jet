@@ -9,7 +9,8 @@ env = SConscript("vendor/godot-cpp/SConstruct", {"env": env, "api_version": lock
 env = env.Clone()
 env.Append(CPPPATH=["."])
 if env.get("is_msvc", False):
-    env.Append(CCFLAGS=["/W4"])
+    # 与其他平台关闭浮点收缩的约定一致，避免 MSVC 优化改变变换求和顺序。
+    env.Append(CCFLAGS=["/W4", "/fp:strict"])
 else:
     env.Append(CCFLAGS=["-Wall", "-Wextra", "-Wpedantic", "-ffp-contract=off"])
     env.Append(CCFLAGS=["-isystem", "vendor/godot-cpp/include", "-isystem", "vendor/godot-cpp/gen/include"])
