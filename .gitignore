@@ -7,10 +7,12 @@ build/
 # IDE / editor local config
 /.idea/
 /.claude/
+/.cursor/
 
 # Agents
 AGENTS.md
 CLAUDE.md
+/.opencode/
 /AGENTS/
 
 # Native dependencies and build products (reproducible from native/combat).
