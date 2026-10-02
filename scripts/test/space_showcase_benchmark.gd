@@ -73,15 +73,6 @@ func _run() -> void:
 		quit(1)
 		return
 	var root := packed.instantiate() as Node
-	# 原生候选查询只在明确指定的实验基准中启用；产品 Ground 仍用原索引。
-	var candidate_backend := OS.get_environment("COMBAT_CANDIDATE_BACKEND")
-	if candidate_backend == "native":
-		var candidate_script := load("res://scripts/test/projectile_candidate_roster.gd") as GDScript
-		root.set("combat_roster", candidate_script.new())
-	elif candidate_backend not in ["", "script"]:
-		printerr("space_showcase_benchmark: unknown candidate backend")
-		quit(2)
-		return
 	# 细分模拟探针只实例化测试子类；正式池没有逐候选计时分支。
 	if OS.get_environment("COMBAT_SIM_DETAIL") == "1" and _Probe.enabled:
 		var profile_script := load("res://scripts/test/profiled_projectile_pool.gd") as GDScript
@@ -283,7 +274,8 @@ func _collect_env(root: Node) -> Dictionary:
 		"combat_draw_backend": draw_backend,
 		"combat_draw_backend_requested": OS.get_environment("COMBAT_DRAW_BACKEND"),
 		"combat_sim_detail": OS.get_environment("COMBAT_SIM_DETAIL") == "1",
-		"combat_candidate_backend": "native" if OS.get_environment("COMBAT_CANDIDATE_BACKEND") == "native" else "script",
+		"combat_candidate_backend": candidate_roster.active_candidate_backend() if candidate_roster != null else "unavailable",
+		"candidate_last_error": candidate_roster.last_error if candidate_roster != null else "",
 		"candidate_roster_script": candidate_roster.get_script().resource_path if candidate_roster != null else "",
 		"candidate_force_linear": bool(candidate_roster.force_linear_queries) if candidate_roster != null else false,
 		"os": OS.get_name(),

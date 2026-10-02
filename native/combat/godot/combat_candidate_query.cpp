@@ -10,6 +10,25 @@ void CombatCandidateQuery::_bind_methods() {
 	godot::ClassDB::bind_method(godot::D_METHOD("replace_snapshot", "ids", "cells"),
 								&CombatCandidateQuery::replace_snapshot);
 	godot::ClassDB::bind_method(godot::D_METHOD("query", "from", "radius"), &CombatCandidateQuery::query);
+	godot::ClassDB::bind_method(godot::D_METHOD("apply_updates", "ids", "cells", "operations"),
+								&CombatCandidateQuery::apply_updates);
+}
+
+bool CombatCandidateQuery::apply_updates(const godot::PackedInt64Array &ids, const godot::PackedInt32Array &cells,
+										 const godot::PackedInt32Array &operations) {
+	if (!_ready || cells.size() % 2 != 0 || ids.size() != cells.size() / 2 || operations.size() != ids.size()) {
+		return false;
+	}
+	_updates.clear();
+	_updates.reserve(static_cast<std::size_t>(ids.size()));
+	for (int64_t i = 0; i < ids.size(); ++i) {
+		if (operations[i] != 0 && operations[i] != 1) {
+			return false;
+		}
+		_updates.push_back(
+			{static_cast<combat::CandidateOperation>(operations[i]), {cells[i * 2], cells[i * 2 + 1]}, ids[i]});
+	}
+	return _index.apply_updates(_updates);
 }
 
 bool CombatCandidateQuery::replace_snapshot(const godot::PackedInt64Array &ids, const godot::PackedInt32Array &cells) {

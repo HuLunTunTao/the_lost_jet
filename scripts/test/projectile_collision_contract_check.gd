@@ -58,7 +58,9 @@ func _run() -> void:
 		_check_query_equivalence(mode)
 		_check_unnotified_state(mode)
 		_check_empty_rebuild(mode)
+		_check_incremental_mutations(mode)
 	_check_native_boundary()
+	_check_invalid_auto_input()
 	if _failures.is_empty():
 		print("projectile_collision_contract_check: OK")
 		quit.call_deferred(0)
@@ -243,6 +245,80 @@ func _check_native_boundary() -> void:
 	var bad_point: Dictionary = query.call("query", Vector2.INF, 88.0)
 	_expect(not bad_point["ok"], "non-finite query accepted")
 
+	# 增量批次也必须先完整校验，错误不能改变旧索引或旧返回值。
+	query.call("replace_snapshot", PackedInt64Array([20, 10]), PackedInt32Array([0, 0, 0, 0]))
+	_expect(query.call("apply_updates", PackedInt64Array([20, 20]), PackedInt32Array([0, 0, 0, 0]), PackedInt32Array([0, 1])), "valid reorder rejected")
+	var reordered: Dictionary = query.call("query", Vector2.ZERO, 0.0)
+	_expect(reordered["ids"] == PackedInt64Array([10, 20]), "incremental reorder differs")
+	_expect(not query.call("apply_updates", PackedInt64Array([10, 20]), PackedInt32Array([0, 0, 0, 0]), PackedInt32Array([0, 1])), "duplicate append accepted")
+	_expect(not query.call("apply_updates", PackedInt64Array([10]), PackedInt32Array([1, 0]), PackedInt32Array([0])), "wrong source cell accepted")
+	_expect(not query.call("apply_updates", PackedInt64Array([10]), PackedInt32Array([0, 0]), PackedInt32Array([3])), "invalid operation accepted")
+	_expect(not query.call("apply_updates", PackedInt64Array([10]), PackedInt32Array([0]), PackedInt32Array([0])), "odd update cell length accepted")
+	_expect(not query.call("apply_updates", PackedInt64Array([10]), PackedInt32Array([0, 0]), PackedInt32Array()), "update operation length mismatch accepted")
+	var kept: Dictionary = query.call("query", Vector2.ZERO, 0.0)
+	_expect(kept["ids"] == reordered["ids"], "invalid update partially modified index")
+	query.call("apply_updates", PackedInt64Array([10, 10]), PackedInt32Array([0, 0, 1, 0]), PackedInt32Array([0, 1]))
+	_expect(reordered["ids"] == PackedInt64Array([10, 20]), "incremental update mutated prior output")
+
+
+func _check_incremental_mutations(mode: String) -> void:
+	var fixture := _fixture(mode)
+	var targets: Array[CircleTarget] = []
+	for i in 24:
+		targets.append(_target(fixture, "Mutating%s" % i, Vector2((i % 4) * 50, (i / 4) * 50)))
+	var initial: Array = []
+	fixture.combat_roster.collect_near(Vector2.ZERO, 900, initial)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 61004
+	for batch in 60:
+		for step in 8:
+			var index := rng.randi_range(0, targets.size() - 1)
+			var target := targets[index]
+			match (batch + step) % 4:
+				0:
+					target.global_position = Vector2(rng.randf_range(-800, 800), rng.randf_range(-800, 800))
+					target.notify_transform_changed()
+				1:
+					target.team_id = 1 - target.team_id
+				2:
+					target.dead = not target.dead
+					target._notify_combat_state_changed()
+				3:
+					target.free()
+					targets[index] = _target(fixture, "Replacement%s_%s" % [batch, step], Vector2(30, 30))
+		# 先让另一消费者推进 pending；原生更新必须跨查询消费者保留。
+		fixture.combat_roster.nearest_hostile_combatant(Vector2.ZERO, 0, null)
+		var point := Vector2(rng.randf_range(-500, 500), rng.randf_range(-500, 500))
+		var radius := rng.randf_range(1, 1000)
+		fixture.combat_roster.candidate_backend = "script"
+		var reference: Array = []
+		fixture.combat_roster.collect_near(point, radius, reference)
+		fixture.combat_roster.candidate_backend = "native" if mode == "native" else "script"
+		var actual: Array = []
+		fixture.combat_roster.collect_near(point, radius, actual)
+		_expect(reference == actual, mode + ": incremental mutation order differs at batch %s" % batch)
+	# 查询暂停时日志不能无限增长；超过上限安全丢弃缓存，下一次重新初始化。
+	var churn_target := _target(fixture, "Churn", Vector2(30, 30))
+	for step in 2300:
+		fixture.combat_roster.unregister(churn_target)
+		fixture.combat_roster.register(churn_target)
+	fixture.combat_roster.candidate_backend = "script"
+	var after_churn: Array = []
+	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, after_churn)
+	fixture.combat_roster.candidate_backend = "native" if mode == "native" else "script"
+	var native_churn: Array = []
+	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, native_churn)
+	_expect(after_churn == native_churn, mode + ": bounded journal reset lost bucket order")
+	_expect(fixture.combat_roster.candidate_update_peak <= 4096, mode + ": unbounded candidate journal")
+	# 超出原生半径协议应走完整脚本查询，不能静默丢弃候选。
+	var wide: Array = []
+	fixture.combat_roster.collect_near(Vector2.ZERO, 17000, wide)
+	fixture.combat_roster.candidate_backend = "script"
+	var expected_wide: Array = []
+	fixture.combat_roster.collect_near(Vector2.ZERO, 17000, expected_wide)
+	_expect(wide == expected_wide, mode + ": unsupported radius lost candidates")
+	_finish_case(fixture, mode)
+
 
 func _check_unnotified_state(mode: String) -> void:
 	var fixture := _fixture(mode)
@@ -271,3 +347,19 @@ func _check_empty_rebuild(mode: String) -> void:
 	fixture.combat_roster.collect_near(Vector2.ZERO, 88, out)
 	_expect(out.is_empty(), mode + ": empty rebuild kept old snapshot IDs")
 	_finish_case(fixture, mode)
+
+
+func _check_invalid_auto_input() -> void:
+	var fixture := _fixture("script")
+	var target := _target(fixture, "Target", Vector2(20, 0))
+	fixture.combat_roster.candidate_backend = "auto"
+	if fixture.combat_roster.active_candidate_backend() != "native":
+		fixture.free()
+		return
+	var out: Array = []
+	fixture.combat_roster.collect_near(Vector2(NAN, 0), 88, out)
+	_expect(out.is_empty(), "invalid auto query returned candidates")
+	_expect(not fixture.combat_roster.last_error.is_empty(), "invalid auto input was silent")
+	fixture.combat_roster.collect_near(Vector2.ZERO, 88, out)
+	_expect(out == [target], "auto fallback lost valid subsequent query")
+	fixture.free()

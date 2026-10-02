@@ -9,6 +9,7 @@ const GROUND_GROUP := &"ground"
 const SHIP_GROUP := &"plane"
 const CELL := 256.0
 const MAX_BUCKET_CACHE := 256
+const MAX_CANDIDATE_UPDATES := 4096
 
 var ships: Array[Ship] = []
 var combatants: Array[Combatant] = []
@@ -51,6 +52,31 @@ var _versions: Dictionary = {}
 var _combat_counts: Dictionary = {}
 var _ship_counts: Dictionary = {}
 var _order_counter := 0
+
+
+## 候选查询后端；auto 仅在已验证的 macOS 且有原生类时启用，其他平台保留脚本。
+var candidate_backend: String = "auto"
+## 接口诊断单独启用，正式帧率采样关闭，避免逐查询计时影响结果。
+var profile_capture_enabled: bool = false
+var last_error: String = ""
+var capture_stats: Dictionary = {"queries": 0, "snapshots": 0, "snapshot_pack_us": 0,
+	"snapshot_native_us": 0, "query_native_us": 0, "resolve_us": 0, "linear_queries": 0,
+	"updates": 0, "update_operations": 0, "update_native_us": 0}
+var _candidate_query: RefCounted
+var _candidate_disabled: bool = false
+var _candidate_auto_resolved: bool = false
+var _candidate_auto_native: bool = false
+var _update_ids := PackedInt64Array()
+var _update_cells := PackedInt32Array()
+var _update_operations := PackedInt32Array()
+## 未查询期间累计变更的峰值；达到上限时舍弃缓存，下次从权威桶重新初始化。
+var candidate_update_peak: int = 0
+
+
+func _init() -> void:
+	var requested := OS.get_environment("COMBAT_CANDIDATE_BACKEND")
+	if not requested.is_empty():
+		candidate_backend = requested
 
 
 func rebuild(tree: SceneTree) -> void:
@@ -156,6 +182,8 @@ func collect_near(from: Vector2, radius: float, out: Array) -> void:
 				continue
 			out.append(live)
 		return
+	if _collect_native_candidates(from, radius, out):
+		return
 	var origin := _cell(from)
 	var cell_r := maxi(0, int(ceil(radius / CELL)))
 	for dy in range(-cell_r, cell_r + 1):
@@ -169,6 +197,133 @@ func collect_near(from: Vector2, radius: float, out: Array) -> void:
 				if live == null:
 					continue
 				out.append(live)
+
+
+func active_candidate_backend() -> String:
+	if candidate_backend == "script" or _candidate_disabled:
+		return "script"
+	if candidate_backend == "native":
+		return "native"
+	if candidate_backend == "auto":
+		if not _candidate_auto_resolved:
+			_candidate_auto_native = OS.get_name() == "macOS" and ClassDB.class_exists(&"CombatCandidateQuery")
+			_candidate_auto_resolved = true
+		return "native" if _candidate_auto_native else "script"
+	return "invalid"
+
+
+func _collect_native_candidates(from: Vector2, radius: float, out: Array) -> bool:
+	var backend := active_candidate_backend()
+	if backend == "script":
+		return false
+	if backend == "invalid":
+		return _candidate_fail("unknown candidate backend")
+	# 原生协议之外的合法大范围查询继续执行脚本，不把空候选当作成功。
+	if not is_finite(from.x) or not is_finite(from.y) or not is_finite(radius) or radius < 0.0:
+		_candidate_fail("non-finite or negative candidate query")
+		# 非法输入也不能传给原脚本的 floor/int；已记录错误，停止这次查询。
+		return true
+	var cell_radius := ceilf(radius / CELL)
+	if cell_radius > 64 or absf(floor(from.x / CELL)) > 2147483647 - cell_radius or absf(floor(from.y / CELL)) > 2147483647 - cell_radius:
+		return false
+	if _candidate_query == null and not _capture_candidate_snapshot():
+		return candidate_backend == "native"
+	if not _update_ids.is_empty():
+		var update_started := Time.get_ticks_usec() if profile_capture_enabled else 0
+		var ok: bool = _candidate_query.call("apply_updates", _update_ids, _update_cells, _update_operations)
+		if not ok:
+			return _candidate_fail("invalid candidate updates")
+		if profile_capture_enabled:
+			capture_stats["updates"] += 1
+			capture_stats["update_operations"] += _update_ids.size()
+			capture_stats["update_native_us"] += Time.get_ticks_usec() - update_started
+		_clear_candidate_updates()
+	var started := Time.get_ticks_usec() if profile_capture_enabled else 0
+	var result: Dictionary = _candidate_query.call("query", from, radius)
+	if profile_capture_enabled:
+		capture_stats["queries"] += 1
+		capture_stats["query_native_us"] += Time.get_ticks_usec() - started
+	if not bool(result.get("ok", false)):
+		return _candidate_fail(String(result.get("error", "candidate query failed")))
+	started = Time.get_ticks_usec() if profile_capture_enabled else 0
+	var ids: PackedInt64Array = result["ids"]
+	for id in ids:
+		# 使用引擎 ObjectID 解析，不分配逐候选临时 Dictionary；仍逐次验证类型与生命状态。
+		var live := Combatant.live(instance_from_id(id))
+		if live != null:
+			out.append(live)
+	if profile_capture_enabled:
+		capture_stats["resolve_us"] += Time.get_ticks_usec() - started
+	return true
+
+
+func _capture_candidate_snapshot() -> bool:
+	if CELL != 256.0 or not ClassDB.class_exists(&"CombatCandidateQuery"):
+		_candidate_fail("CombatCandidateQuery unavailable or incompatible CELL")
+		return false
+	var query := ClassDB.instantiate(&"CombatCandidateQuery") as RefCounted
+	if query == null or not query.has_method("apply_updates"):
+		_candidate_fail("CombatCandidateQuery requires rebuilding the native library")
+		return false
+	var started := Time.get_ticks_usec() if profile_capture_enabled else 0
+	var ids := PackedInt64Array()
+	var cells := PackedInt32Array()
+	for key in _combat_cells:
+		for item in _combat_cells[key]:
+			if is_instance_valid(item) and item is Combatant:
+				ids.append(item.get_instance_id())
+				cells.append(key.x)
+				cells.append(key.y)
+	if profile_capture_enabled:
+		capture_stats["snapshot_pack_us"] += Time.get_ticks_usec() - started
+	started = Time.get_ticks_usec() if profile_capture_enabled else 0
+	if not bool(query.call("replace_snapshot", ids, cells)):
+		_candidate_fail("invalid candidate snapshot")
+		return false
+	_candidate_query = query
+	_clear_candidate_updates()
+	if profile_capture_enabled:
+		capture_stats["snapshots"] += 1
+		capture_stats["snapshot_native_us"] += Time.get_ticks_usec() - started
+	return true
+
+
+func _queue_candidate_update(id: int, cell: Vector2i, operation: int) -> void:
+	_update_ids.append(id)
+	_update_cells.append(cell.x)
+	_update_cells.append(cell.y)
+	_update_operations.append(operation)
+	candidate_update_peak = maxi(candidate_update_peak, _update_ids.size())
+	# 长时间没有动能弹查询时仍可能持续移动；限制缓存日志，不限制实体或命中数量。
+	if _update_ids.size() >= maxi(MAX_CANDIDATE_UPDATES, _entries.size() * 4):
+		_candidate_query = null
+		_clear_candidate_updates()
+
+
+func _clear_candidate_updates() -> void:
+	_update_ids.clear()
+	_update_cells.clear()
+	_update_operations.clear()
+
+
+func reset_capture_stats() -> void:
+	for key in capture_stats:
+		capture_stats[key] = 0
+
+
+func _candidate_fail(message: String) -> bool:
+	last_error = message
+	_candidate_disabled = true
+	_candidate_query = null
+	_clear_candidate_updates()
+	if candidate_backend == "native":
+		push_error("CombatRoster native candidate: " + message)
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree != null:
+			tree.quit(2)
+		return true
+	push_warning("CombatRoster candidate fallback: " + message)
+	return false
 
 
 ## 弹体广相：回调附近活体，不按阵营过滤。radius 要盖住空间站半长，不能只按舰圆。
@@ -326,9 +481,10 @@ func _flush_pending() -> void:
 	var states := _pending_states.values()
 	_pending_states.clear()
 	for item in states:
-		var combatant: Combatant = item
-		if not is_instance_valid(combatant):
+		# 待处理列表可能保留注销后又复活、随后释放的对象；先验证，再转换类型。
+		if not is_instance_valid(item):
 			continue
+		var combatant: Combatant = item
 		if not combatant.is_inside_tree():
 			_unregister(combatant)
 			continue
@@ -358,8 +514,10 @@ func _flush_pending() -> void:
 	var transforms := _pending_transforms.values()
 	_pending_transforms.clear()
 	for item in transforms:
+		if not is_instance_valid(item):
+			continue
 		var combatant: Combatant = item
-		if not is_instance_valid(combatant) or not _entries.has(combatant.get_instance_id()):
+		if not _entries.has(combatant.get_instance_id()):
 			continue
 		var entry: Dictionary = _entries[combatant.get_instance_id()]
 		var new_cell := _cell(combatant.global_position)
@@ -379,6 +537,9 @@ func _flush_pending() -> void:
 
 
 func _clear_index() -> void:
+	_candidate_auto_resolved = false
+	_candidate_query = null
+	_clear_candidate_updates()
 	for entry in _entries.values():
 		var node: Combatant = entry["node"]
 		if is_instance_valid(node) and node.has_method("_set_combat_roster"):
@@ -512,6 +673,8 @@ func _grid_append(grid: Dictionary, cell: Vector2i, node: Combatant) -> void:
 	_update_versions(type, teams, total, team, 1)
 	teams[team] = int(teams.get(team, 0)) + 1
 	(grid[cell] as Array).append(node)
+	if type == 0 and _candidate_query != null:
+		_queue_candidate_update(node.get_instance_id(), cell, 1)
 
 
 func _grid_remove(grid: Dictionary, cell: Vector2i, node: Combatant) -> void:
@@ -529,6 +692,8 @@ func _grid_remove(grid: Dictionary, cell: Vector2i, node: Combatant) -> void:
 	else:
 		teams[team] = count
 	bucket.erase(node)
+	if type == 0 and _candidate_query != null:
+		_queue_candidate_update(node.get_instance_id(), cell, 0)
 	if bucket.is_empty():
 		grid.erase(cell)
 		counts.erase(cell)

@@ -13,6 +13,7 @@ class CombatCandidateQuery : public godot::RefCounted {
 
 	combat::CombatCandidateIndex _index;
 	std::vector<int64_t> _scratch;
+	std::vector<combat::CandidateUpdate> _updates;
 	godot::PackedInt64Array _output;
 	bool _ready = false;
 
@@ -22,6 +23,9 @@ protected:
 public:
 	// cells 为交错 x/y；ids 必须唯一非零，输入顺序保持每个桶的原顺序。校验失败保留旧索引。
 	bool replace_snapshot(const godot::PackedInt64Array &ids, const godot::PackedInt32Array &cells);
+	// 每个 ID 对应 operation 与 x/y，REMOVE=0、APPEND=1；失败保留当前完整索引。
+	bool apply_updates(const godot::PackedInt64Array &ids, const godot::PackedInt32Array &cells,
+					   const godot::PackedInt32Array &operations);
 	// 原型只支持空间路径及 cell radius ≤64；失败明确返回，绝不截断候选。
 	godot::Dictionary query(godot::Vector2 from, double radius);
 };

@@ -15,6 +15,7 @@ func _run() -> void:
 	current_scene = ground
 	await create_timer(2.0).timeout
 	var player := ground.get_player_ship() as Ship
+	print("loadout player_available=%s window_focused=%s" % [player != null, root.has_focus()])
 	if player == null or not root.has_focus():
 		_failures.append("player or focused window missing")
 		_finish()
@@ -76,7 +77,12 @@ func _run() -> void:
 	var out := OS.get_environment("CPP_DRAW_OUT")
 	DirAccess.make_dir_recursive_absolute(out)
 	root.get_texture().get_image().save_png(out.path_join("loadout.png"))
-	print("ship_loadout_draw_check backend=%s" % ground.projectile_pool.active_draw_backend())
+	var candidate_backend: String = ground.combat_roster.active_candidate_backend()
+	var requested_candidate := OS.get_environment("COMBAT_CANDIDATE_BACKEND")
+	var expect_native := requested_candidate == "native" or (requested_candidate == "auto" and OS.get_name() == "macOS")
+	if expect_native and (candidate_backend != "native" or not ground.combat_roster.last_error.is_empty()):
+		_failures.append("loadout did not use a healthy native candidate backend")
+	print("ship_loadout_draw_check draw=%s candidate=%s" % [ground.projectile_pool.active_draw_backend(), candidate_backend])
 	ground.queue_free()
 	scene = null
 	await process_frame

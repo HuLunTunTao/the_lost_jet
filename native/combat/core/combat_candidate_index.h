@@ -20,9 +20,18 @@ struct CandidateCellHash {
 	std::size_t operator()(CandidateCell cell) const;
 };
 
+enum class CandidateOperation : uint8_t { REMOVE = 0, APPEND = 1 };
+
+struct CandidateUpdate {
+	CandidateOperation operation = CandidateOperation::REMOVE;
+	CandidateCell cell;
+	int64_t id = 0;
+};
+
 // 实验接口：只存 ObjectID 的整数值，不存 Node 指针。桶内顺序由调用者提供，查询不遍历哈希表。
 class CombatCandidateIndex {
 	std::unordered_map<CandidateCell, std::vector<int64_t>, CandidateCellHash> _buckets;
+	std::unordered_map<int64_t, CandidateCell> _locations;
 
 public:
 	// 原查询的格子边长；上层协议需固定并明确验证，不能悄悄用更紧的距离筛选。
@@ -30,6 +39,8 @@ public:
 	static constexpr int32_t MAX_CELL_RADIUS = 64;
 	void clear();
 	void append(CandidateCell cell, int64_t id);
+	// 先校验整个批次，再按原修改顺序提交；非法操作不会留下半更新索引。
+	bool apply_updates(const std::vector<CandidateUpdate> &updates);
 	// 按 dy、dx、桶内顺序返回整桶候选；无阵营/生命/精确距离过滤。超出协议范围明确失败。
 	bool query(Vec2 from, double radius, std::vector<int64_t> &out) const;
 };

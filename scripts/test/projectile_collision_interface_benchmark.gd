@@ -1,8 +1,8 @@
 extends SceneTree
 
-## 候选接口实验：包含快照重建、查询、ID→对象、实时存活检查；不含弹体推进/伤害或 GPU。
+## 候选接口实验：包含增量维护、查询、ID→对象、实时存活检查；不含弹体推进/伤害或 GPU。
 const _ScriptRoster := preload("res://scripts/ground/combat_roster.gd")
-const _NativeRoster := preload("res://scripts/test/projectile_candidate_roster.gd")
+var _target_count: int = 150
 var _rows: Array = []
 var _failures: PackedStringArray = []
 
@@ -16,11 +16,18 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var requested := OS.get_environment("CPP_COLLISION_TARGETS")
+	if not requested.is_empty():
+		_target_count = int(requested)
+	if _target_count < 1 or _target_count > 10000:
+		push_error("invalid interface target count")
+		quit(2)
+		return
 	for count in [128, 512, 2048]:
 		for scenario in ["static", "frame_cells", "per_query_team"]:
 			if scenario == "per_query_team" and count > 512:
 				continue
-			var pair: Dictionary = {"queries": count, "targets": 150, "scenario": scenario}
+			var pair: Dictionary = {"queries": count, "targets": _target_count, "scenario": scenario}
 			var order := ["native", "script"] if OS.get_environment("CPP_COLLISION_ORDER") == "native_first" else ["script", "native"]
 			for backend in order:
 				pair[backend] = _measure(backend, count, scenario)
@@ -44,13 +51,14 @@ func _run() -> void:
 
 func _measure(backend: String, count: int, scenario: String) -> Dictionary:
 	var fixture := Fixture.new()
-	fixture.combat_roster = _NativeRoster.new() if backend == "native" else _ScriptRoster.new()
+	fixture.combat_roster = _ScriptRoster.new()
+	fixture.combat_roster.candidate_backend = backend
 	root.add_child(fixture)
 	fixture.add_to_group(&"ground")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 61003
 	var targets: Array[Combatant] = []
-	for i in 150:
+	for i in _target_count:
 		var target := Combatant.new()
 		target.name = "Target%s" % i
 		fixture.add_child(target)
@@ -87,12 +95,12 @@ func _measure(backend: String, count: int, scenario: String) -> Dictionary:
 		diagnostic = fixture.combat_roster.capture_stats.duplicate()
 		if not fixture.combat_roster.last_error.is_empty():
 			_failures.append("native interface failed")
-		if scenario == "frame_cells" and int(diagnostic["snapshots"]) != 1:
-			_failures.append("frame_cells did not rebuild exactly once")
-		if scenario == "per_query_team" and int(diagnostic["snapshots"]) != count:
-			_failures.append("per_query_team did not rebuild for every change")
-		if scenario == "static" and int(diagnostic["snapshots"]) != 0:
-			_failures.append("static unexpectedly rebuilt snapshots")
+		if scenario == "frame_cells" and int(diagnostic["updates"]) != 1:
+			_failures.append("frame_cells did not update exactly once")
+		if scenario == "per_query_team" and int(diagnostic["updates"]) != count:
+			_failures.append("per_query_team did not update for every change")
+		if scenario == "static" and int(diagnostic["updates"]) != 0:
+			_failures.append("static unexpectedly updated index")
 	var result := {"median_us_per_query": samples[2], "blocks_us_per_query": samples,
 		"checksum": checksum, "initial_snapshot": initial, "diagnostic": diagnostic}
 	fixture.free()

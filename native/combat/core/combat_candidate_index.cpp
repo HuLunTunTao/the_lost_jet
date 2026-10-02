@@ -13,10 +13,61 @@ std::size_t CandidateCellHash::operator()(CandidateCell cell) const {
 
 void CombatCandidateIndex::clear() {
 	_buckets.clear();
+	_locations.clear();
 }
 
 void CombatCandidateIndex::append(CandidateCell cell, int64_t id) {
 	_buckets[cell].push_back(id);
+	_locations[id] = cell;
+}
+
+bool CombatCandidateIndex::apply_updates(const std::vector<CandidateUpdate> &updates) {
+	// 只模拟本批涉及的 ID，不复制整张索引；不存在用 present=false 表示。
+	struct PendingLocation {
+		bool present = false;
+		CandidateCell cell;
+	};
+	std::unordered_map<int64_t, PendingLocation> pending;
+	for (const auto &update : updates) {
+		if (update.id == 0) {
+			return false;
+		}
+		auto inserted = pending.emplace(update.id, PendingLocation{});
+		auto &location = inserted.first->second;
+		if (inserted.second) {
+			const auto found = _locations.find(update.id);
+			if (found != _locations.end()) {
+				location = {true, found->second};
+			}
+		}
+		if (update.operation == CandidateOperation::REMOVE) {
+			if (!location.present || !(location.cell == update.cell)) {
+				return false;
+			}
+			location.present = false;
+		} else if (update.operation == CandidateOperation::APPEND) {
+			if (location.present) {
+				return false;
+			}
+			location = {true, update.cell};
+		} else {
+			return false;
+		}
+	}
+	for (const auto &update : updates) {
+		if (update.operation == CandidateOperation::APPEND) {
+			append(update.cell, update.id);
+		} else {
+			auto found = _buckets.find(update.cell);
+			auto &bucket = found->second;
+			bucket.erase(std::find(bucket.begin(), bucket.end(), update.id));
+			if (bucket.empty()) {
+				_buckets.erase(found);
+			}
+			_locations.erase(update.id);
+		}
+	}
+	return true;
 }
 
 bool CombatCandidateIndex::query(Vec2 from, double radius, std::vector<int64_t> &out) const {

@@ -2,7 +2,7 @@
 
 首个内核是 `ProjectileDrawBuilder`：把弹体位置、速度、颜色批量转换成 MultiMesh 绘制数据。弹体模拟与伤害继续由现有 ProjectilePool 管理。
 
-另有实验内核 `CombatCandidateQuery`：保存原空间桶顺序的数值 ID 索引，返回附近候选。仅通过专用验收与基准脚本启用；普通 Ground/CombatRoster 尚未切换。候选后的短段碰撞、伤害与回收仍执行原脚本。
+`CombatCandidateQuery` 保存原空间桶顺序的数值 ID 索引，返回附近候选。现已接入正式 `CombatRoster.collect_near`：首次查询初始化，随后批量同步移除/追加操作；候选后的短段碰撞、伤害与回收仍执行原脚本。
 
 ## 构建
 
@@ -28,6 +28,8 @@ iOS 静态库：`platform=ios arch=arm64 target=template_debug ios_simulator=no`
 - `COMBAT_DRAW_BACKEND=native`：必须加载原生构建器，失败时退出，不默默回退。
 - 未设置：`auto`，有原生类则使用原生，否则使用脚本。库清单存在但二进制缺失时 Godot 仍会报告加载错误，应先构建。
 
+候选后端另由 `COMBAT_CANDIDATE_BACKEND=script/native/auto` 选择。`auto` 仅在已验证的 macOS 且原生类可用时启用；Windows/iOS 在完成库加载与运行验收前继续使用脚本，显式 `native` 失败会退出。超出原生范围协议的合法查询保留完整脚本路径。
+
 不将此选择暴露为游戏 UI。支持本机 Godot 4.7 API，single precision；内核按现有 float32 向量运算顺序执行。关闭异常与 fast-math；纯核心禁用 RTTI，绑定层保留 godot-cpp 内部所需支持。
 
 ## 验收与测量
@@ -44,7 +46,7 @@ mlpython3119 native/combat/measure_builds.py
 mlpython3119 scripts/test/summarize_cpp_draw.py --plot
 ```
 
-窗口驱动当前面向 macOS，依赖 osascript 按游戏 PID 前置窗口。只在预热开始时前置，采样中不抢焦点；若 `window_run_valid=false` 则拒绝该次成绩。Windows 使用对应平台的窗口启动方式运行同样的测试脚本。
+窗口驱动当前面向 macOS。Mac mini 通过 `--launch-services` 使用 `open -n -W` 启动独立前台游戏，并显式传递测试环境变量，避免 SSH 会话的 AppleScript 自动化权限问题。普通直接启动仍可按游戏 PID 在预热期前置；采样中不抢焦点，`window_run_valid=false` 时拒绝成绩。Windows 使用对应平台的窗口启动方式运行同样的测试脚本。
 
 微测包含参数传递和结果回传，测试 0–16384 个绘制实例。独立场景 `scene/test/kinetic_draw_scale.tscn` 有两种诊断模式：`draw` 仅构建/提交，`full` 保留原弹体移动与宽阶段查询，但没有目标或命中；实际显示上限仍是 2048，不改变正式场景。此场景不能替代 Showcase 正式成绩。
 
@@ -59,22 +61,24 @@ clang++ -std=c++17 -Wall -Wextra -Wpedantic -fno-exceptions -fno-rtti -ffp-contr
 
 格式工具锁定 clang-format 22.1.7，配置位于本目录。clang-tidy 使用生成的 `compile_commands.json`，只检查自有源码。
 
-## 候选查询接口试点
+## 候选查询接口验收
 
 ```sh
 mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite checks
 mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite profile
-mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite interface
-mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite battle
-mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite battle --span medium
-mlpython3119 scripts/test/summarize_cpp_collision.py
+mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite interface --targets 150,600,2400
+mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite battle --launch-services
+mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite battle --span medium --launch-services
+mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite battle --span long --launch-services
+mlpython3119 scripts/test/run_cpp_collision_experiments.py --suite smoke --launch-services
+mlpython3119 scripts/test/summarize_cpp_collision.py --base .godot/perf_runs/cpp_collision_incremental --report AGENTS/plan/cpp_candidate_incremental_results
 ```
 
-原始数据在 `.godot/perf_runs/cpp_collision_v2/`。窗口驱动目前仅面向 macOS。双方绘制后端固定 native，战场对照只改变候选查询。细分探针采用测试子类与原方法哈希守卫，避免给正式 Pool 加计时分支；细分探针本身有明显开销，不能据其 FPS 判断收益。
+增量版本原始数据在 `.godot/perf_runs/cpp_collision_incremental/`；上一轮全量快照试点仍在 `.godot/perf_runs/cpp_collision_v2/`。窗口驱动目前仅面向 macOS。遵循根 AGENTS.md，在 Mac mini 的独立目录执行；本机可编译并传送原生库。A/B 必须在同一设备完成，不与其他设备成绩计算收益。双方绘制后端固定 native，战场对照只改变候选查询。细分探针采用测试子类与原方法哈希守卫，避免给正式 Pool 加计时分支；细分探针本身有明显开销，不能据其 FPS 判断收益。
 
-快照字段为唯一非零的 int64 ID 与交错的 int32 格子 x/y；当前协议固定格长 256、查询 cell radius ≤64，超出范围明确失败。只按 dy/dx/桶内顺序输出整桶，不额外按精确距离或阵营裁剪。C++ 不保存 Node，脚本每次解析候选时检查存活，变更后立即使快照失效。强制线性查询使用原脚本，正式 native 对照拒绝这种回退。
+快照字段为唯一非零的 int64 ID 与交错的 int32 格子 x/y；当前协议固定格长 256、查询 cell radius ≤64，超出范围明确失败。只按 dy/dx/桶内顺序输出整桶，不额外按精确距离或阵营裁剪。C++ 不保存 Node，脚本每次通过引擎 ObjectID 解析候选并检查存活。首次查询初始化索引，后续只同步实际变更。强制线性查询使用原脚本，正式 native 对照拒绝这种回退。
 
-微测包括首次快照成本的单独记录、每批查询中的重分桶/快照重建、跨语言返回和对象解析。全量快照不适合每次查询前都变更成员/格子/队伍的负载；正式默认启用前需完善增量更新或明确的后端选择策略。
+微测包括首次初始化、每批查询中的重分桶/增量维护、跨语言返回和对象解析。脚本是实体与空间桶的唯一权威：按实际 `_grid_remove/_grid_append` 顺序打包 ID、格子与操作，C++ 完整校验批次后提交。换队仍会移除后追加，保留桶序；移动和死亡在下一查询前可见。未查询期间日志达到 `max(4096, 4×当前成员数)` 时释放缓存，下次查询从权威桶初始化，不限制实体或命中数量。
 
 纯核心内存检查：
 
