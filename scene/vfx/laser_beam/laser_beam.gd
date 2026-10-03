@@ -72,7 +72,9 @@ func _drop_local_particles() -> void:
 		node.visible = false
 		node.emitting = false
 		node.process_mode = Node.PROCESS_MODE_DISABLED
-		node.queue_free()
+		# queue_free 要等这一帧结束。预加载 ASan 运行时时，粒子材质的 shader RID
+		# 会拖过 RenderingServer 析构，退出报 DummyShader 泄漏。这里子节点已经就绪，直接释放。
+		node.free()
 	casting_particles = null
 	collision_particles = null
 	beam_particles = null
