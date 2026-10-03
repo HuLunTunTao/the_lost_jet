@@ -5,19 +5,21 @@ extends SceneTree
 const ESCORT_SCRIPT := preload("res://scripts/entity/ship/npc/npc_escort.gd")
 const ESCORT_SCENE := preload("res://scene/test/npc_escort_test.tscn")
 const SHIP_DIAMETER := 46.0
-const TIME_SCALE := 5.0
+const TIME_SCALE := 1.0
 const BOOST_HP := 8000
-## 约 2s warmup / 6s 交战 / 20s 战后（60fps × time_scale）。
-const WARMUP_FRAMES := 24
-const COMBAT_FRAMES := 72
-const PEACE_FRAMES := 240
-const PEACE_SETTLE_FRAMES := 120
-const PEACE_RAM_GRACE := 36
+## 按模拟秒计量，使用正常游戏时间步；不让 headless 渲染帧数决定战后观察时长。
+const WARMUP_SECONDS := 2.0
+const COMBAT_SECONDS := 6.0
+const PEACE_SECONDS := 20.0
+const PEACE_SETTLE_SECONDS := 10.0
+const PEACE_RAM_GRACE_SECONDS := 3.0
 const MIN_SAMPLES := 80
 
 var _failures: PackedStringArray = []
 var _scene: Node
 var _frames: int = 0
+var _elapsed_sec: float = 0.0
+var _peace_start_sec: float = 0.0
 var _lag_sec: Dictionary = {}
 var _orange_hits: int = 0
 var _escort_hits: int = 0
@@ -90,6 +92,7 @@ func _check_geometry() -> PackedStringArray:
 	e.free()
 	failures.append_array(_check_no_ram_through_center())
 	failures.append_array(_check_contour_keepout())
+	failures.append_array(_check_cooldown_heading())
 	return failures
 
 
@@ -188,6 +191,49 @@ func _check_contour_keepout() -> PackedStringArray:
 	return failures
 
 
+func _check_cooldown_heading() -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var steering := NpcSteering.new()
+	var intent := NpcIntent.new()
+	var ship := Ship.new()
+	intent.orbit_center = Vector2(1000, 0)
+	intent.move_goal = Vector2(1000, 140)
+	intent.orbit_radius = 140.0
+	steering._use_v_smooth_go = true
+	steering._v_smooth = Vector2(350, 0)
+	var far := steering._peek_heading_target(ship, intent, null, 1.0 / 60.0)
+	if far.dot(Vector2.RIGHT) < 0.99:
+		failures.append("cooldown heading discarded catch-up velocity: %s" % far)
+	ship.position = Vector2(860, 0)
+	var near := steering._peek_heading_target(ship, intent, null, 1.0 / 60.0)
+	if near.dot(Vector2.RIGHT) > 0.01:
+		failures.append("cooldown heading must reject inward direction near protectee: %s" % near)
+	var profile := NpcProfile.new()
+	for acceleration in [25.0, 100.0, 400.0]:
+		ship.propulsion_acceleration = acceleration
+		ship.position = Vector2(880, 0)
+		intent.feedforward_velocity = Vector2(180, 0)
+		ship.velocity = Vector2(330, 0)
+		steering._v_smooth = Vector2(350, 0)
+		var braking := steering._guard_follow_velocity(ship, intent, profile)
+		if not braking.is_finite() or (braking - intent.feedforward_velocity).dot(Vector2.LEFT) <= 0.0:
+			failures.append("guard must brake inward inertia before reaching hull (accel=%s): %s" % [acceleration, braking])
+	# 非圆形保护对象使用表面距离和法线，不能拿中心距离代表到长船体的距离。
+	intent.contour_active = true
+	intent.contour_normal = Vector2.LEFT
+	intent.contour_sdf = 20.0
+	ship.position = Vector2(300, 0)
+	var contour_braking := steering._guard_follow_velocity(ship, intent, profile)
+	if (contour_braking - intent.feedforward_velocity).dot(Vector2.LEFT) <= 0.0:
+		failures.append("guard must brake before contour surface: %s" % contour_braking)
+	profile.max_speed = 40.0
+	var limited := steering._guard_follow_velocity(ship, intent, profile)
+	if not limited.is_finite() or limited.length() > 40.001:
+		failures.append("guard velocity exceeds profile maximum: %s" % limited)
+	ship.free()
+	return failures
+
+
 func _prepare_runtime() -> void:
 	var player := _scene.get_node_or_null("PlayerShip") as Ship
 	if player == null:
@@ -255,7 +301,10 @@ func _wipe_enemies() -> void:
 	for child in enemies.get_children():
 		if child is Ship and not (child as Ship).is_dead:
 			var ship := child as Ship
-			ship.hit(ship.hp + 1)
+			# 护盾先于船体吸收伤害；必须覆盖两者，才能验证真正无威胁的战后阶段。
+			ship.hit(float(ship.hp) + ship.shield + 1.0, CombatDamage.Type.UNTYPED)
+			if not ship.is_dead:
+				_failures.append("enemy survived peace-phase cleanup: " + String(ship.name))
 
 
 func _poll() -> void:
@@ -268,18 +317,21 @@ func _poll() -> void:
 	_frames += 1
 	if _frames == 3:
 		_prepare_runtime()
-	if _frames < WARMUP_FRAMES:
+	_elapsed_sec += _scene.get_process_delta_time()
+	if _elapsed_sec < WARMUP_SECONDS:
 		return
 	if not _wiped:
 		_ensure_boosts()
-	if not _wiped and _frames >= WARMUP_FRAMES + COMBAT_FRAMES:
+	if not _wiped and _elapsed_sec >= WARMUP_SECONDS + COMBAT_SECONDS:
 		_wipe_enemies()
 		_wiped = true
-	var dt := minf(_scene.get_process_delta_time(), 0.08)
-	var count_peace_ram := _wiped and _frames >= WARMUP_FRAMES + COMBAT_FRAMES + PEACE_RAM_GRACE
-	var count_lag := _wiped and _frames >= WARMUP_FRAMES + COMBAT_FRAMES + PEACE_SETTLE_FRAMES
+		_peace_start_sec = _elapsed_sec
+	var dt := _scene.get_process_delta_time()
+	var peace_seconds := _elapsed_sec - _peace_start_sec if _wiped else 0.0
+	var count_peace_ram := _wiped and peace_seconds >= PEACE_RAM_GRACE_SECONDS
+	var count_lag := _wiped and peace_seconds >= PEACE_SETTLE_SECONDS
 	_sample_follow(dt, count_peace_ram, count_lag)
-	if _frames >= WARMUP_FRAMES + COMBAT_FRAMES + PEACE_FRAMES:
+	if _wiped and peace_seconds >= PEACE_SECONDS:
 		_eval_runtime()
 		_finish()
 
@@ -328,6 +380,7 @@ func _sample_follow(dt: float, count_peace_ram: bool, count_lag: bool) -> void:
 
 
 func _eval_runtime() -> void:
+	print("escort clock total_seconds=%.3f peace_seconds=%.3f scale=%.1f" % [_elapsed_sec, _elapsed_sec - _peace_start_sec, Engine.time_scale])
 	print("npc_escort_check follow samples=%s dist=[%.1f, %.1f] peace_min=%.1f (%s) orange_hits=%s escort_hits=%s lag=%s" % [
 		_sample_n, _min_dist, _max_dist, _peace_min_dist, _peace_min_name, _orange_hits, _escort_hits, _lag_sec
 	])

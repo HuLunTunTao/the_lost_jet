@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 
 void ProjectileDrawBuilder::_bind_methods() {
@@ -20,6 +21,7 @@ godot::Dictionary ProjectileDrawBuilder::build(const godot::PackedVector2Array &
 											   godot::Vector2 sprite_offset) {
 	godot::Dictionary result;
 	result["ok"] = false;
+	result["status"] = "invalid_input";
 	// resize 及字节数均先验证；不因显示容量截断模拟，也不接受越界 count。
 	if (count < 0 || capacity < 0 || count > capacity || count > positions.size() || count > velocities.size() ||
 		count > colors.size() || capacity > std::numeric_limits<int64_t>::max() / 48 || !xf.is_finite() ||
@@ -28,6 +30,7 @@ godot::Dictionary ProjectileDrawBuilder::build(const godot::PackedVector2Array &
 		return result;
 	}
 	if (_buffer.size() != capacity * 12 && _buffer.resize(capacity * 12) != godot::OK) {
+		result["status"] = "output_failure";
 		result["error"] = "draw buffer allocation failed";
 		return result;
 	}
@@ -50,6 +53,7 @@ godot::Dictionary ProjectileDrawBuilder::build(const godot::PackedVector2Array &
 			combat::build_instance({pos[i].x, pos[i].y}, {vel[i].x, vel[i].y}, rgba, transform, offset);
 		if (!std::all_of(std::begin(instance.values), std::end(instance.values),
 						 [](float value) { return std::isfinite(value); })) {
+			result["status"] = "output_failure";
 			result["error"] = "draw transform overflow";
 			return result;
 		}
@@ -60,6 +64,7 @@ godot::Dictionary ProjectileDrawBuilder::build(const godot::PackedVector2Array &
 		maximum.y = std::max(maximum.y, instance.origin.y);
 	}
 	result["ok"] = true;
+	result["status"] = "ok";
 	result["buffer"] = _buffer;
 	result["written"] = count;
 	result["min"] = count ? godot::Vector2(minimum.x, minimum.y) : godot::Vector2();

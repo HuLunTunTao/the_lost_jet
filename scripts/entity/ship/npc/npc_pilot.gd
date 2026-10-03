@@ -33,6 +33,10 @@ var full_poll_count: int = 0
 ## 后端由环境或测试指定；auto 在已验收的 macOS arm64 使用原生，其他平台保留脚本。
 var decision_backend: String = "auto"
 var _native_controller: RefCounted
+## 运行失败后隔离此驾驶员，避免脚本重试消耗第二次随机流。
+var _native_quarantined: bool = false
+var native_last_error: String = ""
+var native_failure_count: int = 0
 static var native_created: int = 0
 static var script_created: int = 0
 static var native_errors: int = 0
@@ -46,6 +50,8 @@ static func native_auto_supported() -> bool:
 	return OS.get_name() == "macOS" and OS.has_feature("arm64")
 
 func active_decision_backend() -> String:
+	if _native_quarantined:
+		return "disabled"
 	return "native" if _native_controller != null else "script"
 
 func native_inspect() -> Dictionary:
@@ -64,7 +70,7 @@ func _ready() -> void:
 		_native_controller = ClassDB.instantiate(&"NpcController") as RefCounted
 		var initial := "Travel" if formation != null else "Guard" if escort != null or profile.duty == NpcProfile.Duty.GUARD else "Idle"
 		if not bool(_native_controller.call("setup", profile, _rng, initial)):
-			_native_failure("NpcController setup failed")
+			_native_failure("NpcController setup failed: " + String(_native_controller.call("get_last_error")))
 			return
 		native_created += 1
 		_connect_host_hit()
@@ -173,10 +179,12 @@ func _build_state_machine() -> void:
 
 
 func poll_command(ship: Node2D) -> ShipCommand:
+	if _native_quarantined:
+		return _neutral_command()
 	if _native_controller != null:
 		var started := _Probe.begin()
 		if not bool(_native_controller.call("poll", ship, self, command, get_process_delta_time(), Weapon.block_laser_and_melee)):
-			_native_failure("NpcController poll failed")
+			_native_failure("NpcController poll failed: " + String(_native_controller.call("get_last_error")))
 		_Probe.end(&"NpcPilot.poll_command", started)
 		return command
 	return _poll_script(ship, get_process_delta_time())
@@ -327,10 +335,33 @@ func _is_firing() -> bool:
 	return false
 
 
+func _neutral_command() -> ShipCommand:
+	if command == null:
+		command = ShipCommand.new()
+	if not command.aim_direction.is_finite() or command.aim_direction.length_squared() < 0.0001:
+		command.aim_direction = Vector2.RIGHT
+	command.thrusting = false
+	command.fire_slots.resize(4)
+	command.fire_slots.fill(false)
+	command.fire_held.resize(4)
+	command.fire_held.fill(false)
+	return command
+
+
 func _native_failure(message: String) -> void:
+	if _native_quarantined:
+		return
+	_native_quarantined = true
+	native_last_error = message
+	native_failure_count += 1
 	native_errors += 1
-	push_error("NpcPilot native: " + message)
-	get_tree().quit(2)
+	_neutral_command()
+	if decision_backend == "native":
+		push_error("NpcPilot native: " + message)
+		get_tree().quit(2)
+	else:
+		# auto 不终止整局；状态无法无损交接给脚本，故只隔离故障实例。
+		push_warning("NpcPilot native disabled: " + message)
 
 func _exit_tree() -> void:
 	# RefCounted 不持有节点；场景退出时先释放驾驶员状态与物理查询资源。

@@ -26,7 +26,7 @@ iOS 静态库：`platform=ios arch=arm64 target=template_debug ios_simulator=no`
 
 - `COMBAT_DRAW_BACKEND=script`：脚本参考路径。
 - `COMBAT_DRAW_BACKEND=native`：必须加载原生构建器，失败时退出，不默默回退。
-- 未设置：`auto`，有原生类则使用原生，否则使用脚本。库清单存在但二进制缺失时 Godot 仍会报告加载错误，应先构建。
+- 未设置：`auto`，有原生类则使用原生，否则使用脚本。运行中原生绘制失败时清空可见实例并隔离此池的绘制，不改变弹体模拟/伤害，也不重试同一输入；`active_draw_backend()` 返回 `disabled`。库清单存在但二进制缺失时 Godot 仍会报告加载错误，应先构建。
 
 候选后端另由 `COMBAT_CANDIDATE_BACKEND=script/native/auto` 选择。`auto` 仅在已验证的 macOS 且原生类可用时启用；Windows/iOS 在完成库加载与运行验收前继续使用脚本，显式 `native` 失败会退出。超出原生范围协议的合法查询保留完整脚本路径。
 
@@ -102,7 +102,7 @@ Mac 使用 Homebrew clang-tidy 时，需补充 Apple Clang 隐式使用的 SDK/�
 
 `NpcController` 在一次 `poll` 中运行感知、Idle/Attack/Flee/Guard/Return/Travel 状态、转向、四槽武器选择与开火决策。`NpcPilot` 选择后端并写入同一个 `ShipCommand`，执行端依然是现有 Ship/Weapon。共享 CombatRoster、导航网格和编队/护航组织提供世界数据，不复制成第二套世界。参数继续从 NpcProfile/WeaponLoadout 读取；新增舰船或现有 Kind 的武器通常只改资源。新增决策规则或发射 Kind 需要同步修改原生策略及脚本参考并跑差分。
 
-`COMBAT_NPC_BACKEND=script/native/auto` 独立选择 NPC 后端。默认 auto 在已验收的 macOS arm64 且类存在时使用 native；Intel macOS、Windows/iOS 运行验收完成前使用 script。强制 native 不可用或调用失败会退出，不能以静默回退完成测评。脚本决策类保留作回归参考，native 不逐阶段调用它们；读取内部状态使用 `NpcPilot.native_inspect()`，旧 `state_machine/perception` 字段仅脚本后端可用。
+`COMBAT_NPC_BACKEND=script/native/auto` 独立选择 NPC 后端。默认 auto 在已验收的 macOS arm64 且类存在时使用 native；Intel macOS、Windows/iOS 运行验收完成前使用 script。强制 native 不可用或调用失败会退出，不能以静默回退完成测评。auto 的初始化或运行调用失败会隔离故障驾驶员，输出无推力、无开火的中性指令；`active_decision_backend()` 返回 `disabled`，保留最后故障及次数，每个实例只报告一次。原生与脚本没有运行状态交接协议，故不在运行失败后立即切换脚本。脚本决策类保留作回归参考，native 不逐阶段调用它们；读取内部状态使用 `NpcPilot.native_inspect()`，旧 `state_machine/perception` 字段仅脚本后端可用。
 
 主线程运行，目标/武器/网格跨帧只存 ObjectID，使用时解析；不保存场景节点裸指针。配置是资源，决策状态由控制器独占，命令由 Pilot 持有。保留原决策频率、随机相位、冷却、命中响应和即时执行顺序；未降低 AI 频率或改变战场规模。
 
@@ -123,6 +123,60 @@ python3 scripts/test/run_cpp_collision_experiments.py --suite npc-battle --span 
 mlpython3119 native/combat/build.py --label npc_asan platform=macos arch=arm64 target=template_debug sanitizers=address,undefined
 ```
 
+新增生命周期检查 `npc_native_lifetime_check.gd` 直接调用原生 `poll`，不先运行脚本清理目标。覆盖已释放/待删除护卫目标、死亡建筑复活、护航回调释放目标或删除自身、失效编队/护航组、武器槽与武器释放、导航回调删除网格、Ground 退出。运行命令（Mac mini 独立目录）：
+
+```sh
+AUTOMATED_TEST_MUTE_AUDIO=1 COMBAT_NPC_BACKEND=script CPP_DRAW_TEST_SCRIPT=res://scripts/test/npc_native_lifetime_check.gd /Applications/Godot/Godot.app/Contents/MacOS/Godot --headless --path . -s res://scripts/test/deferred_check_runner.gd
+```
+
+此处 `COMBAT_NPC_BACKEND=script` 仅为测试夹具建立脚本 Pilot；检查显式实例化并调用 `NpcController`。可在命令末尾添加 `-- --lifetime-case=guard_freed` 单独复现释放后调用。检测构建设置 `NPC_REQUIRE_SANITIZERS=1`，测试会核验扩展标记。待删除 Node 不再作为原生目标；失效组织属性清空，已毁建筑仍保留引用供复活后恢复守卫。
+
 产物为 `bin/libcombat.macos.template_debug.arm64.asan.dylib`，自有对象缓存独立于正常构建。在专用目录将其复制为清单要求的正常库名，并在导入资源和运行 Godot 时均预加载 Xcode 对应的 `libclang_rt.asan_osx_dynamic.dylib`：设置 `DYLD_INSERT_LIBRARIES`、`ASAN_OPTIONS=detect_leaks=0:halt_on_error=1`、`UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1`。验收同时设置 `NPC_REQUIRE_SANITIZERS=1`，防止误用正常库。检测覆盖自有扩展源码，普通 Godot 与预编译绑定没有因此全部获得检测；关闭泄漏检查不代表整个宿主无泄漏。该库不能用于正式性能成绩。
 
 编队集成对照可用 `NPC_CHECK_SEED=1 COMBAT_NPC_BACKEND=native CPP_DRAW_TEST_SCRIPT=res://scripts/test/npc_formation_deterministic_check.gd /Applications/Godot/Godot.app/Contents/MacOS/Godot --headless --fixed-fps 60 --path . -s res://scripts/test/deferred_check_runner.gd`；后端换 script、种子换 2/3 作对照。该验收按实际模拟时间检查 90 秒到达，沿用原编队路径与反向次数阈值。旧 `npc_formation_check` 在无帧限制、time_scale=6、16 秒墙钟截止的跑法下两端均可能超时，不能以重试隐藏；固定步进是验收配置，不用于正式性能计分。
+
+## 原生故障边界
+
+`NpcController.get_last_error()` 返回空串（成功）、`invalid_input`（入口拒绝）、`not_ready`（未 setup）、`output_changed`（回调使输出对象/数组失效）或 `output_failure`（非有限输出）。错误码在热路径用枚举记录，仅读取诊断时转换为字符串。
+
+入口拒绝不写命令、配置缓存、决策时钟或 RNG。晚期拒绝不留下原生写入的部分命令；已推进的决策状态/RNG及脚本回调世界副作用不回滚。不能对晚期失败直接脚本重试。普通 auto 驾驶员隔离后停止继续 poll，四槽 fire/held 清零并恢复四槽长度；强制 native 退出码为 2。绘制故障另由池隔离，只清空可见实例；强制 native 仍退出，auto 不把坏输入交给脚本。候选查询返回 `ok`、`not_ready`、`invalid_input`、`unsupported_range` 或 `output_failure`；增量更新通过 `get_last_error()` 区分输入协议错误与 `index_error`。非法查询停止当前操作，合法超范围当次脚本回退；索引故障在 auto 隔离后从权威脚本桶完整查询，强制 native 退出 2。CombatRoster 内部使用 FALLBACK/HANDLED/REJECTED 三态，避免把非法停止当成需要脚本重试。
+
+候选索引公开 append 拒绝零 ID 与重复 ID，更新先在涉及的桶副本完成整批校验再提交；拒绝不改索引，桶内顺序保持。合法超大脚本查询按 y/x 排序访问占用桶，避免将巨大 cell radius 转为整数或枚举海量空桶。此路径仍返回整桶候选，不增加精确距离过滤。
+
+在 Mac mini 独立目录运行故障注入验收：
+
+```sh
+AUTOMATED_TEST_MUTE_AUDIO=1 CPP_DRAW_TEST_SCRIPT=res://scripts/test/npc_native_failure_check.gd /Applications/Godot/Godot.app/Contents/MacOS/Godot --headless --path . -s res://scripts/test/deferred_check_runner.gd
+```
+
+此测试显式选择夹具后端，验证无效 Profile/命令/时间步/home、回调清空输出数组、auto 初始化及运行故障隔离、绘制模拟保持；末尾添加 `-- --forced-npc` 或 `-- --forced-draw` 时，子进程必须退出 2，不能以 OK/退出 0 作为通过。晚期失败单项用 `-- --late-only`。
+
+候选安全契约测试（在 Mac mini 独立目录）：
+
+```sh
+AUTOMATED_TEST_MUTE_AUDIO=1 CPP_DRAW_TEST_SCRIPT=res://scripts/test/candidate_native_safety_check.gd /Applications/Godot/Godot.app/Contents/MacOS/Godot --headless --path . -s res://scripts/test/deferred_check_runner.gd
+```
+
+末尾添加 `-- --forced-candidate` 时非法查询须退出 2。核心 `combat_candidate_index_test` 使用显式失败检查，`-DNDEBUG` 不关闭检查；传入 `--force-fail` 时须退出 1。未完全插桩的普通引擎不能作为 sanitizer 覆盖证明。
+
+## 聚合检查入口
+
+`check.py` 默认只做静态检查。使用选定的 Python 环境运行；format/tidy 固定 22.1.7，缺失工具记录 UNAVAILABLE，总状态 INCOMPLETE 并非零退出。告警保留在日志及 warning_lines，总状态 PASS_WITH_FINDINGS，不代表零告警。
+
+```sh
+mlpython3119 native/combat/check.py --checks static --clang-format /opt/homebrew/opt/llvm/bin/clang-format --clang-tidy /opt/homebrew/opt/llvm/bin/clang-tidy
+```
+
+Agent 的运行检查仍通过 SSH 在 Mac mini 独立目录执行：
+
+```sh
+/opt/anaconda3/envs/machine_learning_remote/bin/python native/combat/check.py --checks core --device-label mac-mini-m4
+/opt/anaconda3/envs/machine_learning_remote/bin/python native/combat/check.py --checks core --sanitizers --device-label mac-mini-m4
+/opt/anaconda3/envs/machine_learning_remote/bin/python native/combat/check.py --checks godot window --device-label mac-mini-m4 --godot /Applications/Godot/Godot.app/Contents/MacOS/Godot
+```
+
+扩展 sanitizer 检查需要先将插桩产物放到扩展清单使用的库入口，再传 `--checks godot --sanitizers --asan-runtime <Xcode ASan dylib 路径>`；工具不自动替换库。检测用例确认实际插桩标记，普通未插桩库不能通过此门禁。Windows 核心入口按 MSVC /std:c++17 分支生成命令；ASan+UBSan 组合尚未配置，明确标记不可用，不能把 macOS 结果当成 Windows 验收。
+
+`--checks build` 使用当前 Python 调用 build.py；`--build-target` 选择 debug/release。每次写入独立 manifest.json 与逐项日志，记录设备标签、源码/库 SHA、命令、耗时、退出码、成功标记与工具不可用情况。两项核心测试都使用显式失败检查，并验证 --force-fail 的退出 1 及 FAIL 标记。
+
+护航检查现在按模拟秒计量，使用正常时间尺度。固定种子入口为 npc_escort_deterministic_check，启动器必须传 --fixed-fps 60；清场伤害覆盖护盾与 HP，并检查敌舰确实死亡。距离/挡弹/脱队阈值保留。无威胁的护航阶段按速度误差推进，以舰船真实推进能力限制接近/转弯速度，并提前抵消向内惯性；脚本参考和原生实现保持同一规则。

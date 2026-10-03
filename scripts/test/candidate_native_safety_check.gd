@@ -1,0 +1,100 @@
+extends SceneTree
+
+## 原生索引拒绝整批非法修改；合法协议外查询当次回退，非法查询绝不交给脚本。
+var _failures: PackedStringArray = []
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _expect(condition: bool, label: String) -> void:
+	if not condition:
+		_failures.append(label)
+
+func _run() -> void:
+	if not ClassDB.class_exists(&"CombatCandidateQuery"):
+		printerr("candidate_native_safety_check: native class unavailable")
+		quit(2)
+		return
+	if OS.get_environment("NPC_REQUIRE_SANITIZERS") == "1":
+		var probe: RefCounted = ClassDB.instantiate(&"NpcController")
+		if probe.call("inspect").get("sanitizers", "none") != "address,undefined":
+			printerr("candidate check requires instrumented extension")
+			quit(2)
+			return
+	if "--forced-candidate" in OS.get_cmdline_user_args():
+		var strict_roster := CombatRoster.new()
+		strict_roster.candidate_backend = "native"
+		strict_roster.collect_near(Vector2(NAN, 0), 1.0, [])
+		return # 严格后端的退出 2 不得被成功退出覆盖。
+	var query: RefCounted = ClassDB.instantiate(&"CombatCandidateQuery")
+	_expect(query.call("query", Vector2.ZERO, 0.0).get("status") == "not_ready", "not ready")
+	_expect(query.call("replace_snapshot", PackedInt64Array([10, 20, 30]), PackedInt32Array([0, 0, 0, 0, -1, 0])), "snapshot")
+	var baseline: PackedInt64Array = query.call("query", Vector2.ZERO, 300.0)["ids"]
+	_expect(baseline == PackedInt64Array([30, 10, 20]), "ordered baseline")
+	for input in [
+		[PackedInt64Array([10, 10]), PackedInt32Array([0, 0, 1, 0]), PackedInt32Array([0, 0])],
+		[PackedInt64Array([10, 20]), PackedInt32Array([0, 0, 1, 0]), PackedInt32Array([0, 1])],
+		[PackedInt64Array([10]), PackedInt32Array([1, 0]), PackedInt32Array([0])],
+		[PackedInt64Array([0]), PackedInt32Array([0, 0]), PackedInt32Array([1])],
+		[PackedInt64Array([10]), PackedInt32Array([0, 0]), PackedInt32Array([9])],
+	]:
+		_expect(not query.call("apply_updates", input[0], input[1], input[2]), "invalid update rejected")
+		_expect(query.call("query", Vector2.ZERO, 300.0)["ids"] == baseline, "invalid batch retained entire index")
+	_expect(not query.call("replace_snapshot", PackedInt64Array([10, 10]), PackedInt32Array([0, 0, 1, 0])), "duplicate snapshot rejected")
+	_expect(query.call("query", Vector2.ZERO, 300.0)["ids"] == baseline, "snapshot atomic")
+	_expect(query.call("apply_updates", PackedInt64Array([10, 10, 10]), PackedInt32Array([0, 0, 1, 0, 1, 0]), PackedInt32Array([0, 1, 0])), "remove append remove")
+	_expect(query.call("query", Vector2.ZERO, 600.0)["ids"] == PackedInt64Array([30, 20]), "no ghost candidates")
+	for radius in [16384.0, 16384.0 - 0.000000000003638]:
+		_expect(query.call("query", Vector2(-1, -1), radius).get("status") == "ok", "radius in protocol")
+	for radius in [16384.0 + 0.000000000003638, 16385.0]:
+		_expect(query.call("query", Vector2.ZERO, radius).get("status") == "unsupported_range", "range classified")
+	for input in [[Vector2(NAN, 0), 1.0], [Vector2.ZERO, INF], [Vector2.ZERO, -1.0]]:
+		_expect(query.call("query", input[0], input[1]).get("status") == "invalid_input", "invalid classified")
+	_expect(query.call("query", Vector2(549755813888.0, 0), 1.0).get("status") == "unsupported_range", "int32 cell boundary")
+	var roster := CombatRoster.new()
+	roster.candidate_backend = "auto"
+	var out: Array = []
+	_expect(roster._collect_native_candidates(Vector2.ZERO, 16385.0, out) == CombatRoster.CandidateResult.FALLBACK, "large valid query fallback")
+	_expect(not roster._candidate_disabled, "range does not disable native")
+	_expect(roster._collect_native_candidates(Vector2.ZERO, 1.0, out) == CombatRoster.CandidateResult.HANDLED, "native usable after range")
+	roster.collect_near(Vector2(NAN, 0), 1.0, out)
+	_expect(out.is_empty() and not roster._candidate_disabled, "invalid stops and retains native")
+	roster.candidate_backend = "script"
+	roster.force_linear_queries = true
+	roster.collect_near(Vector2.ZERO, INF, out)
+	_expect(out.is_empty() and roster.last_query_status == "invalid_input", "script linear invalid guard")
+	roster.candidate_backend = "auto"
+	roster.force_linear_queries = false
+	var unit := Combatant.new()
+	root.add_child(unit)
+	unit.position = Vector2(10, 10)
+	roster.register(unit)
+	roster.collect_near(Vector2.ZERO, 1.0, out)
+	_expect(out == [unit], "native nonempty result")
+	out.clear()
+	roster.collect_near(Vector2.ZERO, 16385.0, out)
+	_expect(out == [unit] and not roster._candidate_disabled, "large fallback complete nonempty result")
+	for input in [[Vector2.ZERO, 1.0e100], [Vector2(1.0e30, 0), 1.0e31]]:
+		out.clear()
+		roster.collect_near(input[0], input[1], out)
+		_expect(out == [unit] and not roster._candidate_disabled, "huge legal query completes without integer overflow")
+	out.clear()
+	roster.collect_near(Vector2.ZERO, 1.0, out)
+	_expect(out == [unit] and roster.last_query_status == "ok", "native after fallback")
+	# 坏日志不触碰权威脚本桶；隔离原生后完整回退当前查询。
+	roster._update_ids = PackedInt64Array([unit.get_instance_id()])
+	roster._update_cells = PackedInt32Array([7, 7])
+	roster._update_operations = PackedInt32Array([0])
+	out.clear()
+	roster.collect_near(Vector2.ZERO, 1.0, out)
+	_expect(out == [unit] and roster._candidate_disabled, "index error authoritative fallback")
+	roster.unregister(unit)
+	unit.free()
+	query = null
+	if _failures.is_empty():
+		print("candidate_native_safety_check: OK")
+		quit(0)
+	else:
+		for failure in _failures:
+			printerr(failure)
+		quit(1)

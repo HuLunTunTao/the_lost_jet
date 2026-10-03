@@ -55,6 +55,9 @@ var _order_counter := 0
 
 
 ## 候选查询后端；auto 仅在已验证的 macOS 且有原生类时启用，其他平台保留脚本。
+enum CandidateResult { FALLBACK, HANDLED, REJECTED }
+var last_query_status: String = ""
+var _candidate_invalid_reported: bool = false
 var candidate_backend: String = "auto"
 ## 接口诊断单独启用，正式帧率采样关闭，避免逐查询计时影响结果。
 var profile_capture_enabled: bool = false
@@ -171,6 +174,9 @@ func tick(tree: SceneTree) -> void:
 func collect_near(from: Vector2, radius: float, out: Array) -> void:
 	if out == null:
 		return
+	if not from.is_finite() or not is_finite(radius) or radius < 0.0:
+		_candidate_reject("non-finite or negative candidate query")
+		return
 	_flush_pending()
 	var r_sq := radius * radius
 	if force_linear_queries:
@@ -182,10 +188,28 @@ func collect_near(from: Vector2, radius: float, out: Array) -> void:
 				continue
 			out.append(live)
 		return
-	if _collect_native_candidates(from, radius, out):
+	if _collect_native_candidates(from, radius, out) != CandidateResult.FALLBACK:
+		return
+	var cell_radius := ceilf(radius / CELL)
+	var ox := floorf(from.x / CELL)
+	var oy := floorf(from.y / CELL)
+	if cell_radius > 64 or absf(ox) > 2147483647 - cell_radius or absf(oy) > 2147483647 - cell_radius:
+		# 协议外只遍历已占用桶，避免超大半径的 int 转换溢出或枚举数十亿空格。
+		# 按 y/x 排序与原 dy/dx 相同，仍返回整桶候选，不改成精确距离过滤。
+		var keys: Array = _combat_cells.keys()
+		keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
+		for key: Vector2i in keys:
+			if absf(float(key.x) - ox) > cell_radius or absf(float(key.y) - oy) > cell_radius:
+				continue
+			if _cell_lower_bound_sq(from, key) > r_sq:
+				continue
+			for other in _combat_cells[key]:
+				var live := Combatant.live(other)
+				if live != null:
+					out.append(live)
 		return
 	var origin := _cell(from)
-	var cell_r := maxi(0, int(ceil(radius / CELL)))
+	var cell_r := maxi(0, int(cell_radius))
 	for dy in range(-cell_r, cell_r + 1):
 		for dx in range(-cell_r, cell_r + 1):
 			var key := origin + Vector2i(dx, dy)
@@ -212,27 +236,26 @@ func active_candidate_backend() -> String:
 	return "invalid"
 
 
-func _collect_native_candidates(from: Vector2, radius: float, out: Array) -> bool:
+func _collect_native_candidates(from: Vector2, radius: float, out: Array) -> CandidateResult:
 	var backend := active_candidate_backend()
 	if backend == "script":
-		return false
+		return CandidateResult.FALLBACK
 	if backend == "invalid":
 		return _candidate_fail("unknown candidate backend")
 	# 原生协议之外的合法大范围查询继续执行脚本，不把空候选当作成功。
 	if not is_finite(from.x) or not is_finite(from.y) or not is_finite(radius) or radius < 0.0:
-		_candidate_fail("non-finite or negative candidate query")
-		# 非法输入也不能传给原脚本的 floor/int；已记录错误，停止这次查询。
-		return true
+		return _candidate_reject("non-finite or negative candidate query")
 	var cell_radius := ceilf(radius / CELL)
 	if cell_radius > 64 or absf(floor(from.x / CELL)) > 2147483647 - cell_radius or absf(floor(from.y / CELL)) > 2147483647 - cell_radius:
-		return false
+		last_query_status = "unsupported_range"
+		return CandidateResult.FALLBACK
 	if _candidate_query == null and not _capture_candidate_snapshot():
-		return candidate_backend == "native"
+		return CandidateResult.REJECTED if candidate_backend == "native" else CandidateResult.FALLBACK
 	if not _update_ids.is_empty():
 		var update_started := Time.get_ticks_usec() if profile_capture_enabled else 0
 		var ok: bool = _candidate_query.call("apply_updates", _update_ids, _update_cells, _update_operations)
 		if not ok:
-			return _candidate_fail("invalid candidate updates")
+			return _candidate_fail(String(_candidate_query.call("get_last_error")) + ": invalid candidate updates")
 		if profile_capture_enabled:
 			capture_stats["updates"] += 1
 			capture_stats["update_operations"] += _update_ids.size()
@@ -243,8 +266,13 @@ func _collect_native_candidates(from: Vector2, radius: float, out: Array) -> boo
 	if profile_capture_enabled:
 		capture_stats["queries"] += 1
 		capture_stats["query_native_us"] += Time.get_ticks_usec() - started
+	last_query_status = String(result.get("status", "index_error"))
 	if not bool(result.get("ok", false)):
-		return _candidate_fail(String(result.get("error", "candidate query failed")))
+		if last_query_status == "unsupported_range":
+			return CandidateResult.FALLBACK
+		if last_query_status == "invalid_input":
+			return _candidate_reject(String(result.get("error", "invalid candidate query")))
+		return _candidate_fail(last_query_status + ": " + String(result.get("error", "candidate query failed")))
 	started = Time.get_ticks_usec() if profile_capture_enabled else 0
 	var ids: PackedInt64Array = result["ids"]
 	for id in ids:
@@ -254,7 +282,7 @@ func _collect_native_candidates(from: Vector2, radius: float, out: Array) -> boo
 			out.append(live)
 	if profile_capture_enabled:
 		capture_stats["resolve_us"] += Time.get_ticks_usec() - started
-	return true
+	return CandidateResult.HANDLED
 
 
 func _capture_candidate_snapshot() -> bool:
@@ -262,7 +290,7 @@ func _capture_candidate_snapshot() -> bool:
 		_candidate_fail("CombatCandidateQuery unavailable or incompatible CELL")
 		return false
 	var query := ClassDB.instantiate(&"CombatCandidateQuery") as RefCounted
-	if query == null or not query.has_method("apply_updates"):
+	if query == null or not query.has_method("apply_updates") or not query.has_method("get_last_error"):
 		_candidate_fail("CombatCandidateQuery requires rebuilding the native library")
 		return false
 	var started := Time.get_ticks_usec() if profile_capture_enabled else 0
@@ -311,7 +339,7 @@ func reset_capture_stats() -> void:
 		capture_stats[key] = 0
 
 
-func _candidate_fail(message: String) -> bool:
+func _candidate_fail(message: String) -> CandidateResult:
 	last_error = message
 	_candidate_disabled = true
 	_candidate_query = null
@@ -321,9 +349,26 @@ func _candidate_fail(message: String) -> bool:
 		var tree := Engine.get_main_loop() as SceneTree
 		if tree != null:
 			tree.quit(2)
-		return true
+		return CandidateResult.REJECTED
 	push_warning("CombatRoster candidate fallback: " + message)
-	return false
+	return CandidateResult.FALLBACK
+
+
+func _candidate_reject(message: String) -> CandidateResult:
+	last_query_status = "invalid_input"
+	last_error = message
+	# 拒绝当前坏查询，不损坏或禁用有效索引；重复坏输入按实例限频。
+	if not _candidate_invalid_reported:
+		_candidate_invalid_reported = true
+		if candidate_backend == "native":
+			push_error("CombatRoster candidate rejected: " + message)
+		else:
+			push_warning("CombatRoster candidate rejected: " + message)
+	if candidate_backend == "native":
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree != null:
+			tree.quit(2)
+	return CandidateResult.REJECTED
 
 
 ## 弹体广相：回调附近活体，不按阵营过滤。radius 要盖住空间站半长，不能只按舰圆。

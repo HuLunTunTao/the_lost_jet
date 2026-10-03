@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""原生检查聚合入口；默认只做静态检查，运行测试须显式选择阶段和设备标签。"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parent
+PROJECT = ROOT.parents[1]
+FORMAT_VERSION = "22.1.7"
+GODOT_TESTS = [
+    "candidate_native_safety_check", "combat_roster_check", "npc_native_failure_check",
+    "npc_native_lifetime_check", "npc_native_contract_check", "projectile_draw_check",
+    "kinetic_projectile_check", "npc_pilot_check", "combat_roster_lifecycle_check", "space_showcase_check",
+]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--checks", nargs="+", choices=["static", "build", "core", "godot", "window"], default=["static"])
+parser.add_argument("--device-label", default="")
+parser.add_argument("--output", type=Path)
+parser.add_argument("--godot", default="")
+parser.add_argument("--clang-format", default="clang-format")
+parser.add_argument("--clang-tidy", default="clang-tidy")
+parser.add_argument("--compiler", default="")
+parser.add_argument("--sanitizers", action="store_true")
+parser.add_argument("--asan-runtime", default="")
+parser.add_argument("--build-target", choices=["template_debug", "template_release"], default="template_release")
+args = parser.parse_args()
+if any(stage in args.checks for stage in ["core", "godot", "window"]) and not args.device_label:
+    parser.error("运行测试必须明确 --device-label；Agent 默认只在 SSH Mac mini 运行")
+stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+output = (args.output or PROJECT / ".godot/perf_runs/native_checks" / stamp).resolve()
+output.mkdir(parents=True, exist_ok=True)
+rows = []
+manifest = {"device": args.device_label, "platform": platform.platform(), "python": sys.executable,
+            "started_utc": stamp, "checks": args.checks,
+            "check_tool_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), "results": rows,
+            "sanitizers": args.sanitizers, "audio_mute": True,
+            "dependency": json.loads((ROOT / "dependency.json").read_text()),
+            "source_sha256": {str(p.relative_to(PROJECT)): hashlib.sha256(p.read_bytes()).hexdigest()
+                              for folder in ["core", "godot", "tests"] for p in (ROOT / folder).glob("*") if p.is_file()},
+            "library_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT / "bin").glob("*") if p.suffix in [".dylib", ".dll", ".so", ".a"]}}
+
+def save():
+    (output / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+def unavailable(name, reason):
+    rows.append({"name": name, "status": "UNAVAILABLE", "reason": reason})
+    save()
+
+def run(name, command, expected=0, env=None, marker=None):
+    started = time.monotonic()
+    try:
+        proc = subprocess.run(command, cwd=PROJECT, env=env, text=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, timeout=180)
+        code, log = proc.returncode, proc.stdout
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        code, log = 124, str(exc)
+    (output / (name + ".log")).write_text(log, encoding="utf-8")
+    ok = code == expected and (marker is None or marker in log)
+    if marker and any(text in log for text in ["SCRIPT ERROR:", "AddressSanitizer:", "runtime error:"]):
+        ok = False
+    rows.append({"name": name, "status": "PASS" if ok else "FAIL", "exit": code,
+                 "expected_exit": expected, "command": command, "seconds": time.monotonic() - started,
+                 "warning_lines": sum(": warning:" in line for line in log.splitlines()),
+                 # 保留宿主退出资源诊断及预期故障注入日志，行为门禁通过不代表日志无告警。
+                 "diagnostic_lines": sum(line.startswith(("WARNING:", "ERROR:")) for line in log.splitlines())})
+    save()
+    print(name, rows[-1]["status"], code, flush=True)
+    return ok, log
+
+if "static" in args.checks:
+    sources = sorted(str(p) for folder in ["core", "godot", "tests"] for p in (ROOT / folder).glob("*") if p.suffix in [".h", ".cpp"])
+    if shutil.which(args.clang_format):
+        ok, version = run("format_version", [args.clang_format, "--version"], marker=FORMAT_VERSION)
+        if ok:
+            run("format", [args.clang_format, "--dry-run", "--Werror"] + sources)
+    else:
+        unavailable("format", "clang-format " + FORMAT_VERSION + " missing")
+    if shutil.which(args.clang_tidy):
+        flags = ["-std=c++17", "-I" + str(ROOT)]
+        for folder in ["include", "gen/include", "gdextension"]:
+            flags += ["-isystem", str(ROOT / "vendor/godot-cpp" / folder)]
+        if sys.platform == "darwin":
+            sdk = subprocess.check_output(["xcrun", "--show-sdk-path"], text=True).strip()
+            flags += ["-isysroot", sdk, "-isystem", sdk + "/usr/include/c++/v1", "-isystem", sdk + "/usr/include"]
+        elif os.name == "nt":
+            flags += ["-fms-compatibility"]
+            for folder in os.environ.get("INCLUDE", "").split(";"):
+                if folder:
+                    flags += ["-isystem", folder]
+        run("tidy_version", [args.clang_tidy, "--version"], marker=FORMAT_VERSION)
+        for source in sources:
+            if source.endswith(".cpp"):
+                name = "tidy_" + Path(source).stem
+                run(name, [args.clang_tidy, "--checks=-*,clang-analyzer-*,bugprone-*,performance-*",
+                           "--header-filter=^" + str(ROOT / "core") + "/", source, "--"] + flags)
+    else:
+        unavailable("tidy", "clang-tidy missing")
+
+if "build" in args.checks:
+    target_platform = "windows" if os.name == "nt" else "macos" if sys.platform == "darwin" else "linux"
+    command = [sys.executable, str(ROOT / "build.py"), "--label", "native_checks", "platform=" + target_platform,
+               "target=" + args.build_target]
+    if args.sanitizers:
+        command += ["sanitizers=address,undefined"]
+    run("build", command)
+    manifest["library_sha256"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                                  for p in (ROOT / "bin").glob("*") if p.suffix in [".dylib", ".dll", ".so", ".a"]}
+    save()
+
+if "core" in args.checks:
+    compiler = [args.compiler] if args.compiler else ["cl"] if os.name == "nt" else ["xcrun", "clang++"] if sys.platform == "darwin" else ["c++"]
+    if args.sanitizers and os.name == "nt":
+        unavailable("core_sanitizers", "MSVC ASan+UBSan 组合未配置，不能当作通过")
+    else:
+        for stem in ["projectile_draw", "combat_candidate_index"]:
+            binary = output / (stem + (".exe" if os.name == "nt" else ""))
+            source = [str(ROOT / "tests" / (stem + "_test.cpp")), str(ROOT / "core" / (stem + ".cpp"))]
+            if os.name == "nt":
+                command = compiler + ["/nologo", "/std:c++17", "/permissive-", "/W4", "/O2", "/DNDEBUG",
+                                      "/EHs-c-", "/D_HAS_EXCEPTIONS=0", "/I" + str(ROOT), "/Fe" + str(binary),
+                                      "/Fo" + str(output) + os.sep] + source
+            else:
+                command = compiler + ["-std=c++17", "-fno-exceptions", "-fno-rtti", "-Wall", "-Wextra", "-Wpedantic",
+                                      "-ffp-contract=off", "-DNDEBUG", "-I" + str(ROOT)] + source + ["-o", str(binary)]
+                command += ["-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if args.sanitizers else ["-O2"]
+            ok, _ = run(stem + "_compile", command)
+            if ok:
+                env = dict(os.environ, ASAN_OPTIONS="detect_leaks=0:halt_on_error=1", UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1")
+                run(stem + "_normal", [str(binary)], env=env, marker=stem + "_test: OK")
+                run(stem + "_forced", [str(binary), "--force-fail"], expected=1, env=env, marker=stem + "_test: FAIL")
+
+if "godot" in args.checks or "window" in args.checks:
+    if not args.godot:
+        unavailable("godot", "需要 --godot 指定本设备引擎路径")
+    elif args.sanitizers and os.name == "nt":
+        unavailable("godot_sanitizers", "Windows ASan+UBSan 扩展组合未配置")
+    elif args.sanitizers and sys.platform == "darwin" and not args.asan_runtime:
+        unavailable("godot_sanitizers", "需要 --asan-runtime，普通宿主不能证明 sanitizer 覆盖")
+    else:
+        base = dict(os.environ, AUTOMATED_TEST_MUTE_AUDIO="1", COMBAT_NPC_BACKEND="native",
+                    COMBAT_DRAW_BACKEND="native", COMBAT_CANDIDATE_BACKEND="native")
+        if args.sanitizers:
+            base.update(NPC_REQUIRE_SANITIZERS="1", ASAN_OPTIONS="detect_leaks=0:halt_on_error=1", UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1")
+            if args.asan_runtime:
+                base["DYLD_INSERT_LIBRARIES"] = args.asan_runtime
+        if "godot" in args.checks:
+            tests = [(script, None) for script in GODOT_TESTS]
+            tests += [("npc_escort_deterministic_check", seed) for seed in [1, 2, 3]]
+            tests += [("npc_formation_deterministic_check", seed) for seed in [1, 2, 3]]
+            for script, seed in tests:
+                env = dict(base, CPP_DRAW_TEST_SCRIPT="res://scripts/test/" + script + ".gd")
+                command = [args.godot, "--headless", "--path", str(PROJECT)]
+                if seed is not None:
+                    env["NPC_CHECK_SEED"] = str(seed)
+                    command += ["--fixed-fps", "60"]
+                command += ["-s", "res://scripts/test/deferred_check_runner.gd"]
+                run(script + ("_" + str(seed) if seed else ""), command, env=env, marker=": OK")
+            for label, script, flag, marker in [
+                ("strict_npc", "npc_native_failure_check", "--forced-npc", "NpcPilot native:"),
+                ("strict_draw", "npc_native_failure_check", "--forced-draw", "ProjectilePool: draw build failed:"),
+                ("strict_candidate", "candidate_native_safety_check", "--forced-candidate", "CombatRoster candidate rejected:"),
+            ]:
+                env = dict(base, CPP_DRAW_TEST_SCRIPT="res://scripts/test/" + script + ".gd")
+                run(label, [args.godot, "--headless", "--path", str(PROJECT), "-s",
+                            "res://scripts/test/deferred_check_runner.gd", "--", flag], expected=2, env=env, marker=marker)
+        if "window" in args.checks and args.sanitizers:
+            unavailable("window_sanitizers", "sanitizer 窗口验收尚未配置；请分别运行 headless sanitizer 与正常窗口")
+        if "window" in args.checks and not args.sanitizers:
+            env = dict(base, CPP_DRAW_TEST_SCRIPT="res://scripts/test/ship_loadout_draw_check.gd", CPP_DRAW_OUT=str(output))
+            engine_args = ["--path", str(PROJECT), "--rendering-method", "gl_compatibility",
+                           "--resolution", "2200x1200", "-s", "res://scripts/test/deferred_check_runner.gd"]
+            app = Path(args.godot).resolve().parents[2] if sys.platform == "darwin" else None
+            if app and app.suffix == ".app":
+                # SSH 下经 LaunchServices 激活远程窗口；只把测试标记放到公开命令中。
+                command = ["open", "-n", "-W", "-a", str(app)]
+                for key in ["AUTOMATED_TEST_MUTE_AUDIO", "COMBAT_NPC_BACKEND", "COMBAT_DRAW_BACKEND",
+                            "COMBAT_CANDIDATE_BACKEND", "CPP_DRAW_TEST_SCRIPT", "CPP_DRAW_OUT"]:
+                    command += ["--env", key + "=" + env[key]]
+                log_file = output / "window_engine.log"
+                command += ["--args", "--log-file", str(log_file)] + engine_args
+                ok, _ = run("window", command, env=env)
+                log = log_file.read_text() if log_file.exists() else ""
+                rows[-1]["status"] = "PASS" if ok and "ship_loadout_draw_check: OK" in log and "SCRIPT ERROR:" not in log else "FAIL"
+                rows[-1]["diagnostic_lines"] = sum(line.startswith(("WARNING:", "ERROR:")) for line in log.splitlines())
+                save()
+            else:
+                run("window", [args.godot] + engine_args, env=env, marker="ship_loadout_draw_check: OK")
+manifest["finished_utc"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+manifest["status"] = "INCOMPLETE" if any(row["status"] == "UNAVAILABLE" for row in rows) else "FAIL" if any(row["status"] == "FAIL" for row in rows) else "PASS_WITH_FINDINGS" if any(row.get("warning_lines", 0) or row.get("diagnostic_lines", 0) for row in rows) else "PASS"
+save()
+print(str(output / "manifest.json"))
+raise SystemExit(0 if manifest["status"] in ["PASS", "PASS_WITH_FINDINGS"] else 1)

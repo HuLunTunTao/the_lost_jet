@@ -13,8 +13,15 @@
 
 namespace npc {
 using namespace godot;
+Object *validated_object(const Variant &value) {
+	Object *o = value.get_validated_object();
+	auto *node = Object::cast_to<Node>(o);
+	return node && node->is_queued_for_deletion() ? nullptr : o;
+}
 Object *resolve(uint64_t value) {
-	return value ? ObjectDB::get_instance(value) : nullptr;
+	Object *o = value ? ObjectDB::get_instance(value) : nullptr;
+	auto *node = Object::cast_to<Node>(o);
+	return node && node->is_queued_for_deletion() ? nullptr : o;
 }
 uint64_t id(Object *o) {
 	return o ? o->get_instance_id() : 0;
@@ -22,7 +29,8 @@ uint64_t id(Object *o) {
 bool kind(Object *o, const char *name) {
 	if (!o)
 		return false;
-	Ref<Script> script = o->get_script();
+	ObjectValue script_value(o->get_script());
+	Ref<Script> script(Object::cast_to<Script>(script_value));
 	while (script.is_valid()) {
 		if (script->get_global_name() == StringName(name))
 			return true;
@@ -32,9 +40,15 @@ bool kind(Object *o, const char *name) {
 }
 Object *live(Object *o) {
 	Node *node = Object::cast_to<Node>(o);
-	return node && kind(o, "Combatant") && o->has_method("is_combat_dead") && !bool(o->call("is_combat_dead"))
-			   ? o
-			   : nullptr;
+	if (!node || node->is_queued_for_deletion() || !kind(o, "Combatant") || !o->has_method("is_combat_dead"))
+		return nullptr;
+	const uint64_t handle = id(o);
+	const bool dead = o->call("is_combat_dead");
+	// 回调可释放目标；不能继续返回调用前借用的地址。
+	return dead ? nullptr : resolve(handle);
+}
+Object *live(const Variant &value) {
+	return live(validated_object(value));
 }
 Vector2 position(Object *o) {
 	auto *node = Object::cast_to<Node2D>(o);
@@ -58,28 +72,40 @@ int64_t integer(Object *o, const char *key, int64_t fallback) {
 bool boolean(Object *o, const char *key) {
 	return o && bool(o->get(key));
 }
-Object *object(Object *o, const char *key) {
-	return o ? static_cast<Object *>(o->get(key)) : nullptr;
+ObjectValue object(Object *o, const char *key) {
+	return ObjectValue(o ? o->get(key) : Variant());
 }
-Object *roster(Object *ship) {
+ObjectValue node_property(Object *o, const char *key) {
+	if (!o)
+		return nullptr;
+	Variant value = o->get(key);
+	ObjectValue result(value);
+	if (!Object::cast_to<Node2D>(result)) {
+		if (value.get_type() != Variant::NIL)
+			o->set(key, Variant());
+		return nullptr;
+	}
+	return result;
+}
+ObjectValue roster(Object *ship) {
 	auto *source = Object::cast_to<Node>(ship);
 	if (!source || !source->is_inside_tree())
 		return nullptr;
 	// 与 CombatRoster.from_node 同序：分组优先、跳过空名册，再回退首个地面。
 	for (Node *node = source; node; node = node->get_parent()) {
 		if (node->is_in_group("ground")) {
-			if (Object *value = object(node, "combat_roster"))
+			if (ObjectValue value = object(node, "combat_roster"))
 				return value;
 		}
 	}
 	Node *ground = source->get_tree()->get_first_node_in_group("ground");
 	return object(ground, "combat_roster");
 }
-Object *nav_grid(Object *ship) {
+ObjectValue nav_grid(Object *ship) {
 	auto *node = Object::cast_to<Node>(ship);
 	while (node) {
 		if (kind(node, "Ground")) {
-			Object *grid = object(node, "nav_grid");
+			ObjectValue grid = object(node, "nav_grid");
 			if (grid)
 				return grid;
 		}
@@ -90,7 +116,7 @@ Object *nav_grid(Object *ship) {
 		return nullptr;
 	Array grids = source->get_tree()->get_nodes_in_group("nav_grid");
 	for (int64_t i = 0; i < grids.size(); ++i) {
-		Object *grid = grids[i];
+		ObjectValue grid(grids[i]);
 		if (grid && grid->has_method("has_line_of_sight"))
 			return grid;
 	}

@@ -154,8 +154,16 @@ func compute(
 
 	if raw.length_squared() < 0.0001:
 		raw = face
+	var follow_velocity := intent.mode == NpcIntent.Mode.GUARD and intent.orbit_radius > 1.0 and not intent.allow_fire
+	if follow_velocity:
+		# 速度目标不是推力方向：抵消已有横向惯性，让护航跟随移动的保护对象。
+		var correction := _guard_follow_velocity(ship, intent, profile) - ship.velocity
+		need_speed = intent.allow_thrust and correction.length() > 6.0
+		raw = correction.normalized() if correction.length_squared() > 0.0001 else face
 	_want_thrust_speed = need_speed
 	_blend_heading_toward(raw, delta, _heading_blend_rate(intent))
+	if follow_velocity:
+		thrusting = _want_thrust_speed and _thrust_aligned(face, _heading_target)
 	_finish_aim(face, profile, intent, rng, delta)
 	_was_thrusting = thrusting
 
@@ -173,6 +181,10 @@ func tick(
 	intent.target = NpcPerception.live_combatant(intent.target)
 	var peek := _peek_heading_target(ship, intent, weapon, delta)
 	var face := ship.facing_direction()
+	if intent.mode == NpcIntent.Mode.GUARD and intent.orbit_radius > 1.0 and not intent.allow_fire:
+		var correction := _guard_follow_velocity(ship, intent, profile) - ship.velocity
+		_want_thrust_speed = intent.allow_thrust and correction.length() > 6.0
+		peek = correction.normalized() if correction.length_squared() > 0.0001 else face
 	_blend_heading_toward(peek, delta, _heading_blend_rate(intent))
 	thrusting = _want_thrust_speed and _thrust_aligned(face, _heading_target)
 	_finish_aim(face, profile, intent, rng, delta)
@@ -201,12 +213,33 @@ func _finish_aim(
 		aim_direction = aim_direction.normalized()
 
 
+func _guard_follow_velocity(ship: Ship, intent: NpcIntent, profile: NpcProfile) -> Vector2:
+	# 依据真实推进能力限制转弯/接近速度，配置最高速度不是小护航圈的可实现速度。
+	var acceleration := maxf(ship.propulsion_acceleration, 1.0)
+	var contour := intent.contour_active and intent.contour_normal.length_squared() > 0.0001
+	var gap := maxf(intent.contour_sdf if contour else ship.global_position.distance_to(intent.orbit_center) - intent.orbit_radius, 0.0)
+	var relative_limit := minf(profile.max_speed, maxf(sqrt(acceleration * intent.orbit_radius) * 0.8, sqrt(2.0 * acceleration * gap) * 0.65))
+	var relative := (_v_smooth - intent.feedforward_velocity).limit_length(relative_limit)
+	var offset := ship.global_position - intent.orbit_center
+	var distance := offset.length()
+	if distance > 1.0:
+		var radial := intent.contour_normal.normalized() if contour else offset / distance
+		var inward_speed := maxf(-(ship.velocity - intent.feedforward_velocity).dot(radial), 0.0)
+		# 提前抵消惯性；几何方向不穿心并不等于向内运动的船能够及时停下。
+		var stopping := inward_speed * inward_speed / (2.0 * acceleration) + inward_speed * 0.3
+		if (intent.contour_sdf + intent.orbit_radius * (1.0 - ORBIT_INSIDE_FRAC) if contour else distance - intent.orbit_radius * ORBIT_INSIDE_FRAC) < stopping:
+			relative = (relative + radial * maxf(relative_limit - relative.dot(radial), 0.0)).limit_length(relative_limit)
+	return (intent.feedforward_velocity + relative).limit_length(profile.max_speed)
+
+
 func _peek_heading_target(ship: Ship, intent: NpcIntent, weapon: NpcWeaponPolicy, delta: float) -> Vector2:
 	var shot_dir := _shot_dir(ship, intent, weapon, delta)
 	if _commit == Commit.AIM and intent.allow_fire:
 		return shot_dir
 	if intent.orbit_radius > 1.0:
-		return _reject_inward_heading(ship, intent, _orbit_heading(ship, intent))
+		# 冷却期间沿用完整决策的追赶方向；不能在远离编队时每帧改回环绕切线。
+		var move_heading := _v_smooth.normalized() if _use_v_smooth_go else _orbit_heading(ship, intent)
+		return _reject_inward_heading(ship, intent, move_heading)
 	if _use_v_smooth_go and _v_smooth.length_squared() >= 36.0:
 		return _v_smooth.normalized()
 	var to_goal := intent.move_goal - ship.global_position

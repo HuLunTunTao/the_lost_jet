@@ -1,12 +1,13 @@
 #pragma once
 #include "npc_controller.h"
 #include "npc_support.h"
+#include <array>
 #include <godot_cpp/classes/resource.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <limits>
+#include <vector>
 inline constexpr double NPC_PI = 3.1415926535897932384626433832795;
 inline constexpr double NPC_TAU = 2.0 * NPC_PI;
-#include <vector>
 
 // 私有实现：配置来自 NpcProfile，动态目标通过 ObjectID 每次解析。
 struct NpcController::Impl {
@@ -64,8 +65,8 @@ struct NpcController::Impl {
 	void perceive(Object *ship, Object *context, double delta);
 	void tick_state(Object *ship, Object *context, double delta);
 	void fill_intent(Object *ship, Object *context);
-	Object *weapon_at(Object *ship, int i);
-	Object *definition(Object *ship, int i);
+	npc::ObjectValue weapon_at(Object *ship, int i);
+	npc::ObjectValue definition(Object *ship, int i);
 	void sync_slots(Object *ship);
 	Vector2 ranges(Object *ship, int i);
 	bool ready(Object *ship, int i);

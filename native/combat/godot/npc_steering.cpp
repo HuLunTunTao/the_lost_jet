@@ -98,14 +98,17 @@ static Vector2 orbit_velocity(Vector2 from, Vector2 center, Vector2 slot, double
 Vector2 Impl::avoid(Object *ship, Vector2 v, Object *grid) {
 	if (v.length_squared() < 16 || !grid)
 		return v;
+	ObjectValue grid_value(grid);
 	Vector2 dir = v.normalized();
 	bool blocked = false;
 	const std::array<double, 3> samples{52, 96, 140};
-	for (double d : samples)
-		if (bool(grid->call("is_blocked", position(ship) + dir * d))) {
-			blocked = true;
+	for (double d : samples) {
+		if (!grid_value)
+			return v;
+		blocked = grid_value->call("is_blocked", position(ship) + dir * d);
+		if (blocked)
 			break;
-		}
+	}
 	if (!blocked)
 		return v;
 	Vector2 best = v;
@@ -114,9 +117,12 @@ Vector2 Impl::avoid(Object *ship, Vector2 v, Object *grid) {
 	for (double angle : angles) {
 		Vector2 candidate = dir.rotated(angle);
 		int clear = 0;
-		for (double d : samples)
-			if (!bool(grid->call("is_blocked", position(ship) + candidate * d)))
+		for (double d : samples) {
+			if (!grid_value)
+				return v;
+			if (!bool(grid_value->call("is_blocked", position(ship) + candidate * d)))
 				++clear;
+		}
 		if (clear > best_clear) {
 			best_clear = clear;
 			best = candidate * v.length();
@@ -127,7 +133,7 @@ Vector2 Impl::avoid(Object *ship, Vector2 v, Object *grid) {
 }
 Vector2 Impl::desired_velocity(Object *ship, double speed) {
 	Vector2 pos = position(ship);
-	Object *grid = resolve(intent.grid);
+	ObjectValue grid(resolve(intent.grid));
 	if (intent.mode == Mode::IDLE)
 		return Vector2();
 	if (intent.mode == Mode::GUARD && intent.radius > 1)
@@ -168,7 +174,8 @@ Vector2 Impl::desired_velocity(Object *ship, double speed) {
 	}
 	if (intent.mode == Mode::RETURN || (intent.mode == Mode::ATTACK && !intent.fire)) {
 		Vector2 goal = intent.goal;
-		if (grid && grid->has_method("has_line_of_sight") && !bool(grid->call("has_line_of_sight", pos, goal))) {
+		if (grid && grid->has_method("has_line_of_sight") && !bool(grid->call("has_line_of_sight", pos, goal)) &&
+			grid) {
 			PackedVector2Array path = grid->call("find_path", pos, goal, false);
 			if (path.size() >= 2)
 				goal = path[1];
@@ -380,13 +387,42 @@ void Impl::steer(Object *ship, double delta, bool full) {
 		if (commit_aim && intent.fire)
 			raw = shot;
 		else if (intent.radius > 1)
-			raw = reject_inward(ship, orbit_heading(ship));
+			// 与完整决策沿用同一移动方向；近距离仍执行防穿心投影。
+			raw = reject_inward(ship, use_velocity ? v_smooth.normalized() : orbit_heading(ship));
 		else if (use_velocity && v_smooth.length_squared() >= 36)
 			raw = v_smooth.normalized();
 		else {
 			Vector2 goal = intent.goal - position(ship);
 			raw = goal.length_squared() > 1 ? goal.normalized() : shot.length_squared() > .0001 ? shot : face;
 		}
+	}
+	const bool follow_velocity = intent.mode == Mode::GUARD && intent.radius > 1 && !intent.fire;
+	if (follow_velocity) {
+		// 速度目标不是推力方向：必须抵消已有横向惯性，否则围绕移动目标持续漂移。
+		// 转弯及接近速度受真实推进能力约束，不能以配置最高速度冲进小护航圈。
+		double acceleration = std::max(number(ship, "propulsion_acceleration"), 1.0);
+		const bool contour = intent.contour && intent.normal.length_squared() > .0001;
+		double gap =
+			std::max(contour ? intent.sdf : double(position(ship).distance_to(intent.center)) - intent.radius, 0.0);
+		double relative_limit = std::min(profile.max_speed, std::max(std::sqrt(acceleration * intent.radius) * .8,
+																	 std::sqrt(2 * acceleration * gap) * .65));
+		Vector2 relative = (v_smooth - intent.ff).limit_length(static_cast<real_t>(relative_limit));
+		Vector2 offset = position(ship) - intent.center;
+		double distance = offset.length();
+		if (distance > 1) {
+			Vector2 radial = contour ? intent.normal.normalized() : offset / static_cast<real_t>(distance);
+			double inward_speed = std::max(-double((velocity(ship) - intent.ff).dot(radial)), 0.0);
+			// 提前抵消惯性；几何方向不穿心并不意味着已经向内运动的船能够及时停下。
+			double stopping = inward_speed * inward_speed / (2 * acceleration) + inward_speed * .3;
+			if ((contour ? intent.sdf + intent.radius * (1.0 - .72) : distance - intent.radius * .72) < stopping)
+				relative = (relative +
+							radial * static_cast<real_t>(std::max(relative_limit - double(relative.dot(radial)), 0.0)))
+							   .limit_length(static_cast<real_t>(relative_limit));
+		}
+		Vector2 desired = (intent.ff + relative).limit_length(static_cast<real_t>(profile.max_speed));
+		Vector2 correction = desired - velocity(ship);
+		want_speed = intent.thrust && correction.length() > 6;
+		raw = correction.length_squared() > .0001 ? correction.normalized() : face;
 	}
 	if (raw.length_squared() >= .0001) {
 		raw = raw.normalized();
@@ -398,7 +434,7 @@ void Impl::steer(Object *ship, double delta, bool full) {
 										  clamp(wrap(double(raw.angle()) - double(heading.angle())), -step, step));
 		}
 	}
-	if (!full)
+	if (!full || follow_velocity)
 		thrusting = want_speed && thrust_aligned(face, heading);
 	if (intent.mode != Mode::TRAVEL && !commit_aim) {
 		if (rng.is_null() || profile.noise <= .001)

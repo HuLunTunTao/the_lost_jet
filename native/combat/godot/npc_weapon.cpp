@@ -31,19 +31,19 @@ static Vector2 intercept(Vector2 muzzle, double speed, Vector2 pos, Vector2 vel)
 	}
 	return t <= 0 ? pos : pos + vel * t;
 }
-Object *Impl::weapon_at(Object *ship, int i) {
+ObjectValue Impl::weapon_at(Object *ship, int i) {
 	Array list = ship->get("weapon_slots");
 	if (i < 0 || i >= list.size())
 		return nullptr;
-	Object *slot = list[i];
+	ObjectValue slot(list[i]);
 	return object(slot, "weapon");
 }
-Object *Impl::definition(Object *ship, int i) {
-	Object *loadout = object(ship, "loadout");
+ObjectValue Impl::definition(Object *ship, int i) {
+	ObjectValue loadout = object(ship, "loadout");
 	if (!loadout)
 		return nullptr;
 	Array list = loadout->get("weapons");
-	return i >= 0 && i < list.size() ? static_cast<Object *>(list[i]) : nullptr;
+	return i >= 0 && i < list.size() ? ObjectValue(list[i]) : nullptr;
 }
 void Impl::sync_slots(Object *ship) {
 	bool dirty = cached_ship != id(ship);
@@ -61,7 +61,7 @@ void Impl::sync_slots(Object *ship) {
 	cached_ship = id(ship);
 	for (int i = 0; i < 4; ++i) {
 		auto &s = slots[i];
-		Object *w = weapon_at(ship, i), *def = definition(ship, i);
+		ObjectValue w = weapon_at(ship, i), def = definition(ship, i);
 		s.weapon = id(w);
 		s.kind = 0;
 		if (kind(w, "LaserWeapon") || (def && integer(def, "kind") == 1))
@@ -92,8 +92,8 @@ Vector2 Impl::ranges(Object *ship, int i) {
 	return Vector2(slots[i].preferred, slots[i].maximum);
 }
 bool Impl::ready(Object *ship, int i) {
-	Object *w = weapon_at(ship, i);
-	return w && boolean(w, "can_fire") && bool(w->call("has_ammo_for_shot"));
+	ObjectValue w = weapon_at(ship, i);
+	return w && boolean(w, "can_fire") && w && bool(w->call("has_ammo_for_shot"));
 }
 bool Impl::close(Object *ship, int i) {
 	return slots[i].kind == 1 || slots[i].kind == 2 || ranges(ship, i).x <= 300;
@@ -107,7 +107,7 @@ double Impl::score(Object *ship, int i, double distance, bool bold) {
 	if (bold)
 		return -double(r.x) + (slots[i].kind == 1 ? 80.0 : 0.0);
 	double value = -std::abs(double(r.x) - distance);
-	Object *w = weapon_at(ship, i);
+	ObjectValue w = weapon_at(ship, i);
 	double max_ammo = number(w, "max_ammo");
 	if (max_ammo > 0)
 		value += 40 * number(w, "ammo") / max_ammo;
@@ -120,7 +120,9 @@ void Impl::evaluate_slots(Object *ship, Object *t, bool bold) {
 	laser = false;
 	melee = false;
 	aim_point = position(ship) + facing(ship) * 200;
+	const uint64_t target_id = id(t);
 	sync_slots(ship);
+	t = live(resolve(target_id));
 	Array list = ship->get("weapon_slots");
 	int count = std::min<int64_t>(4, list.size());
 	if (count <= 0) {
@@ -183,7 +185,7 @@ void Impl::evaluate_slots(Object *ship, Object *t, bool bold) {
 	if (!melee)
 		desired_range = std::max(profile.minimum, desired_range);
 	if (!reusable) {
-		slot_target = id(t);
+		slot_target = target_id;
 		slot_distance = dist;
 		slot_bold = bold;
 	}
@@ -206,10 +208,11 @@ bool Impl::friendly_blocking(Object *ship, Object *t) {
 		exclude.append(body->get_rid());
 	ray->set_exclude(exclude);
 	Dictionary hit = world->get_direct_space_state()->intersect_ray(ray);
-	Object *collider = hit.get("collider", Variant());
+	ObjectValue collider(hit.get("collider", Variant()));
 	return kind(collider, "Ship") && number(collider, "team_id") == number(ship, "team_id") && collider != t;
 }
 void Impl::evaluate_fire(Object *ship, Object *t, bool bold, double delta) {
+	const uint64_t target_id = id(t);
 	fire.fill(false);
 	held.fill(false);
 	can_fire = false;
@@ -227,7 +230,7 @@ void Impl::evaluate_fire(Object *ship, Object *t, bool bold, double delta) {
 	bool missile = slots[primary_slot].kind == 3;
 	Vector2 r = ranges(ship, primary_slot);
 	double distance = position(ship).distance_to(position(t));
-	Object *slot = list[primary_slot];
+	ObjectValue slot(list[primary_slot]);
 	Vector2 muzzle = slot ? position(slot) : position(ship) + facing(ship) * 31;
 	aim_point = laser || melee || missile ? position(t)
 										  : intercept(muzzle, slots[primary_slot].speed, position(t), velocity(t));
@@ -245,6 +248,11 @@ void Impl::evaluate_fire(Object *ship, Object *t, bool bold, double delta) {
 				 position(ship).distance_squared_to(position(t)) <=
 					 std::pow(double(ship->call("hull_max_length")) * 0.5 * 2.51 + double(t->call("hull_radius")), 2);
 	can_fire = ready(ship, primary_slot) && in_max && aligned;
+	t = live(resolve(target_id));
+	if (!t) {
+		can_fire = false;
+		return;
+	}
 	if (laser) {
 		if (distance >= r.x && !bold)
 			can_fire = false;
@@ -255,7 +263,7 @@ void Impl::evaluate_fire(Object *ship, Object *t, bool bold, double delta) {
 			can_fire = false;
 	}
 	if (missile) {
-		Object *w = weapon_at(ship, primary_slot);
+		ObjectValue w = weapon_at(ship, primary_slot);
 		if (!kind(w, "MissileWeapon")) {
 			missile_hold = 0;
 			return;
@@ -266,12 +274,12 @@ void Impl::evaluate_fire(Object *ship, Object *t, bool bold, double delta) {
 				fire[primary_slot] = true;
 			return;
 		}
-		if (!can_fire) {
+		if (!w || !can_fire) {
 			missile_hold = 0;
 			return;
 		}
 		missile_hold += std::max(delta, 0.0);
-		Object *painted = w->call("peek_hostile", ship, facing(ship), integer(ship, "team_id"));
+		ObjectValue painted(w->call("peek_hostile", ship, facing(ship), integer(ship, "team_id")));
 		if (missile_hold >= .2 && painted)
 			missile_hold = 0;
 		else

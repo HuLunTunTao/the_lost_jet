@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace combat {
 
@@ -16,64 +17,80 @@ void CombatCandidateIndex::clear() {
 	_locations.clear();
 }
 
-void CombatCandidateIndex::append(CandidateCell cell, int64_t id) {
+bool CombatCandidateIndex::append(CandidateCell cell, int64_t id) {
+	if (id == 0 || _locations.find(id) != _locations.end())
+		return false;
 	_buckets[cell].push_back(id);
-	_locations[id] = cell;
+	_locations.emplace(id, cell);
+	return true;
 }
 
 bool CombatCandidateIndex::apply_updates(const std::vector<CandidateUpdate> &updates) {
-	// 只模拟本批涉及的 ID，不复制整张索引；不存在用 present=false 表示。
 	struct PendingLocation {
 		bool present = false;
 		CandidateCell cell;
 	};
 	std::unordered_map<int64_t, PendingLocation> pending;
+	// 只暂存本批涉及的桶；所有查找、删除和校验发生在提交前。
+	std::unordered_map<CandidateCell, std::vector<int64_t>, CandidateCellHash> staged;
 	for (const auto &update : updates) {
-		if (update.id == 0) {
+		if (update.id == 0)
 			return false;
-		}
 		auto inserted = pending.emplace(update.id, PendingLocation{});
 		auto &location = inserted.first->second;
 		if (inserted.second) {
 			const auto found = _locations.find(update.id);
 			if (found != _locations.end()) {
+				const auto bucket = _buckets.find(found->second);
+				if (bucket == _buckets.end() ||
+					std::count(bucket->second.begin(), bucket->second.end(), update.id) != 1)
+					return false;
 				location = {true, found->second};
 			}
 		}
+		auto staged_bucket = staged.find(update.cell);
+		if (staged_bucket == staged.end()) {
+			const auto existing = _buckets.find(update.cell);
+			staged_bucket =
+				staged.emplace(update.cell, existing == _buckets.end() ? std::vector<int64_t>{} : existing->second)
+					.first;
+		}
+		auto &bucket = staged_bucket->second;
+		const auto member = std::find(bucket.begin(), bucket.end(), update.id);
 		if (update.operation == CandidateOperation::REMOVE) {
-			if (!location.present || !(location.cell == update.cell)) {
+			if (!location.present || !(location.cell == update.cell) || member == bucket.end())
 				return false;
-			}
+			bucket.erase(member);
 			location.present = false;
 		} else if (update.operation == CandidateOperation::APPEND) {
-			if (location.present) {
+			if (location.present || member != bucket.end())
 				return false;
-			}
+			bucket.push_back(update.id);
 			location = {true, update.cell};
 		} else {
 			return false;
 		}
 	}
-	for (const auto &update : updates) {
-		if (update.operation == CandidateOperation::APPEND) {
-			append(update.cell, update.id);
-		} else {
-			auto found = _buckets.find(update.cell);
-			auto &bucket = found->second;
-			bucket.erase(std::find(bucket.begin(), bucket.end(), update.id));
-			if (bucket.empty()) {
-				_buckets.erase(found);
-			}
-			_locations.erase(update.id);
-		}
+	// 此处起没有业务拒绝分支；禁用异常下不承诺进程 OOM 的事务恢复。
+	for (auto &entry : staged) {
+		if (entry.second.empty())
+			_buckets.erase(entry.first);
+		else
+			_buckets[entry.first] = std::move(entry.second);
+	}
+	for (const auto &entry : pending) {
+		if (entry.second.present)
+			_locations[entry.first] = entry.second.cell;
+		else
+			_locations.erase(entry.first);
 	}
 	return true;
 }
 
-bool CombatCandidateIndex::query(Vec2 from, double radius, std::vector<int64_t> &out) const {
+CandidateQueryStatus CombatCandidateIndex::query_status(Vec2 from, double radius, std::vector<int64_t> &out) const {
 	out.clear();
 	if (!std::isfinite(from.x) || !std::isfinite(from.y) || !std::isfinite(radius) || radius < 0.0) {
-		return false;
+		return CandidateQueryStatus::INVALID_INPUT;
 	}
 	const double cell_radius = std::ceil(radius / CELL_SIZE);
 	const double ox = std::floor(static_cast<double>(from.x) / CELL_SIZE);
@@ -82,7 +99,7 @@ bool CombatCandidateIndex::query(Vec2 from, double radius, std::vector<int64_t> 
 		ox > std::numeric_limits<int32_t>::max() - cell_radius ||
 		oy < std::numeric_limits<int32_t>::min() + cell_radius ||
 		oy > std::numeric_limits<int32_t>::max() - cell_radius) {
-		return false;
+		return CandidateQueryStatus::UNSUPPORTED_RANGE;
 	}
 	const int32_t r = static_cast<int32_t>(cell_radius);
 	const CandidateCell origin{static_cast<int32_t>(ox), static_cast<int32_t>(oy)};
@@ -106,7 +123,7 @@ bool CombatCandidateIndex::query(Vec2 from, double radius, std::vector<int64_t> 
 			}
 		}
 	}
-	return true;
+	return CandidateQueryStatus::OK;
 }
 
 } // namespace combat

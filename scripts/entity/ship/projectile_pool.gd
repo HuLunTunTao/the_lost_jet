@@ -52,6 +52,10 @@ var _mm_buffer: PackedFloat32Array = PackedFloat32Array()
 var draw_backend: String = "auto"
 var _draw_builder: RefCounted
 var _draw_backend_resolved: bool = false
+## 原生运行故障后清空绘制并隔离；不将同一坏数据交给脚本重试。
+var _draw_quarantined: bool = false
+var draw_last_error: String = ""
+var draw_failure_count: int = 0
 
 
 func configure_draw_backend(backend: String) -> bool:
@@ -59,6 +63,9 @@ func configure_draw_backend(backend: String) -> bool:
 		push_error("ProjectilePool: unknown draw backend %s" % backend)
 		return false
 	draw_backend = backend
+	_draw_quarantined = false
+	draw_last_error = ""
+	draw_failure_count = 0
 	_draw_builder = null
 	_draw_backend_resolved = true
 	if backend != "script" and ClassDB.class_exists(&"ProjectileDrawBuilder"):
@@ -70,6 +77,8 @@ func configure_draw_backend(backend: String) -> bool:
 
 
 func active_draw_backend() -> String:
+	if _draw_quarantined:
+		return "disabled"
 	return "native" if _draw_builder != null else "script"
 
 
@@ -478,6 +487,9 @@ func _upload_sprites() -> void:
 		if not configure_draw_backend(selected):
 			get_tree().quit(2)
 			return
+	if _draw_quarantined:
+		_multimesh.visible_instance_count = 0
+		return
 	_ensure_mm_buffer()
 	var xf := global_transform.affine_inverse()
 	var live_n := _array_live + _live.size()
@@ -498,8 +510,15 @@ func _upload_sprites() -> void:
 		draw_data = build_script_draw_data(array_n, xf, MAX_SPRITES)
 	_Probe.end(&"ProjectilePool.draw_build", build_started)
 	if not bool(draw_data.get("ok", false)):
-		push_error("ProjectilePool: draw build failed: %s" % draw_data.get("error", "unknown"))
-		get_tree().quit(2)
+		_draw_quarantined = true
+		draw_last_error = "%s: %s" % [draw_data.get("status", "output_failure"), draw_data.get("error", "unknown")]
+		draw_failure_count += 1
+		_multimesh.visible_instance_count = 0
+		if draw_backend == "auto":
+			push_warning("ProjectilePool draw disabled: " + draw_last_error)
+		else:
+			push_error("ProjectilePool: draw build failed: " + draw_last_error)
+			get_tree().quit(2)
 		return
 	_mm_buffer = draw_data["buffer"]
 	written = int(draw_data["written"])
@@ -621,6 +640,9 @@ func _exit_tree() -> void:
 	_static_index_version = -1
 	_draw_builder = null
 	_draw_backend_resolved = false
+	_draw_quarantined = false
+	draw_last_error = ""
+	draw_failure_count = 0
 	_mm_buffer = PackedFloat32Array()
 	_pos = PackedVector2Array()
 	_vel = PackedVector2Array()

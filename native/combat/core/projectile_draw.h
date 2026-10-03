@@ -1,14 +1,8 @@
 #pragma once
 
-#include <cstddef>
+#include "math_types.h"
 
 namespace combat {
-
-// 与 Godot single precision 的 Vector2/Transform2D 存储对应；无场景对象或持久借用。
-struct Vec2 {
-	float x = 0.0f;
-	float y = 0.0f;
-};
 
 struct DrawTransform {
 	Vec2 x;

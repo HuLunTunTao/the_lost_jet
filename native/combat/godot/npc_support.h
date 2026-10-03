@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/classes/script.hpp>
 #include <godot_cpp/classes/shape2d.hpp>
@@ -9,20 +10,40 @@ namespace npc {
 using godot::Object;
 using godot::Transform2D;
 using godot::Vector2;
+// Variant 必须先校验 ObjectID；临时资源保持 Variant 所有权，Node 仍由场景树管理。
+Object *validated_object(const godot::Variant &value);
+class ObjectValue {
+	godot::Variant _value;
+
+public:
+	ObjectValue() = default;
+	ObjectValue(std::nullptr_t) {}
+	ObjectValue(Object *value) : _value(value) {}
+	ObjectValue(const godot::Variant &value) : _value(value) {}
+	operator Object *() const {
+		return validated_object(_value);
+	}
+	Object *operator->() const {
+		return validated_object(_value);
+	}
+};
 // 当次调用借用 Node 指针；持久状态只存引擎句柄，不持有活动场景节点。
 Object *resolve(uint64_t id);
 uint64_t id(Object *o);
 bool kind(Object *o, const char *name);
 Object *live(Object *o);
+Object *live(const godot::Variant &value);
 Vector2 position(Object *o);
 Vector2 velocity(Object *o);
 Vector2 facing(Object *o);
 double number(Object *o, const char *key, double fallback = 0.0);
 int64_t integer(Object *o, const char *key, int64_t fallback = 0);
 bool boolean(Object *o, const char *key);
-Object *object(Object *o, const char *key);
-Object *roster(Object *ship);
-Object *nav_grid(Object *ship);
+ObjectValue object(Object *o, const char *key);
+// 场景组织引用失效时清空属性；资源属性不得经过此入口。
+ObjectValue node_property(Object *o, const char *key);
+ObjectValue roster(Object *ship);
+ObjectValue nav_grid(Object *ship);
 Object *host_building(Object *target);
 struct Shape {
 	godot::Ref<godot::Shape2D> shape;

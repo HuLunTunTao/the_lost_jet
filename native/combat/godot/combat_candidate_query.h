@@ -16,6 +16,8 @@ class CombatCandidateQuery : public godot::RefCounted {
 	std::vector<combat::CandidateUpdate> _updates;
 	godot::PackedInt64Array _output;
 	bool _ready = false;
+	enum class ErrorCode : uint8_t { OK, INVALID_INPUT, NOT_READY, INDEX_ERROR };
+	ErrorCode _last_error = ErrorCode::NOT_READY;
 
 protected:
 	static void _bind_methods();
@@ -26,6 +28,7 @@ public:
 	// 每个 ID 对应 operation 与 x/y，REMOVE=0、APPEND=1；失败保留当前完整索引。
 	bool apply_updates(const godot::PackedInt64Array &ids, const godot::PackedInt32Array &cells,
 					   const godot::PackedInt32Array &operations);
-	// 原型只支持空间路径及 cell radius ≤64；失败明确返回，绝不截断候选。
+	godot::String get_last_error() const;
+	// 空间查询只支持空间路径及 cell radius ≤64；失败明确返回，绝不截断候选。
 	godot::Dictionary query(godot::Vector2 from, double radius);
 };
