@@ -190,4 +190,4 @@ SceneTree 自动检查继承 `scripts/test/automated_check_tree.gd`，用 `finis
 
 check.py 对正常用例要求具体成功标记、`runtime_cleanup: OK` 和无 ObjectDB/资源/RID 残留，兼容引擎的单数/复数诊断。故意遗留一个脱树 Node 的负对照即使退出 0 也必须判 FAIL。manifest 的 `clean_exit_required` 与 `exit_resource_diagnostics` 单独记录此门禁；strict 故障日志仍单列。
 
-2026-10-03 的 Mac mini 验证已清除正常库的池、音频、CanvasItem/纹理诊断。ASan 宿主的 npc_pilot_check 与 space_showcase_check 仍报 6/4 个 DummyShader RID；禁用扩展并切换脚本后端仍可复现后者，来源未完全定位。插桩整组状态保留 FAIL，不屏蔽诊断或宣称全部无泄漏。Windows/iOS 尚未验证本次退出改动。
+2026-10-03 的 Mac mini 验证已清除正常库的池、音频、CanvasItem/纹理诊断。ASan 宿主的 npc_pilot_check 与 space_showcase_check 仍报 6/4 个 DummyShader RID。缩小复现只在预加载 ASan 运行时的官方 headless 上出现，扩展关闭后综合场景对应的 4 个仍在；插桩整组状态保留 FAIL，不屏蔽诊断，也不在扩展中释放这些引擎 RID。当前树的 Win11 构建与显式 native 运行见仓库 `AGENTS/plan/cpp_review_remain_20261003.md`。iOS 运行和正式性能对照仍缺。

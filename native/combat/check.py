@@ -77,9 +77,9 @@ def exit_resource_diagnostics(log):
 def run(name, command, expected=0, env=None, marker=None, clean_exit=False):
     started = time.monotonic()
     try:
-        proc = subprocess.run(command, cwd=PROJECT, env=env, text=True, stdout=subprocess.PIPE,
+        proc = subprocess.run(command, cwd=PROJECT, env=env, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, timeout=180)
-        code, log = proc.returncode, proc.stdout
+        code, log = proc.returncode, proc.stdout.decode("utf-8", errors="replace")
     except (OSError, subprocess.TimeoutExpired) as exc:
         code, log = 124, str(exc)
     (output / (name + ".log")).write_text(log, encoding="utf-8")
@@ -152,7 +152,7 @@ if "core" in args.checks:
             binary = output / (stem + (".exe" if os.name == "nt" else ""))
             source = [str(ROOT / "tests" / (stem + "_test.cpp")), str(ROOT / "core" / (stem + ".cpp"))]
             if os.name == "nt":
-                command = compiler + ["/nologo", "/std:c++17", "/permissive-", "/W4", "/O2", "/DNDEBUG",
+                command = compiler + ["/nologo", "/std:c++17", "/permissive-", "/W4", "/O2", "/DNDEBUG", "/utf-8",
                                       "/EHs-c-", "/D_HAS_EXCEPTIONS=0", "/I" + str(ROOT), "/Fe" + str(binary),
                                       "/Fo" + str(output) + os.sep] + source
             else:
