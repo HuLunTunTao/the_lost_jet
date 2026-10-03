@@ -34,5 +34,7 @@ public:
 	// 空间查询只支持空间路径及 cell radius ≤64；失败明确返回，绝不截断候选。
 	godot::Dictionary query(godot::Vector2 from, double radius);
 	// 调用者拥有可写的整数 Array；成功复用输出，失败保留原内容。返回 QueryStatus 的整数值。
+	// 原生模拟内部借用同一索引；输出归调用者，回调不会覆盖。
+	bool query_ids(godot::Vector2 from, double radius, std::vector<int64_t> &out);
 	int64_t query_into(godot::Vector2 from, double radius, godot::Array out);
 };

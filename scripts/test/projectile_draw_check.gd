@@ -111,6 +111,8 @@ func _check_mixed_pool() -> void:
 	reference.configure_draw_backend("script")
 	if not native.configure_draw_backend("native"):
 		_failures.append("native pool unavailable")
+	reference.configure_simulation_backend("script")
+	native.configure_simulation_backend("native")
 	for pool in [reference, native]:
 		pool.transform = Transform2D(0.4, Vector2(1300, -800))
 		pool.spawn_kinetic(Vector2(1800, -400), Vector2.DOWN, 0, 30, Color.RED, 600, 1, null)
@@ -126,7 +128,7 @@ func _check_mixed_pool() -> void:
 	if reference._multimesh.custom_aabb != native._multimesh.custom_aabb:
 		_failures.append("mixed pool AABB differs")
 	for pool in [reference, native]:
-		pool._array_live = 0
+		pool.clear_kinetic()
 		pool._live.clear()
 		pool._upload_sprites()
 		if pool._multimesh.visible_instance_count != 0 or pool._multimesh.custom_aabb.size != Vector3.ZERO:

@@ -101,3 +101,16 @@ SceneTree 自动检查继承 automated_check_tree.gd，通过 finish_check(code)
 正常用例必须同时满足业务成功标记、runtime_cleanup: OK 和无 ObjectDB/资源/RID 残留，单数及复数诊断均计入。故意失败用例单独验收预期退出码，不将退出 0 等同于成功。窗口验收验证左右瞄准，并持续检查失焦及最小化；必须在实际交互桌面运行，不能仅凭启动时的 focus 标记判断前台状态。
 
 Agent 的设备选择、SSH 地址、解释器路径、独立副本位置和验收证据由根 AGENTS.md 及 AGENTS/remote_testing.md 管理，不在本文件维护。
+
+
+## 动能弹模拟后端
+
+`ProjectileSimulation` 持有唯一弹体状态，接管寿命、分段移动、候选筛选、几何命中、即时伤害桥接与交换回收，直接从同一状态构建绘制输出。`ProjectilePool` 保留发射/统计/场景与表现接入；无 Ground 的节点弹、跟踪弹以及武器输入/伤害规则沿用脚本。
+
+`COMBAT_PROJECTILE_BACKEND=script/native/auto` 独立选择模拟后端；auto 仅在 macOS 且类可用时原生，其他平台仍脚本，显式 native 必须加载成功。模拟开始后不得切换有活弹的后端。运行故障隔离后停止模拟与绘制，不将同一半帧交给脚本重试；前面已发生的伤害/回调副作用不回滚。索引准备的合法脚本路径/超范围返回 null，故障返回 -1，不能混淆。节点/目标跨回调通过 ObjectID 重新解析，命中增弹不持有容器元素引用；clear 在回调期间延迟到借用结束执行，重入 tick 拒绝并取消外层后续结算。
+
+原生模拟绘制直接复用原生 draw core；`COMBAT_DRAW_BACKEND` 的脚本参考循环用于脚本模拟后端，原生模拟不导出一份实时脚本数组。检查用 kinetic_state 返回数值副本，set_kinetic_lifetime/clear_kinetic 是明确修改入口，不允许测试通过修改旧私有数组影响原生状态。
+
+发射参数包提供位置、方向、阵营、伤害/类型、颜色、速度、发射者/宿主句柄与寿命；新增型号可复用这些参数，未实现的新运动/命中机制仍需扩展算法。归一化使用宿主内建数值函数以保留末位；不启用 fast-math。模拟不因绘制容量截断弹体数量。
+
+聚合验收新增 projectile_state 核心、projectile_simulation_check 与 projectile_collision_contract_check；后者覆盖原脚本、细分探针、原生候选和完整模拟四种路径。projectile_simulation_benchmark 是 headless 规模诊断，不能用其数据替代正式战场前台性能。

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## 同一套合同分别运行原查询、原查询+细分探针与原生候选接口；不把帧尾扣血当作等价。
 const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
@@ -47,13 +47,15 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	for mode in ["script", "profile", "native"]:
+	for mode in ["script", "profile", "native", "simulation"]:
 		_Probe.enabled = mode == "profile"
 		_check_candidate_order(mode)
 		_check_step_order(mode)
 		_check_death_and_swap(mode)
 		_check_callback_mutation(mode)
 		_check_callback_spawn(mode)
+		_check_callback_growth(mode)
+		_check_callback_release(mode)
 		_check_expiry_swap(mode)
 		_check_query_equivalence(mode)
 		_check_unnotified_state(mode)
@@ -63,11 +65,11 @@ func _run() -> void:
 	_check_invalid_auto_input()
 	if _failures.is_empty():
 		print("projectile_collision_contract_check: OK")
-		quit.call_deferred(0)
+		finish_check(0)
 	else:
 		for failure in _failures:
 			push_error(failure)
-		quit.call_deferred(1)
+		finish_check(1)
 
 
 func _fixture(mode: String) -> Fixture:
@@ -75,11 +77,12 @@ func _fixture(mode: String) -> Fixture:
 	var fixture := Fixture.new()
 	fixture.name = "CollisionFixture"
 	fixture.combat_roster = _CandidateRoster.new()
-	fixture.combat_roster.candidate_backend = "native" if mode == "native" else "script"
+	fixture.combat_roster.candidate_backend = "native" if mode in ["native", "simulation"] else "script"
 	fixture.projectile_pool = _ProfilePool.new() if mode == "profile" else _Pool.new()
 	root.add_child(fixture)
 	fixture.add_to_group(&"ground")
 	fixture.add_child(fixture.projectile_pool)
+	fixture.projectile_pool.configure_simulation_backend("native" if mode == "simulation" else "script")
 	return fixture
 
 
@@ -173,7 +176,7 @@ func _check_expiry_swap(mode: String) -> void:
 	_target(fixture, "Target", Vector2(45, 0))
 	for damage in [1, 2, 3]:
 		_spawn(fixture, damage)
-	fixture.projectile_pool._life[0] = 0.01
+	fixture.projectile_pool.set_kinetic_lifetime(0, 0.01)
 	fixture.projectile_pool.tick(0.1)
 	_expect(_events == [["Target", 3], ["Target", 2]], mode + ": expiry swap order changed")
 	_finish_case(fixture, mode)
@@ -192,7 +195,7 @@ func _check_query_equivalence(mode: String) -> void:
 		fixture.combat_roster.candidate_backend = "script"
 		fixture.combat_roster.collect_near(point, radius, reference)
 		var actual: Array = []
-		fixture.combat_roster.candidate_backend = "native" if mode == "native" else "script"
+		fixture.combat_roster.candidate_backend = "native" if mode in ["native", "simulation"] else "script"
 		fixture.combat_roster.collect_near(point, radius, actual)
 		_expect(reference == actual, mode + ": bucket/query order differs at %s" % i)
 	for x in [-256.00003, -256.0, -0.0001, 0.0, 255.99998, 256.0]:
@@ -201,7 +204,7 @@ func _check_query_equivalence(mode: String) -> void:
 			fixture.combat_roster.candidate_backend = "script"
 			fixture.combat_roster.collect_near(Vector2(x, x), radius, reference)
 			var actual: Array = []
-			fixture.combat_roster.candidate_backend = "native" if mode == "native" else "script"
+			fixture.combat_roster.candidate_backend = "native" if mode in ["native", "simulation"] else "script"
 			fixture.combat_roster.collect_near(Vector2(x, x), radius, actual)
 			_expect(reference == actual, mode + ": cell boundary/query order differs")
 	# 成员、格子与团队改变后仍按更新后的桶序；全表 swap-remove 不等于桶序。
@@ -214,7 +217,7 @@ func _check_query_equivalence(mode: String) -> void:
 	fixture.combat_roster.candidate_backend = "script"
 	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, updated)
 	var actual_updated: Array = []
-	fixture.combat_roster.candidate_backend = "native" if mode == "native" else "script"
+	fixture.combat_roster.candidate_backend = "native" if mode in ["native", "simulation"] else "script"
 	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, actual_updated)
 	_expect(updated == actual_updated, mode + ": stale index after move/team/free")
 	fixture.combat_roster.force_linear_queries = true
@@ -293,7 +296,7 @@ func _check_incremental_mutations(mode: String) -> void:
 		fixture.combat_roster.candidate_backend = "script"
 		var reference: Array = []
 		fixture.combat_roster.collect_near(point, radius, reference)
-		fixture.combat_roster.candidate_backend = "native" if mode == "native" else "script"
+		fixture.combat_roster.candidate_backend = "native" if mode in ["native", "simulation"] else "script"
 		var actual: Array = []
 		fixture.combat_roster.collect_near(point, radius, actual)
 		_expect(reference == actual, mode + ": incremental mutation order differs at batch %s" % batch)
@@ -305,7 +308,7 @@ func _check_incremental_mutations(mode: String) -> void:
 	fixture.combat_roster.candidate_backend = "script"
 	var after_churn: Array = []
 	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, after_churn)
-	fixture.combat_roster.candidate_backend = "native" if mode == "native" else "script"
+	fixture.combat_roster.candidate_backend = "native" if mode in ["native", "simulation"] else "script"
 	var native_churn: Array = []
 	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, native_churn)
 	_expect(after_churn == native_churn, mode + ": bounded journal reset lost bucket order")
@@ -363,3 +366,30 @@ func _check_invalid_auto_input() -> void:
 	fixture.combat_roster.collect_near(Vector2.ZERO, 88, out)
 	_expect(out == [target], "auto fallback lost valid subsequent query")
 	fixture.free()
+
+
+func _check_callback_growth(mode: String) -> void:
+	var fixture := _fixture(mode)
+	var target := _target(fixture, "Target", Vector2(45, 0), 10000)
+	target.on_hit = func() -> void:
+		target.on_hit = Callable()
+		for i in 130:
+			_spawn(fixture, 3)
+	_spawn(fixture, 1)
+	_spawn(fixture, 2)
+	fixture.projectile_pool.tick(0.1)
+	_expect(_events.size() == 132 and _events[0] == ["Target", 1] and _events[1] == ["Target", 3] and _events.back() == ["Target", 2], mode + ": callback growth/swap order")
+	_expect(fixture.projectile_pool.kinetic_count() == 0, mode + ": callback growth did not simulate new bullets")
+	_finish_case(fixture, mode)
+
+
+func _check_callback_release(mode: String) -> void:
+	var fixture := _fixture(mode)
+	var front := _target(fixture, "Front", Vector2(45, 0), 10)
+	var back := _target(fixture, "Back", Vector2(90, 0))
+	front.on_hit = func() -> void: back.free()
+	_spawn(fixture)
+	_spawn(fixture)
+	fixture.projectile_pool.tick(0.1)
+	_expect(_events == [["Front", 10]] and fixture.projectile_pool.kinetic_count() == 1, mode + ": released next target survives handle resolution")
+	_finish_case(fixture, mode)

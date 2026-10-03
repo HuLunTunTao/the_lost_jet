@@ -251,18 +251,8 @@ func _collect_native_candidates(from: Vector2, radius: float, out: Array) -> Can
 	if cell_radius > 64 or absf(floor(from.x / CELL)) > 2147483647 - cell_radius or absf(floor(from.y / CELL)) > 2147483647 - cell_radius:
 		last_query_status = "unsupported_range"
 		return CandidateResult.FALLBACK
-	if _candidate_query == null and not _capture_candidate_snapshot():
+	if not _prepare_candidate_index():
 		return CandidateResult.REJECTED if candidate_backend == "native" else CandidateResult.FALLBACK
-	if not _update_ids.is_empty():
-		var update_started := Time.get_ticks_usec() if profile_capture_enabled else 0
-		var ok: bool = _candidate_query.call("apply_updates", _update_ids, _update_cells, _update_operations)
-		if not ok:
-			return _candidate_fail(String(_candidate_query.call("get_last_error")) + ": invalid candidate updates")
-		if profile_capture_enabled:
-			capture_stats["updates"] += 1
-			capture_stats["update_operations"] += _update_ids.size()
-			capture_stats["update_native_us"] += Time.get_ticks_usec() - update_started
-		_clear_candidate_updates()
 	var started := Time.get_ticks_usec() if profile_capture_enabled else 0
 	var ids: Variant
 	var query_ok := false
@@ -844,3 +834,34 @@ func _nearest_hostile_combatant_linear(from: Vector2, team_id: int, except: Comb
 	if detailed_stats_enabled:
 		query_stats["search_us"] += Time.get_ticks_usec() - started
 	return best
+
+
+## 原生弹模拟借用现有索引；名册维护仍只有这一处权威。协议外由原 collect_near 处理。
+func prepare_projectile_query(from: Vector2, radius: float) -> Variant:
+	if force_linear_queries or active_candidate_backend() != "native":
+		return null
+	var cell_radius := ceilf(radius / CELL)
+	if not is_finite(from.x) or not is_finite(from.y) or not is_finite(radius) or radius < 0.0:
+		return null
+	if cell_radius > 64 or absf(floor(from.x / CELL)) > 2147483647 - cell_radius or absf(floor(from.y / CELL)) > 2147483647 - cell_radius:
+		return null
+	_flush_pending()
+	# -1 是明确故障，不能与合法脚本/协议外路径的 null 混淆并重跑伤害。
+	return _candidate_query if _prepare_candidate_index() else -1
+
+
+func _prepare_candidate_index() -> bool:
+	if _candidate_query == null and not _capture_candidate_snapshot():
+		return false
+	if not _update_ids.is_empty():
+		var update_started := Time.get_ticks_usec() if profile_capture_enabled else 0
+		var ok: bool = _candidate_query.call("apply_updates", _update_ids, _update_cells, _update_operations)
+		if not ok:
+			_candidate_fail(String(_candidate_query.call("get_last_error")) + ": invalid candidate updates")
+			return false
+		if profile_capture_enabled:
+			capture_stats["updates"] += 1
+			capture_stats["update_operations"] += _update_ids.size()
+			capture_stats["update_native_us"] += Time.get_ticks_usec() - update_started
+		_clear_candidate_updates()
+	return true

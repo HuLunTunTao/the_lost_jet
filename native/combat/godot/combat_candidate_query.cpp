@@ -132,3 +132,7 @@ godot::String CombatCandidateQuery::get_last_error() const {
 		return godot::String();
 	}
 }
+
+bool CombatCandidateQuery::query_ids(godot::Vector2 from, double radius, std::vector<int64_t> &out) {
+	return _ready && _index.query_status({from.x, from.y}, radius, out) == combat::CandidateQueryStatus::OK;
+}

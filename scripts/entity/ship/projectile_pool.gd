@@ -50,6 +50,13 @@ var _static_ready: bool = false
 var _mm_buffer: PackedFloat32Array = PackedFloat32Array()
 ## native 必须成功加载；script 用于对照；auto 在没有扩展的工作区使用脚本。
 var draw_backend: String = "auto"
+## script 保留差分；auto 仅在已验收的 macOS 且扩展存在时选择原生。
+var simulation_backend: String = "auto"
+var _simulation: RefCounted
+var _simulation_resolved: bool = false
+var _simulation_quarantined: bool = false
+var simulation_last_error: String = ""
+
 var _draw_builder: RefCounted
 var _draw_backend_resolved: bool = false
 ## 原生运行故障后清空绘制并隔离；不将同一坏数据交给脚本重试。
@@ -77,9 +84,9 @@ func configure_draw_backend(backend: String) -> bool:
 
 
 func active_draw_backend() -> String:
-	if _draw_quarantined:
+	if _draw_quarantined or _simulation_quarantined:
 		return "disabled"
-	return "native" if _draw_builder != null else "script"
+	return "native" if _draw_builder != null or _simulation != null else "script"
 
 
 func _ready() -> void:
@@ -103,18 +110,20 @@ func idle_count() -> int:
 	var n := 0
 	for key in _inactive_by_scene.keys():
 		n += (_inactive_by_scene[key] as Array).size()
-	return n + maxi(0, _pos.size() - _array_live)
+	return n + (int(_simulation.call("idle_count")) if _simulation != null else maxi(0, _pos.size() - _array_live))
 
 
 func live_count() -> int:
-	return _array_live + _node_live
+	return kinetic_count() + _node_live
 
 
 func kinetic_count() -> int:
-	return _array_live
+	return int(_simulation.call("count")) if _simulation != null else _array_live
 
 
 func kinetic_position(index: int) -> Vector2:
+	if _simulation != null:
+		return _simulation.call("position", index)
 	if index < 0 or index >= _array_live:
 		return Vector2.INF
 	return _pos[index]
@@ -130,6 +139,28 @@ func spawn_kinetic(
 	damage_type: int,
 	owner: Node
 ) -> void:
+	if not _ensure_simulation():
+		return
+	if _simulation != null:
+		var owner_id := 0
+		var host_id := 0
+		if is_instance_valid(owner):
+			owner_id = owner.get_instance_id()
+			host_id = owner_id
+			if owner.has_method("host_body"):
+				var found: Variant = owner.call("host_body")
+				if found is Node and is_instance_valid(found):
+					host_id = found.get_instance_id()
+		var ok: bool = _simulation.call("spawn", {"origin": origin, "direction": direction,
+			"team": team_id, "damage": damage, "color": color, "speed": speed,
+			"damage_type": damage_type, "owner": owner_id, "host": host_id, "life": DEFAULT_LIFE})
+		if not ok:
+			_simulation_fail(String(_simulation.call("get_last_error")))
+			return
+		_array_live = kinetic_count()
+		_Probe.bump(&"projectile.acquire")
+		_Probe.note_peak(&"projectile.live", float(live_count()))
+		return
 	var dir := direction
 	if dir.length_squared() < 0.0001:
 		dir = Vector2.RIGHT
@@ -194,7 +225,24 @@ func acquire(scene: PackedScene) -> Node:
 
 func tick(delta: float) -> void:
 	var sim_started := _Probe.begin()
-	_tick_array(delta)
+	if not _ensure_simulation():
+		return
+	if _simulation != null:
+		var roster = null
+		# 与脚本链一致：没有数组弹时不推进障碍刷新时钟。
+		if _array_live > 0:
+			roster = _roster()
+			_refresh_static_targets(roster)
+		var simulation := _simulation # 保活至主线程回调返回；退出树可清空成员。
+		var ok: bool = simulation.call("tick", delta, roster, _buildings, _space, self)
+		if _simulation != simulation:
+			return
+		_array_live = kinetic_count()
+		_Probe.bump(&"projectile.release", int(simulation.call("retired_count")))
+		if not ok:
+			_simulation_fail(String(_simulation.call("get_last_error")))
+	else:
+		_tick_array(delta)
 	var write := 0
 	for i in _live.size():
 		var bullet = _live[i]
@@ -487,7 +535,7 @@ func _upload_sprites() -> void:
 		if not configure_draw_backend(selected):
 			get_tree().quit(2)
 			return
-	if _draw_quarantined:
+	if _draw_quarantined or _simulation_quarantined:
 		_multimesh.visible_instance_count = 0
 		return
 	_ensure_mm_buffer()
@@ -502,7 +550,10 @@ func _upload_sprites() -> void:
 	var max_pos := Vector2(-INF, -INF)
 	var build_started := _Probe.begin()
 	var draw_data: Dictionary
-	if _draw_builder != null:
+	if _simulation != null:
+		_mm_buffer = PackedFloat32Array()
+		draw_data = _simulation.call("build_draw", xf, MAX_SPRITES, SPRITE_OFFSET)
+	elif _draw_builder != null:
 		# 放掉脚本持有的旧输出；渲染端可能仍共享数据，不能假设 ptrw 永远不复制。
 		_mm_buffer = PackedFloat32Array()
 		draw_data = _draw_builder.call("build", _pos, _vel, _color, array_n, xf, MAX_SPRITES, SPRITE_OFFSET)
@@ -625,6 +676,10 @@ func release(bullet: Node) -> void:
 
 
 func _exit_tree() -> void:
+	if _simulation != null:
+		_simulation.call("clear")
+	_simulation = null
+	_simulation_resolved = false
 	for bullet in _live:
 		if is_instance_valid(bullet) and bullet.get_parent() == null:
 			bullet.free()
@@ -673,3 +728,73 @@ static func from_node(node: Node):
 	if ground != null and ground.get("projectile_pool") != null:
 		return ground.get("projectile_pool")
 	return null
+
+
+func configure_simulation_backend(backend: String) -> bool:
+	if backend not in ["auto", "script", "native"] or kinetic_count() > 0:
+		return false
+	simulation_backend = backend
+	_simulation = null
+	_simulation_resolved = true
+	_simulation_quarantined = false
+	simulation_last_error = ""
+	var use_native := backend == "native" or (backend == "auto" and OS.get_name() == "macOS")
+	if use_native and ClassDB.class_exists(&"ProjectileSimulation"):
+		_simulation = ClassDB.instantiate(&"ProjectileSimulation") as RefCounted
+	if backend == "native" and _simulation == null:
+		_simulation_fail("native simulation unavailable")
+		return false
+	return true
+
+
+func active_simulation_backend() -> String:
+	if _simulation_quarantined:
+		return "disabled"
+	return "native" if _simulation != null else "script"
+
+
+func _ensure_simulation() -> bool:
+	if _simulation_quarantined:
+		return false
+	if not _simulation_resolved:
+		var selected := OS.get_environment("COMBAT_PROJECTILE_BACKEND")
+		return configure_simulation_backend(simulation_backend if selected.is_empty() else selected)
+	return true
+
+
+func _simulation_fail(message: String) -> void:
+	simulation_last_error = message
+	_simulation_quarantined = true
+	if _multimesh != null:
+		_multimesh.visible_instance_count = 0
+	push_error("ProjectilePool simulation: " + message)
+	if simulation_backend != "auto" and is_inside_tree():
+		get_tree().quit(2)
+
+
+func _native_apply_damage(target: Object, damage: float, damage_type: int) -> void:
+	CombatDamage.apply_to(target, damage, damage_type as CombatDamage.Type)
+
+
+## 检查只通过明确入口查看数值副本，不借用原生容器或维护第二份权威状态。
+func kinetic_state(index: int) -> Dictionary:
+	if _simulation != null:
+		return _simulation.call("inspect", index)
+	if index < 0 or index >= _array_live:
+		return {}
+	return {"position": _pos[index], "velocity": _vel[index], "life": _life[index], "damage": _damage[index]}
+
+
+func set_kinetic_lifetime(index: int, life: float) -> bool:
+	if _simulation != null:
+		return _simulation.call("set_lifetime", index, life)
+	if index < 0 or index >= _array_live or not is_finite(life):
+		return false
+	_life[index] = life
+	return true
+
+
+func clear_kinetic() -> void:
+	if _simulation != null:
+		_simulation.call("clear")
+	_array_live = 0

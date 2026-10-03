@@ -275,12 +275,14 @@ func _collect_env(root: Node) -> Dictionary:
 	var audio := String(ProjectSettings.get_setting("audio/driver/driver", ""))
 	var draw_backend := "unavailable"
 	var candidate_roster: Variant = root.get("combat_roster") if root != null else null
+	var pool: Variant = root.get("projectile_pool") if root != null else null
 	if root != null:
-		var pool: Variant = root.get("projectile_pool")
 		if pool != null and pool.has_method("active_draw_backend"):
 			draw_backend = String(pool.call("active_draw_backend"))
 	return {
 		"combat_draw_backend": draw_backend,
+		"combat_projectile_backend": pool.active_simulation_backend() if pool != null else "unavailable",
+		"projectile_simulation_error": pool.simulation_last_error if pool != null else "",
 		"combat_draw_backend_requested": OS.get_environment("COMBAT_DRAW_BACKEND"),
 		"combat_sim_detail": OS.get_environment("COMBAT_SIM_DETAIL") == "1",
 		"combat_npc_backend": OS.get_environment("COMBAT_NPC_BACKEND"),
