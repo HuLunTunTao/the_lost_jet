@@ -180,3 +180,14 @@ Agent 的运行检查仍通过 SSH 在 Mac mini 独立目录执行：
 `--checks build` 使用当前 Python 调用 build.py；`--build-target` 选择 debug/release。每次写入独立 manifest.json 与逐项日志，记录设备标签、源码/库 SHA、命令、耗时、退出码、成功标记与工具不可用情况。两项核心测试都使用显式失败检查，并验证 --force-fail 的退出 1 及 FAIL 标记。
 
 护航检查现在按模拟秒计量，使用正常时间尺度。固定种子入口为 npc_escort_deterministic_check，启动器必须传 --fixed-fps 60；清场伤害覆盖护盾与 HP，并检查敌舰确实死亡。距离/挡弹/脱队阈值保留。无威胁的护航阶段按速度误差推进，以舰船真实推进能力限制接近/转弯速度，并提前抵消向内惯性；脚本参考和原生实现保持同一规则。
+
+
+## 应用与自动检查退出
+
+正常退出统一使用 `RuntimeCleanup.cleanup_tree`：先取消预热、关闭池/音频创建入口，释放脱树爆炸实例和缓存，再把场景交给帧尾删除；等待音频播放对象弱引用失效，最多等待 2 秒，超时将成功码改为失败。窗口关闭由 SceneManager.request_quit 接入，保留原非零退出码。普通换场景不调用应用级 shutdown。
+
+SceneTree 自动检查继承 `scripts/test/automated_check_tree.gd`，用 `finish_check(code)` 结束，并在结束前断开持续采样回调。strict native 故障仍立即退出 2，不改成优雅结束。静音仅由自动化启动器环境标记控制，用户编辑器/F6 的音频行为保留。
+
+check.py 对正常用例要求具体成功标记、`runtime_cleanup: OK` 和无 ObjectDB/资源/RID 残留，兼容引擎的单数/复数诊断。故意遗留一个脱树 Node 的负对照即使退出 0 也必须判 FAIL。manifest 的 `clean_exit_required` 与 `exit_resource_diagnostics` 单独记录此门禁；strict 故障日志仍单列。
+
+2026-10-03 的 Mac mini 验证已清除正常库的池、音频、CanvasItem/纹理诊断。ASan 宿主的 npc_pilot_check 与 space_showcase_check 仍报 6/4 个 DummyShader RID；禁用扩展并切换脚本后端仍可复现后者，来源未完全定位。插桩整组状态保留 FAIL，不屏蔽诊断或宣称全部无泄漏。Windows/iOS 尚未验证本次退出改动。

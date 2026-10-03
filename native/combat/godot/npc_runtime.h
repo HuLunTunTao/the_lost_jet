@@ -42,7 +42,8 @@ struct NpcController::Impl {
 	struct Slot {
 		uint64_t weapon = 0;
 		int kind = -1;
-		int64_t speed = 600;
+		// 与脚本求拦截点前的标量转换一致，输入边界转 double，不改资源弹速。
+		double speed = 600;
 		double preferred = 450, maximum = 900;
 	};
 	std::array<Slot, 4> slots;

@@ -88,6 +88,7 @@ Object *Impl::guard(Object *context) {
 		return nullptr;
 	return Object::cast_to<Node2D>(g);
 }
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) 船体与 NpcPilot 上下文按位置传递是既有调用契约
 void Impl::perceive(Object *ship, Object *context, double delta) {
 	perception_cooldown -= delta;
 	Object *t = live(resolve(target));
@@ -148,7 +149,7 @@ void Impl::perceive(Object *ship, Object *context, double delta) {
 		Vector2 offset = position(ship) - position(t);
 		double d = offset.length_squared();
 		nearest = d > 0 ? std::sqrt(d) : 0;
-		flee += d < 1 ? Vector2(1, 0) : offset / d;
+		flee += d < 1 ? Vector2(1, 0) : offset / to_real(d);
 	}
 	if (!r && !t)
 		for (int64_t i = 0; i < enemies.size(); ++i) {
@@ -159,7 +160,7 @@ void Impl::perceive(Object *ship, Object *context, double delta) {
 			double d = offset.length_squared();
 			if (d < nearest * nearest)
 				nearest = d > 0 ? std::sqrt(d) : 0;
-			flee += d < 1 ? Vector2(1, 0) : offset / d;
+			flee += d < 1 ? Vector2(1, 0) : offset / to_real(d);
 		}
 	if (r) {
 		Dictionary teams = r->get("ships_by_team");
@@ -253,6 +254,7 @@ void Impl::tick_state(Object *ship, Object *context, double delta) {
 		break;
 	}
 }
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) 船体与 NpcPilot 上下文按位置传递是既有调用契约
 void Impl::fill_intent(Object *ship, Object *context) {
 	intent.mode = state;
 	intent.fire = intent.target != 0;
@@ -338,7 +340,7 @@ void Impl::fill_intent(Object *ship, Object *context) {
 				away = Vector2(1, 0);
 		} else if (away.length_squared() < .0001)
 			away = Vector2(1, 0);
-		Vector2 goal = position(host ? host : t) + away.normalized() * range;
+		Vector2 goal = position(host ? host : t) + away.normalized() * to_real(range);
 		bool los = grid && grid->has_method("has_line_of_sight")
 					   ? bool(grid->call("has_line_of_sight", pos, position(t)))
 					   : blocker(ship, t) == nullptr;
@@ -395,7 +397,7 @@ void Impl::fill_intent(Object *ship, Object *context) {
 			if (away.length_squared() < .0001)
 				away = Vector2(1, 0);
 		}
-		intent.goal = prim.shape.is_null() ? position(g) + away.normalized() * std::max(inflate, 16.0)
+		intent.goal = prim.shape.is_null() ? position(g) + away.normalized() * to_real(std::max(inflate, 16.0))
 										   : ray_surface(prim, position(g), away, inflate);
 	}
 	if (g && prim.shape.is_valid() && prim.shape->get_class() != StringName("CircleShape2D")) {

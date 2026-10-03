@@ -6,41 +6,80 @@ extends Node
 @export var scan_roots: PackedStringArray = PackedStringArray(["res://scene"])
 @export var extra_scenes: Array[PackedScene] = []
 
+## 可取消的绘制等待：取消时也发出信号，不能把协程永久挂在渲染服务器上。
+signal prewarm_frame_finished
+
 const ENTRY_SCRIPT_PATH := "res://scripts/vfx/vfx_prewarm_entry.gd"
 const EXPLOSION_SPRITE_SCENE := preload("res://scene/vfx/explosion/explosion_sprite.tscn")
 
 var _done: bool = false
 var _running: bool = false
+var _shutting_down: bool = false
 
 
 func _ready() -> void:
+	ExplosionFx.begin_session()
+	JetAudio.begin_session()
+	RenderingServer.frame_post_draw.connect(_on_frame_post_draw)
 	get_tree().node_added.connect(_on_node_added)
 	await _prewarm_registered()
+	if _shutting_down:
+		return
+
+
+func cancel_prewarm() -> void:
+	_shutting_down = true
+	if RenderingServer.frame_post_draw.is_connected(_on_frame_post_draw):
+		RenderingServer.frame_post_draw.disconnect(_on_frame_post_draw)
+	# headless可能永远没有post_draw；取消时主动唤醒，释放协程持有的帧/材质资源。
+	prewarm_frame_finished.emit()
+	var tree := get_tree()
+	if tree != null and tree.node_added.is_connected(_on_node_added):
+		tree.node_added.disconnect(_on_node_added)
+	for child in get_children():
+		if child is SubViewport:
+			child.queue_free()
+
+
+func _on_frame_post_draw() -> void:
+	prewarm_frame_finished.emit()
+
+
+func _exit_tree() -> void:
+	cancel_prewarm()
+	ExplosionFx.shutdown()
+	JetAudio.shutdown()
 
 
 func _on_node_added(node: Node) -> void:
-	if _done or _running:
+	if _shutting_down or _done or _running:
 		return
 	if node is Ground:
 		_prewarm_registered()
 
 
 func _prewarm_registered() -> void:
-	if _done or _running:
+	if _shutting_down or _done or _running:
 		return
 	_running = true
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
 	# 爆炸精灵优先：避免首枚导弹/舰毁在战斗帧里 load 大纹理。
 	await _prewarm_explosion_sprites()
+	if _shutting_down:
+		return
 	var packed_scenes := _discover_scenes()
 	for extra in extra_scenes:
 		if extra != null and extra not in packed_scenes:
 			packed_scenes.append(extra)
 	if not packed_scenes.is_empty():
 		await _prewarm_scenes(packed_scenes)
+		if _shutting_down:
+			return
 	_running = false
 	_done = true
+	if RenderingServer.frame_post_draw.is_connected(_on_frame_post_draw):
+		RenderingServer.frame_post_draw.disconnect(_on_frame_post_draw)
 
 
 func _discover_scenes() -> Array[PackedScene]:
@@ -100,8 +139,14 @@ func _prewarm_scenes(packed_scenes: Array[PackedScene]) -> void:
 		_warm_instance(instance)
 
 	await get_tree().process_frame
+	if _shutting_down:
+		return
 	await get_tree().process_frame
+	if _shutting_down:
+		return
 	await get_tree().process_frame
+	if _shutting_down:
+		return
 	if is_instance_valid(vp):
 		vp.queue_free()
 
@@ -120,9 +165,15 @@ func _prewarm_explosion_sprites() -> void:
 	add_child(vp)
 	for sf in ExplosionFx.collect_prewarm_frames():
 		await _warm_sprite_frames(vp, sf)
+		if _shutting_down:
+			return
 	ExplosionFx.warm_sprite_pool()
 	await get_tree().process_frame
+	if _shutting_down:
+		return
 	await get_tree().process_frame
+	if _shutting_down:
+		return
 	if is_instance_valid(vp):
 		vp.queue_free()
 
@@ -152,7 +203,11 @@ func _warm_sprite_frames(vp: SubViewport, sf: SpriteFrames) -> void:
 				return
 			sprite.frame = frame_idx
 			await get_tree().process_frame
-			await RenderingServer.frame_post_draw
+			if _shutting_down:
+				return
+			await prewarm_frame_finished
+			if _shutting_down:
+				return
 	if is_instance_valid(sprite):
 		sprite.stop()
 	if is_instance_valid(fx):

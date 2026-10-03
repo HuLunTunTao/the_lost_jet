@@ -40,6 +40,8 @@ int main(int argc, char **) {
 	check(!index.apply_updates({{Op::REMOVE, {0, 0}, 10}, {Op::APPEND, {0, 0}, 20}}));
 	check(!index.apply_updates({{Op::REMOVE, {1, 0}, 10}}));
 	check(!index.apply_updates({{Op::REMOVE, {0, 0}, 10}, {Op::REMOVE, {0, 0}, 10}}));
+	// 越界枚举值模拟不可信输入；CandidateOperation 是 scoped enum，落到其底层类型范围内是良定义的，本例验证该值被拒绝。
+	// NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
 	check(!index.apply_updates({{static_cast<Op>(2), {0, 0}, 10}}));
 	check(!index.apply_updates({{Op::APPEND, {0, 0}, 0}}));
 	check(index.query({0, 0}, 0, out));

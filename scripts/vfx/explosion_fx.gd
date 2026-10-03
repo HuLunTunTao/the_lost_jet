@@ -31,10 +31,12 @@ static var _sheet_frames_cache: Dictionary = {}
 static var _sprite_pool: Array[Node2D] = []
 static var _assets_ready: bool = false
 static var _pool_ready: bool = false
+static var _shutting_down: bool = false
+static var _pool_generation: int = 0
 
 
 static func ensure_assets_loaded() -> void:
-	if _assets_ready:
+	if _shutting_down or _assets_ready:
 		return
 	_variants.clear()
 	if not use_baked_sprites:
@@ -45,10 +47,13 @@ static func ensure_assets_loaded() -> void:
 
 
 static func warm_sprite_pool() -> void:
+	if _shutting_down:
+		return
 	ensure_assets_loaded()
 	while _sprite_pool.size() < POOL_SIZE:
 		var fx := SPRITE_SCENE.instantiate() as Node2D
 		fx.set_meta(&"pooled", true)
+		fx.set_meta(&"pool_generation", _pool_generation)
 		_sprite_pool.append(fx)
 	_pool_ready = true
 
@@ -59,6 +64,8 @@ static func collect_prewarm_frames() -> Array[SpriteFrames]:
 
 
 static func acquire_sprite() -> Node2D:
+	if _shutting_down:
+		return null
 	if not _pool_ready:
 		warm_sprite_pool()
 	while not _sprite_pool.is_empty():
@@ -66,7 +73,10 @@ static func acquire_sprite() -> Node2D:
 		if not is_instance_valid(raw):
 			continue
 		return raw as Node2D
-	return SPRITE_SCENE.instantiate() as Node2D
+	var fx := SPRITE_SCENE.instantiate() as Node2D
+	fx.set_meta(&"pooled", true)
+	fx.set_meta(&"pool_generation", _pool_generation)
+	return fx
 
 
 static func release_sprite_to_pool(fx: Node2D) -> bool:
@@ -74,6 +84,10 @@ static func release_sprite_to_pool(fx: Node2D) -> bool:
 		return false
 	if not bool(fx.get_meta(&"pooled", false)):
 		return false
+	# 重载前仍在播放的实例不能把旧资源带回新池；退出时也不能复活池。
+	if _shutting_down or int(fx.get_meta(&"pool_generation", -1)) != _pool_generation:
+		fx.queue_free()
+		return true
 	if fx.has_method(&"recycle"):
 		fx.call(&"recycle")
 	if _sprite_pool.size() < POOL_SIZE:
@@ -85,13 +99,37 @@ static func release_sprite_to_pool(fx: Node2D) -> bool:
 	return true
 
 
-static func reload_baked_assets() -> void:
+static func _free_idle_sprites() -> void:
+	# 空闲 Node 已脱离场景树，数组 clear 不会销毁它们，必须由池逐个释放。
+	_pool_generation += 1
+	for fx in _sprite_pool:
+		if is_instance_valid(fx):
+			fx.free()
+	_sprite_pool.clear()
+	_pool_ready = false
+
+
+static func shutdown() -> void:
+	_shutting_down = true
+	_free_idle_sprites()
 	_variants.clear()
 	_sheet_frames_cache.clear()
+	_blue_material_cache.clear()
 	_assets_ready = false
-	_pool_ready = false
-	_sprite_pool.clear()
-	if not use_baked_sprites:
+
+
+static func begin_session() -> void:
+	# 只有应用生命周期入口能重新启用，普通 acquire/预热不能撤销退出状态。
+	_shutting_down = false
+
+
+static func reload_baked_assets() -> void:
+	_free_idle_sprites()
+	_variants.clear()
+	_sheet_frames_cache.clear()
+	_blue_material_cache.clear()
+	_assets_ready = false
+	if _shutting_down or not use_baked_sprites:
 		return
 	ensure_assets_loaded()
 
@@ -105,7 +143,7 @@ static func play_at(
 		playback_speed: float = 1.0,
 		priority: bool = false
 	) -> Node2D:
-	if host == null:
+	if _shutting_down or host == null:
 		return null
 	if not _try_reserve(host, priority):
 		return null
@@ -149,6 +187,8 @@ static func _play_sprite(
 		return _play_particle(host, origin, scale, blue, playback_speed)
 	var frames := _variants[_Rng.stream("vfx_explosion").randi() % _variants.size()]
 	var fx := acquire_sprite()
+	if fx == null:
+		return null
 	fx.set_meta(&"pooled", true)
 	fx.global_position = origin
 	var display_scale: float

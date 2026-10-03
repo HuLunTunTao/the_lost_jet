@@ -29,7 +29,7 @@ static Vector2 intercept(Vector2 muzzle, double speed, Vector2 pos, Vector2 vel)
 				t = t2;
 		}
 	}
-	return t <= 0 ? pos : pos + vel * t;
+	return t <= 0 ? pos : pos + vel * to_real(t);
 }
 ObjectValue Impl::weapon_at(Object *ship, int i) {
 	Array list = ship->get("weapon_slots");
@@ -78,7 +78,11 @@ void Impl::sync_slots(Object *ship) {
 			s.preferred = number(def, "preferred_range", 450);
 			s.maximum = number(def, "max_range", 900);
 		}
-		s.speed = kind(w, "ProjectileWeapon") ? integer(w, "bullet_speed", 600) : integer(def, "bullet_speed", 600);
+		// 与脚本 float(bullet_speed) 一致：int64 全范围可转为有限 double，超出 2^53 时
+		// 可能舍入整数低位；不为静态告警增加仅原生生效的弹速上限或夹紧规则。
+		const int64_t raw_speed =
+			kind(w, "ProjectileWeapon") ? integer(w, "bullet_speed", 600) : integer(def, "bullet_speed", 600);
+		s.speed = static_cast<double>(raw_speed);
 	}
 }
 Vector2 Impl::ranges(Object *ship, int i) {
@@ -87,9 +91,9 @@ Vector2 Impl::ranges(Object *ship, int i) {
 	if (slots[i].kind == 2) {
 		double radius = double(ship->call("hull_radius"));
 		double pulse = double(ship->call("hull_max_length")) * 0.5 * 2.51;
-		return Vector2(pulse, pulse + radius);
+		return Vector2(to_real(pulse), to_real(pulse + radius));
 	}
-	return Vector2(slots[i].preferred, slots[i].maximum);
+	return Vector2(to_real(slots[i].preferred), to_real(slots[i].maximum));
 }
 bool Impl::ready(Object *ship, int i) {
 	ObjectValue w = weapon_at(ship, i);
@@ -102,6 +106,7 @@ bool Impl::slot_ok(Object *ship, double distance, bool bold) {
 	return sticky >= 0 && sticky < 4 && !(blocked_beams && (slots[sticky].kind == 1 || slots[sticky].kind == 2)) &&
 		   ready(ship, sticky) && distance <= ranges(ship, sticky).y && (!bold || close(ship, sticky));
 }
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) int 槽位与 double 距离相邻，重排后 bool 仍会相邻
 double Impl::score(Object *ship, int i, double distance, bool bold) {
 	Vector2 r = ranges(ship, i);
 	if (bold)
@@ -124,7 +129,8 @@ void Impl::evaluate_slots(Object *ship, Object *t, bool bold) {
 	sync_slots(ship);
 	t = live(resolve(target_id));
 	Array list = ship->get("weapon_slots");
-	int count = std::min<int64_t>(4, list.size());
+	// 槽位上限恒为 4 且 Array::size() 非负，min 结果落在 [0,4]，收窄到 int 不丢值。
+	const int count = static_cast<int>(std::min<int64_t>(4, list.size()));
 	if (count <= 0) {
 		slot_target = 0;
 		return;
@@ -157,7 +163,8 @@ void Impl::evaluate_slots(Object *ship, Object *t, bool bold) {
 				candidates = near;
 		}
 		int best = candidates.empty() ? 0 : candidates[0];
-		double best_score = -INFINITY, sticky_score = -INFINITY;
+		constexpr double no_score = -std::numeric_limits<double>::infinity();
+		double best_score = no_score, sticky_score = no_score;
 		bool sticky_okay = false;
 		for (int i : candidates) {
 			double s = score(ship, i, dist, bold);
@@ -221,7 +228,8 @@ void Impl::evaluate_fire(Object *ship, Object *t, bool bold, double delta) {
 	if (!t)
 		return;
 	Array list = ship->get("weapon_slots");
-	int count = std::min<int64_t>(4, list.size());
+	// 同 evaluate_slots：min 结果落在 [0,4]，收窄到 int 不丢值。
+	const int count = static_cast<int>(std::min<int64_t>(4, list.size()));
 	if (!count)
 		return;
 	primary_slot = std::clamp(primary_slot, 0, count - 1);

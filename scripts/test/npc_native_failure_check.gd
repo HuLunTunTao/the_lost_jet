@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## 故障注入验证入口拒绝、晚期输出拒绝和 auto 隔离；强制模式由独立子进程验证退出码。
 const SHIP := preload("res://scene/entity/ship/ship.tscn")
@@ -51,7 +51,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--forced-npc" in args:
 		_check_auto_npc("native")
-		return # 必须由严格后端以 2 退出，不能再调用 quit(0) 覆盖结果。
+		return # 必须由严格后端以 2 退出，不能再调用 finish_check(0) 覆盖结果。
 	if "--forced-draw" in args:
 		_check_auto_draw("native")
 		return
@@ -64,11 +64,11 @@ func _run() -> void:
 		_check_auto_draw("auto")
 	if failures.is_empty():
 		print("npc_native_failure_check: OK checks=%d" % checks)
-		quit(0)
+		finish_check(0)
 	else:
 		for failure in failures:
 			printerr(failure)
-		quit(1)
+		finish_check(1)
 
 func _ship(parent: Node) -> Ship:
 	var ship := SHIP.instantiate() as Ship

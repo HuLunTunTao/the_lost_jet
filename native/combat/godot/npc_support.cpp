@@ -191,11 +191,12 @@ double extent(Object *body) {
 			Vector2 h = rect->get_size() * 0.5;
 			for (double x : {-1.0, 1.0})
 				for (double y : {-1.0, 1.0})
-					result = std::max(result, double(origin.distance_to(s.xf.xform(Vector2(h.x * x, h.y * y)))));
+					result = std::max(
+						result, double(origin.distance_to(s.xf.xform(Vector2(to_real(h.x * x), to_real(h.y * y))))));
 		} else if (auto *cap = Object::cast_to<CapsuleShape2D>(s.shape.ptr())) {
 			double h = cap->get_height() * 0.5;
-			result = std::max(result, std::max(double(origin.distance_to(s.xf.xform(Vector2(0, -h)))),
-											   double(origin.distance_to(s.xf.xform(Vector2(0, h))))) +
+			result = std::max(result, std::max(double(origin.distance_to(s.xf.xform(Vector2(0, to_real(-h))))),
+											   double(origin.distance_to(s.xf.xform(Vector2(0, to_real(h)))))) +
 										  cap->get_radius() * scale(s.xf));
 		} else if (auto *poly = Object::cast_to<ConvexPolygonShape2D>(s.shape.ptr())) {
 			auto points = poly->get_points();
@@ -206,15 +207,16 @@ double extent(Object *body) {
 	}
 	return result;
 }
-static double sign_or(double x) {
-	return std::abs(x) < 0.0001 ? 1.0 : (x > 0 ? 1.0 : -1.0);
+// 符号分量恒为 ±1，直接以 real_t 返回，供 Vector2 分量使用时不再隐式收窄。
+static real_t sign_or(double x) {
+	return std::abs(x) < 0.0001 ? real_t(1) : (x > 0 ? real_t(1) : real_t(-1));
 }
 Surface query(const Shape &s, Vector2 from, double inflate) {
 	inflate = std::max(inflate, 0.0);
 	Vector2 origin = s.xf.get_origin();
 	double rot = s.xf.get_rotation();
 	Vector2 sc = s.xf.get_scale();
-	Vector2 p = (from - origin).rotated(-rot);
+	Vector2 p = (from - origin).rotated(to_real(-rot));
 	Vector2 n(1, 0);
 	double sdf;
 	if (auto *rect = Object::cast_to<RectangleShape2D>(s.shape.ptr())) {
@@ -224,8 +226,11 @@ Surface query(const Shape &s, Vector2 from, double inflate) {
 		if (q.x > 0 && q.y > 0) {
 			double len = q.length();
 			sdf = len;
-			n = len > 0.0001 ? q / len : Vector2(1, 0);
-			n = Vector2(n.x * (p.x > 0 ? 1 : p.x < 0 ? -1 : 0), n.y * (p.y > 0 ? 1 : p.y < 0 ? -1 : 0));
+			n = len > 0.0001 ? q / to_real(len) : Vector2(1, 0);
+			// 法线符号只有 -1/0/1；先定型 real_t，避免条件表达式里的 int 隐式收窄。
+			const real_t sign_x = p.x > 0 ? real_t(1) : (p.x < 0 ? real_t(-1) : real_t(0));
+			const real_t sign_y = p.y > 0 ? real_t(1) : (p.y < 0 ? real_t(-1) : real_t(0));
+			n = Vector2(n.x * sign_x, n.y * sign_y);
 		} else if (q.x > q.y) {
 			sdf = q.x;
 			n = Vector2(sign_or(p.x), 0);
@@ -234,19 +239,19 @@ Surface query(const Shape &s, Vector2 from, double inflate) {
 			n = Vector2(0, sign_or(p.y));
 		}
 		sdf -= inflate;
-		n = n.rotated(rot).normalized();
+		n = n.rotated(to_real(rot)).normalized();
 	} else if (auto *cap = Object::cast_to<CapsuleShape2D>(s.shape.ptr())) {
 		double rad = cap->get_radius() * scale(s.xf);
 		double half = std::max(cap->get_height() * std::abs(double(sc.y)) * 0.5 - rad, 0.0);
-		Vector2 d = p - Vector2(0, std::clamp(double(p.y), -half, half));
+		Vector2 d = p - Vector2(0, to_real(std::clamp(double(p.y), -half, half)));
 		double len = d.length();
 		if (len > 0.0001) {
-			n = d / len;
+			n = d / to_real(len);
 			sdf = len - rad;
 		} else
 			sdf = -rad;
 		sdf -= inflate;
-		n = n.rotated(rot).normalized();
+		n = n.rotated(to_real(rot)).normalized();
 	} else {
 		auto *circle = Object::cast_to<CircleShape2D>(s.shape.ptr());
 		double rad = circle ? circle->get_radius() * scale(s.xf) : 16.0 * scale(s.xf);
@@ -254,18 +259,18 @@ Surface query(const Shape &s, Vector2 from, double inflate) {
 		Vector2 d = from - origin;
 		double len = d.length();
 		if (len > 0.0001)
-			n = d / len;
-		return {origin + n * rad, n, len - rad};
+			n = d / to_real(len);
+		return {origin + n * to_real(rad), n, len - rad};
 	}
-	return {from - n * sdf, n, sdf};
+	return {from - n * to_real(sdf), n, sdf};
 }
 Surface query_body(Object *body, Vector2 from, double inflate) {
 	auto list = shapes(body);
 	if (list.empty()) {
 		Vector2 d = from - position(body);
 		double len = d.length(), r = std::max(16.0 + inflate, 1.0);
-		Vector2 n = len > 0.0001 ? d / len : Vector2(1, 0);
-		return {position(body) + n * r, n, len - r};
+		Vector2 n = len > 0.0001 ? d / to_real(len) : Vector2(1, 0);
+		return {position(body) + n * to_real(r), n, len - r};
 	}
 	Surface best;
 	best.sdf = std::numeric_limits<double>::infinity();
@@ -285,31 +290,32 @@ Vector2 ray_surface(const Shape &s, Vector2 origin, Vector2 dir, double inflate)
 		Vector2 oc = origin - s.xf.get_origin();
 		double b = oc.dot(dir), c = oc.dot(oc) - r * r, disc = b * b - c;
 		if (disc < 0)
-			return s.xf.get_origin() + dir * r;
+			return s.xf.get_origin() + dir * to_real(r);
 		double t = -b + std::sqrt(disc);
 		if (t < 0)
 			t = -b - std::sqrt(disc);
-		return origin + dir * std::max(t, 0.0);
+		return origin + dir * to_real(std::max(t, 0.0));
 	}
 	double lo = 0, hi = 8000;
 	for (int i = 0; i < 28; ++i) {
 		double t = (lo + hi) * 0.5;
-		if (query(s, origin + dir * t, inflate).sdf < 0)
+		if (query(s, origin + dir * to_real(t), inflate).sdf < 0)
 			lo = t;
 		else
 			hi = t;
 	}
-	return origin + dir * hi;
+	return origin + dir * to_real(hi);
 }
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) 自己/目标/遮挡建筑按位置传递是既有调用契约
 bool blocked_building(Object *ship, Object *target, Object *building) {
 	Vector2 from = position(ship), to = position(target), segment = to - from;
 	double len = segment.length();
 	if (len < 8)
 		return false;
-	Vector2 dir = segment / len;
+	Vector2 dir = segment / to_real(len);
 	double inflate = double(ship->call("hull_radius")) * 0.35;
 	for (int i = 1; i < 4; ++i)
-		if (query_body(building, from + dir * (len * i / 4.0), inflate).sdf < 0)
+		if (query_body(building, from + dir * to_real(len * i / 4.0), inflate).sdf < 0)
 			return true;
 	return false;
 }
@@ -335,7 +341,7 @@ Vector2 approach(Object *ship, Object *target, Vector2 goal, Object *grid) {
 		Vector2 away = position(target) - position(b);
 		if (away.length_squared() < 1)
 			away = Vector2(1, 0);
-		return position(b) + away.normalized() * (extent(b) + 96.0);
+		return position(b) + away.normalized() * to_real(extent(b) + 96.0);
 	}
 	return goal;
 }

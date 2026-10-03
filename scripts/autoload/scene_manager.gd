@@ -10,6 +10,25 @@ var multiplayer_scene = preload("res://scene/ground/multiplayer_ground.tscn")
 
 var multiplayer_connect_page=preload("res://scene/ui/page/multiplayer_connect_page.tscn")
 
+var _quit_requested: bool = false
+
+func _ready() -> void:
+	# 窗口关闭也走收尾，不能让默认立即quit跳过脱树对象池和音频退休队列。
+	get_tree().auto_accept_quit = false
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		request_quit()
+
+func request_quit(exit_code: int = 0) -> void:
+	if _quit_requested:
+		return
+	_quit_requested = true
+	var tree := get_tree()
+	# 保留等待协程的owner到quit；其余节点由共用流程删除。
+	var cleaned := await RuntimeCleanup.cleanup_tree(tree, self)
+	tree.quit(exit_code if cleaned or exit_code != 0 else 1)
+
 func change_scene(scene_name:String) ->void:
 	var scene_to_load
 	match scene_name:

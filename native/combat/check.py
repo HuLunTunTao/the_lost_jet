@@ -18,7 +18,7 @@ FORMAT_VERSION = "22.1.7"
 GODOT_TESTS = [
     "candidate_native_safety_check", "combat_roster_check", "npc_native_failure_check",
     "npc_native_lifetime_check", "npc_native_contract_check", "projectile_draw_check",
-    "kinetic_projectile_check", "npc_pilot_check", "combat_roster_lifecycle_check", "space_showcase_check",
+    "runtime_cleanup_check", "kinetic_projectile_check", "npc_pilot_check", "combat_roster_lifecycle_check", "space_showcase_check",
 ]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--checks", nargs="+", choices=["static", "build", "core", "godot", "window"], default=["static"])
@@ -54,7 +54,27 @@ def unavailable(name, reason):
     rows.append({"name": name, "status": "UNAVAILABLE", "reason": reason})
     save()
 
-def run(name, command, expected=0, env=None, marker=None):
+def find_tool(name, extra_dirs=("/opt/homebrew/opt/llvm/bin",)):
+    # Homebrew LLVM 通常不在 PATH；回退只影响查找位置，版本仍由下方 marker 校验 22.1.7。
+    found = shutil.which(name)
+    if found:
+        return found
+    if os.path.sep in name:
+        return None
+    for folder in extra_dirs:
+        candidate = os.path.join(folder, name)
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+def exit_resource_diagnostics(log):
+    # 引擎对1个对象/句柄使用单数，不能只匹配“instances / RIDs”而漏掉小规模泄漏。
+    return sum(("ObjectDB instance" in line and "leaked" in line)
+               or ("resource" in line.lower() and "still in use" in line)
+               or ("RID" in line and "leaked" in line)
+               for line in log.splitlines())
+
+def run(name, command, expected=0, env=None, marker=None, clean_exit=False):
     started = time.monotonic()
     try:
         proc = subprocess.run(command, cwd=PROJECT, env=env, text=True, stdout=subprocess.PIPE,
@@ -66,8 +86,11 @@ def run(name, command, expected=0, env=None, marker=None):
     ok = code == expected and (marker is None or marker in log)
     if marker and any(text in log for text in ["SCRIPT ERROR:", "AddressSanitizer:", "runtime error:"]):
         ok = False
+    if clean_exit and ("runtime_cleanup: OK" not in log or exit_resource_diagnostics(log)):
+        ok = False
     rows.append({"name": name, "status": "PASS" if ok else "FAIL", "exit": code,
-                 "expected_exit": expected, "command": command, "seconds": time.monotonic() - started,
+                 "expected_exit": expected, "clean_exit_required": clean_exit,
+                 "exit_resource_diagnostics": exit_resource_diagnostics(log), "command": command, "seconds": time.monotonic() - started,
                  "warning_lines": sum(": warning:" in line for line in log.splitlines()),
                  # 保留宿主退出资源诊断及预期故障注入日志，行为门禁通过不代表日志无告警。
                  "diagnostic_lines": sum(line.startswith(("WARNING:", "ERROR:")) for line in log.splitlines())})
@@ -77,29 +100,34 @@ def run(name, command, expected=0, env=None, marker=None):
 
 if "static" in args.checks:
     sources = sorted(str(p) for folder in ["core", "godot", "tests"] for p in (ROOT / folder).glob("*") if p.suffix in [".h", ".cpp"])
-    if shutil.which(args.clang_format):
-        ok, version = run("format_version", [args.clang_format, "--version"], marker=FORMAT_VERSION)
+    tool_format = find_tool(args.clang_format)
+    if tool_format:
+        ok, version = run("format_version", [tool_format, "--version"], marker=FORMAT_VERSION)
         if ok:
-            run("format", [args.clang_format, "--dry-run", "--Werror"] + sources)
+            run("format", [tool_format, "--dry-run", "--Werror"] + sources)
     else:
         unavailable("format", "clang-format " + FORMAT_VERSION + " missing")
-    if shutil.which(args.clang_tidy):
-        flags = ["-std=c++17", "-I" + str(ROOT)]
+    tool_tidy = find_tool(args.clang_tidy)
+    if tool_tidy:
+        # 静态检查必须带实际构建的异常语义：自有源码与 godot-cpp 均以禁异常编译，
+        # 缺了 -fno-exceptions 会让 bugprone-exception-escape 报出与构建不符的假阳性。
+        flags = ["-std=c++17", "-I" + str(ROOT), "-fno-exceptions"]
         for folder in ["include", "gen/include", "gdextension"]:
             flags += ["-isystem", str(ROOT / "vendor/godot-cpp" / folder)]
         if sys.platform == "darwin":
             sdk = subprocess.check_output(["xcrun", "--show-sdk-path"], text=True).strip()
             flags += ["-isysroot", sdk, "-isystem", sdk + "/usr/include/c++/v1", "-isystem", sdk + "/usr/include"]
         elif os.name == "nt":
-            flags += ["-fms-compatibility"]
+            # 对应核心测试的 /EHs-c- /D_HAS_EXCEPTIONS=0。
+            flags += ["-fms-compatibility", "-D_HAS_EXCEPTIONS=0"]
             for folder in os.environ.get("INCLUDE", "").split(";"):
                 if folder:
                     flags += ["-isystem", folder]
-        run("tidy_version", [args.clang_tidy, "--version"], marker=FORMAT_VERSION)
+        run("tidy_version", [tool_tidy, "--version"], marker=FORMAT_VERSION)
         for source in sources:
             if source.endswith(".cpp"):
                 name = "tidy_" + Path(source).stem
-                run(name, [args.clang_tidy, "--checks=-*,clang-analyzer-*,bugprone-*,performance-*",
+                run(name, [tool_tidy, "--checks=-*,clang-analyzer-*,bugprone-*,performance-*",
                            "--header-filter=^" + str(ROOT / "core") + "/", source, "--"] + flags)
     else:
         unavailable("tidy", "clang-tidy missing")
@@ -162,7 +190,12 @@ if "godot" in args.checks or "window" in args.checks:
                     env["NPC_CHECK_SEED"] = str(seed)
                     command += ["--fixed-fps", "60"]
                 command += ["-s", "res://scripts/test/deferred_check_runner.gd"]
-                run(script + ("_" + str(seed) if seed else ""), command, env=env, marker=": OK")
+                run(script + ("_" + str(seed) if seed else ""), command, env=env, marker=script.replace("_deterministic", "") + ": OK", clean_exit=True)
+            for label, flags, expected in [("application_quit", [], 0), ("application_quit_failure", ["--failure"], 1)]:
+                env = dict(base, CPP_DRAW_TEST_SCRIPT="res://scripts/test/application_quit_check.gd")
+                run(label, [args.godot, "--headless", "--path", str(PROJECT), "-s",
+                            "res://scripts/test/deferred_check_runner.gd", "--"] + flags,
+                    expected=expected, env=env, marker="application_quit_check: OK", clean_exit=True)
             for label, script, flag, marker in [
                 ("strict_npc", "npc_native_failure_check", "--forced-npc", "NpcPilot native:"),
                 ("strict_draw", "npc_native_failure_check", "--forced-draw", "ProjectilePool: draw build failed:"),
@@ -188,11 +221,13 @@ if "godot" in args.checks or "window" in args.checks:
                 command += ["--args", "--log-file", str(log_file)] + engine_args
                 ok, _ = run("window", command, env=env)
                 log = log_file.read_text() if log_file.exists() else ""
-                rows[-1]["status"] = "PASS" if ok and "ship_loadout_draw_check: OK" in log and "SCRIPT ERROR:" not in log else "FAIL"
+                rows[-1]["status"] = "PASS" if ok and "ship_loadout_draw_check: OK" in log and "SCRIPT ERROR:" not in log and "runtime_cleanup: OK" in log and not exit_resource_diagnostics(log) else "FAIL"
+                rows[-1]["clean_exit_required"] = True
+                rows[-1]["exit_resource_diagnostics"] = exit_resource_diagnostics(log)
                 rows[-1]["diagnostic_lines"] = sum(line.startswith(("WARNING:", "ERROR:")) for line in log.splitlines())
                 save()
             else:
-                run("window", [args.godot] + engine_args, env=env, marker="ship_loadout_draw_check: OK")
+                run("window", [args.godot] + engine_args, env=env, marker="ship_loadout_draw_check: OK", clean_exit=True)
 manifest["finished_utc"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
 manifest["status"] = "INCOMPLETE" if any(row["status"] == "UNAVAILABLE" for row in rows) else "FAIL" if any(row["status"] == "FAIL" for row in rows) else "PASS_WITH_FINDINGS" if any(row.get("warning_lines", 0) or row.get("diagnostic_lines", 0) for row in rows) else "PASS"
 save()

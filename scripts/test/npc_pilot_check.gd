@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## Headless：拦截解误差 < 1px；flee 双阈值滞回无抖动。
 ## preload 避免依赖尚未写入的 global class cache。
@@ -593,8 +593,8 @@ func _record_aim(count: bool) -> void:
 func _finish(failures: PackedStringArray) -> void:
 	if failures.is_empty():
 		print("npc_pilot_check: OK")
-		quit(0)
+		finish_check(0)
 	else:
 		for line in failures:
 			push_error("npc_pilot_check: " + line)
-		quit(1)
+		finish_check(1)

@@ -26,6 +26,8 @@ int main(int argc, char **) {
 	// 扩容和循环边界通过 sanitizer 检查；核心无 Godot 宿主依赖。
 	std::vector<combat::DrawInstance> instances;
 	for (int i = 0; i < 32768; ++i) {
+		// 该用例有意不 reserve，覆盖 push_back 的真实扩容路径，由 sanitizer 与边界检查验收。
+		// NOLINTNEXTLINE(performance-inefficient-vector-operation)
 		instances.push_back(
 			combat::build_instance({static_cast<float>(i), -1000}, {600, 100}, color, identity, {7, -0.5f}));
 	}

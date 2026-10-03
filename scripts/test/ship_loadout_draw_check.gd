@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## 真实窗口加载 F6 场景，注入同一输入动作验证 QWER、推进、击杀与 HUD 绑定。
 var _failures: PackedStringArray = []
@@ -104,8 +104,8 @@ func _run() -> void:
 func _finish() -> void:
 	if _failures.is_empty():
 		print("ship_loadout_draw_check: OK")
-		quit.call_deferred(0)
+		finish_check.call_deferred(0)
 	else:
 		for failure in _failures:
 			push_error(failure)
-		quit.call_deferred(1)
+		finish_check.call_deferred(1)

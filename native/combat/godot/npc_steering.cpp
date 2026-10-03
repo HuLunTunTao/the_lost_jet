@@ -14,15 +14,16 @@ static double wrap(double v) {
 static Vector2 arrive(Vector2 from, Vector2 to, double speed, double slow = 140) {
 	Vector2 d = to - from;
 	double len = d.length();
-	return len < 1 ? Vector2() : d * (speed * std::min(len / std::max(slow, 1.0), 1.0) / len);
+	return len < 1 ? Vector2() : d * to_real(speed * std::min(len / std::max(slow, 1.0), 1.0) / len);
 }
 static Vector2 limit_ff(Vector2 v, Vector2 ff, double speed) {
 	if (v.length() <= speed)
 		return v;
 	if (ff.length() >= speed)
-		return ff.limit_length(speed);
-	return ff + (v - ff).limit_length(speed - ff.length());
+		return ff.limit_length(to_real(speed));
+	return ff + (v - ff).limit_length(to_real(speed - ff.length()));
 }
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) 五个同型向量按位置传递是既有调用契约，重排会降低调用点可读性
 static Vector2 contour_velocity(Vector2 from, Vector2 slot, Vector2 closest, Vector2 normal, double sdf, Vector2 ff,
 								double speed) {
 	normal = normal.length_squared() < .0001 ? Vector2(1, 0) : normal.normalized();
@@ -31,30 +32,30 @@ static Vector2 contour_velocity(Vector2 from, Vector2 slot, Vector2 closest, Vec
 		tan = -tan;
 	if (sdf < 0) {
 		double push = std::max(-sdf, 24.0) * 2.4;
-		Vector2 rel = normal * std::max(push, speed * .55);
+		Vector2 rel = normal * to_real(std::max(push, speed * .55));
 		double inward = rel.dot(-normal);
 		if (inward > 0)
-			rel += normal * inward;
+			rel += normal * to_real(inward);
 		return limit_ff(ff + rel, ff, speed);
 	}
 	if (sdf > 4) {
-		Vector2 to = closest + tan * std::max(sdf * .45, 48.0) - from;
+		Vector2 to = closest + tan * to_real(std::max(sdf * .45, 48.0)) - from;
 		if (to.length_squared() < 1)
 			to = tan;
 		Vector2 heading = to.normalized();
 		double close = heading.dot(-normal);
 		if (close > .35) {
-			heading += normal * (close - .35);
+			heading += normal * to_real(close - .35);
 			heading = heading.length_squared() < .0001 ? tan : heading.normalized();
 		}
-		return limit_ff(ff + heading * speed, ff, speed);
+		return limit_ff(ff + heading * to_real(speed), ff, speed);
 	}
-	Vector2 v = ff + tan * along.dot(tan) * 2.8 + normal * (-sdf) * 2.4;
+	Vector2 v = ff + tan * along.dot(tan) * 2.8 + normal * to_real(-sdf) * 2.4;
 	if (sdf <= 0) {
 		Vector2 rel = v - ff;
 		double inward = rel.dot(-normal);
 		if (inward > 0)
-			rel += normal * inward;
+			rel += normal * to_real(inward);
 		v = ff + rel;
 	}
 	return limit_ff(v, ff, speed);
@@ -65,32 +66,32 @@ static Vector2 orbit_velocity(Vector2 from, Vector2 center, Vector2 slot, double
 	double dist = offset.length();
 	Vector2 sd = so.length_squared() > .0001 ? so.normalized() : Vector2(1, 0);
 	if (dist < 16)
-		return limit_ff(sd * speed + ff, ff, speed);
-	Vector2 radial = offset / dist, tan(-radial.y, radial.x);
+		return limit_ff(sd * to_real(speed) + ff, ff, speed);
+	Vector2 radial = offset / to_real(dist), tan(-radial.y, radial.x);
 	double da = wrap(double(so.angle()) - double(offset.angle()));
 	if (dist > r + 4) {
 		double gamma = std::asin(clamp(r / dist, 0, .999));
 		double sign = da > 0 ? 1 : -1;
 		if (std::abs(da) < .02)
 			sign = tan.dot(ff) >= 0 ? 1 : -1;
-		Vector2 graze = (-radial).rotated(sign * gamma);
+		Vector2 graze = (-radial).rotated(to_real(sign * gamma));
 		if (graze.length_squared() < .0001)
-			graze = tan * sign;
-		return limit_ff(ff + graze.normalized() * speed, ff, speed);
+			graze = tan * to_real(sign);
+		return limit_ff(ff + graze.normalized() * to_real(speed), ff, speed);
 	}
-	Vector2 vt = tan * da * r * 2.8;
+	Vector2 vt = tan * to_real(da) * to_real(r) * 2.8;
 	double error = r - dist;
-	Vector2 vr = radial * error * 2.4;
+	Vector2 vr = radial * to_real(error) * 2.4;
 	if (dist < r * .72) {
-		vt *= clamp(dist / std::max(r * .72, 1.0), .12, 1);
-		vr = radial * std::max(error, r * .25) * 2.4;
+		vt *= to_real(clamp(dist / std::max(r * .72, 1.0), .12, 1));
+		vr = radial * to_real(std::max(error, r * .25)) * 2.4;
 	}
 	Vector2 v = ff + vt + vr;
 	if (dist <= r) {
 		Vector2 rel = v - ff;
 		double inward = rel.dot(-radial);
 		if (inward > 0)
-			rel -= (-radial) * inward;
+			rel -= (-radial) * to_real(inward);
 		v = ff + rel;
 	}
 	return limit_ff(v, ff, speed);
@@ -105,7 +106,7 @@ Vector2 Impl::avoid(Object *ship, Vector2 v, Object *grid) {
 	for (double d : samples) {
 		if (!grid_value)
 			return v;
-		blocked = grid_value->call("is_blocked", position(ship) + dir * d);
+		blocked = grid_value->call("is_blocked", position(ship) + dir * to_real(d));
 		if (blocked)
 			break;
 	}
@@ -115,12 +116,12 @@ Vector2 Impl::avoid(Object *ship, Vector2 v, Object *grid) {
 	int best_clear = -1;
 	std::array<double, 4> angles{avoid_sign * .61, -avoid_sign * .61, avoid_sign * 1.05, -avoid_sign * 1.05};
 	for (double angle : angles) {
-		Vector2 candidate = dir.rotated(angle);
+		Vector2 candidate = dir.rotated(to_real(angle));
 		int clear = 0;
 		for (double d : samples) {
 			if (!grid_value)
 				return v;
-			if (!bool(grid_value->call("is_blocked", position(ship) + candidate * d)))
+			if (!bool(grid_value->call("is_blocked", position(ship) + candidate * to_real(d))))
 				++clear;
 		}
 		if (clear > best_clear) {
@@ -149,19 +150,19 @@ Vector2 Impl::desired_velocity(Object *ship, double speed) {
 		else {
 			Vector2 heading = ff.normalized();
 			double along = to.dot(heading);
-			Vector2 lateral = to - heading * along;
+			Vector2 lateral = to - heading * to_real(along);
 			double correction = along >= 0	   ? std::min(along * 1.1, speed * .6)
 								: along > -420 ? std::max(along * 1.1, -double(ff.length()))
 											   : along * 1.1;
-			v = ff + heading * correction + (lateral * 1.4).limit_length(speed * .45);
+			v = ff + heading * to_real(correction) + (lateral * 1.4).limit_length(to_real(speed * .45));
 		}
 		if (v.length() > speed)
-			v = v.limit_length(speed);
+			v = v.limit_length(to_real(speed));
 		if (v.length() > 8) {
 			Vector2 ahead = v.normalized(), lat(-ahead.y, ahead.x);
 			v -= lat * velocity(ship).dot(lat) * .35;
 			if (v.length() > speed)
-				v = v.limit_length(speed);
+				v = v.limit_length(to_real(speed));
 		}
 		return grid ? avoid(ship, v, grid) : v;
 	}
@@ -169,7 +170,7 @@ Vector2 Impl::desired_velocity(Object *ship, double speed) {
 		Vector2 d = intent.goal - pos;
 		if (d.length_squared() < .0001)
 			d = facing(ship);
-		Vector2 v = d.normalized() * speed;
+		Vector2 v = d.normalized() * to_real(speed);
 		return grid ? avoid(ship, v, grid) : v;
 	}
 	if (intent.mode == Mode::RETURN || (intent.mode == Mode::ATTACK && !intent.fire)) {
@@ -191,7 +192,7 @@ Vector2 Impl::desired_velocity(Object *ship, double speed) {
 	Object *host = host_building(t);
 	Vector2 offset = pos - position(host ? host : t);
 	double dist = offset.length();
-	Vector2 radial = dist > .001 ? offset / dist : Vector2(1, 0), tangent(-radial.y, radial.x);
+	Vector2 radial = dist > .001 ? offset / to_real(dist) : Vector2(1, 0), tangent(-radial.y, radial.x);
 	double along = tangent.dot(velocity(ship));
 	if (orbit_sign == 0)
 		orbit_sign = along >= 0 ? 1 : -1;
@@ -203,8 +204,9 @@ Vector2 Impl::desired_velocity(Object *ship, double speed) {
 	double weight = 1 - clamp(error / std::max(intent.range, 1.0), 0, 1);
 	if (error < 36)
 		weight = 1;
-	Vector2 mixed = v * (1 - weight * .45) + tangent * orbit_sign * speed * .55 * weight;
-	return mixed.length() > speed ? mixed.limit_length(speed) : mixed;
+	Vector2 mixed =
+		v * to_real(1 - weight * .45) + tangent * to_real(orbit_sign) * to_real(speed) * .55 * to_real(weight);
+	return mixed.length() > speed ? mixed.limit_length(to_real(speed)) : mixed;
 }
 Vector2 Impl::orbit_heading(Object *ship) {
 	if (intent.contour && intent.normal.length_squared() > .0001) {
@@ -247,7 +249,7 @@ Vector2 Impl::reject_inward(Object *ship, Vector2 direction) {
 		double dist = from.length();
 		if (dist < 1)
 			return direction;
-		radial = from / dist;
+		radial = from / to_real(dist);
 		near = dist <= intent.radius + 28;
 	}
 	if (!near)
@@ -255,7 +257,7 @@ Vector2 Impl::reject_inward(Object *ship, Vector2 direction) {
 	double inward_speed = direction.normalized().dot(-radial);
 	if (inward_speed <= 0)
 		return direction;
-	Vector2 stripped = direction.normalized() + radial * inward_speed;
+	Vector2 stripped = direction.normalized() + radial * to_real(inward_speed);
 	return stripped.length_squared() < .0001 ? Vector2(-radial.y, radial.x) : stripped.normalized();
 }
 Vector2 Impl::shot_direction(Object *ship, double delta) {
@@ -269,7 +271,7 @@ Vector2 Impl::shot_direction(Object *ship, double delta) {
 					aim_target = id(t);
 					smooth_aim = p;
 				} else
-					smooth_aim = smooth_aim.lerp(p, 1 - std::exp(-delta / .14));
+					smooth_aim = smooth_aim.lerp(p, to_real(1 - std::exp(-delta / .14)));
 				p = smooth_aim;
 			}
 			Vector2 to = p - position(ship);
@@ -295,7 +297,8 @@ void Impl::steer(Object *ship, double delta, bool full) {
 	Vector2 face = facing(ship), raw;
 	if (full) {
 		Vector2 desired = desired_velocity(ship, profile.max_speed);
-		v_smooth = v_smooth.length_squared() < .0001 ? desired : v_smooth.lerp(desired, 1 - std::exp(-delta / .16));
+		v_smooth =
+			v_smooth.length_squared() < .0001 ? desired : v_smooth.lerp(desired, to_real(1 - std::exp(-delta / .16)));
 		Vector2 shot = shot_direction(ship, delta), go = shot;
 		double on = intent.radius > 1 ? 10 : 14, off = intent.radius > 1 ? 6 : 8;
 		if (v_smooth.length() > on)
@@ -328,7 +331,7 @@ void Impl::steer(Object *ship, double delta, bool full) {
 					escape = true;
 				}
 			} else if (dist > 1 && dist < intent.radius) {
-				Vector2 radial = from / dist;
+				Vector2 radial = from / to_real(dist);
 				if (velocity(ship).dot(-radial) > 12 || dist < intent.radius * .85) {
 					go = radial;
 					need = intent.thrust;
@@ -430,8 +433,8 @@ void Impl::steer(Object *ship, double delta, bool full) {
 			heading = raw;
 		else {
 			double step = (commit_aim && intent.fire ? 200 : 420) * NPC_PI / 180 * delta;
-			heading = Vector2::from_angle(heading.angle() +
-										  clamp(wrap(double(raw.angle()) - double(heading.angle())), -step, step));
+			heading = Vector2::from_angle(
+				to_real(heading.angle() + clamp(wrap(double(raw.angle()) - double(heading.angle())), -step, step)));
 		}
 	}
 	if (!full || follow_velocity)
@@ -450,7 +453,7 @@ void Impl::steer(Object *ship, double delta, bool full) {
 		noise_rad += (0 - noise_rad) * (1 - std::exp(-delta / .08));
 	else
 		noise_rad = 0;
-	aim = heading.rotated(noise_rad);
+	aim = heading.rotated(to_real(noise_rad));
 	aim = aim.length_squared() < .0001 ? face : aim.normalized();
 	was_thrusting = thrusting;
 }

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 var roster := CombatRoster.new()
@@ -130,4 +130,4 @@ func _run() -> void:
 	for failure in failures:
 		push_error(failure)
 	print("combat_roster_lifecycle_check: ", "OK" if failures.is_empty() else "FAILED")
-	quit(0 if failures.is_empty() else 1)
+	finish_check(0 if failures.is_empty() else 1)

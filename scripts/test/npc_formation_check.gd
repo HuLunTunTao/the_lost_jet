@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## Headless：编队槽位几何、建筑受击摧毁后网格打通、验收场景 90s 内抵达。
 
@@ -219,12 +219,15 @@ func _sample_reversals() -> void:
 
 
 func _finish() -> void:
+	# 结束后仍会泵事件循环收尾；必须先断开采样，避免访问待删除的夹具。
+	if process_frame.is_connected(_tick):
+		process_frame.disconnect(_tick)
 	Engine.time_scale = 1.0
 	if _failures.is_empty():
 		print("npc_formation_check: OK")
-		quit(0)
+		finish_check(0)
 	else:
 		print("npc_formation_check: FAIL")
 		for line in _failures:
 			print("  - ", line)
-		quit(1)
+		finish_check(1)

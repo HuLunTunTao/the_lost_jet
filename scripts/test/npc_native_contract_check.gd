@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## 同一活动场景、相同随机流和逐步输入，比较完整决策链；不执行命令，避免轨迹分叉掩盖原因。
 const SHIP := preload("res://scene/entity/ship/ship.tscn")
@@ -56,6 +56,9 @@ func _run() -> void:
 		_check_boundaries()
 		_check_native_lifecycle()
 		_check_roster_lookup()
+		# 静态整改不能给原生端额外增加资源限速；覆盖旧 clamp 的边界及 int64 舍入。
+		for speed in [-10, 0, 1, 1000001, 1000000000, 9223372036854775807]:
+			_check_sequence(0, 0, "Attack", speed)
 		for variant in 2:
 			extended = variant == 1
 			for personality in 4:
@@ -70,19 +73,25 @@ func _run() -> void:
 					break
 	if failures.is_empty():
 		print("npc_native_contract_check: OK comparisons=%d" % comparisons)
-		quit(0)
+		finish_check(0)
 	else:
 		for failure in failures:
 			printerr(failure)
-		quit(1)
+		finish_check(1)
 
-func _ship(fixture: Node2D, team: int, pos: Vector2) -> Ship:
+func _ship(fixture: Node2D, team: int, pos: Vector2, projectile_speed: Variant = null) -> Ship:
 	var ship := SHIP.instantiate() as Ship
 	if extended:
 		ship.loadout = load("res://resource/ship/battlecruiser_loadout.tres") as ShipLoadout
 		for slot in ship.get_node("RotationNode").get_children():
 			if slot is WeaponSlot:
 				slot.accepted_sizes.assign([0, 1, 2, 3])
+	if projectile_speed != null:
+		ship.loadout = ship.loadout.duplicate(true) as ShipLoadout
+		for i in 4:
+			var definition := WeaponLoadout.new()
+			definition.bullet_speed = int(projectile_speed)
+			ship.loadout.weapons[i] = definition
 	ship.use_player_pilot = false
 	ship.npc_profile = null
 	ship.team_id = team
@@ -91,11 +100,11 @@ func _ship(fixture: Node2D, team: int, pos: Vector2) -> Ship:
 	ship.process_mode = Node.PROCESS_MODE_DISABLED
 	return ship
 
-func _check_sequence(personality: int, style: int, initial: String) -> void:
+func _check_sequence(personality: int, style: int, initial: String, projectile_speed: Variant = null) -> void:
 	var fixture := Fixture.new()
 	root.add_child(fixture)
 	fixture.combat_roster = ROSTER.new()
-	var ship := _ship(fixture, 0, Vector2.ZERO)
+	var ship := _ship(fixture, 0, Vector2.ZERO, projectile_speed)
 	var enemy := _ship(fixture, 1, Vector2(300, 70))
 	var ally := _ship(fixture, 0, Vector2(100, 60))
 	if extended:
@@ -182,6 +191,8 @@ func _check_sequence(personality: int, style: int, initial: String) -> void:
 			failures.append("poll failed")
 			break
 		var actual: Dictionary = native.call("inspect")
+		if projectile_speed != null and pilot._weapon_policy.aim_point.distance_to(actual.aim_point) > 0.001:
+			failures.append("projectile speed %s intercept differs at tick %s" % [projectile_speed, tick])
 		var target_id := pilot._intent.target.get_instance_id() if is_instance_valid(pilot._intent.target) else 0
 		if int(actual.target_id) != target_id or pilot._intent.move_goal.distance_to(actual.move_goal) > 0.005:
 			failures.append("target/intent differs at tick %s" % tick)

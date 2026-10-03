@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## Headless：护航槽位几何、战后不穿心、跟随半径、护卫挡弹。
 
@@ -407,9 +407,9 @@ func _finish() -> void:
 		_scene = null
 	if _failures.is_empty():
 		print("npc_escort_check: OK")
-		quit(0)
+		finish_check(0)
 	else:
 		print("npc_escort_check: FAIL")
 		for line in _failures:
 			print("  - ", line)
-		quit(1)
+		finish_check(1)

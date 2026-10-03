@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## Headless：综合场景含太空站、多队飞船、行星/恒星与 Parallax2D。
 
@@ -159,15 +159,16 @@ func _check_scene() -> PackedStringArray:
 		if int(field.get("turrets", 0)) < 1:
 			failures.append("expected live turrets in census, got %s" % field)
 
-	_ground.free()
+	# 帧信号内结束采样，交由帧尾删除，避免打断仍在更新的渲染材质。
+	_ground.queue_free()
 	return failures
 
 
 func _finish() -> void:
 	if _failures.is_empty():
 		print("space_showcase_check: OK")
-		quit(0)
+		finish_check(0)
 	else:
 		for line in _failures:
 			push_error("space_showcase_check: " + line)
-		quit(1)
+		finish_check(1)

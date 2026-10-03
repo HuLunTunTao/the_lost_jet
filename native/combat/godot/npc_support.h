@@ -3,6 +3,7 @@
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/classes/script.hpp>
 #include <godot_cpp/classes/shape2d.hpp>
+#include <godot_cpp/core/math_defs.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <vector>
 
@@ -10,6 +11,13 @@ namespace npc {
 using godot::Object;
 using godot::Transform2D;
 using godot::Vector2;
+// NPC 规则参数与中间计算保持 double；Godot single precision 的 Vector2 运算只接受 real_t(float)。
+// 进入向量接口（乘除、limit_length、rotated、lerp、Vector2 构造）的收窄必须写在这里，
+// 调用点不再隐式降精度。游戏尺度的距离/速度远小于 float 上限，收窄只丢小数位，
+// 与引擎原本的隐式转换结果一致；超出范围的情况由上游参数校验负责，不在本函数兜底。
+constexpr godot::real_t to_real(double value) {
+	return static_cast<godot::real_t>(value);
+}
 // Variant 必须先校验 ObjectID；临时资源保持 Variant 所有权，Node 仍由场景树管理。
 Object *validated_object(const godot::Variant &value);
 class ObjectValue {

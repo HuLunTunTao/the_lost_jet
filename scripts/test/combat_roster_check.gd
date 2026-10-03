@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## 无窗口模式：增量名册、空间查询和共享桶缓存必须与线性答案一致。
 
@@ -155,11 +155,11 @@ func _initialize() -> void:
 				ship.free()
 		if failures.is_empty():
 			print("combat_roster_check: OK")
-			quit(0)
+			finish_check(0)
 		else:
 			for line in failures:
 				push_error("combat_roster_check: " + line)
-			quit(1)
+			finish_check(1)
 	, CONNECT_ONE_SHOT)
 
 

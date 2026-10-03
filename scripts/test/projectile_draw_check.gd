@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## 原脚本与原生输出差分：数值、容量、混合节点弹、AABB 与输入拒绝。
 const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
@@ -9,7 +9,7 @@ var _max_error: float = 0.0
 func _initialize() -> void:
 	if not ClassDB.class_exists(&"ProjectileDrawBuilder"):
 		push_error("projectile_draw_check: native extension missing")
-		quit(1)
+		finish_check(1)
 		return
 	_run.call_deferred()
 
@@ -66,11 +66,11 @@ func _run() -> void:
 	print("projectile_draw_check max_abs_error=%s" % _max_error)
 	if _failures.is_empty():
 		print("projectile_draw_check: OK")
-		quit(0)
+		finish_check(0)
 	else:
 		for failure in _failures:
 			push_error(failure)
-		quit(1)
+		finish_check(1)
 
 
 func _compare(expected: Dictionary, actual: Dictionary, count: int, origin_scale: PackedVector2Array = PackedVector2Array()) -> void:

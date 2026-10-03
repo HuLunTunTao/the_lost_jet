@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## Headless：数组动能弹会位移、打伤敌舰、不伤同队；友军接触会穿过而不是卡住。
 
@@ -79,8 +79,8 @@ func _initialize() -> void:
 func _finish(failures: PackedStringArray) -> void:
 	if failures.is_empty():
 		print("kinetic_projectile_check: OK")
-		quit(0)
+		finish_check(0)
 	else:
 		for line in failures:
 			push_error("kinetic_projectile_check: " + line)
-		quit(1)
+		finish_check(1)

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## 直接调用原生 poll；不先运行脚本决策或护卫清理，避免掩盖悬空 Variant。
 const SHIP := preload("res://scene/entity/ship/ship.tscn")
@@ -61,11 +61,11 @@ func _run() -> void:
 			await _check(name)
 	if failures.is_empty():
 		print("npc_native_lifetime_check: OK cases=%d" % cases)
-		quit(0)
+		finish_check(0)
 	else:
 		for failure in failures:
 			printerr(failure)
-		quit(1)
+		finish_check(1)
 
 func _ship(parent: Node, team: int) -> Ship:
 	var ship := SHIP.instantiate() as Ship

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## 原生索引拒绝整批非法修改；合法协议外查询当次回退，非法查询绝不交给脚本。
 var _failures: PackedStringArray = []
@@ -93,8 +93,8 @@ func _run() -> void:
 	query = null
 	if _failures.is_empty():
 		print("candidate_native_safety_check: OK")
-		quit(0)
+		finish_check(0)
 	else:
 		for failure in _failures:
 			printerr(failure)
-		quit(1)
+		finish_check(1)
