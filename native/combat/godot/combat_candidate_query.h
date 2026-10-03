@@ -3,6 +3,7 @@
 #include "core/combat_candidate_index.h"
 
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_int64_array.hpp>
@@ -23,6 +24,7 @@ protected:
 	static void _bind_methods();
 
 public:
+	enum class QueryStatus : uint8_t { OK, NOT_READY, INVALID_INPUT, UNSUPPORTED_RANGE, OUTPUT_FAILURE };
 	// cells 为交错 x/y；ids 必须唯一非零，输入顺序保持每个桶的原顺序。校验失败保留旧索引。
 	bool replace_snapshot(const godot::PackedInt64Array &ids, const godot::PackedInt32Array &cells);
 	// 每个 ID 对应 operation 与 x/y，REMOVE=0、APPEND=1；失败保留当前完整索引。
@@ -31,4 +33,6 @@ public:
 	godot::String get_last_error() const;
 	// 空间查询只支持空间路径及 cell radius ≤64；失败明确返回，绝不截断候选。
 	godot::Dictionary query(godot::Vector2 from, double radius);
+	// 调用者拥有可写的整数 Array；成功复用输出，失败保留原内容。返回 QueryStatus 的整数值。
+	int64_t query_into(godot::Vector2 from, double radius, godot::Array out);
 };

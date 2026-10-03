@@ -66,6 +66,8 @@ var capture_stats: Dictionary = {"queries": 0, "snapshots": 0, "snapshot_pack_us
 	"snapshot_native_us": 0, "query_native_us": 0, "resolve_us": 0, "linear_queries": 0,
 	"updates": 0, "update_operations": 0, "update_native_us": 0}
 var _candidate_query: RefCounted
+var _candidate_ids: Array[int] = []
+var _candidate_ids_borrowed: bool = false
 var _candidate_disabled: bool = false
 var _candidate_auto_resolved: bool = false
 var _candidate_auto_native: bool = false
@@ -262,24 +264,48 @@ func _collect_native_candidates(from: Vector2, radius: float, out: Array) -> Can
 			capture_stats["update_native_us"] += Time.get_ticks_usec() - update_started
 		_clear_candidate_updates()
 	var started := Time.get_ticks_usec() if profile_capture_enabled else 0
-	var result: Dictionary = _candidate_query.call("query", from, radius)
+	var ids: Variant
+	var query_ok := false
+	var query_error := "candidate query failed"
+	# 解析存活状态会调用脚本；重入查询走独立 Packed 输出，不能覆盖外层正在遍历的缓冲区。
+	var buffered := not _candidate_ids_borrowed and _candidate_query.has_method("query_into")
+	if buffered:
+		var status: int = _candidate_query.call("query_into", from, radius, _candidate_ids)
+		query_ok = status == 0
+		match status:
+			0: last_query_status = "ok"
+			1: last_query_status = "not_ready"
+			2: last_query_status = "invalid_input"
+			3: last_query_status = "unsupported_range"
+			4: last_query_status = "output_failure"
+			_: last_query_status = "index_error"
+		ids = _candidate_ids
+	else:
+		# 旧库与故障夹具仍可使用原接口；不改变错误分类或重入期间的候选快照。
+		var result: Dictionary = _candidate_query.call("query", from, radius)
+		query_ok = bool(result.get("ok", false))
+		query_error = String(result.get("error", "candidate query failed"))
+		last_query_status = String(result.get("status", "index_error"))
+		ids = result.get("ids", PackedInt64Array())
 	if profile_capture_enabled:
 		capture_stats["queries"] += 1
 		capture_stats["query_native_us"] += Time.get_ticks_usec() - started
-	last_query_status = String(result.get("status", "index_error"))
-	if not bool(result.get("ok", false)):
+	if not query_ok:
 		if last_query_status == "unsupported_range":
 			return CandidateResult.FALLBACK
 		if last_query_status == "invalid_input":
-			return _candidate_reject(String(result.get("error", "invalid candidate query")))
-		return _candidate_fail(last_query_status + ": " + String(result.get("error", "candidate query failed")))
+			return _candidate_reject("invalid candidate query")
+		return _candidate_fail(last_query_status + ": " + query_error)
 	started = Time.get_ticks_usec() if profile_capture_enabled else 0
-	var ids: PackedInt64Array = result["ids"]
+	if buffered:
+		_candidate_ids_borrowed = true
 	for id in ids:
 		# 使用引擎 ObjectID 解析，不分配逐候选临时 Dictionary；仍逐次验证类型与生命状态。
 		var live := Combatant.live(instance_from_id(id))
 		if live != null:
 			out.append(live)
+	if buffered:
+		_candidate_ids_borrowed = false
 	if profile_capture_enabled:
 		capture_stats["resolve_us"] += Time.get_ticks_usec() - started
 	return CandidateResult.HANDLED

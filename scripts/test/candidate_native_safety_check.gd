@@ -10,6 +10,23 @@ class NativeAutoRoster extends CombatRoster:
 			return "native"
 		return super.active_candidate_backend()
 
+# 存活检查允许脚本回调；覆盖查询重入以及解析过程中后续候选被真实释放。
+class ReentrantCombatant extends Combatant:
+	var roster: CombatRoster
+	var armed: bool = false
+	var triggered: bool = false
+	var observed_borrowed: bool = false
+	var victim: Combatant
+	var nested: Array = []
+	func is_combat_dead() -> bool:
+		if armed and not triggered:
+			triggered = true
+			observed_borrowed = roster._candidate_ids_borrowed
+			roster.collect_near(Vector2(10000, 10000), 1.0, nested)
+			if is_instance_valid(victim):
+				victim.free()
+		return false
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -34,10 +51,32 @@ func _run() -> void:
 		strict_roster.collect_near(Vector2(NAN, 0), 1.0, [])
 		return # 严格后端的退出 2 不得被成功退出覆盖。
 	var query: RefCounted = ClassDB.instantiate(&"CombatCandidateQuery")
+	_expect(query.has_method("query_into"), "buffered query requires rebuilt library")
+	var buffered: Array[int] = [99]
+	_expect(query.call("query_into", Vector2.ZERO, 0.0, buffered) == 1 and buffered == [99], "buffer not ready retains output")
 	_expect(query.call("query", Vector2.ZERO, 0.0).get("status") == "not_ready", "not ready")
 	_expect(query.call("replace_snapshot", PackedInt64Array([10, 20, 30]), PackedInt32Array([0, 0, 0, 0, -1, 0])), "snapshot")
 	var baseline: PackedInt64Array = query.call("query", Vector2.ZERO, 300.0)["ids"]
 	_expect(baseline == PackedInt64Array([30, 10, 20]), "ordered baseline")
+	_expect(query.call("query_into", Vector2.ZERO, 300.0, buffered) == 0 and buffered == [30, 10, 20], "ordered buffered baseline")
+	for i in 256:
+		var origin := Vector2(i * 31 - 4000, i * 7 - 800)
+		var radius := float(i * 13)
+		var expected: PackedInt64Array = query.call("query", origin, radius)["ids"]
+		_expect(query.call("query_into", origin, radius, buffered) == 0 and PackedInt64Array(buffered) == expected, "buffered legacy parity")
+	_expect(baseline == PackedInt64Array([30, 10, 20]), "legacy retained output survives buffer reuse")
+	buffered.assign([99])
+	for input in [[Vector2(NAN, 0), 1.0], [Vector2.ZERO, INF], [Vector2.ZERO, -1.0]]:
+		_expect(query.call("query_into", input[0], input[1], buffered) == 2 and buffered == [99], "buffer invalid input retains output")
+	_expect(query.call("query_into", Vector2.ZERO, 16385.0, buffered) == 3 and buffered == [99], "buffer range retains output")
+	_expect(query.call("query_into", Vector2(549755813888.0, 0), 1.0, buffered) == 3 and buffered == [99], "buffer int32 boundary")
+	var wrong_type: Array[String] = ["retained"]
+	_expect(query.call("query_into", Vector2.ZERO, 300.0, wrong_type) == 4 and wrong_type == ["retained"], "buffer rejects wrong typed output")
+	var readonly: Array[int] = [99]
+	readonly.make_read_only()
+	_expect(query.call("query_into", Vector2.ZERO, 300.0, readonly) == 4 and readonly == [99], "buffer rejects readonly output")
+	_expect(query.call("query_into", Vector2(10000, 10000), 1.0, buffered) == 0 and buffered.is_empty(), "buffer empty success shrinks old output")
+	_expect(query.call("query_into", Vector2.ZERO, 300.0, buffered) == 0 and buffered == [30, 10, 20], "buffer grows after empty output")
 	for input in [
 		[PackedInt64Array([10, 10]), PackedInt32Array([0, 0, 1, 0]), PackedInt32Array([0, 0])],
 		[PackedInt64Array([10, 20]), PackedInt32Array([0, 0, 1, 0]), PackedInt32Array([0, 1])],
@@ -104,6 +143,8 @@ func _run() -> void:
 	roster.unregister(unit)
 	unit.free()
 	query = null
+	_check_reentrant_resolution(false)
+	_check_reentrant_resolution(true)
 	if _failures.is_empty():
 		print("candidate_native_safety_check: OK")
 		finish_check(0)
@@ -111,3 +152,30 @@ func _run() -> void:
 		for failure in _failures:
 			printerr(failure)
 		finish_check(1)
+
+
+func _check_reentrant_resolution(release_next: bool) -> void:
+	var nested_roster := CombatRoster.new()
+	nested_roster.candidate_backend = "native"
+	var first := ReentrantCombatant.new()
+	first.roster = nested_roster
+	var second := Combatant.new()
+	var third := Combatant.new()
+	for actor: Combatant in [first, second, third]:
+		root.add_child(actor)
+		actor.position = Vector2(10, 10)
+		nested_roster.register(actor)
+	# 先构建镜像；只有随后的输出解析允许注入回调。
+	nested_roster.collect_near(Vector2.ZERO, 1.0, [])
+	first.armed = true
+	if release_next:
+		first.victim = second
+	var result: Array = []
+	nested_roster._collect_native_candidates(Vector2.ZERO, 1.0, result)
+	_expect(first.triggered and first.observed_borrowed and first.nested.is_empty(), "nested query during active buffer borrow")
+	_expect(result == ([first, third] if release_next else [first, second, third]), "outer ordered snapshot survives reentry and release")
+	_expect(not nested_roster._candidate_ids_borrowed, "buffer borrow released")
+	for actor: Variant in [first, second, third]:
+		if is_instance_valid(actor):
+			nested_roster.unregister(actor)
+			actor.free()

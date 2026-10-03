@@ -3,6 +3,7 @@
 #include <godot_cpp/core/class_db.hpp>
 
 #include <algorithm>
+#include <limits>
 #include <unordered_set>
 #include <utility>
 
@@ -11,6 +12,8 @@ void CombatCandidateQuery::_bind_methods() {
 	godot::ClassDB::bind_method(godot::D_METHOD("replace_snapshot", "ids", "cells"),
 								&CombatCandidateQuery::replace_snapshot);
 	godot::ClassDB::bind_method(godot::D_METHOD("query", "from", "radius"), &CombatCandidateQuery::query);
+	godot::ClassDB::bind_method(godot::D_METHOD("query_into", "from", "radius", "out"),
+								&CombatCandidateQuery::query_into);
 	godot::ClassDB::bind_method(godot::D_METHOD("apply_updates", "ids", "cells", "operations"),
 								&CombatCandidateQuery::apply_updates);
 }
@@ -90,6 +93,31 @@ godot::Dictionary CombatCandidateQuery::query(godot::Vector2 from, double radius
 	result["status"] = "ok";
 	result["ids"] = _output;
 	return result;
+}
+
+int64_t CombatCandidateQuery::query_into(godot::Vector2 from, double radius, godot::Array out) {
+	if (!_ready) {
+		return static_cast<int64_t>(QueryStatus::NOT_READY);
+	}
+	// Array 按引用共享；拒绝只读或其他元素类型，避免引擎报错或写入途中发生对象转换。
+	const auto element_type = out.get_typed_builtin();
+	if (out.is_read_only() || (element_type != godot::Variant::NIL && element_type != godot::Variant::INT)) {
+		return static_cast<int64_t>(QueryStatus::OUTPUT_FAILURE);
+	}
+	const auto status = _index.query_status({from.x, from.y}, radius, _scratch);
+	if (status != combat::CandidateQueryStatus::OK) {
+		return static_cast<int64_t>(status == combat::CandidateQueryStatus::INVALID_INPUT
+										? QueryStatus::INVALID_INPUT
+										: QueryStatus::UNSUPPORTED_RANGE);
+	}
+	if (_scratch.size() > static_cast<std::size_t>(std::numeric_limits<int64_t>::max()) ||
+		out.resize(static_cast<int64_t>(_scratch.size())) != godot::OK) {
+		return static_cast<int64_t>(QueryStatus::OUTPUT_FAILURE);
+	}
+	for (std::size_t i = 0; i < _scratch.size(); ++i) {
+		out[static_cast<int64_t>(i)] = _scratch[i];
+	}
+	return static_cast<int64_t>(QueryStatus::OK);
 }
 
 godot::String CombatCandidateQuery::get_last_error() const {
