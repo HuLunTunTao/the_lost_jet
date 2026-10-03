@@ -96,6 +96,6 @@ RuntimeCleanup.cleanup_tree 取消预热、关闭池和音频创建入口，释�
 
 SceneTree 自动检查继承 automated_check_tree.gd，通过 finish_check(code) 结束，结束前断开持续采样回调。strict native 故障保持立即退出 2。Agent 启动测试时传 AUTOMATED_TEST_MUTE_AUDIO=1，只静音 Master，不改变音频驱动；编辑器/F6 不传此标记时仍有声音。
 
-正常用例必须同时满足业务成功标记、runtime_cleanup: OK 和无 ObjectDB/资源/RID 残留，单数及复数诊断均计入。故意失败用例单独验收预期退出码，不将退出 0 等同于成功。
+正常用例必须同时满足业务成功标记、runtime_cleanup: OK 和无 ObjectDB/资源/RID 残留，单数及复数诊断均计入。故意失败用例单独验收预期退出码，不将退出 0 等同于成功。窗口验收验证左右瞄准，并持续检查失焦及最小化；必须在实际交互桌面运行，不能仅凭启动时的 focus 标记判断前台状态。
 
 Agent 的设备选择、SSH 地址、解释器路径、独立副本位置和验收证据由根 AGENTS.md 及 AGENTS/remote_testing.md 管理，不在本文件维护。

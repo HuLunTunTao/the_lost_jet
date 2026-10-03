@@ -3,6 +3,13 @@ extends "res://scripts/test/automated_check_tree.gd"
 ## 原生索引拒绝整批非法修改；合法协议外查询当次回退，非法查询绝不交给脚本。
 var _failures: PackedStringArray = []
 
+# 仅夹具选择原生 auto 路径，验证非严格失败策略，不扩大生产平台白名单。
+class NativeAutoRoster extends CombatRoster:
+	func active_candidate_backend() -> String:
+		if candidate_backend == "auto" and not _candidate_disabled:
+			return "native"
+		return super.active_candidate_backend()
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -51,7 +58,13 @@ func _run() -> void:
 	for input in [[Vector2(NAN, 0), 1.0], [Vector2.ZERO, INF], [Vector2.ZERO, -1.0]]:
 		_expect(query.call("query", input[0], input[1]).get("status") == "invalid_input", "invalid classified")
 	_expect(query.call("query", Vector2(549755813888.0, 0), 1.0).get("status") == "unsupported_range", "int32 cell boundary")
-	var roster := CombatRoster.new()
+	# 默认平台选择单独验收，随后独立注入原生 auto 路径覆盖索引隔离。
+	var platform_roster := CombatRoster.new()
+	platform_roster.candidate_backend = "auto"
+	var expected_auto := "native" if OS.get_name() == "macOS" else "script"
+	_expect(platform_roster.active_candidate_backend() == expected_auto, "platform auto selection")
+	print("candidate_native_safety_check platform_auto=%s injected_auto=native" % expected_auto)
+	var roster := NativeAutoRoster.new()
 	roster.candidate_backend = "auto"
 	var out: Array = []
 	_expect(roster._collect_native_candidates(Vector2.ZERO, 16385.0, out) == CombatRoster.CandidateResult.FALLBACK, "large valid query fallback")

@@ -2,6 +2,17 @@ extends "res://scripts/test/automated_check_tree.gd"
 
 ## 真实窗口加载 F6 场景，注入同一输入动作验证 QWER、推进、击杀与 HUD 绑定。
 var _failures: PackedStringArray = []
+var _watch_window: bool = false
+var _focus_lost_frames: int = 0
+var _minimized_frames: int = 0
+
+func _process(_delta: float) -> bool:
+	if _watch_window:
+		if not root.has_focus():
+			_focus_lost_frames += 1
+		if root.mode == Window.MODE_MINIMIZED:
+			_minimized_frames += 1
+	return false
 
 
 func _initialize() -> void:
@@ -20,6 +31,7 @@ func _run() -> void:
 		_failures.append("player or focused window missing")
 		_finish()
 		return
+	_watch_window = true
 	var requested_npc := OS.get_environment("COMBAT_NPC_BACKEND")
 	var expect_native_npc := requested_npc == "native" or ((requested_npc.is_empty() or requested_npc == "auto") and NpcPilot.native_auto_supported())
 	var npc_count: int = 0
@@ -34,6 +46,12 @@ func _run() -> void:
 		_failures.append("loadout NPC backend unavailable or unhealthy")
 	print("loadout NPC backend=%s pilots=%s" % ["native" if expect_native_npc else "script", npc_count])
 	var target := ground.get_node("NpcShips/NpcShip6") as Ship
+	# 先朝左、再朝右，避免初始朝右让失效鼠标输入也通过验收。
+	target.global_position = player.global_position + Vector2(-80, 0)
+	Input.warp_mouse(player.get_viewport().get_canvas_transform() * target.global_position)
+	await create_timer(1.0).timeout
+	if player.facing_direction().dot(Vector2.LEFT) < 0.95:
+		_failures.append("mouse aim did not turn left toward target")
 	target.global_position = player.global_position + Vector2(80, 0)
 	target.hp = 100000
 	target.shield = 0.0
@@ -102,6 +120,10 @@ func _run() -> void:
 
 
 func _finish() -> void:
+	_watch_window = false
+	print("loadout window focus_lost_frames=%d minimized_frames=%d" % [_focus_lost_frames, _minimized_frames])
+	if _focus_lost_frames > 0 or _minimized_frames > 0:
+		_failures.append("window lost focus or was minimized during acceptance")
 	if _failures.is_empty():
 		print("ship_loadout_draw_check: OK")
 		finish_check.call_deferred(0)

@@ -12,6 +12,20 @@ class Fixture extends Ground:
 
 class AutoPilot extends NpcPilot:
 	var script_polls: int = 0
+	var force_native_auto: bool = false
+	func _ready() -> void:
+		if not force_native_auto:
+			super._ready()
+			return
+		# 不支持原生 auto 的平台显式建立原生夹具；运行和失败仍用 auto 策略。
+		decision_backend = "native"
+		super._ready()
+		decision_backend = "auto"
+	func _native_failure(message: String) -> void:
+		# setup 在 _ready 返回前失败时也按 auto 隔离，不走严格退出。
+		if force_native_auto:
+			decision_backend = "auto"
+		super._native_failure(message)
 	func _poll_script(ship: Node2D, delta: float) -> ShipCommand:
 		script_polls += 1
 		return super._poll_script(ship, delta)
@@ -58,6 +72,7 @@ func _run() -> void:
 	_check_late_output()
 	if not "--late-only" in args:
 		_check_preflight()
+		_check_platform_auto()
 		_check_auto_npc("auto")
 		_check_auto_npc("auto", true)
 		_check_auto_setup()
@@ -81,6 +96,7 @@ func _ship(parent: Node) -> Ship:
 func _pilot(ship: Ship, backend: String) -> AutoPilot:
 	var pilot := AutoPilot.new()
 	pilot.decision_backend = backend
+	pilot.force_native_auto = backend == "auto" and not NpcPilot.native_auto_supported()
 	pilot.profile = NpcProfile.new()
 	ship.add_child(pilot)
 	return pilot
@@ -165,6 +181,24 @@ func _check_late_output() -> void:
 	checks += 1
 	fixture.free()
 
+func _check_platform_auto() -> void:
+	var fixture := Fixture.new()
+	root.add_child(fixture)
+	var ship := _ship(fixture)
+	var pilot := AutoPilot.new()
+	pilot.decision_backend = "auto"
+	pilot.profile = NpcProfile.new()
+	ship.add_child(pilot)
+	var expected := "native" if NpcPilot.native_auto_supported() else "script"
+	if pilot.active_decision_backend() != expected:
+		failures.append("platform auto selected unexpected NPC backend")
+	pilot.poll_command(ship)
+	if pilot.native_failure_count != 0 or pilot.script_polls != (1 if expected == "script" else 0):
+		failures.append("platform auto did not execute selected backend")
+	print("npc_native_failure_check platform_auto=%s injected_auto=native" % expected)
+	checks += 1
+	fixture.free()
+
 func _check_auto_npc(backend: String, late: bool = false) -> void:
 	var fixture := Fixture.new()
 	root.add_child(fixture)
@@ -230,6 +264,7 @@ func _check_auto_setup() -> void:
 	var ship := _ship(fixture)
 	var pilot := AutoPilot.new()
 	pilot.decision_backend = "auto"
+	pilot.force_native_auto = not NpcPilot.native_auto_supported()
 	pilot.profile = NpcProfile.new()
 	pilot.profile.max_speed = INF
 	ship.add_child(pilot)
