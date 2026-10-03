@@ -20,5 +20,7 @@ CLAUDE.md
 /native/combat/bin/
 /native/combat/.sconsign.dblite
 /native/combat/compile_commands.json
+# clangd regenerates its local C++ symbol index automatically.
+/native/combat/.cache/
 /native/combat/**/*.o
 /native/combat/**/*.os
