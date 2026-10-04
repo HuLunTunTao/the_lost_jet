@@ -152,4 +152,6 @@ static func _fill_ordnance(out: Dictionary, ground: Node, tree: SceneTree) -> vo
 		out["lasers"] = int(batch.call("beam_count"))
 	if tree != null:
 		out["missiles"] = tree.get_nodes_in_group(MISSILE_GROUP).size()
+		for missiles in tree.get_nodes_in_group(&"missile_batch"):
+			out["missiles"] += missiles.get_live_count()
 		out["explosions"] = tree.get_nodes_in_group(_Fx.FX_GROUP).size()

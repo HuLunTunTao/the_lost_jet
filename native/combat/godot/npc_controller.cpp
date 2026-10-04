@@ -1,4 +1,5 @@
 #include "npc_runtime.h"
+#include "npc_symbols.h"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/classes/scene_tree.hpp>
@@ -11,21 +12,21 @@ static bool is_known_state(const String &state) {
 		   state == "Travel";
 }
 void Impl::Profile::read(Object *o) {
-	_personality = integer(o, "personality");
-	_style = integer(o, "attack_style");
-	_duty = integer(o, "duty");
-	_engage = number(o, "engage_radius", 900);
-	_leash = number(o, "leash_radius", 400);
-	_flee = number(o, "flee_hp_ratio", .15);
-	_exit_hp = number(o, "flee_exit_hp_ratio", .5);
-	_safe_seconds = number(o, "flee_safe_seconds", 4);
-	_fuel = number(o, "low_fuel_ratio", .2);
-	_max_speed = number(o, "max_speed", 350);
-	_bold = number(o, "bold_range_multiplier", .65);
-	_minimum = number(o, "minimum_safe_range", 80);
-	_noise = number(o, "aim_noise_deg", 3);
-	_hz = number(o, "decision_hz", 6);
-	_guard = number(o, "guard_offset", 90);
+	_personality = integer(o, symbols().personality);
+	_style = integer(o, symbols().attack_style);
+	_duty = integer(o, symbols().duty);
+	_engage = number(o, symbols().engage_radius, 900);
+	_leash = number(o, symbols().leash_radius, 400);
+	_flee = number(o, symbols().flee_hp_ratio, .15);
+	_exit_hp = number(o, symbols().flee_exit_hp_ratio, .5);
+	_safe_seconds = number(o, symbols().flee_safe_seconds, 4);
+	_fuel = number(o, symbols().low_fuel_ratio, .2);
+	_max_speed = number(o, symbols().max_speed, 350);
+	_bold = number(o, symbols().bold_range_multiplier, .65);
+	_minimum = number(o, symbols().minimum_safe_range, 80);
+	_noise = number(o, symbols().aim_noise_deg, 3);
+	_hz = number(o, symbols().decision_hz, 6);
+	_guard = number(o, symbols().guard_offset, 90);
 }
 bool Impl::Profile::valid() const {
 	if (_personality < 0 || _personality > 3 || _style < 0 || _style > 1 || _duty < 0 || _duty > 1)
@@ -74,18 +75,18 @@ void Impl::transition(Mode next) {
 		_safe_elapsed = 0;
 }
 Object *Impl::guard(Object *context) {
-	Variant value = context->get("guard_target");
+	Variant value = context->get(symbols().guard_target);
 	Object *g = validated_object(value);
 	if (!g || !Object::cast_to<Node2D>(g)) {
 		if (value.get_type() != Variant::NIL)
-			context->set("guard_target", Variant());
+			context->set(symbols().guard_target, Variant());
 		return nullptr;
 	}
-	if (kind(g, "Ship") && boolean(g, "is_dead")) {
-		context->set("guard_target", Variant());
+	if (kind(g, symbols().type_ship) && boolean(g, symbols().is_dead)) {
+		context->set(symbols().guard_target, Variant());
 		return nullptr;
 	}
-	if (kind(g, "Combatant") && !live(g))
+	if (kind(g, symbols().type_combatant) && !live(g))
 		return nullptr;
 	return Object::cast_to<Node2D>(g);
 }
@@ -111,26 +112,26 @@ void Impl::perceive(Object *ship, Object *context, double delta) {
 	}
 	Array enemies, allies;
 	if (!r) {
-		Array list = node->get_tree()->get_nodes_in_group("plane");
+		Array list = node->get_tree()->get_nodes_in_group(symbols().plane);
 		for (int64_t i = 0; i < list.size(); ++i) {
 			Object *o = live(list[i]);
-			if (!kind(o, "Ship") || o == ship)
+			if (!kind(o, symbols().type_ship) || o == ship)
 				continue;
-			if (number(o, "team_id") == number(ship, "team_id"))
+			if (number(o, symbols().team_id) == number(ship, symbols().team_id))
 				allies.append(o);
 			else
 				enemies.append(o);
 		}
 	}
 	if (r)
-		t = live(r->call("nearest_hostile_combatant", origin, integer(ship, "team_id"), ship));
+		t = live(r->call(symbols().nearest_hostile_combatant, origin, integer(ship, symbols().team_id), ship));
 	else {
 		t = nullptr;
 		double best = INFINITY;
-		Array list = node->get_tree()->get_nodes_in_group("combatant");
+		Array list = node->get_tree()->get_nodes_in_group(symbols().combatant);
 		for (int64_t i = 0; i < list.size(); ++i) {
 			Object *o = live(list[i]);
-			if (!o || o == ship || number(o, "team_id") == number(ship, "team_id"))
+			if (!o || o == ship || number(o, symbols().team_id) == number(ship, symbols().team_id))
 				continue;
 			double d = position(o).distance_squared_to(origin);
 			if (d < best) {
@@ -164,12 +165,12 @@ void Impl::perceive(Object *ship, Object *context, double delta) {
 			flee += d < 1 ? Vector2(1, 0) : offset / to_real(d);
 		}
 	if (r) {
-		Dictionary teams = r->get("ships_by_team");
-		allies = teams.get(integer(ship, "team_id"), Array());
+		Dictionary teams = r->get(symbols().ships_by_team);
+		allies = teams.get(integer(ship, symbols().team_id), Array());
 	}
 	for (int64_t i = 0; i < allies.size(); ++i) {
 		Object *o = live(allies[i]);
-		if (!kind(o, "Ship") || o == ship)
+		if (!kind(o, symbols().type_ship) || o == ship)
 			continue;
 		Vector2 to = position(o) - position(ship);
 		if (to.length_squared() > 1)
@@ -184,12 +185,13 @@ void Impl::perceive(Object *ship, Object *context, double delta) {
 	// threat_near_protectee 是可观察感知字段；保持原查询的 pending 推进时序。
 	g = resolve(guard_id);
 	if (g && r)
-		r->call("nearest_hostile_combatant", position(g), integer(ship, "team_id"), ship);
+		r->call(symbols().nearest_hostile_combatant, position(g), integer(ship, symbols().team_id), ship);
 }
 void Impl::tick_state(Object *ship, Object *context, double delta) {
-	double hp = number(ship, "hp_max") > 0 ? number(ship, "hp") / number(ship, "hp_max") : 1;
+	double hp = number(ship, symbols().hp_max) > 0 ? number(ship, symbols().hp) / number(ship, symbols().hp_max) : 1;
 	Object *g = guard(context);
-	ObjectValue formation = node_property(context, "formation"), escort = node_property(context, "escort");
+	ObjectValue formation = node_property(context, symbols().formation),
+				escort = node_property(context, symbols().escort);
 	Object *t = live(resolve(_target));
 	_target = id(t);
 	bool engageable = t && position(ship).distance_to(position(t)) <= _profile.effective();
@@ -199,7 +201,7 @@ void Impl::tick_state(Object *ship, Object *context, double delta) {
 			transition(Mode::GUARD);
 		else if (hp < _profile._flee && _nearest < INFINITY)
 			transition(Mode::FLEE);
-		else if (formation && !bool(formation->call("is_arrived")))
+		else if (formation && !bool(formation->call(symbols().is_arrived)))
 			transition(Mode::TRAVEL);
 		else if (engageable)
 			transition(Mode::ATTACK);
@@ -247,9 +249,9 @@ void Impl::tick_state(Object *ship, Object *context, double delta) {
 		else if (!formation)
 			transition(Mode::IDLE);
 		else {
-			bool arrived = formation->call("is_arrived");
+			bool arrived = formation->call(symbols().is_arrived);
 			if (!formation || (arrived && position(ship).distance_to(Vector2(formation->call(
-											  "slot_position", integer(context, "formation_slot")))) <= 56))
+											  "slot_position", integer(context, symbols().formation_slot)))) <= 56))
 				transition(Mode::IDLE);
 		}
 		break;
@@ -269,25 +271,25 @@ void Impl::fill_intent(Object *ship, Object *context) {
 	}
 	if (_state == Mode::TRAVEL) {
 		_intent._fire = false;
-		ObjectValue formation = node_property(context, "formation");
+		ObjectValue formation = node_property(context, symbols().formation);
 		if (!formation) {
-			node_property(context, "formation");
+			node_property(context, symbols().formation);
 			_intent._goal = pos;
 			return;
 		}
-		Vector2 slot = formation->call("slot_position", integer(context, "formation_slot"));
+		Vector2 slot = formation->call(symbols().slot_position, integer(context, symbols().formation_slot));
 		if (!formation) {
-			node_property(context, "formation");
+			node_property(context, symbols().formation);
 			_intent._goal = pos;
 			_intent._thrust = false;
 			return;
 		}
-		_intent._ff = formation->get("anchor_velocity");
-		ObjectValue grid = object(formation, "nav_grid");
+		_intent._ff = formation->get(symbols().anchor_velocity);
+		ObjectValue grid = object(formation, symbols().nav_grid);
 		_intent._grid = id(grid);
-		if (grid && grid->has_method("has_line_of_sight") && !bool(grid->call("has_line_of_sight", pos, slot)) &&
-			grid) {
-			PackedVector2Array path = grid->call("find_path", pos, slot, false);
+		if (grid && grid->has_method(symbols().has_line_of_sight) &&
+			!bool(grid->call(symbols().has_line_of_sight, pos, slot)) && grid) {
+			PackedVector2Array path = grid->call(symbols().find_path, pos, slot, false);
 			if (path.size() >= 2)
 				slot = path[1];
 		}
@@ -308,9 +310,9 @@ void Impl::fill_intent(Object *ship, Object *context) {
 		_intent._goal = pos + dir.normalized() * 420;
 		ObjectValue grid = nav_grid(ship);
 		_intent._grid = id(grid);
-		if (grid && grid->has_method("find_path") && grid->has_method("has_line_of_sight") &&
-			!bool(grid->call("has_line_of_sight", pos, _intent._goal)) && grid) {
-			PackedVector2Array path = grid->call("find_path", pos, _intent._goal, false);
+		if (grid && grid->has_method(symbols().find_path) && grid->has_method(symbols().has_line_of_sight) &&
+			!bool(grid->call(symbols().has_line_of_sight, pos, _intent._goal)) && grid) {
+			PackedVector2Array path = grid->call(symbols().find_path, pos, _intent._goal, false);
 			if (path.size() >= 2)
 				_intent._goal = path[1];
 		}
@@ -342,8 +344,8 @@ void Impl::fill_intent(Object *ship, Object *context) {
 		} else if (away.length_squared() < .0001)
 			away = Vector2(1, 0);
 		Vector2 goal = position(host ? host : t) + away.normalized() * to_real(range);
-		bool los = grid && grid->has_method("has_line_of_sight")
-					   ? bool(grid->call("has_line_of_sight", pos, position(t)))
+		bool los = grid && grid->has_method(symbols().has_line_of_sight)
+					   ? bool(grid->call(symbols().has_line_of_sight, pos, position(t)))
 					   : blocker(ship, t) == nullptr;
 		if (!los) {
 			_intent._fire = false;
@@ -352,33 +354,33 @@ void Impl::fill_intent(Object *ship, Object *context) {
 			_intent._goal = goal;
 		return;
 	}
-	ObjectValue escort = node_property(context, "escort");
+	ObjectValue escort = node_property(context, symbols().escort);
 	Object *g = guard(context);
 	Shape prim;
 	double inflate;
 	if (escort) {
-		_intent._goal = escort->call("slot_position", integer(context, "escort_slot"));
+		_intent._goal = escort->call(symbols().slot_position, integer(context, symbols().escort_slot));
 		if (!escort) {
-			node_property(context, "escort");
+			node_property(context, symbols().escort);
 			_intent._goal = pos;
 			_intent._thrust = false;
 			return;
 		}
-		_intent._ff = escort->get("protectee_velocity");
-		_intent._center = escort->call("protectee_position");
+		_intent._ff = escort->get(symbols().protectee_velocity);
+		_intent._center = escort->call(symbols().protectee_position);
 		if (!escort) {
-			node_property(context, "escort");
+			node_property(context, symbols().escort);
 			_intent._thrust = false;
 			return;
 		}
-		_intent._radius = number(escort, "ring_radius_px");
-		g = node_property(escort, "protectee");
-		if (kind(g, "Ship") && boolean(g, "is_dead")) {
-			escort->set("protectee", Variant());
+		_intent._radius = number(escort, symbols().ring_radius_px);
+		g = node_property(escort, symbols().protectee);
+		if (kind(g, symbols().type_ship) && boolean(g, symbols().is_dead)) {
+			escort->set(symbols().protectee, Variant());
 			g = nullptr;
 		}
 		prim = primary(g);
-		inflate = number(escort, "contour_inflate");
+		inflate = number(escort, symbols().contour_inflate);
 	} else {
 		if (!g) {
 			_intent._goal = pos;
@@ -455,7 +457,7 @@ void NpcController::_bind_methods() {
 }
 bool NpcController::setup(Object *profile, Object *rng, const String &initial) {
 	_last_error = ErrorCode::INVALID_INPUT;
-	if (!kind(profile, "NpcProfile") || !Object::cast_to<RandomNumberGenerator>(rng))
+	if (!kind(profile, symbols().type_npc_profile) || !Object::cast_to<RandomNumberGenerator>(rng))
 		return false;
 	if (!is_known_state(initial))
 		return false;
@@ -476,19 +478,19 @@ bool NpcController::setup(Object *profile, Object *rng, const String &initial) {
 }
 bool NpcController::poll(Object *ship, Object *context, Object *command, double delta, bool block_beams) {
 	_last_error = ErrorCode::INVALID_INPUT;
-	if (!kind(ship, "Ship") || !kind(context, "NpcPilot") || !kind(command, "ShipCommand") || !std::isfinite(delta) ||
-		delta < 0)
+	if (!kind(ship, symbols().type_ship) || !kind(context, symbols().type_npc_pilot) ||
+		!kind(command, symbols().type_ship_command) || !std::isfinite(delta) || delta < 0)
 		return false;
 	if (_impl->_rng.is_null()) {
 		_last_error = ErrorCode::NOT_READY;
 		return false;
 	}
-	ObjectValue config = object(context, "profile");
-	if (!kind(config, "NpcProfile"))
+	ObjectValue config = object(context, symbols().profile);
+	if (!kind(config, symbols().type_npc_profile))
 		return false;
 	if (!position(ship).is_finite() || !velocity(ship).is_finite() || !facing(ship).is_finite())
 		return false;
-	Array triggers = command->get("fire_slots"), held_triggers = command->get("fire_held");
+	Array triggers = command->get(symbols().fire_slots), held_triggers = command->get(symbols().fire_held);
 	if (triggers.size() != 4 || held_triggers.size() != 4)
 		return false;
 	Impl::Profile candidate_profile;
@@ -496,7 +498,7 @@ bool NpcController::poll(Object *ship, Object *context, Object *command, double 
 	if (!candidate_profile.valid())
 		return false;
 	auto &s = *_impl;
-	Vector2 candidate_home = s._home_set ? Vector2(context->get("home_position")) : position(ship);
+	Vector2 candidate_home = s._home_set ? Vector2(context->get(symbols().home_position)) : position(ship);
 	if (!candidate_home.is_finite())
 		return false;
 	const uint64_t ship_id = id(ship), context_id = id(context), command_id = id(command);
@@ -506,16 +508,16 @@ bool NpcController::poll(Object *ship, Object *context, Object *command, double 
 	s._hit_left = std::max(0.0, s._hit_left - delta);
 	if (!s._home_set) {
 		s._home = candidate_home;
-		context->set("home_position", s._home);
+		context->set(symbols().home_position, s._home);
 		s._home_set = true;
 		if (s._state == Impl::Mode::FLEE)
 			s._safe_elapsed = 0;
 		s._cooldown = 0;
 	} else
 		s._home = candidate_home;
-	s._low_fuel = !boolean(ship, "infinite_fuel") && number(ship, "fuel_amount_max") > 0 &&
-				  number(ship, "fuel_amount") / number(ship, "fuel_amount_max") < s._profile._fuel;
-	context->set("low_fuel", s._low_fuel);
+	s._low_fuel = !boolean(ship, symbols().infinite_fuel) && number(ship, symbols().fuel_amount_max) > 0 &&
+				  number(ship, symbols().fuel_amount) / number(ship, symbols().fuel_amount_max) < s._profile._fuel;
+	context->set(symbols().low_fuel, s._low_fuel);
 	s._cooldown -= delta;
 	if (s._cooldown > 0) {
 		Object *t = live(resolve(s._intent._target));
@@ -560,7 +562,7 @@ bool NpcController::poll(Object *ship, Object *context, Object *command, double 
 	}
 	if (resolve(context_id) != context || resolve(command_id) != command)
 		return false;
-	Array fire = command->get("fire_slots"), held = command->get("fire_held");
+	Array fire = command->get(symbols().fire_slots), held = command->get(symbols().fire_held);
 	if (fire.size() != 4 || held.size() != 4)
 		return false;
 	const bool thrust = s._thrusting && s._intent._thrust && (!s._low_fuel || s._intent._mode == Impl::Mode::FLEE);
@@ -569,15 +571,15 @@ bool NpcController::poll(Object *ship, Object *context, Object *command, double 
 		desired_fire[i] = s._intent._fire && s._fire[i];
 		desired_held[i] = s._intent._fire && s._held[i];
 	}
-	command->set("aim_direction", direction);
-	command->set("thrusting", thrust);
+	command->set(symbols().aim_direction, direction);
+	command->set(symbols().thrusting, thrust);
 	for (int i = 0; i < 4; ++i) {
 		fire[i] = desired_fire[i];
 		held[i] = desired_held[i];
 	}
-	command->set("fire_slots", fire);
-	command->set("fire_held", held);
-	context->set("full_poll_count", s._full_polls);
+	command->set(symbols().fire_slots, fire);
+	command->set(symbols().fire_held, held);
+	context->set(symbols().full_poll_count, s._full_polls);
 	_last_error = ErrorCode::OK;
 	return true;
 }

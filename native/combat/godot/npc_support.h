@@ -39,17 +39,23 @@ public:
 Object *resolve(uint64_t id);
 uint64_t id(Object *o);
 bool kind(Object *o, const char *name);
+bool kind(Object *o, const godot::StringName &name);
 Object *live(Object *o);
 Object *live(const godot::Variant &value);
 Vector2 position(Object *o);
 Vector2 velocity(Object *o);
 Vector2 facing(Object *o);
 double number(Object *o, const char *key, double fallback = 0.0);
+double number(Object *o, const godot::StringName &key, double fallback = 0.0);
 int64_t integer(Object *o, const char *key, int64_t fallback = 0);
+int64_t integer(Object *o, const godot::StringName &key, int64_t fallback = 0);
 bool boolean(Object *o, const char *key);
+bool boolean(Object *o, const godot::StringName &key);
 ObjectValue object(Object *o, const char *key);
+ObjectValue object(Object *o, const godot::StringName &key);
 // 场景组织引用失效时清空属性；资源属性不得经过此入口。
 ObjectValue node_property(Object *o, const char *key);
+ObjectValue node_property(Object *o, const godot::StringName &key);
 ObjectValue roster(Object *ship);
 ObjectValue nav_grid(Object *ship);
 Object *host_building(Object *target);

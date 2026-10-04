@@ -17,6 +17,11 @@
     "PhysicsRayQueryParameters2D",
     "PhysicsDirectSpaceState2D",
     "World2D",
-    "CollisionObject2D"
+    "CollisionObject2D",
+    "CharacterBody2D",
+    "KinematicCollision2D",
+    "PhysicsServer2D",
+    "MultiMesh",
+    "Engine"
   ]
 }

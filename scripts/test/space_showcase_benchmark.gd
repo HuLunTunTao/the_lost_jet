@@ -146,6 +146,8 @@ func _run() -> void:
 		start_snapshot = hooks.call("benchmark_snapshot")
 		print("start_snapshot %s" % JSON.stringify(start_snapshot))
 	var previous_usec := Time.get_ticks_usec()
+	for manager in get_nodes_in_group(&"missile_batch"):
+		manager.get_motion_stats(true)
 	var sample_started_usec := previous_usec
 	var over_16 := 0
 	var over_33 := 0
@@ -208,7 +210,11 @@ func _run() -> void:
 		marathon_summary = marathon.finish(wall_s)
 	var sample_count := int(marathon_summary.get("sample_count", frame_samples.size()))
 	var mean_fps := float(marathon_summary.get("mean_fps", float(sample_count) / maxf(wall_s, 0.000001)))
+	var missile_motion: Dictionary = {}
+	for manager in get_nodes_in_group(&"missile_batch"):
+		missile_motion = manager.get_motion_stats(false)
 	var row := {
+		"missile_motion": missile_motion,
 		"case": String(_cfg["case"]),
 		"span": String(_cfg.get("span", "")),
 		"mean_fps": mean_fps,
@@ -281,6 +287,7 @@ func _collect_env(root: Node) -> Dictionary:
 			draw_backend = String(pool.call("active_draw_backend"))
 	return {
 		"combat_draw_backend": draw_backend,
+		"combat_missile_backend_requested": OS.get_environment("COMBAT_MISSILE_BACKEND"),
 		"combat_projectile_backend": pool.active_simulation_backend() if pool != null else "unavailable",
 		"projectile_simulation_error": pool.simulation_last_error if pool != null else "",
 		"combat_draw_backend_requested": OS.get_environment("COMBAT_DRAW_BACKEND"),

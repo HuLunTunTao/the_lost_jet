@@ -1,4 +1,5 @@
 #include "npc_runtime.h"
+#include "npc_symbols.h"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/classes/collision_object2d.hpp>
@@ -32,17 +33,17 @@ static Vector2 intercept(Vector2 muzzle, double speed, Vector2 pos, Vector2 vel)
 	return t <= 0 ? pos : pos + vel * to_real(t);
 }
 ObjectValue Impl::weapon_at(Object *ship, int i) {
-	Array list = ship->get("weapon_slots");
+	Array list = ship->get(symbols().weapon_slots);
 	if (i < 0 || i >= list.size())
 		return nullptr;
 	ObjectValue slot(list[i]);
-	return object(slot, "weapon");
+	return object(slot, symbols().weapon);
 }
 ObjectValue Impl::definition(Object *ship, int i) {
-	ObjectValue loadout = object(ship, "loadout");
+	ObjectValue loadout = object(ship, symbols().loadout);
 	if (!loadout)
 		return nullptr;
-	Array list = loadout->get("weapons");
+	Array list = loadout->get(symbols().weapons);
 	return i >= 0 && i < list.size() ? ObjectValue(list[i]) : nullptr;
 }
 void Impl::sync_slots(Object *ship) {
@@ -52,9 +53,9 @@ void Impl::sync_slots(Object *ship) {
 	if (!dirty) {
 		for (auto &s : _slots)
 			if (s._kind == 2) {
-				double pulse = double(ship->call("hull_max_length")) * 0.5 * 2.51;
+				double pulse = double(ship->call(symbols().hull_max_length)) * 0.5 * 2.51;
 				s._preferred = pulse;
-				s._maximum = pulse + double(ship->call("hull_radius"));
+				s._maximum = pulse + double(ship->call(symbols().hull_radius));
 			}
 		return;
 	}
@@ -64,24 +65,24 @@ void Impl::sync_slots(Object *ship) {
 		ObjectValue w = weapon_at(ship, i), def = definition(ship, i);
 		s._weapon = id(w);
 		s._kind = 0;
-		if (kind(w, "LaserWeapon") || (def && integer(def, "kind") == 1))
+		if (kind(w, symbols().type_laser_weapon) || (def && integer(def, symbols().kind) == 1))
 			s._kind = 1;
-		else if (kind(w, "MeleeWeapon") || (def && integer(def, "kind") == 2))
+		else if (kind(w, symbols().type_melee_weapon) || (def && integer(def, symbols().kind) == 2))
 			s._kind = 2;
-		else if (kind(w, "MissileWeapon") || (def && integer(def, "kind") == 3))
+		else if (kind(w, symbols().type_missile_weapon) || (def && integer(def, symbols().kind) == 3))
 			s._kind = 3;
 		if (s._kind == 2) {
-			double radius = double(ship->call("hull_radius"));
-			s._preferred = double(ship->call("hull_max_length")) * 0.5 * 2.51;
+			double radius = double(ship->call(symbols().hull_radius));
+			s._preferred = double(ship->call(symbols().hull_max_length)) * 0.5 * 2.51;
 			s._maximum = s._preferred + radius;
 		} else {
-			s._preferred = number(def, "preferred_range", 450);
-			s._maximum = number(def, "max_range", 900);
+			s._preferred = number(def, symbols().preferred_range, 450);
+			s._maximum = number(def, symbols().max_range, 900);
 		}
 		// 与脚本 float(bullet_speed) 一致：int64 全范围可转为有限 double，超出 2^53 时
 		// 可能舍入整数低位；不为静态告警增加仅原生生效的弹速上限或夹紧规则。
-		const int64_t raw_speed =
-			kind(w, "ProjectileWeapon") ? integer(w, "bullet_speed", 600) : integer(def, "bullet_speed", 600);
+		const int64_t raw_speed = kind(w, symbols().type_projectile_weapon) ? integer(w, symbols().bullet_speed, 600)
+																			: integer(def, symbols().bullet_speed, 600);
 		s._speed = static_cast<double>(raw_speed);
 	}
 }
@@ -89,15 +90,15 @@ Vector2 Impl::ranges(Object *ship, int i) {
 	if (i < 0 || i >= 4)
 		return Vector2(450, 900);
 	if (_slots[i]._kind == 2) {
-		double radius = double(ship->call("hull_radius"));
-		double pulse = double(ship->call("hull_max_length")) * 0.5 * 2.51;
+		double radius = double(ship->call(symbols().hull_radius));
+		double pulse = double(ship->call(symbols().hull_max_length)) * 0.5 * 2.51;
 		return Vector2(to_real(pulse), to_real(pulse + radius));
 	}
 	return Vector2(to_real(_slots[i]._preferred), to_real(_slots[i]._maximum));
 }
 bool Impl::ready(Object *ship, int i) {
 	ObjectValue w = weapon_at(ship, i);
-	return w && boolean(w, "can_fire") && w && bool(w->call("has_ammo_for_shot"));
+	return w && boolean(w, symbols().can_fire) && w && bool(w->call(symbols().has_ammo_for_shot));
 }
 bool Impl::close(Object *ship, int i) {
 	return _slots[i]._kind == 1 || _slots[i]._kind == 2 || ranges(ship, i).x <= 300;
@@ -114,9 +115,9 @@ double Impl::score(Object *ship, int i, double distance, bool bold) {
 		return -double(r.x) + (_slots[i]._kind == 1 ? 80.0 : 0.0);
 	double value = -std::abs(double(r.x) - distance);
 	ObjectValue w = weapon_at(ship, i);
-	double max_ammo = number(w, "max_ammo");
+	double max_ammo = number(w, symbols().max_ammo);
 	if (max_ammo > 0)
-		value += 40 * number(w, "ammo") / max_ammo;
+		value += 40 * number(w, symbols().ammo) / max_ammo;
 	return value;
 }
 void Impl::evaluate_slots(Object *ship, Object *t, bool bold) {
@@ -129,7 +130,7 @@ void Impl::evaluate_slots(Object *ship, Object *t, bool bold) {
 	const uint64_t target_id = id(t);
 	sync_slots(ship);
 	t = live(resolve(target_id));
-	Array list = ship->get("weapon_slots");
+	Array list = ship->get(symbols().weapon_slots);
 	// 槽位上限恒为 4 且 Array::size() 非负，min 结果落在 [0,4]，收窄到 int 不丢值。
 	const int count = static_cast<int>(std::min<int64_t>(4, list.size()));
 	if (count <= 0) {
@@ -217,7 +218,8 @@ bool Impl::friendly_blocking(Object *ship, Object *t) {
 	_ray->set_exclude(exclude);
 	Dictionary hit = world->get_direct_space_state()->intersect_ray(_ray);
 	ObjectValue collider(hit.get("collider", Variant()));
-	return kind(collider, "Ship") && number(collider, "team_id") == number(ship, "team_id") && collider != t;
+	return kind(collider, symbols().type_ship) &&
+		   number(collider, symbols().team_id) == number(ship, symbols().team_id) && collider != t;
 }
 void Impl::evaluate_fire(Object *ship, Object *t, bool bold, double delta) {
 	const uint64_t target_id = id(t);
@@ -228,7 +230,7 @@ void Impl::evaluate_fire(Object *ship, Object *t, bool bold, double delta) {
 		_aim_point = position(ship) + facing(ship) * 200;
 	if (!t)
 		return;
-	Array list = ship->get("weapon_slots");
+	Array list = ship->get(symbols().weapon_slots);
 	// 同 evaluate_slots：min 结果落在 [0,4]，收窄到 int 不丢值。
 	const int count = static_cast<int>(std::min<int64_t>(4, list.size()));
 	if (!count)
@@ -254,9 +256,11 @@ void Impl::evaluate_fire(Object *ship, Object *t, bool bold, double delta) {
 	bool aligned = _melee || std::abs(double(facing(ship).angle_to(to.normalized()))) * 180 / NPC_PI < deg;
 	bool in_max = distance <= _max_range;
 	if (_melee)
-		in_max = kind(t, "Ship") &&
-				 position(ship).distance_squared_to(position(t)) <=
-					 std::pow(double(ship->call("hull_max_length")) * 0.5 * 2.51 + double(t->call("hull_radius")), 2);
+		in_max =
+			kind(t, symbols().type_ship) && position(ship).distance_squared_to(position(t)) <=
+												std::pow(double(ship->call(symbols().hull_max_length)) * 0.5 * 2.51 +
+															 double(t->call(symbols().hull_radius)),
+														 2);
 	_can_fire = ready(ship, _primary_slot) && in_max && aligned;
 	t = live(resolve(target_id));
 	if (!t) {
@@ -266,7 +270,8 @@ void Impl::evaluate_fire(Object *ship, Object *t, bool bold, double delta) {
 	if (_laser) {
 		if (distance >= r.x && !bold)
 			_can_fire = false;
-		double hp = number(ship, "hp_max") > 0 ? number(ship, "hp") / number(ship, "hp_max") : 1;
+		double hp =
+			number(ship, symbols().hp_max) > 0 ? number(ship, symbols().hp) / number(ship, symbols().hp_max) : 1;
 		if (hp < _profile._flee + .15 && !bold)
 			_can_fire = false;
 		if (_can_fire && friendly_blocking(ship, t))
@@ -274,11 +279,11 @@ void Impl::evaluate_fire(Object *ship, Object *t, bool bold, double delta) {
 	}
 	if (missile) {
 		ObjectValue w = weapon_at(ship, _primary_slot);
-		if (!kind(w, "MissileWeapon")) {
+		if (!kind(w, symbols().type_missile_weapon)) {
 			_missile_hold = 0;
 			return;
 		}
-		if (bool(w->call("has_lock"))) {
+		if (bool(w->call(symbols().has_lock))) {
 			_missile_hold = 0;
 			if (ready(ship, _primary_slot))
 				_fire[_primary_slot] = true;
@@ -289,7 +294,7 @@ void Impl::evaluate_fire(Object *ship, Object *t, bool bold, double delta) {
 			return;
 		}
 		_missile_hold += std::max(delta, 0.0);
-		ObjectValue painted(w->call("peek_hostile", ship, facing(ship), integer(ship, "team_id")));
+		ObjectValue painted(w->call(symbols().peek_hostile, ship, facing(ship), integer(ship, symbols().team_id)));
 		if (_missile_hold >= .2 && painted)
 			_missile_hold = 0;
 		else

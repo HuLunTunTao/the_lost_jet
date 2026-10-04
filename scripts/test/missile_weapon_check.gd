@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
 ## Headless：导弹先射线锁定再齐射；只锁敌对目标；点按发射、按住换锁。
 
@@ -253,11 +253,12 @@ func _check_tap_fire_and_hold_relock() -> PackedStringArray:
 		if node.global_position.distance_to(origin) > 8.0:
 			failures.append("missile did not start at hull center: %s" % node.global_position)
 			break
-		var missile := node as HomingMissile
+		var missile := node as CharacterBody2D
 		if missile == null:
+			failures.append("missile is not a physics body")
 			continue
-		if missile.target != _victim:
-			failures.append("missile target is %s, expected locked victim" % missile.target)
+		if missile.get("target") != _victim:
+			failures.append("missile target is %s, expected locked victim" % missile.get("target"))
 		angles.append(missile.velocity.angle())
 	angles.sort()
 	for i in range(1, angles.size()):
@@ -360,8 +361,8 @@ func _live_missiles() -> Array[Node]:
 func _finish() -> void:
 	if _failures.is_empty():
 		print("missile_weapon_check: OK")
-		quit(0)
+		finish_check(0)
 	else:
 		for line in _failures:
 			push_error("missile_weapon_check: " + line)
-		quit(1)
+		finish_check(1)

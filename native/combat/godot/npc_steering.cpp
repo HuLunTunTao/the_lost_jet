@@ -1,4 +1,5 @@
 #include "npc_runtime.h"
+#include "npc_symbols.h"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/core/math.hpp>
@@ -121,7 +122,7 @@ Vector2 Impl::avoid(Object *ship, Vector2 v, Object *grid) {
 	for (double d : samples) {
 		if (!grid_value)
 			return v;
-		blocked = grid_value->call("is_blocked", position(ship) + dir * to_real(d));
+		blocked = grid_value->call(symbols().is_blocked, position(ship) + dir * to_real(d));
 		if (blocked)
 			break;
 	}
@@ -136,7 +137,7 @@ Vector2 Impl::avoid(Object *ship, Vector2 v, Object *grid) {
 		for (double d : samples) {
 			if (!grid_value)
 				return v;
-			if (!bool(grid_value->call("is_blocked", position(ship) + candidate * to_real(d))))
+			if (!bool(grid_value->call(symbols().is_blocked, position(ship) + candidate * to_real(d))))
 				++clear;
 		}
 		if (clear > best_clear) {
@@ -200,9 +201,9 @@ Vector2 Impl::desired_velocity(Object *ship, double speed) {
 	}
 	if (_intent._mode == Mode::RETURN || (_intent._mode == Mode::ATTACK && !_intent._fire)) {
 		Vector2 goal = _intent._goal;
-		if (grid && grid->has_method("has_line_of_sight") && !bool(grid->call("has_line_of_sight", pos, goal)) &&
-			grid) {
-			PackedVector2Array path = grid->call("find_path", pos, goal, false);
+		if (grid && grid->has_method(symbols().has_line_of_sight) &&
+			!bool(grid->call(symbols().has_line_of_sight, pos, goal)) && grid) {
+			PackedVector2Array path = grid->call(symbols().find_path, pos, goal, false);
 			if (path.size() >= 2)
 				goal = path[1];
 		}
@@ -429,7 +430,7 @@ void Impl::steer(Object *ship, double delta, bool full) {
 	if (follow_velocity) {
 		// 速度目标不是推力方向：必须抵消已有横向惯性，否则围绕移动目标持续漂移。
 		// 转弯及接近速度受真实推进能力约束，不能以配置最高速度冲进小护航圈。
-		double acceleration = std::max(number(ship, "propulsion_acceleration"), 1.0);
+		double acceleration = std::max(number(ship, symbols().propulsion_acceleration), 1.0);
 		const bool contour = _intent._contour && _intent._normal.length_squared() > .0001;
 		double gap = std::max(
 			contour ? _intent._sdf : double(position(ship).distance_to(_intent._center)) - _intent._radius, 0.0);

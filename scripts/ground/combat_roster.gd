@@ -52,6 +52,7 @@ var _versions: Dictionary = {}
 var _combat_counts: Dictionary = {}
 var _ship_counts: Dictionary = {}
 var _order_counter := 0
+var _spatial_revision: int = 0
 
 
 ## 候选查询后端；auto 仅在已验证的 macOS 且有原生类时启用，其他平台保留脚本。
@@ -432,6 +433,45 @@ func for_each_hostile_ship(from: Vector2, team_id: int, max_range: float, callba
 		callback.call(ship)
 
 
+## 导弹爆炸广相复用同一索引；未flush的变化实时包含，索引版本变化后恢复线性尾部。
+func for_each_missile_hostile_ship(from: Vector2, team_id: int, max_range: float, callback: Callable) -> void:
+	if OS.get_environment("COMBAT_MISSILE_BLAST_INDEX") != "1" or force_linear_queries:
+		for_each_hostile_ship(from, team_id, max_range, callback)
+		return
+	if callback == null or not callback.is_valid():
+		return
+	var prepared: Variant = prepare_projectile_query(from, max_range)
+	if prepared is int and prepared < 0:
+		return
+	if prepared == null:
+		for_each_hostile_ship(from, team_id, max_range, callback)
+		return
+	# 输出属于本次调用，嵌套爆炸不借用全局scratch，也不执行候选的存活脚本回调。
+	var ids: Array[int] = []
+	if prepared.query_into(from, max_range, ids) != 0:
+		_candidate_fail("missile blast candidate query failed")
+		return
+	var candidates: Dictionary = {}
+	for id in ids:
+		candidates[id] = true
+	var indexed := true
+	var revision := _spatial_revision
+	var max_range_sq := max_range * max_range
+	for ship in ships:
+		if not is_instance_valid(ship) or ship.is_dead or ship.team_id == team_id:
+			continue
+		if revision != _spatial_revision:
+			indexed = false
+		var id := ship.get_instance_id()
+		# 未flush的变换/状态变化可能把原本不在候选中的舰船带入爆炸范围。
+		if indexed and not candidates.has(id) and not _pending_transforms.has(id) and not _pending_states.has(id):
+			continue
+		if from.distance_squared_to(ship.global_position) > max_range_sq:
+			continue
+		callback.call(ship)
+		# 不主动flush或快照尾部，沿用旧ships数组迭代器；递归查询flush后保守恢复线性。
+
+
 func reset_query_stats() -> void:
 	for key in query_stats.keys():
 		query_stats[key] = 0
@@ -622,6 +662,7 @@ func _clear_index() -> void:
 
 
 func _mark_index_changed() -> void:
+	_spatial_revision += 1
 	if detailed_stats_enabled:
 		query_stats["index_updates"] += 1
 

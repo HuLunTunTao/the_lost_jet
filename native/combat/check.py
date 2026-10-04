@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT.parents[1]
 FORMAT_VERSION = "22.1.7"
 GODOT_TESTS = [
-    "projectile_simulation_check", "projectile_collision_contract_check", "candidate_native_safety_check",
+    "missile_weapon_check", "homing_missile_native_check", "missile_batch_check", "missile_target_cache_check", "missile_circle_ccd_check", "missile_blast_index_check", "projectile_simulation_check", "projectile_collision_contract_check", "candidate_native_safety_check",
     "combat_roster_check", "npc_native_failure_check",
     "npc_native_lifetime_check", "npc_native_contract_check", "projectile_draw_check",
     "runtime_cleanup_check", "kinetic_projectile_check", "npc_pilot_check", "combat_roster_lifecycle_check", "space_showcase_check",
@@ -149,7 +149,7 @@ if "core" in args.checks:
     if args.sanitizers and os.name == "nt":
         unavailable("core_sanitizers", "MSVC ASan+UBSan 组合未配置，不能当作通过")
     else:
-        for stem in ["projectile_draw", "combat_candidate_index", "projectile_state"]:
+        for stem in ["projectile_draw", "combat_candidate_index", "projectile_state", "circle_sweep"]:
             binary = output / (stem + (".exe" if os.name == "nt" else ""))
             source = [str(ROOT / "tests" / (stem + "_test.cpp")), str(ROOT / "core" / (stem + ".cpp"))]
             if os.name == "nt":
@@ -176,7 +176,9 @@ if "godot" in args.checks or "window" in args.checks:
     else:
         base = dict(os.environ, AUTOMATED_TEST_MUTE_AUDIO="1", COMBAT_NPC_BACKEND="native",
                     COMBAT_DRAW_BACKEND="native", COMBAT_CANDIDATE_BACKEND="native",
-                    COMBAT_PROJECTILE_BACKEND=os.environ.get("COMBAT_PROJECTILE_BACKEND", "native"))
+                    COMBAT_PROJECTILE_BACKEND=os.environ.get("COMBAT_PROJECTILE_BACKEND", "native"),
+                    COMBAT_MISSILE_BACKEND=os.environ.get("COMBAT_MISSILE_BACKEND", "native"),
+                    COMBAT_MISSILE_LOGIC_OPTIMIZED=os.environ.get("COMBAT_MISSILE_LOGIC_OPTIMIZED", "0"))
         if args.sanitizers:
             base.update(NPC_REQUIRE_SANITIZERS="1", ASAN_OPTIONS="detect_leaks=0:halt_on_error=1", UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1")
             if args.asan_runtime:
@@ -217,7 +219,7 @@ if "godot" in args.checks or "window" in args.checks:
                 # SSH 下经 LaunchServices 激活远程窗口；只把测试标记放到公开命令中。
                 command = ["open", "-n", "-W", "-a", str(app)]
                 for key in ["AUTOMATED_TEST_MUTE_AUDIO", "COMBAT_NPC_BACKEND", "COMBAT_DRAW_BACKEND",
-                            "COMBAT_CANDIDATE_BACKEND", "COMBAT_PROJECTILE_BACKEND", "CPP_DRAW_TEST_SCRIPT", "CPP_DRAW_OUT"]:
+                            "COMBAT_CANDIDATE_BACKEND", "COMBAT_PROJECTILE_BACKEND", "COMBAT_MISSILE_BACKEND", "COMBAT_MISSILE_LOGIC_OPTIMIZED", "CPP_DRAW_TEST_SCRIPT", "CPP_DRAW_OUT"]:
                     command += ["--env", key + "=" + env[key]]
                 log_file = output / "window_engine.log"
                 command += ["--args", "--log-file", str(log_file)] + engine_args

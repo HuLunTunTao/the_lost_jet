@@ -1,4 +1,5 @@
 #include "npc_support.h"
+#include "npc_symbols.h"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/classes/area2d.hpp>
@@ -27,12 +28,15 @@ uint64_t id(Object *o) {
 	return o ? o->get_instance_id() : 0;
 }
 bool kind(Object *o, const char *name) {
+	return kind(o, godot::StringName(name));
+}
+bool kind(Object *o, const godot::StringName &name) {
 	if (!o)
 		return false;
 	ObjectValue script_value(o->get_script());
 	Ref<Script> script(Object::cast_to<Script>(script_value));
 	while (script.is_valid()) {
-		if (script->get_global_name() == StringName(name))
+		if (script->get_global_name() == name)
 			return true;
 		script = script->get_base_script();
 	}
@@ -40,10 +44,11 @@ bool kind(Object *o, const char *name) {
 }
 Object *live(Object *o) {
 	Node *node = Object::cast_to<Node>(o);
-	if (!node || node->is_queued_for_deletion() || !kind(o, "Combatant") || !o->has_method("is_combat_dead"))
+	if (!node || node->is_queued_for_deletion() || !kind(o, symbols().type_combatant) ||
+		!o->has_method(symbols().is_combat_dead))
 		return nullptr;
 	const uint64_t handle = id(o);
-	const bool dead = o->call("is_combat_dead");
+	const bool dead = o->call(symbols().is_combat_dead);
 	// 回调可释放目标；不能继续返回调用前借用的地址。
 	return dead ? nullptr : resolve(handle);
 }
@@ -55,27 +60,42 @@ Vector2 position(Object *o) {
 	return node ? node->get_global_position() : Vector2();
 }
 Vector2 velocity(Object *o) {
-	return o && o->has_method("combat_velocity") ? Vector2(o->call("combat_velocity")) : Vector2();
+	return o && o->has_method(symbols().combat_velocity) ? Vector2(o->call(symbols().combat_velocity)) : Vector2();
 }
 Vector2 facing(Object *o) {
-	return o ? Vector2(o->call("facing_direction")) : Vector2(1, 0);
+	return o ? Vector2(o->call(symbols().facing_direction)) : Vector2(1, 0);
 }
 double number(Object *o, const char *key, double fallback) {
+	return number(o, godot::StringName(key), fallback);
+}
+double number(Object *o, const godot::StringName &key, double fallback) {
 	Variant v = o ? o->get(key) : Variant();
 	return v.get_type() == Variant::NIL ? fallback : double(v);
 }
 int64_t integer(Object *o, const char *key, int64_t fallback) {
+	return integer(o, godot::StringName(key), fallback);
+}
+int64_t integer(Object *o, const godot::StringName &key, int64_t fallback) {
 	Variant v = o ? o->get(key) : Variant();
 	// 协议整数保持 int64，不经过 double 再窄化，避免极端资源值触发未定义行为。
 	return v.get_type() == Variant::INT ? int64_t(v) : fallback;
 }
 bool boolean(Object *o, const char *key) {
+	return boolean(o, godot::StringName(key));
+}
+bool boolean(Object *o, const godot::StringName &key) {
 	return o && bool(o->get(key));
 }
 ObjectValue object(Object *o, const char *key) {
+	return object(o, godot::StringName(key));
+}
+ObjectValue object(Object *o, const godot::StringName &key) {
 	return ObjectValue(o ? o->get(key) : Variant());
 }
 ObjectValue node_property(Object *o, const char *key) {
+	return node_property(o, godot::StringName(key));
+}
+ObjectValue node_property(Object *o, const godot::StringName &key) {
 	if (!o)
 		return nullptr;
 	Variant value = o->get(key);
@@ -93,19 +113,19 @@ ObjectValue roster(Object *ship) {
 		return nullptr;
 	// 与 CombatRoster.from_node 同序：分组优先、跳过空名册，再回退首个地面。
 	for (Node *node = source; node; node = node->get_parent()) {
-		if (node->is_in_group("ground")) {
-			if (ObjectValue value = object(node, "combat_roster"))
+		if (node->is_in_group(symbols().ground)) {
+			if (ObjectValue value = object(node, symbols().combat_roster))
 				return value;
 		}
 	}
-	Node *ground = source->get_tree()->get_first_node_in_group("ground");
-	return object(ground, "combat_roster");
+	Node *ground = source->get_tree()->get_first_node_in_group(symbols().ground);
+	return object(ground, symbols().combat_roster);
 }
 ObjectValue nav_grid(Object *ship) {
 	auto *node = Object::cast_to<Node>(ship);
 	while (node) {
-		if (kind(node, "Ground")) {
-			ObjectValue grid = object(node, "nav_grid");
+		if (kind(node, symbols().type_ground)) {
+			ObjectValue grid = object(node, symbols().nav_grid);
 			if (grid)
 				return grid;
 		}
@@ -114,26 +134,26 @@ ObjectValue nav_grid(Object *ship) {
 	auto *source = Object::cast_to<Node>(ship);
 	if (!source || !source->is_inside_tree())
 		return nullptr;
-	Array grids = source->get_tree()->get_nodes_in_group("nav_grid");
+	Array grids = source->get_tree()->get_nodes_in_group(symbols().nav_grid);
 	for (int64_t i = 0; i < grids.size(); ++i) {
 		ObjectValue grid(grids[i]);
-		if (grid && grid->has_method("has_line_of_sight"))
+		if (grid && grid->has_method(symbols().has_line_of_sight))
 			return grid;
 	}
 	return nullptr;
 }
 Object *host_building(Object *target) {
-	if (kind(target, "Building"))
+	if (kind(target, symbols().type_building))
 		return target;
-	if (kind(target, "StationTurret")) {
+	if (kind(target, symbols().type_station_turret)) {
 		auto *node = Object::cast_to<Node>(target);
-		if (node && kind(node->get_parent(), "Building"))
+		if (node && kind(node->get_parent(), symbols().type_building))
 			return node->get_parent();
 	}
 	return nullptr;
 }
 static void collect(Node *node, Node *root, std::vector<Shape> &out) {
-	if (!node || Object::cast_to<Area2D>(node) || (node != root && kind(node, "Combatant")))
+	if (!node || Object::cast_to<Area2D>(node) || (node != root && kind(node, symbols().type_combatant)))
 		return;
 	auto *col = Object::cast_to<CollisionShape2D>(node);
 	if (col && !col->is_disabled() && col->get_shape().is_valid())
@@ -181,8 +201,8 @@ double extent(Object *body) {
 	double result = 16.0;
 	Vector2 origin = position(body);
 	auto list = shapes(body);
-	if (list.empty() && body && body->has_method("hull_radius"))
-		return body->call("hull_radius");
+	if (list.empty() && body && body->has_method(symbols().hull_radius))
+		return body->call(symbols().hull_radius);
 	for (const Shape &s : list) {
 		if (auto *circle = Object::cast_to<CircleShape2D>(s.shape.ptr()))
 			result =
@@ -313,7 +333,7 @@ bool blocked_building(Object *ship, Object *target, Object *building) {
 	if (len < 8)
 		return false;
 	Vector2 dir = segment / to_real(len);
-	double inflate = double(ship->call("hull_radius")) * 0.35;
+	double inflate = double(ship->call(symbols().hull_radius)) * 0.35;
 	for (int i = 1; i < 4; ++i)
 		if (query_body(building, from + dir * to_real(len * i / 4.0), inflate).sdf < 0)
 			return true;
@@ -323,17 +343,17 @@ Object *blocker(Object *ship, Object *target) {
 	auto *node = Object::cast_to<Node>(ship);
 	if (!node || !target || !node->is_inside_tree())
 		return nullptr;
-	Array obstacles = node->get_tree()->get_nodes_in_group("obstacle");
+	Array obstacles = node->get_tree()->get_nodes_in_group(symbols().obstacle);
 	for (int64_t i = 0; i < obstacles.size(); ++i) {
 		Object *b = live(obstacles[i]);
-		if (kind(b, "Building") && blocked_building(ship, target, b))
+		if (kind(b, symbols().type_building) && blocked_building(ship, target, b))
 			return b;
 	}
 	return nullptr;
 }
 Vector2 approach(Object *ship, Object *target, Vector2 goal, Object *grid) {
-	if (grid && grid->has_method("find_path")) {
-		PackedVector2Array path = grid->call("find_path", position(ship), goal, false);
+	if (grid && grid->has_method(symbols().find_path)) {
+		PackedVector2Array path = grid->call(symbols().find_path, position(ship), goal, false);
 		if (path.size() >= 2)
 			return path[1];
 	}

@@ -55,6 +55,7 @@ func setup(
 
 
 func _ready() -> void:
+	_Probe.bump(&"missile.spawn.script")
 	add_to_group(&"homing_missile")
 	var sprite := get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	if sprite and not sprite.is_playing():
@@ -129,7 +130,7 @@ func _blast() -> void:
 	var started := _Probe.begin()
 	var roster = _Roster.from_node(self)
 	if roster:
-		roster.for_each_hostile_ship(global_position, team_id, blast_radius + 128.0, func(other: Ship) -> void:
+		roster.for_each_missile_hostile_ship(global_position, team_id, blast_radius + 128.0, func(other: Ship) -> void:
 			if global_position.distance_to(other.global_position) > blast_radius + other.hull_radius():
 				return
 			CombatDamage.apply_to(other, float(damage), damage_type)

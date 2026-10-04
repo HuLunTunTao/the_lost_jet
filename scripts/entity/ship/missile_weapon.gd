@@ -127,7 +127,16 @@ static func yaw_for_index(index: int) -> float:
 
 func _spawn_missile(origin: Vector2, fly_dir: Vector2, team_id: int, target: Combatant, owner_ship: Node) -> void:
 	var started := _Probe.begin()
-	var missile := MISSILE_SCENE.instantiate()
+	if OS.get_environment("COMBAT_MISSILE_BACKEND").to_lower() == "batch":
+		_spawn_batch(origin, fly_dir, team_id, target, owner_ship)
+		_Probe.end(&"MissileWeapon.spawn", started)
+		return
+	var packed := _selected_missile_scene()
+	if packed == null:
+		if is_inside_tree():
+			get_tree().quit(2)
+		return
+	var missile := packed.instantiate()
 	var host := get_tree().current_scene if is_inside_tree() else null
 	if host == null and owner_ship is Node and (owner_ship as Node).is_inside_tree():
 		host = (owner_ship as Node).get_tree().current_scene
@@ -219,3 +228,40 @@ func _update_paint_line(owner_ship: Node, direction: Vector2, show: bool) -> voi
 	var hit := _ray_first(owner_ship, facing)
 	if not hit.is_empty() and hit.has("position"):
 		paint_to = hit["position"]
+
+
+static var _native_scene: PackedScene
+
+static func _selected_missile_scene() -> PackedScene:
+	var backend := OS.get_environment("COMBAT_MISSILE_BACKEND").to_lower()
+	if backend.is_empty():
+		backend = "auto"
+	var available := ClassDB.class_exists(&"HomingMissileBody")
+	# 新平台保持脚本，显式原生拒绝缺失绑定，避免静默回退冒充验收。
+	var native := backend == "native" or (backend == "auto" and OS.get_name() == "macOS" and available)
+	if backend not in ["auto", "script", "native"] or (native and not available):
+		push_error("missile backend unavailable/invalid: %s" % backend)
+		return null
+	if not native:
+		return MISSILE_SCENE
+	if _native_scene == null:
+		_native_scene = load("res://scene/entity/ship/native_homing_missile.tscn") as PackedScene
+	return _native_scene
+
+
+func _spawn_batch(origin: Vector2, fly_dir: Vector2, team_id: int, target: Combatant, owner_ship: Node) -> void:
+	if not ClassDB.class_exists(&"MissileSimulation"):
+		push_error("missile batch class unavailable")
+		get_tree().quit(2)
+		return
+	var host := get_tree().current_scene
+	if host == null:
+		host = get_tree().root
+	var batch := host.get_node_or_null("MissileBatch")
+	if batch == null:
+		var script := load("res://scripts/entity/ship/missile_batch.gd") as Script
+		batch = script.new()
+		batch.name = "MissileBatch"
+		host.add_child(batch)
+	if not batch.launch(origin, fly_dir, team_id, damage, missile_speed, damage_type, blast_radius, target, owner_ship):
+		get_tree().quit(2)

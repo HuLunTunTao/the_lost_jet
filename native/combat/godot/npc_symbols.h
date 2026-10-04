@@ -1,0 +1,98 @@
+#pragma once
+#include <godot_cpp/variant/string_name.hpp>
+
+namespace npc {
+// 只缓存不可变接口名称；对象类型、属性值与脚本继承链仍在原调用点读取。
+struct Symbols {
+	const godot::StringName type_building{"Building"};
+	const godot::StringName type_combatant{"Combatant"};
+	const godot::StringName type_ground{"Ground"};
+	const godot::StringName type_laser_weapon{"LaserWeapon"};
+	const godot::StringName type_melee_weapon{"MeleeWeapon"};
+	const godot::StringName type_missile_weapon{"MissileWeapon"};
+	const godot::StringName type_npc_pilot{"NpcPilot"};
+	const godot::StringName type_npc_profile{"NpcProfile"};
+	const godot::StringName type_projectile_weapon{"ProjectileWeapon"};
+	const godot::StringName type_ship{"Ship"};
+	const godot::StringName type_ship_command{"ShipCommand"};
+	const godot::StringName type_station_turret{"StationTurret"};
+	const godot::StringName aim_direction{"aim_direction"};
+	const godot::StringName aim_noise_deg{"aim_noise_deg"};
+	const godot::StringName ammo{"ammo"};
+	const godot::StringName anchor_velocity{"anchor_velocity"};
+	const godot::StringName attack_style{"attack_style"};
+	const godot::StringName bold_range_multiplier{"bold_range_multiplier"};
+	const godot::StringName bullet_speed{"bullet_speed"};
+	const godot::StringName can_fire{"can_fire"};
+	const godot::StringName combat_roster{"combat_roster"};
+	const godot::StringName combat_velocity{"combat_velocity"};
+	const godot::StringName combatant{"combatant"};
+	const godot::StringName contour_inflate{"contour_inflate"};
+	const godot::StringName decision_hz{"decision_hz"};
+	const godot::StringName duty{"duty"};
+	const godot::StringName engage_radius{"engage_radius"};
+	const godot::StringName escort{"escort"};
+	const godot::StringName escort_slot{"escort_slot"};
+	const godot::StringName facing_direction{"facing_direction"};
+	const godot::StringName find_path{"find_path"};
+	const godot::StringName fire_held{"fire_held"};
+	const godot::StringName fire_slots{"fire_slots"};
+	const godot::StringName flee_exit_hp_ratio{"flee_exit_hp_ratio"};
+	const godot::StringName flee_hp_ratio{"flee_hp_ratio"};
+	const godot::StringName flee_safe_seconds{"flee_safe_seconds"};
+	const godot::StringName formation{"formation"};
+	const godot::StringName formation_slot{"formation_slot"};
+	const godot::StringName fuel_amount{"fuel_amount"};
+	const godot::StringName fuel_amount_max{"fuel_amount_max"};
+	const godot::StringName full_poll_count{"full_poll_count"};
+	const godot::StringName ground{"ground"};
+	const godot::StringName guard_offset{"guard_offset"};
+	const godot::StringName guard_target{"guard_target"};
+	const godot::StringName has_ammo_for_shot{"has_ammo_for_shot"};
+	const godot::StringName has_line_of_sight{"has_line_of_sight"};
+	const godot::StringName has_lock{"has_lock"};
+	const godot::StringName home_position{"home_position"};
+	const godot::StringName hp{"hp"};
+	const godot::StringName hp_max{"hp_max"};
+	const godot::StringName hull_max_length{"hull_max_length"};
+	const godot::StringName hull_radius{"hull_radius"};
+	const godot::StringName infinite_fuel{"infinite_fuel"};
+	const godot::StringName is_arrived{"is_arrived"};
+	const godot::StringName is_blocked{"is_blocked"};
+	const godot::StringName is_combat_dead{"is_combat_dead"};
+	const godot::StringName is_dead{"is_dead"};
+	const godot::StringName kind{"kind"};
+	const godot::StringName leash_radius{"leash_radius"};
+	const godot::StringName loadout{"loadout"};
+	const godot::StringName low_fuel{"low_fuel"};
+	const godot::StringName low_fuel_ratio{"low_fuel_ratio"};
+	const godot::StringName max_ammo{"max_ammo"};
+	const godot::StringName max_range{"max_range"};
+	const godot::StringName max_speed{"max_speed"};
+	const godot::StringName minimum_safe_range{"minimum_safe_range"};
+	const godot::StringName nav_grid{"nav_grid"};
+	const godot::StringName nearest_hostile_combatant{"nearest_hostile_combatant"};
+	const godot::StringName obstacle{"obstacle"};
+	const godot::StringName peek_hostile{"peek_hostile"};
+	const godot::StringName personality{"personality"};
+	const godot::StringName plane{"plane"};
+	const godot::StringName preferred_range{"preferred_range"};
+	const godot::StringName profile{"profile"};
+	const godot::StringName propulsion_acceleration{"propulsion_acceleration"};
+	const godot::StringName protectee{"protectee"};
+	const godot::StringName protectee_position{"protectee_position"};
+	const godot::StringName protectee_velocity{"protectee_velocity"};
+	const godot::StringName ring_radius_px{"ring_radius_px"};
+	const godot::StringName ships_by_team{"ships_by_team"};
+	const godot::StringName slot_position{"slot_position"};
+	const godot::StringName team_id{"team_id"};
+	const godot::StringName thrusting{"thrusting"};
+	const godot::StringName weapon{"weapon"};
+	const godot::StringName weapon_slots{"weapon_slots"};
+	const godot::StringName weapons{"weapons"};
+};
+// 主线程扩展 SCENE 生命周期拥有这些名称，卸载前显式释放，禁止静态 Godot 对象析构。
+void initialize_symbols();
+void clear_symbols();
+const Symbols &symbols();
+} // namespace npc
