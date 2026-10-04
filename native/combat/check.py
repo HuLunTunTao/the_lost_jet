@@ -45,7 +45,7 @@ manifest = {"device": args.device_label, "platform": platform.platform(), "pytho
             "sanitizers": args.sanitizers, "audio_mute": True,
             "dependency": json.loads((ROOT / "dependency.json").read_text()),
             "source_sha256": {str(p.relative_to(PROJECT)): hashlib.sha256(p.read_bytes()).hexdigest()
-                              for folder in ["core", "godot", "tests"] for p in (ROOT / folder).glob("*") if p.is_file()},
+                              for folder in ["core", "godot", "tests"] for p in (ROOT / folder).rglob("*") if p.suffix in [".h", ".cpp"]},
             "library_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT / "bin").glob("*") if p.suffix in [".dylib", ".dll", ".so", ".a"]}}
 
 def save():
@@ -100,7 +100,7 @@ def run(name, command, expected=0, env=None, marker=None, clean_exit=False):
     return ok, log
 
 if "static" in args.checks:
-    sources = sorted(str(p) for folder in ["core", "godot", "tests"] for p in (ROOT / folder).glob("*") if p.suffix in [".h", ".cpp"])
+    sources = sorted(str(p) for folder in ["core", "godot", "tests"] for p in (ROOT / folder).rglob("*") if p.suffix in [".h", ".cpp"])
     tool_format = find_tool(args.clang_format)
     if tool_format:
         ok, version = run("format_version", [tool_format, "--version"], marker=FORMAT_VERSION)

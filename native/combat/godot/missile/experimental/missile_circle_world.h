@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../core/combat_candidate_index.h"
+#include "core/combat_candidate_index.h"
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <unordered_map>

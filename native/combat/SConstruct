@@ -20,7 +20,10 @@ if sanitizers:
         raise ValueError("sanitizer target supports macOS address,undefined only")
     env.Append(CCFLAGS=["-fsanitize=" + sanitizers, "-fno-omit-frame-pointer"],
                LINKFLAGS=["-fsanitize=" + sanitizers], CPPDEFINES=["NPC_SANITIZED", "ASAN_ENABLED", "UBSAN_ENABLED"])
-sources = Glob("core/*.cpp") + Glob("godot/*.cpp")
+# 只枚举约定的模块；实验入口显式列出，避免临时目录被递归编进运行库。
+source_dirs = ["core", "godot", "godot/shared", "godot/candidate", "godot/projectile", "godot/npc",
+               "godot/missile", "godot/missile/experimental"]
+sources = sorted((source for folder in source_dirs for source in Glob(folder + "/*.cpp")), key=str)
 objects = []
 for source in sources:
     compiler = env.Clone()

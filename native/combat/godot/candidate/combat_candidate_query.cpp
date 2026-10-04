@@ -1,4 +1,4 @@
-#include "combat_candidate_query.h"
+#include "godot/candidate/combat_candidate_query.h"
 
 #include <godot_cpp/core/class_db.hpp>
 

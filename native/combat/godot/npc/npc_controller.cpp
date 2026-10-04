@@ -1,5 +1,5 @@
-#include "npc_runtime.h"
-#include "npc_symbols.h"
+#include "godot/npc/npc_runtime.h"
+#include "godot/shared/interface_names.h"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/classes/scene_tree.hpp>

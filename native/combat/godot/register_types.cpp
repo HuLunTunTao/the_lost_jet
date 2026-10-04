@@ -1,10 +1,10 @@
-#include "combat_candidate_query.h"
-#include "homing_missile_body.h"
-#include "missile_simulation.h"
-#include "npc_controller.h"
-#include "npc_symbols.h"
-#include "projectile_draw_builder.h"
-#include "projectile_simulation.h"
+#include "godot/candidate/combat_candidate_query.h"
+#include "godot/missile/experimental/missile_simulation.h"
+#include "godot/missile/homing_missile_body.h"
+#include "godot/npc/npc_controller.h"
+#include "godot/projectile/projectile_draw_builder.h"
+#include "godot/projectile/projectile_simulation.h"
+#include "godot/shared/interface_names.h"
 
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/godot.hpp>

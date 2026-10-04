@@ -1,5 +1,5 @@
-#include "homing_missile_body.h"
-#include "npc_support.h"
+#include "godot/missile/homing_missile_body.h"
+#include "godot/shared/combat_support.h"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/classes/kinematic_collision2d.hpp>

@@ -16,18 +16,20 @@
 | 位置 | 内容 |
 |---|---|
 | `core/` | 不依赖 Godot 的候选索引、动能弹状态、绘制计算；`circle_sweep.*` 为圆形 CCD 实验核心 |
-| `godot/npc_*` | NPC 控制、武器策略、转向、内部状态与固定接口名称 |
-| `godot/npc_support.*` | NPC 与弹体共用的对象校验、属性读取和几何适配；名称是历史遗留，并非 NPC 私有 |
-| `godot/projectile_*` | 动能弹模拟和绘制适配 |
-| `godot/combat_candidate_query.*` | 共用候选索引的 Godot 接口 |
-| `godot/homing_missile_body.*` | 逐节点跟踪弹原生后端 |
-| `godot/missile_simulation.*`、`missile_circle_world.*` | batch 及可选 CCD/目标缓存实验；不等于默认跟踪弹实现 |
+| `godot/npc/` | NPC 控制、武器策略、转向及内部状态 |
+| `godot/shared/` | 共用对象/几何适配（`combat_support.*`）与固定接口名称（`interface_names.*`） |
+| `godot/projectile/` | 动能弹模拟和绘制适配 |
+| `godot/candidate/` | 共用候选索引的 Godot 接口 |
+| `godot/missile/` | 逐节点跟踪弹原生后端 |
+| `godot/missile/experimental/` | batch 及可选 CCD/目标缓存实验；仍显式编入运行库，但需实验开关启用 |
 | `godot/register_types.cpp` | 扩展初始化、类型注册与名称表清理 |
 | `tests/` | 纯 C++ 核心测试；场景/接口回归仍在项目 `scripts/test/` |
 | 根目录的 Python、SConstruct、JSON 与 `.gdextension` | 构建、依赖、检查及库加载入口 |
 | `vendor/`、`build/`、`bin/`、`.cache/`、编译数据库 | 第三方依赖与生成内容，均不提交；`bin/` 同时是引擎加载库的位置 |
 
-源码先保持 `core/godot/tests` 分层。实验取舍完成后再按模块移动文件，避免只改文件夹却把多个未确定方案长期留在主构建中。当前 SConstruct 与 check.py 多处按单层目录枚举；移动源码必须同步构建、静态检查、核心测试命令和 include 路径，不能只搬文件。
+源码保持 `core/godot/tests` 分层，Godot 适配层按模块组织。SConstruct 显式枚举源码目录，check.py 递归检查三层自有源码，新增模块时须同步构建目录清单。实验目录用于说明当前代码状态，不代表已从运行库剥离；后续设计取舍应使用独立提交/分支处理。
+
+`shared/` 中辅助函数仍保留历史 `npc` 命名空间，供 NPC 与两类弹体共同调用；本轮目录整理不改 C++ 接口语义。Godot 扩展类名、`combat.gdextension` 和 `bin/` 路径保持稳定。
 
 舰船、武器、导航与编队继续使用现有系统。参数来自 NpcProfile、ShipLoadout 和 WeaponLoadout；新增舰船或已有 Kind 的武器通常只修改资源，新增决策规则或发射 Kind 需同步原生与脚本参考并跑差分。
 

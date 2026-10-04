@@ -1,6 +1,6 @@
-#include "missile_circle_world.h"
-#include "../core/circle_sweep.h"
-#include "npc_support.h"
+#include "godot/missile/experimental/missile_circle_world.h"
+#include "core/circle_sweep.h"
+#include "godot/shared/combat_support.h"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/classes/area2d.hpp>

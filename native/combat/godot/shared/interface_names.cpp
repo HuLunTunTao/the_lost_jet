@@ -1,4 +1,4 @@
-#include "npc_symbols.h"
+#include "godot/shared/interface_names.h"
 #include <memory>
 
 namespace npc {

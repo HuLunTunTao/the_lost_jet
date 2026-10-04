@@ -52,7 +52,7 @@ def run(name, script, detail="0", user_args=(), candidate="script", window=False
         command += ["--"] + list(user_args) + ["--out=" + str(out)]
     sources = ["scripts/test/projectile_candidate_roster.gd", "scripts/ground/combat_roster.gd",
                "scripts/entity/ship/projectile_pool.gd", "native/combat/core/combat_candidate_index.cpp",
-               "native/combat/godot/combat_candidate_query.cpp",
+               "native/combat/godot/candidate/combat_candidate_query.cpp",
                "native/combat/bin/libcombat.macos.template_debug.arm64.dylib"]
     fingerprints = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in sources}
     (out / "command.json").write_text(json.dumps({"command": command, "detail": detail,

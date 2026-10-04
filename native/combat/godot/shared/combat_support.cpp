@@ -1,5 +1,5 @@
-#include "npc_support.h"
-#include "npc_symbols.h"
+#include "godot/shared/combat_support.h"
+#include "godot/shared/interface_names.h"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/classes/area2d.hpp>

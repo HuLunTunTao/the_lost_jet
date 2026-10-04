@@ -1,7 +1,7 @@
-#include "projectile_simulation.h"
-#include "combat_candidate_query.h"
+#include "godot/projectile/projectile_simulation.h"
 #include "core/projectile_draw.h"
-#include "npc_support.h"
+#include "godot/candidate/combat_candidate_query.h"
+#include "godot/shared/combat_support.h"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/classes/capsule_shape2d.hpp>

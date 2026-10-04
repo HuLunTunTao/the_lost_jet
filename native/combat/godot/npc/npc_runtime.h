@@ -1,6 +1,6 @@
 #pragma once
-#include "npc_controller.h"
-#include "npc_support.h"
+#include "godot/npc/npc_controller.h"
+#include "godot/shared/combat_support.h"
 #include <array>
 #include <godot_cpp/classes/resource.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
