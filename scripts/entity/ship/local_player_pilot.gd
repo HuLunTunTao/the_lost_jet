@@ -6,7 +6,4 @@ extends PlayerMousePilot
 
 
 func poll_command(ship: Node2D) -> ShipCommand:
-	super.poll_command(ship)
-	if ship.get_window().has_focus() and Input.is_action_just_pressed("fire"):
-		command.fire_slots[0] = true
-	return command
+	return PlayerInputService.write_command(ship, command, true)
