@@ -63,7 +63,7 @@ func _check_slot_prompts() -> PackedStringArray:
 	if InputPrompt.slot_label(1) != "W":
 		failures.append("keyboard slot 1 is '%s', expected W" % InputPrompt.slot_label(1))
 	InputPrompt.last_device = InputPrompt.Device.JOY
-	var joy_expected: PackedStringArray = ["LB", "LT", "RB", "RT"]
+	var joy_expected: PackedStringArray = ["X", "Y", "A", "B"]
 	for i in 4:
 		var got := InputPrompt.slot_label(i)
 		if got != joy_expected[i]:

@@ -60,23 +60,20 @@ func _run() -> void:
 	print("aim focus=%s mouse=%s ship=%s facing=%s" % [player.get_window().has_focus(), player.get_global_mouse_position(), player.global_position, player.facing_direction()])
 	if player.facing_direction().dot(Vector2.RIGHT) < 0.95:
 		_failures.append("mouse aim did not turn toward target")
+	var slot_keys: Array[Key] = [KEY_Q, KEY_W, KEY_E, KEY_R]
 	for slot in 4:
 		var weapon := player.weapon_slots[slot].weapon
 		var before := weapon.ammo
-		var press := InputEventAction.new()
-		press.action = "fire_slot_%s" % slot
-		press.pressed = true
-		Input.parse_input_event(press)
+		_inject_key(slot_keys[slot], true)
 		await create_timer(0.1).timeout
-		press.pressed = false
-		Input.parse_input_event(press)
+		_inject_key(slot_keys[slot], false)
 		await create_timer(0.15).timeout
 		if weapon.ammo >= before:
 			_failures.append("slot %s did not spend ammo" % slot)
 	var origin := player.global_position
-	Input.action_press("move_forward")
+	_inject_mouse_button(MOUSE_BUTTON_LEFT, true)
 	await create_timer(0.3).timeout
-	Input.action_release("move_forward")
+	_inject_mouse_button(MOUSE_BUTTON_LEFT, false)
 	if player.global_position.distance_to(origin) < 1.0:
 		_failures.append("thrust did not move ship")
 	for slot in player.weapon_slots:
@@ -90,13 +87,9 @@ func _run() -> void:
 	player.velocity = Vector2.ZERO
 	Input.warp_mouse(player.get_viewport().get_canvas_transform() * target.global_position)
 	await create_timer(0.2).timeout
-	var shot := InputEventAction.new()
-	shot.action = "fire_slot_0"
-	shot.pressed = true
-	Input.parse_input_event(shot)
+	_inject_key(KEY_Q, true)
 	await create_timer(0.1).timeout
-	shot.pressed = false
-	Input.parse_input_event(shot)
+	_inject_key(KEY_Q, false)
 	await create_timer(0.6).timeout
 	if is_instance_valid(target) and not target.is_dead:
 		_failures.append("stationary target not killed by kinetic shot")
@@ -117,6 +110,21 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_finish()
+
+
+func _inject_key(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = pressed
+	GUIDE.inject_input(event)
+
+
+func _inject_mouse_button(button: MouseButton, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	GUIDE.inject_input(event)
 
 
 func _finish() -> void:

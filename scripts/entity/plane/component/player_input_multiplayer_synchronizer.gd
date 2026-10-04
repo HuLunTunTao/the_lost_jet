@@ -1,6 +1,6 @@
 extends MultiplayerSynchronizer
 
-## 把本机 Pilot 的 ShipCommand 复制到可同步字段；手柄状态从 PlayerInputService 读取后合并。
+## 将本机 Pilot 的 ShipCommand 复制到可同步字段；旧飞机路径仍从 PlayerInputService 读取回退输入。
 ## 输入权威在拥有该舰的 peer 上；服务器只读这些字段，不在非权威端跑物理。
 
 # === 网络同步变量（ShipCommand 的扁平形态）===
@@ -32,7 +32,6 @@ func write_command(cmd: ShipCommand) -> void:
 	_wrote_command = true
 	toward_direction = cmd.aim_direction
 	is_thrusting = cmd.thrusting
-	_merge_gamepad()
 	var now := Time.get_ticks_msec() * 0.001
 	var pressed: Array[bool] = [
 		cmd.fire_slots[0] if cmd.fire_slots.size() > 0 else false,
@@ -46,10 +45,6 @@ func write_command(cmd: ShipCommand) -> void:
 		cmd.fire_held[2] if cmd.fire_held.size() > 2 else false,
 		cmd.fire_held[3] if cmd.fire_held.size() > 3 else false,
 	]
-	# 扳机按住视为持续开火（slot 0）；键盘 just_pressed 锁存一小段以免 50ms 同步丢帧
-	if _trigger_firing():
-		pressed[0] = true
-		held[0] = true
 	for i in 4:
 		if pressed[i]:
 			_fire_latch_until[i] = now + FIRE_LATCH_SEC
@@ -98,14 +93,10 @@ func _set_fire_held(index: int, on: bool) -> void:
 			fire_held_3 = on
 
 
-func _trigger_firing() -> bool:
-	return PlayerInputService.selected_trigger_firing()
-
-
 func _stick_vector() -> Vector2:
-	var raw := PlayerInputService.selected_stick_vector()
+	var raw := PlayerInputService.aim_stick_vector()
 	var stick: Vector2 = Vector2(raw.x * AXIS_X_INVERT, raw.y * AXIS_Y_INVERT)
-	if stick == Vector2.ZERO:
+	if stick.length() < 0.22:
 		return Vector2.ZERO
 	return stick
 
@@ -129,7 +120,6 @@ func _process(_delta: float) -> void:
 		return
 
 	_merge_gamepad()
-	if _stick_vector() == Vector2.ZERO:
-		is_thrusting = false
-	is_player_firing = _trigger_firing()
+	is_thrusting = PlayerInputService.is_throttle_active()
+	is_player_firing = PlayerInputService.fire_slot_zero_held()
 	fire_slot_0 = is_player_firing

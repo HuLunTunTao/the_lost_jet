@@ -22,6 +22,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Global="*res://scripts/autoload/global.gd"
+GUIDE="*res://addons/guide/guide.gd"
 PlayerInputService="*res://scripts/autoload/player_input_service.gd"
 SceneManager="*res://scripts/autoload/scene_manager.gd"
 NotificationService="*res://scripts/autoload/notification_service.gd"

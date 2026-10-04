@@ -1,95 +1,194 @@
 extends Node
 
-## 集中采集本机玩家输入，并为受控飞船写入统一的 ShipCommand。
+## 用 GUIDE 采集键鼠和手柄输入，再为受控飞船写入 ShipCommand。
 
-const SLOT_ACTIONS: PackedStringArray = [
-	"fire_slot_0",
-	"fire_slot_1",
-	"fire_slot_2",
-	"fire_slot_3",
+const STICK_DEADZONE: float = 0.22
+const MOUSE_SWITCH_DISTANCE_SQUARED: float = 0.25
+const THROTTLE_THRESHOLD: float = 0.5
+const FIRE_ACTIONS: Array[StringName] = [
+	&"ship_fire_slot_0",
+	&"ship_fire_slot_1",
+	&"ship_fire_slot_2",
+	&"ship_fire_slot_3",
 ]
 
-const DEADZONE: float = 0.20
-const FIRE_THRESHOLD: float = 0.5
-const RELEASE_THRESHOLD: float = 0.15
-
-var stick_cache: Dictionary[int, Vector2] = {}
-var trigger_cache: Dictionary[int, Dictionary] = {}
+var _gameplay_context: GUIDEMappingContext
+var _actions: Dictionary[StringName, GUIDEAction] = {}
+var _press_generations: Dictionary[StringName, int] = {}
+var _seen_press_generations: Dictionary[int, Dictionary] = {}
+var _last_mouse_position: Vector2 = Vector2.ZERO
+var _has_mouse_position: bool = false
+var _controller_aim_active: bool = false
+var _controller_aim_direction: Vector2 = Vector2.RIGHT
 
 
 func _ready() -> void:
-	_initialize_device(Global.joy_id)
-
-
-func _input(event: InputEvent) -> void:
-	if not (event is InputEventJoypadMotion):
-		return
-	var motion := event as InputEventJoypadMotion
-	if motion.device != Global.joy_id:
-		return
-	_initialize_device(motion.device)
-	var stick: Vector2 = stick_cache[motion.device]
-	match motion.axis:
-		JOY_AXIS_LEFT_X:
-			stick.x = motion.axis_value
-		JOY_AXIS_LEFT_Y:
-			stick.y = motion.axis_value
-		# 保留旧控制器驱动将 LT/RT 合并到同一轴的兼容处理。
-		JOY_AXIS_TRIGGER_LEFT:
-			trigger_cache[motion.device]["lt"] = clampf(-motion.axis_value, 0.0, 1.0)
-			trigger_cache[motion.device]["rt"] = clampf(motion.axis_value, 0.0, 1.0)
-		JOY_AXIS_TRIGGER_RIGHT:
-			trigger_cache[motion.device]["rt"] = clampf(motion.axis_value, 0.0, 1.0)
-	stick_cache[motion.device] = stick
-
-
-func selected_stick_vector() -> Vector2:
-	_initialize_device(Global.joy_id)
-	var stick: Vector2 = stick_cache[Global.joy_id]
-	if stick.length() < DEADZONE:
-		stick_cache[Global.joy_id] = Vector2.ZERO
-		return Vector2.ZERO
-	return stick
-
-
-func selected_trigger_firing() -> bool:
-	_initialize_device(Global.joy_id)
-	var trigger: float = trigger_cache[Global.joy_id]["rt"]
-	if trigger > RELEASE_THRESHOLD and Input.get_joy_axis(Global.joy_id, JOY_AXIS_TRIGGER_RIGHT) == 0.0:
-		trigger = lerpf(trigger, 0.0, 0.15)
-		trigger_cache[Global.joy_id]["rt"] = trigger
-	return trigger > FIRE_THRESHOLD
-
-
-func _initialize_device(device_id: int) -> void:
-	if not stick_cache.has(device_id):
-		stick_cache[device_id] = Vector2.ZERO
-	if not trigger_cache.has(device_id):
-		trigger_cache[device_id] = {"lt": 0.0, "rt": 0.0}
+	_build_gameplay_context()
+	_last_mouse_position = _actions[&"aim_mouse"].value_axis_2d
+	_has_mouse_position = true
+	GUIDE.enable_mapping_context(_gameplay_context)
 
 
 func write_command(ship: Node2D, command: ShipCommand, allow_space_fire: bool = false) -> ShipCommand:
-	var facing := Vector2.RIGHT
-	if ship.has_method("facing_direction"):
-		facing = ship.facing_direction()
-	command.aim_direction = facing
 	command.thrusting = false
 	command.fire_slots.resize(4)
 	command.fire_held.resize(4)
 	command.fire_slots.fill(false)
 	command.fire_held.fill(false)
-
 	if not ship.get_window().has_focus():
+		_discard_pending_just_presses(ship)
+		command.aim_direction = ship.facing_direction() if ship.has_method("facing_direction") else Vector2.RIGHT
 		return command
 
-	var to_mouse := ship.get_global_mouse_position() - ship.global_position
-	if to_mouse.length_squared() > 0.0001:
-		command.aim_direction = to_mouse.normalized()
-	command.thrusting = Input.is_action_pressed("move_forward")
-	for i in SLOT_ACTIONS.size():
-		var action := SLOT_ACTIONS[i]
-		command.fire_slots[i] = Input.is_action_just_pressed(action)
-		command.fire_held[i] = Input.is_action_pressed(action)
-	if allow_space_fire and Input.is_action_just_pressed("fire"):
+	command.aim_direction = _current_aim_direction(ship)
+	command.thrusting = is_throttle_active()
+	for i in FIRE_ACTIONS.size():
+		var action := FIRE_ACTIONS[i]
+		command.fire_slots[i] = _consume_just_pressed(ship, action)
+		command.fire_held[i] = _actions[action].is_triggered()
+	var space_just_pressed := _consume_just_pressed(ship, &"ship_fire_slot_0_space")
+	if allow_space_fire and space_just_pressed:
 		command.fire_slots[0] = true
 	return command
+
+
+func aim_stick_vector() -> Vector2:
+	return _actions[&"aim_stick"].value_axis_2d
+
+
+func is_throttle_active() -> bool:
+	return absf(_actions[&"throttle"].value_axis_1d) >= THROTTLE_THRESHOLD
+
+
+func fire_slot_zero_held() -> bool:
+	return _actions[FIRE_ACTIONS[0]].is_triggered()
+
+
+func _current_aim_direction(ship: Node2D) -> Vector2:
+	var mouse_position: Vector2 = _actions[&"aim_mouse"].value_axis_2d
+	if _has_mouse_position and mouse_position.distance_squared_to(_last_mouse_position) > MOUSE_SWITCH_DISTANCE_SQUARED:
+		_controller_aim_active = false
+	_last_mouse_position = mouse_position
+	_has_mouse_position = true
+
+	var stick := aim_stick_vector()
+	if stick.length() >= STICK_DEADZONE:
+		_controller_aim_direction = stick.normalized()
+		_controller_aim_active = true
+	if _controller_aim_active:
+		return _controller_aim_direction
+
+	var viewport := ship.get_viewport()
+	var mouse_global := viewport.get_canvas_transform().affine_inverse() * mouse_position
+	var to_mouse := mouse_global - ship.global_position
+	if to_mouse.length_squared() > 0.0001:
+		return to_mouse.normalized()
+	if ship.has_method("facing_direction"):
+		return ship.facing_direction()
+	return Vector2.RIGHT
+
+
+func _build_gameplay_context() -> void:
+	_gameplay_context = GUIDEMappingContext.new()
+	_gameplay_context.display_name = "飞船控制"
+
+	_add_action(&"aim_mouse", GUIDEAction.GUIDEActionValueType.AXIS_2D, [_mouse_position_input()])
+	_add_action(&"aim_stick", GUIDEAction.GUIDEActionValueType.AXIS_2D, [_left_stick_input()])
+	_add_action(&"throttle", GUIDEAction.GUIDEActionValueType.AXIS_1D, [_mouse_button_input(MOUSE_BUTTON_LEFT), _left_trigger_input()])
+
+	var keyboard_keys: Array[Key] = [KEY_Q, KEY_W, KEY_E, KEY_R]
+	var joy_buttons: Array[JoyButton] = [JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_A, JOY_BUTTON_B]
+	for i in FIRE_ACTIONS.size():
+		var inputs: Array[GUIDEInput] = [_key_input(keyboard_keys[i]), _joy_button_input(joy_buttons[i])]
+		_add_action(FIRE_ACTIONS[i], GUIDEAction.GUIDEActionValueType.BOOL, inputs, true)
+
+	# LocalPlayerPilot 原先额外支持空格开 slot 0；独立 action 保留单机/联机差异。
+	_add_action(&"ship_fire_slot_0_space", GUIDEAction.GUIDEActionValueType.BOOL, [_key_input(KEY_SPACE)], true)
+
+
+func _add_action(action_name: StringName, value_type: GUIDEAction.GUIDEActionValueType, inputs: Array, track_just_pressed: bool = false) -> void:
+	var action := GUIDEAction.new()
+	action.name = action_name
+	action.action_value_type = value_type
+	action.is_remappable = true
+	action.display_name = String(action_name)
+	action.display_category = "飞船"
+	_actions[action_name] = action
+	if track_just_pressed:
+		_press_generations[action_name] = 0
+		action.just_triggered.connect(_record_just_pressed.bind(action_name))
+
+	var action_mapping := GUIDEActionMapping.new()
+	action_mapping.action = action
+	for untyped_input in inputs:
+		var input := untyped_input as GUIDEInput
+		var input_mapping := GUIDEInputMapping.new()
+		input_mapping.input = input
+		input_mapping.is_remappable = true
+		action_mapping.input_mappings.append(input_mapping)
+	_gameplay_context.mappings.append(action_mapping)
+
+
+func _record_just_pressed(action_name: StringName) -> void:
+	_press_generations[action_name] = int(_press_generations.get(action_name, 0)) + 1
+
+
+func _consume_just_pressed(ship: Node2D, action_name: StringName) -> bool:
+	var seen := _press_cursor_for(ship)
+	var generation := int(_press_generations.get(action_name, 0))
+	var was_pressed := generation > int(seen.get(action_name, 0))
+	seen[action_name] = generation
+	return was_pressed
+
+
+func _discard_pending_just_presses(ship: Node2D) -> void:
+	var seen := _press_cursor_for(ship)
+	for action_name in _press_generations:
+		seen[action_name] = _press_generations[action_name]
+
+
+func _press_cursor_for(ship: Node2D) -> Dictionary:
+	var ship_id := ship.get_instance_id()
+	if not _seen_press_generations.has(ship_id):
+		_seen_press_generations[ship_id] = {}
+		ship.tree_exiting.connect(_forget_press_consumer.bind(ship_id), CONNECT_ONE_SHOT)
+	return _seen_press_generations[ship_id]
+
+
+func _forget_press_consumer(ship_id: int) -> void:
+	_seen_press_generations.erase(ship_id)
+
+
+func _mouse_position_input() -> GUIDEInputMousePosition:
+	return GUIDEInputMousePosition.new()
+
+
+func _mouse_button_input(button: MouseButton) -> GUIDEInputMouseButton:
+	var input := GUIDEInputMouseButton.new()
+	input.button = button
+	return input
+
+
+func _key_input(key: Key) -> GUIDEInputKey:
+	var input := GUIDEInputKey.new()
+	input.key = key
+	return input
+
+
+func _joy_button_input(button: JoyButton) -> GUIDEInputJoyButton:
+	var input := GUIDEInputJoyButton.new()
+	input.button = button
+	return input
+
+
+func _left_stick_input() -> GUIDEInputJoyAxis2D:
+	var input := GUIDEInputJoyAxis2D.new()
+	input.x = JOY_AXIS_LEFT_X
+	input.y = JOY_AXIS_LEFT_Y
+	return input
+
+
+func _left_trigger_input() -> GUIDEInputJoyAxis1D:
+	var input := GUIDEInputJoyAxis1D.new()
+	input.axis = JOY_AXIS_TRIGGER_LEFT
+	return input
