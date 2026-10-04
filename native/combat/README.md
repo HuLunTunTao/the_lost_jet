@@ -1,8 +1,11 @@
 # Combat GDExtension
 
-本模块包含三个原生接口：
+三平台的统一入口、工具链和验收经验见 [构建与测试指南](TESTING.md)。设备配置和单次运行日志不放在公开文档中。
 
-- `ProjectileDrawBuilder`：批量生成 MultiMesh 绘制数据；弹体模拟、命中与伤害仍由 ProjectilePool 管理。
+本模块包含四个原生接口：
+
+- `ProjectileDrawBuilder`：批量生成 MultiMesh 绘制数据。
+- `ProjectileSimulation`：持有并批量模拟动能弹状态，接入现有伤害规则。
 - `CombatCandidateQuery`：维护保留空间桶顺序的数值 ID 索引，接入 CombatRoster.collect_near。
 - `NpcController`：完成感知、状态机、转向和四槽武器决策，通过 NpcPilot 输出 ShipCommand。
 
@@ -10,7 +13,7 @@
 
 ## 构建
 
-需要 Python 3.9+、SCons 4+。以下 `python3` 指安装了构建依赖的选定解释器。macOS 使用 Apple Clang，Windows 使用 Visual Studio 开发者终端中的 MSVC，iOS 需要 Xcode SDK。
+需要 Python 3.9+、SCons 4+。以下 `python3` 指安装了构建依赖的选定解释器。macOS 使用 Apple Clang，Windows 使用 Visual Studio 开发者终端中的 MSVC，Linux 使用 GCC/G++ 或 Clang，iOS 需要 Xcode SDK。
 
 ```sh
 python3 native/combat/bootstrap.py

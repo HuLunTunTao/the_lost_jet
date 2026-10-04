@@ -34,7 +34,7 @@ parser.add_argument("--asan-runtime", default="")
 parser.add_argument("--build-target", choices=["template_debug", "template_release"], default="template_release")
 args = parser.parse_args()
 if any(stage in args.checks for stage in ["core", "godot", "window"]) and not args.device_label:
-    parser.error("运行测试必须明确 --device-label；Agent 默认只在 SSH Mac mini 运行")
+    parser.error("运行测试必须明确 --device-label；设备选择由操作者配置")
 stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
 output = (args.output or PROJECT / ".godot/perf_runs/native_checks" / stamp).resolve()
 output.mkdir(parents=True, exist_ok=True)
