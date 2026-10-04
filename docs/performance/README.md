@@ -21,6 +21,8 @@
 
 ## 工具链
 
+三平台构建、回归及窗口验收边界见 [原生测试指南](../../native/combat/TESTING.md)。
+
 | 文件 | 作用 |
 |------|------|
 | `scripts/test/space_showcase_benchmark.gd` | 主 benchmark（v3） |
@@ -40,7 +42,7 @@
 - 视口 / content scale / render target：**2200×1200**
 - `--vsync=0`、`--max-fps=0`
 - **`--probe=0`**（探针有额外开销）
-- 音频用 **CoreAudio**（macOS）或 Windows 上 benchmark 常用 **`Dummy`** 隔离音频；正式过线若需真实音频单独注明
+- 正式音频保留真实驱动：**CoreAudio**（macOS）、**WASAPI**（Windows）、**PulseAudio**（Linux）；自动测试传 `AUTOMATED_TEST_MUTE_AUDIO=1` 只静音 Master，A/B 设置一致。历史 Dummy 音频数据只作诊断。
 - `window_run_valid=true`：`unfocused_frames=0` 且 `zero_draw_frames=0`  
   失焦或整段 0 draw call → **FPS 作废**
 

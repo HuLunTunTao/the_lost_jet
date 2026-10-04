@@ -6,7 +6,7 @@ var life_value:int=100
 @onready var life_progress_bar:TextureProgressBar=$LifeProgressBarParent/LifeProgressBar
 
 
-@onready var exp_orb_scene:PackedScene=preload("uid://caycrfmlouyk")
+@onready var exp_orb_scene:PackedScene=preload("res://scene/entity/item/exp_orb.tscn")
 
 
 

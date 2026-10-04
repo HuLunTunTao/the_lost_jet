@@ -1,5 +1,7 @@
 # Combat GDExtension
 
+三平台的统一入口、工具链和验收经验见 [构建与测试指南](TESTING.md)。设备配置和单次运行日志不放在公开文档中。
+
 本模块当前注册六个原生接口。已有主路径和未收尾的跟踪弹实验共用同一构建；注册成功不代表该方案默认启用或已完成各平台验收。
 
 | 接口 | 职责 | 接入方式 |
@@ -35,7 +37,7 @@
 
 ## 构建
 
-需要 Python 3.9+、SCons 4+。以下 `python3` 指安装了构建依赖的选定解释器。macOS 使用 Apple Clang，Windows 使用 Visual Studio 开发者终端中的 MSVC，iOS 需要 Xcode SDK。
+需要 Python 3.9+、SCons 4+。以下 `python3` 指安装了构建依赖的选定解释器。macOS 使用 Apple Clang，Windows 使用 Visual Studio 开发者终端中的 MSVC，Linux 使用 GCC/G++ 或 Clang，iOS 需要 Xcode SDK。
 
 ```sh
 python3 native/combat/bootstrap.py
