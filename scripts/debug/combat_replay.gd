@@ -77,6 +77,7 @@ static func record(ship_name: String, cmd: ShipCommand) -> void:
 		"aim_x": cmd.aim_direction.x,
 		"aim_y": cmd.aim_direction.y,
 		"thrust": cmd.thrusting,
+		"thrust_strength": cmd.thrust_strength,
 		"fire": fire,
 		"held": held,
 	}
@@ -91,6 +92,7 @@ static func command_for(ship_name: String) -> ShipCommand:
 	var row: Dictionary = bucket[ship_name]
 	cmd.aim_direction = Vector2(float(row.get("aim_x", 0.0)), float(row.get("aim_y", 0.0)))
 	cmd.thrusting = bool(row.get("thrust", false))
+	cmd.thrust_strength = float(row.get("thrust_strength", 1.0))
 	var fire: Array = row.get("fire", [])
 	var held: Array = row.get("held", [])
 	for i in 4:

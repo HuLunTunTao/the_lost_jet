@@ -36,6 +36,9 @@ properties/9/replication_mode = 2
 properties/10/path = NodePath(".:fire_held_3")
 properties/10/spawn = true
 properties/10/replication_mode = 2
+properties/11/path = NodePath(".:thrust_strength")
+properties/11/spawn = true
+properties/11/replication_mode = 2
 
 [node name="PlayerInputMultiplayerSynchronizer" type="MultiplayerSynchronizer"]
 root_path = NodePath(".")

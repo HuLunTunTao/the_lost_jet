@@ -4,7 +4,7 @@ extends Node
 
 const STICK_DEADZONE: float = 0.22
 const MOUSE_SWITCH_DISTANCE_SQUARED: float = 0.25
-const THROTTLE_THRESHOLD: float = 0.5
+const THROTTLE_DEADZONE: float = 0.05
 const FIRE_ACTIONS: Array[StringName] = [
 	&"ship_fire_slot_0",
 	&"ship_fire_slot_1",
@@ -48,7 +48,8 @@ func write_command(ship: Node2D, command: ShipCommand, allow_space_fire: bool = 
 		return command
 
 	command.aim_direction = _current_aim_direction(ship)
-	command.thrusting = is_throttle_active()
+	command.thrust_strength = throttle_strength()
+	command.thrusting = command.thrust_strength > 0.0
 	for i in FIRE_ACTIONS.size():
 		var action := FIRE_ACTIONS[i]
 		command.fire_slots[i] = _consume_just_pressed(ship, action)
@@ -64,7 +65,16 @@ func aim_stick_vector() -> Vector2:
 
 
 func is_throttle_active() -> bool:
-	return _actions[&"throttle_mouse"].is_triggered() or absf(_actions[&"throttle_joy"].value_axis_1d) >= THROTTLE_THRESHOLD
+	return throttle_strength() > 0.0
+
+
+func throttle_strength() -> float:
+	if _actions[&"throttle_mouse"].is_triggered():
+		return 1.0
+	var raw_strength := clampf(absf(_actions[&"throttle_joy"].value_axis_1d), 0.0, 1.0)
+	if raw_strength <= THROTTLE_DEADZONE:
+		return 0.0
+	return (raw_strength - THROTTLE_DEADZONE) / (1.0 - THROTTLE_DEADZONE)
 
 
 func fire_slot_zero_held() -> bool:

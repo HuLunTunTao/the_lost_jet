@@ -6,6 +6,7 @@ extends MultiplayerSynchronizer
 # === 网络同步变量（ShipCommand 的扁平形态）===
 @export var toward_direction: Vector2 = Vector2.RIGHT
 @export var is_thrusting: bool = false
+@export var thrust_strength: float = 1.0
 @export var fire_slot_0: bool = false
 @export var fire_slot_1: bool = false
 @export var fire_slot_2: bool = false
@@ -32,6 +33,7 @@ func write_command(cmd: ShipCommand) -> void:
 	_wrote_command = true
 	toward_direction = cmd.aim_direction
 	is_thrusting = cmd.thrusting
+	thrust_strength = cmd.thrust_strength
 	var now := Time.get_ticks_msec() * 0.001
 	var pressed: Array[bool] = [
 		cmd.fire_slots[0] if cmd.fire_slots.size() > 0 else false,
@@ -58,6 +60,7 @@ func to_command() -> ShipCommand:
 	var cmd := ShipCommand.new()
 	cmd.aim_direction = toward_direction
 	cmd.thrusting = is_thrusting
+	cmd.thrust_strength = thrust_strength
 	cmd.fire_slots[0] = fire_slot_0
 	cmd.fire_slots[1] = fire_slot_1
 	cmd.fire_slots[2] = fire_slot_2

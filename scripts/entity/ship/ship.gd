@@ -43,6 +43,7 @@ var is_dead: bool = false
 
 var toward_direction: Vector2 = Vector2.RIGHT
 var is_thrusting: bool = false
+var thrust_strength: float = 1.0
 var has_shut_sound_played: bool = true
 
 var weapon_slots: Array[WeaponSlot] = []
@@ -243,6 +244,7 @@ func _tick_combat(delta: float) -> void:
 		_Replay.record(name, cmd)
 	toward_direction = cmd.aim_direction
 	is_thrusting = cmd.thrusting
+	thrust_strength = cmd.thrust_strength
 	_toward_aim(delta)
 	_try_fire(cmd)
 	var move_started := _Probe.begin()
@@ -283,26 +285,28 @@ func _try_fire(cmd: ShipCommand) -> void:
 			weapon_slots[i].try_fire(direction, team_id)
 
 
-func _tick_fuel(delta: float) -> void:
+func _tick_fuel(delta: float, thrust_amount: float) -> void:
 	if infinite_fuel:
 		fuel_amount = fuel_amount_max
 		return
 	fuel_amount += fuel_regen_rate * delta
-	if is_thrusting and fuel_amount > 0.0:
-		fuel_amount -= fuel_usage_rate * delta
+	if thrust_amount > 0.0 and fuel_amount > 0.0:
+		fuel_amount -= fuel_usage_rate * delta * thrust_amount
 	fuel_amount = clampf(fuel_amount, 0.0, fuel_amount_max)
 
 
 func _move(delta: float) -> void:
 	var had_fuel := infinite_fuel or fuel_amount > 0.0
-	_tick_fuel(delta)
-	if is_thrusting and had_fuel and _wall_contact_normal.length_squared() > 0.0001:
+	var thrust_amount := clampf(thrust_strength, 0.0, 1.0) if is_thrusting else 0.0
+	_tick_fuel(delta, thrust_amount)
+	if thrust_amount > 0.0 and had_fuel and _wall_contact_normal.length_squared() > 0.0001:
 		# 贴墙时禁止朝墙体内喷气，避免顶墙卡死。
 		if toward_direction.dot(_wall_contact_normal) < -0.1:
 			is_thrusting = false
-	if is_thrusting and had_fuel:
+			thrust_amount = 0.0
+	if thrust_amount > 0.0 and had_fuel:
 		_set_thrust_frame(1)
-		velocity += toward_direction * propulsion_acceleration * delta
+		velocity += toward_direction * propulsion_acceleration * thrust_amount * delta
 		has_shut_sound_played = false
 		_JetAudio.sync_thrust(self, true)
 		if use_player_pilot and _JetAudio.is_shut_down_playing():

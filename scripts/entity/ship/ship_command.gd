@@ -4,6 +4,8 @@ extends RefCounted
 ## 本帧对舰船的输入意图。Pilot 写入，Ship 读取。
 var aim_direction: Vector2 = Vector2.RIGHT
 var thrusting: bool = false
+## 推进强度（0～1）；非模拟输入默认满推力，以兼容 NPC 和旧调用方。
+var thrust_strength: float = 1.0
 var fire_slots: Array[bool]
 ## 本帧按住。导弹用这个画锁定线；其它武器仍看 fire_slots 的按下沿。
 var fire_held: Array[bool]

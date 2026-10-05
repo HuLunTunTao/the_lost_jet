@@ -42,6 +42,7 @@ func _process(delta: float) -> void:
 		cmd = input_sync.to_command()
 	toward_direction = cmd.aim_direction
 	is_thrusting = cmd.thrusting
+	thrust_strength = cmd.thrust_strength
 	_toward_aim(delta)
 	_try_fire(cmd)
 	_move(delta)
