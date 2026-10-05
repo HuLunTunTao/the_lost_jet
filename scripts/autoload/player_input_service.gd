@@ -14,8 +14,10 @@ const FIRE_ACTIONS: Array[StringName] = [
 
 var _gameplay_context: GUIDEMappingContext
 var _actions: Dictionary[StringName, GUIDEAction] = {}
+var _joy_inputs: Array[GUIDEInputJoyBase] = []
 var _press_generations: Dictionary[StringName, int] = {}
 var _seen_press_generations: Dictionary[int, Dictionary] = {}
+var _mapped_joy_index: int = -1
 var _last_mouse_position: Vector2 = Vector2.ZERO
 var _has_mouse_position: bool = false
 var _controller_aim_active: bool = false
@@ -26,7 +28,12 @@ func _ready() -> void:
 	_build_gameplay_context()
 	_last_mouse_position = _actions[&"aim_mouse"].value_axis_2d
 	_has_mouse_position = true
+	_refresh_selected_joy_index()
 	GUIDE.enable_mapping_context(_gameplay_context)
+
+
+func _process(_delta: float) -> void:
+	_refresh_selected_joy_index()
 
 
 func write_command(ship: Node2D, command: ShipCommand, allow_space_fire: bool = false) -> ShipCommand:
@@ -57,7 +64,7 @@ func aim_stick_vector() -> Vector2:
 
 
 func is_throttle_active() -> bool:
-	return absf(_actions[&"throttle"].value_axis_1d) >= THROTTLE_THRESHOLD
+	return _actions[&"throttle_mouse"].is_triggered() or absf(_actions[&"throttle_joy"].value_axis_1d) >= THROTTLE_THRESHOLD
 
 
 func fire_slot_zero_held() -> bool:
@@ -94,7 +101,8 @@ func _build_gameplay_context() -> void:
 
 	_add_action(&"aim_mouse", GUIDEAction.GUIDEActionValueType.AXIS_2D, [_mouse_position_input()])
 	_add_action(&"aim_stick", GUIDEAction.GUIDEActionValueType.AXIS_2D, [_left_stick_input()])
-	_add_action(&"throttle", GUIDEAction.GUIDEActionValueType.AXIS_1D, [_mouse_button_input(MOUSE_BUTTON_LEFT), _left_trigger_input()])
+	_add_action(&"throttle_mouse", GUIDEAction.GUIDEActionValueType.BOOL, [_mouse_button_input(MOUSE_BUTTON_LEFT)])
+	_add_action(&"throttle_joy", GUIDEAction.GUIDEActionValueType.AXIS_1D, [_left_trigger_input()])
 
 	var keyboard_keys: Array[Key] = [KEY_Q, KEY_W, KEY_E, KEY_R]
 	var joy_buttons: Array[JoyButton] = [JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_A, JOY_BUTTON_B]
@@ -178,6 +186,7 @@ func _key_input(key: Key) -> GUIDEInputKey:
 func _joy_button_input(button: JoyButton) -> GUIDEInputJoyButton:
 	var input := GUIDEInputJoyButton.new()
 	input.button = button
+	_joy_inputs.append(input)
 	return input
 
 
@@ -185,10 +194,29 @@ func _left_stick_input() -> GUIDEInputJoyAxis2D:
 	var input := GUIDEInputJoyAxis2D.new()
 	input.x = JOY_AXIS_LEFT_X
 	input.y = JOY_AXIS_LEFT_Y
+	_joy_inputs.append(input)
 	return input
 
 
 func _left_trigger_input() -> GUIDEInputJoyAxis1D:
 	var input := GUIDEInputJoyAxis1D.new()
 	input.axis = JOY_AXIS_TRIGGER_LEFT
+	_joy_inputs.append(input)
 	return input
+
+
+func _refresh_selected_joy_index() -> void:
+	var connected_joys := Input.get_connected_joypads()
+	var selected_index := connected_joys.find(Global.joy_id)
+	if selected_index < 0:
+		# 使用连接数作为无效索引，避免 GUIDE 的 -1“任意手柄”默认值。
+		selected_index = connected_joys.size()
+	if selected_index == _mapped_joy_index:
+		return
+
+	_mapped_joy_index = selected_index
+	for input in _joy_inputs:
+		input.joy_index = _mapped_joy_index
+	if _gameplay_context and GUIDE.is_mapping_context_enabled(_gameplay_context):
+		GUIDE.disable_mapping_context(_gameplay_context)
+		GUIDE.enable_mapping_context(_gameplay_context)
