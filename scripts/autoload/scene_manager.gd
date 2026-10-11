@@ -10,6 +10,9 @@ var multiplayer_scene = preload("res://scene/ground/multiplayer_ground.tscn")
 
 var multiplayer_connect_page=preload("res://scene/ui/page/multiplayer_connect_page.tscn")
 
+const RECRUITMENT_GROUND: PackedScene = preload("res://scene/ground/recruitment_ground.tscn")
+const SPACE_SHOWCASE_TEST: PackedScene = preload("res://scene/test/space_showcase_test.tscn")
+
 var _quit_requested: bool = false
 
 func _ready() -> void:
@@ -42,6 +45,10 @@ func change_scene(scene_name:String) ->void:
 			scene_to_load=multiplayer_scene
 		"multiplayer_connect_page":
 			scene_to_load=multiplayer_connect_page
+		"recruitment_ground":
+			scene_to_load=RECRUITMENT_GROUND
+		"space_showcase_test":
+			scene_to_load=SPACE_SHOWCASE_TEST
 
 	if scene_to_load != null :
 		get_tree().change_scene_to_packed(scene_to_load)

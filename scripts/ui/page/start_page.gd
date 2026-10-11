@@ -1,11 +1,9 @@
 extends Control
 
 
+func _on_challenge_pressed() -> void:
+	SceneManager.change_scene("recruitment_ground")
 
 
-func _on_开始游戏_pressed() -> void:
-	SceneManager.change_scene("base_scene")
-
-
-func _on_陨石模式_pressed() -> void:
-	SceneManager.change_scene("rock_scene")
+func _on_showcase_pressed() -> void:
+	SceneManager.change_scene("space_showcase_test")

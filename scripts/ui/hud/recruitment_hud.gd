@@ -1,0 +1,174 @@
+class_name RecruitmentHud
+extends ShipAmmoHud
+
+const PIXEL_FONT: FontFile = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
+
+signal upgrade_selected(upgrade_id: String)
+signal replay_requested
+signal home_requested
+
+var _status_label: Label
+var _bonus_label: Label
+var _overlay: ColorRect
+var _modal: PanelContainer
+var _title: Label
+var _hint: Label
+var _offer_buttons: Array[Button] = []
+var _result_buttons: HBoxContainer
+var _offers: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	super._ready()
+	_build_run_ui()
+
+
+func set_run_status(seconds_left: float, wave: int, total_waves: int, enemies_left: int, kills: int, attack_bonus: int) -> void:
+	if _status_label == null:
+		return
+	var seconds := maxi(0, int(ceil(seconds_left)))
+	_status_label.text = "%02d:%02d   第 %d / %d 波   敌舰 %d   击毁 %d" % [
+		seconds / 60, seconds % 60, wave, total_waves, enemies_left, kills
+	]
+	_bonus_label.text = "攻击加成 +%d%%" % attack_bonus
+
+
+func show_upgrades(offers: Array[Dictionary], seconds: float) -> void:
+	_offers = offers
+	_overlay.visible = true
+	_modal.offset_top = -270.0
+	_modal.offset_bottom = 270.0
+	_hide_enemy_indicator()
+	_title.text = "波次守住了！"
+	_hint.text = "选择一项强化 · %.0f 秒后自动选择" % seconds
+	for i in _offer_buttons.size():
+		var button := _offer_buttons[i]
+		button.visible = i < offers.size()
+		if i < offers.size():
+			button.text = "%s\n%s" % [offers[i].get("title", ""), offers[i].get("detail", "")]
+	_result_buttons.visible = false
+	_offer_buttons[0].grab_focus()
+
+
+func update_choice_time(seconds: float) -> void:
+	if _overlay.visible and not _offers.is_empty():
+		_hint.text = "选择一项强化 · %.0f 秒后自动选择" % maxf(0.0, seconds)
+
+
+func hide_upgrades() -> void:
+	_overlay.visible = false
+	_offers.clear()
+	if _enemy_indicator != null:
+		_enemy_indicator.bind_unit(subject)
+
+
+func show_result(title: String, detail: String) -> void:
+	_offers.clear()
+	_overlay.visible = true
+	_modal.offset_top = -165.0
+	_modal.offset_bottom = 165.0
+	_hide_enemy_indicator()
+	_title.text = title
+	_hint.text = detail
+	for button in _offer_buttons:
+		button.visible = false
+	_result_buttons.visible = true
+	(_result_buttons.get_child(0) as Button).grab_focus()
+
+
+func _hide_enemy_indicator() -> void:
+	if _enemy_indicator != null:
+		_enemy_indicator.visible = false
+		_enemy_indicator.set_process(false)
+
+
+func _build_run_ui() -> void:
+	var root := $Root as Control
+	var status_panel := PanelContainer.new()
+	status_panel.position = Vector2(24, 20)
+	status_panel.custom_minimum_size = Vector2(760, 104)
+	status_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.025, 0.07, 0.13, 0.88)))
+	root.add_child(status_panel)
+	var status_box := VBoxContainer.new()
+	status_box.add_theme_constant_override("separation", 2)
+	status_panel.add_child(status_box)
+	_status_label = _label(29, Color.WHITE)
+	status_box.add_child(_status_label)
+	_bonus_label = _label(22, Color(0.48, 0.94, 0.78))
+	status_box.add_child(_bonus_label)
+
+	_overlay = ColorRect.new()
+	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay.color = Color(0.006, 0.015, 0.04, 0.8)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_overlay.visible = false
+	root.add_child(_overlay)
+	_modal = PanelContainer.new()
+	_modal.set_anchors_preset(Control.PRESET_CENTER)
+	_modal.offset_left = -470.0
+	_modal.offset_top = -270.0
+	_modal.offset_right = 470.0
+	_modal.offset_bottom = 270.0
+	_modal.add_theme_stylebox_override("panel", _panel_style(Color(0.025, 0.07, 0.13, 0.98)))
+	_overlay.add_child(_modal)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 18)
+	_modal.add_child(content)
+	_title = _label(54, Color.WHITE)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(_title)
+	_hint = _label(27, Color(0.65, 0.78, 0.88))
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(_hint)
+	for i in 3:
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(0, 102)
+		button.add_theme_font_override("font", PIXEL_FONT)
+		button.add_theme_font_size_override("font_size", 29)
+		button.pressed.connect(_on_upgrade_pressed.bind(i))
+		content.add_child(button)
+		_offer_buttons.append(button)
+	_result_buttons = HBoxContainer.new()
+	_result_buttons.add_theme_constant_override("separation", 18)
+	_result_buttons.visible = false
+	content.add_child(_result_buttons)
+	var replay := _action_button("再玩一次")
+	replay.pressed.connect(func() -> void: replay_requested.emit())
+	_result_buttons.add_child(replay)
+	var home := _action_button("返回首页")
+	home.pressed.connect(func() -> void: home_requested.emit())
+	_result_buttons.add_child(home)
+
+
+func _on_upgrade_pressed(index: int) -> void:
+	if index >= _offers.size():
+		return
+	upgrade_selected.emit(String(_offers[index].get("id", "")))
+
+
+func _action_button(caption: String) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(380, 85)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_override("font", PIXEL_FONT)
+	button.add_theme_font_size_override("font_size", 31)
+	return button
+
+
+func _label(font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.add_theme_font_override("font", PIXEL_FONT)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _panel_style(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = Color(0.2, 0.58, 0.75, 0.7)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.set_content_margin_all(20)
+	return style

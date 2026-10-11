@@ -1,0 +1,46 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/ground/recruitment_ground.gd" id="1_script"]
+[ext_resource type="Shader" path="res://resource/shader/space/space_background.gdshader" id="2_space"]
+[ext_resource type="PackedScene" path="res://scene/entity/ship/ship.tscn" id="3_ship"]
+[ext_resource type="PackedScene" path="res://scene/ui/hud/recruitment_hud.tscn" id="4_hud"]
+
+[sub_resource type="ShaderMaterial" id="SpaceMaterial"]
+shader = ExtResource("2_space")
+shader_parameter/bg_color = Color(0.008, 0.015, 0.045, 1)
+shader_parameter/offset = Vector2(0, 0)
+shader_parameter/bigStarSlow = 2.0
+shader_parameter/mediumStarSlow = 6.0
+shader_parameter/smallStarSlow = 8.0
+shader_parameter/smallStarAmount = 0.002
+shader_parameter/mediumStarAmount = 0.01
+shader_parameter/bigStarAmount = 0.02
+
+[node name="RecruitmentGround" type="Node2D"]
+script = ExtResource("1_script")
+player_path = NodePath("PlayerShip")
+player_hud_scene = ExtResource("4_hud")
+
+[node name="BackgroundLayer" type="CanvasLayer" parent="."]
+layer = -100
+
+[node name="SpaceBackground" type="ColorRect" parent="BackgroundLayer"]
+material = SubResource("SpaceMaterial")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PlayerShip" parent="." instance=ExtResource("3_ship")]
+use_player_pilot = true
+
+[node name="Camera2D" type="Camera2D" parent="PlayerShip"]
+zoom = Vector2(0.85, 0.85)
+
+[node name="Enemies" type="Node2D" parent="."]
+
+[node name="Pickups" type="Node2D" parent="."]
+
+[node name="PlayerHud" parent="." instance=ExtResource("4_hud")]

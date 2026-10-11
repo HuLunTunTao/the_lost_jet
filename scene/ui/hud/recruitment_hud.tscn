@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scene/ui/hud/player_hud.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scripts/ui/hud/recruitment_hud.gd" id="2_script"]
+
+[node name="PlayerHud" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+
+[node name="EnemyIndicator" parent="."]
+z_index = -1
+viewport_span_ratio = 0.45

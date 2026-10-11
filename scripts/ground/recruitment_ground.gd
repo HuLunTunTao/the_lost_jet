@@ -1,0 +1,277 @@
+class_name RecruitmentGround
+extends Ground
+
+const ENEMY_SCENE: PackedScene = preload("res://scene/entity/ship/ship.tscn")
+const CRUISER_SCENE: PackedScene = preload("res://scene/entity/ship/battlecruiser_ship.tscn")
+const PICKUP_SCENE: PackedScene = preload("res://scene/entity/item/recruitment_pickup.tscn")
+const AGGRESSIVE_PROFILE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres")
+const RUN_SECONDS: float = 180.0
+const CHOICE_SECONDS: float = 5.0
+const WAVE_COUNTS: Array[int] = [2, 4, 6, 8, 10]
+
+enum RunState { FIGHTING, CHOOSING, FINISHED }
+
+@onready var _player: Ship = $PlayerShip
+@onready var _enemies: Node2D = $Enemies
+@onready var _pickups: Node2D = $Pickups
+
+var _hud: RecruitmentHud
+var _rng := RandomNumberGenerator.new()
+var _state: RunState = RunState.FIGHTING
+var _time_left: float = RUN_SECONDS
+var _choice_left: float = 0.0
+var _wave: int = 0
+var _remaining: int = 0
+var _kills: int = 0
+var _attack_multiplier: float = 1.0
+var _cooldown_multiplier: float = 1.0
+var _base_damage: Array[int] = []
+var _base_cooldown: Array[float] = []
+var _offers: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	super._ready()
+	_rng.randomize()
+	_setup_player()
+	_hud = player_hud as RecruitmentHud
+	if _hud != null:
+		_hud.upgrade_selected.connect(_on_upgrade_selected)
+		_hud.replay_requested.connect(func() -> void: get_tree().reload_current_scene())
+		_hud.home_requested.connect(func() -> void: SceneManager.change_scene("start_page"))
+	_player.died.connect(_on_player_died)
+	var camera := _player.get_node_or_null("Camera2D") as Camera2D
+	if camera != null:
+		camera.make_current()
+	_spawn_next_wave()
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if _state == RunState.FINISHED:
+		return
+	_time_left = maxf(0.0, _time_left - delta)
+	if _time_left <= 0.0:
+		_finish(false, "时间到")
+		return
+	if _state == RunState.CHOOSING:
+		_choice_left -= delta
+		if _hud != null:
+			_hud.update_choice_time(_choice_left)
+		if _choice_left <= 0.0 and not _offers.is_empty():
+			_on_upgrade_selected(String(_offers[0]["id"]))
+	_refresh_hud()
+
+
+func _setup_player() -> void:
+	var loadout := ShipLoadout.make_default()
+	loadout.hp_max = 420
+	loadout.shield_max = 90.0
+	loadout.fuel_usage_rate = 1.4
+	loadout.fuel_regen_rate = 1.0
+	loadout.weapons[0].damage = 58
+	loadout.weapons[0].cooldown = 0.3
+	loadout.weapons[0].max_ammo = 72
+	loadout.weapons[0].ammo_regen_per_sec = 4.0
+	loadout.weapons[2].damage = 48
+	loadout.weapons[2].cooldown = 0.45
+	_player.loadout = loadout
+	_player._apply_loadout()
+	_player._setup_weapon_slots()
+	_base_damage.clear()
+	_base_cooldown.clear()
+	for definition in loadout.weapons:
+		_base_damage.append(definition.damage)
+		_base_cooldown.append(definition.cooldown)
+	var pilot := _player.get_node_or_null("Pilot") as PlayerMousePilot
+	if pilot != null:
+		pilot.auto_fire_slot_zero = true
+
+
+func _spawn_next_wave() -> void:
+	_wave += 1
+	_state = RunState.FIGHTING
+	_remaining = 0
+	var count := WAVE_COUNTS[_wave - 1]
+	for i in count:
+		_spawn_enemy(i, count, false)
+	if _wave == WAVE_COUNTS.size():
+		_spawn_enemy(count, count + 1, true)
+	_refresh_hud()
+
+
+func _spawn_enemy(index: int, total: int, boss: bool) -> void:
+	var packed := CRUISER_SCENE if boss else ENEMY_SCENE
+	var enemy := packed.instantiate() as Ship
+	if enemy == null:
+		return
+	enemy.name = "Wave%dEnemy%d" % [_wave, index]
+	enemy.team_id = 1
+	enemy.use_player_pilot = false
+	enemy.npc_profile = AGGRESSIVE_PROFILE
+	enemy.infinite_ammo = true
+	enemy.infinite_fuel = true
+	enemy.hull_tint = Color(1.0, 0.49, 0.51)
+	var loadout := enemy.loadout.duplicate(true) as ShipLoadout if boss else ShipLoadout.make_default()
+	loadout.hp_max = 760 if boss else 70 + _wave * 22
+	loadout.shield_max = 70.0 if boss else 0.0
+	for definition in loadout.weapons:
+		definition.damage = maxi(4, int(round(float(definition.damage) * (0.05 + 0.015 * _wave))))
+		definition.cooldown *= 1.8
+	enemy.loadout = loadout
+	var angle := TAU * (float(index) + _rng.randf_range(-0.22, 0.22)) / float(total)
+	var radius := 520.0 + _rng.randf_range(-65.0, 85.0)
+	enemy.position = _player.global_position + Vector2.from_angle(angle) * radius
+	enemy.died.connect(_on_enemy_died.bind(enemy))
+	_enemies.add_child(enemy)
+	_remaining += 1
+
+
+func _on_enemy_died(enemy: Ship) -> void:
+	if _state != RunState.FIGHTING:
+		return
+	_remaining = maxi(0, _remaining - 1)
+	_kills += 1
+	_spawn_drop(enemy.global_position)
+	if _remaining > 0:
+		return
+	if _wave >= WAVE_COUNTS.size():
+		_finish(true, "五波全清！")
+	else:
+		_begin_upgrade_choice()
+
+
+func _spawn_drop(at: Vector2) -> void:
+	var kind := -1
+	if _kills == 1:
+		kind = RecruitmentPickup.Kind.ATTACK
+	elif _kills == 3:
+		kind = RecruitmentPickup.Kind.HEAL
+	else:
+		var roll := _rng.randf()
+		if roll < (0.35 if _player.hp < _player.hp_max / 2 else 0.2):
+			kind = RecruitmentPickup.Kind.HEAL
+		elif roll < 0.38:
+			kind = RecruitmentPickup.Kind.ATTACK
+	if kind < 0:
+		return
+	var pickup := PICKUP_SCENE.instantiate() as RecruitmentPickup
+	pickup.kind = kind as RecruitmentPickup.Kind
+	pickup.amount = 48.0 if kind == RecruitmentPickup.Kind.HEAL else 0.1
+	pickup.position = at
+	pickup.picked.connect(_on_pickup_collected)
+	_pickups.add_child(pickup)
+
+
+func _on_pickup_collected(kind: RecruitmentPickup.Kind, amount: float) -> void:
+	if _state == RunState.FINISHED or not is_instance_valid(_player):
+		return
+	if kind == RecruitmentPickup.Kind.HEAL:
+		_player.add_hp(int(amount))
+	else:
+		_attack_multiplier = minf(2.0, _attack_multiplier + amount)
+		_apply_weapon_modifiers()
+	_refresh_hud()
+
+
+func _begin_upgrade_choice() -> void:
+	_state = RunState.CHOOSING
+	_choice_left = CHOICE_SECONDS
+	_player.invincible = true
+	var pilot := _player.get_node_or_null("Pilot") as PlayerMousePilot
+	if pilot != null:
+		pilot.auto_fire_slot_zero = false
+	var deck: Array[String] = ["attack", "hull", "cooldown", "shield", "thrust"]
+	deck.shuffle()
+	_offers.clear()
+	for i in 3:
+		_offers.append(_upgrade_offer(deck[i]))
+	if _hud != null:
+		_hud.show_upgrades(_offers, CHOICE_SECONDS)
+
+
+func _upgrade_offer(upgrade_id: String) -> Dictionary:
+	match upgrade_id:
+		"attack":
+			return {"id": upgrade_id, "title": "强化火力", "detail": "所有武器伤害 +20%"}
+		"hull":
+			return {"id": upgrade_id, "title": "扩容装甲", "detail": "最大 HP +90，立即恢复 90"}
+		"cooldown":
+			return {"id": upgrade_id, "title": "极速装填", "detail": "所有武器冷却 -15%"}
+		"shield":
+			return {"id": upgrade_id, "title": "护盾强化", "detail": "护盾上限 +60，立即补满"}
+		_:
+			return {"id": upgrade_id, "title": "引擎增压", "detail": "推进加速度 +20%"}
+
+
+func _on_upgrade_selected(upgrade_id: String) -> void:
+	if _state != RunState.CHOOSING:
+		return
+	match upgrade_id:
+		"attack":
+			_attack_multiplier = minf(2.0, _attack_multiplier + 0.2)
+			_apply_weapon_modifiers()
+		"hull":
+			_player.loadout.hp_max += 90
+			_player.hp_max += 90
+			_player.add_hp(90)
+		"cooldown":
+			_cooldown_multiplier *= 0.85
+			_apply_weapon_modifiers()
+		"shield":
+			_player.loadout.shield_max += 60.0
+			_player.shield_max += 60.0
+			_player.shield = _player.shield_max
+		"thrust":
+			_player.loadout.propulsion_acceleration *= 1.2
+			_player.propulsion_acceleration = _player.loadout.propulsion_acceleration
+	_player.invincible = false
+	var pilot := _player.get_node_or_null("Pilot") as PlayerMousePilot
+	if pilot != null:
+		pilot.auto_fire_slot_zero = true
+	_offers.clear()
+	if _hud != null:
+		_hud.hide_upgrades()
+	_spawn_next_wave()
+
+
+func _apply_weapon_modifiers() -> void:
+	for i in mini(_player.loadout.weapons.size(), _player.weapon_slots.size()):
+		var definition := _player.loadout.weapons[i]
+		definition.damage = maxi(1, int(round(float(_base_damage[i]) * _attack_multiplier)))
+		definition.cooldown = maxf(0.1, _base_cooldown[i] * _cooldown_multiplier)
+		var weapon := _player.weapon_slots[i].weapon
+		if weapon == null:
+			continue
+		weapon.cooldown = definition.cooldown
+		if weapon is LaserWeapon:
+			(weapon as LaserWeapon).damage_per_second = float(definition.damage)
+		elif "damage" in weapon:
+			weapon.set("damage", definition.damage)
+
+
+func _on_player_died() -> void:
+	_finish(false, "飞船坠毁")
+
+
+func _finish(won: bool, title: String) -> void:
+	if _state == RunState.FINISHED:
+		return
+	_state = RunState.FINISHED
+	var completed := _wave if won else _wave - 1
+	var detail := "守住 %d / %d 波 · 击毁 %d 艘敌舰 · 用时 %d 秒" % [
+		completed, WAVE_COUNTS.size(), _kills, int(RUN_SECONDS - _time_left)
+	]
+	if _hud != null:
+		_hud.show_result(title, detail)
+	set_process(false)
+	for enemy in _enemies.get_children():
+		enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	if is_instance_valid(_player):
+		_player.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _refresh_hud() -> void:
+	if _hud != null:
+		_hud.set_run_status(_time_left, _wave, WAVE_COUNTS.size(), _remaining, _kills,
+			int(round((_attack_multiplier - 1.0) * 100.0)))

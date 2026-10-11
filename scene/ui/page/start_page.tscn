@@ -1,8 +1,19 @@
-[gd_scene load_steps=4 format=3 uid="uid://pv3co8a7kfwn"]
+[gd_scene load_steps=5 format=3 uid="uid://pv3co8a7kfwn"]
 
-[ext_resource type="Script" uid="uid://ccpt3lgu53s6n" path="res://scripts/ui/page/start_page.gd" id="1_gtilg"]
-[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="2_mrte2"]
-[ext_resource type="Texture2D" uid="uid://ckcjk45jjwwgg" path="res://resource/img/button_empty.png" id="3_rpmoi"]
+[ext_resource type="Script" path="res://scripts/ui/page/start_page.gd" id="1_script"]
+[ext_resource type="Shader" path="res://resource/shader/space/space_background.gdshader" id="2_space"]
+[ext_resource type="FontFile" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="3_font"]
+
+[sub_resource type="ShaderMaterial" id="SpaceMaterial"]
+shader = ExtResource("2_space")
+shader_parameter/bg_color = Color(0.012, 0.022, 0.058, 1)
+shader_parameter/offset = Vector2(0, 0)
+shader_parameter/bigStarSlow = 2.0
+shader_parameter/mediumStarSlow = 6.0
+shader_parameter/smallStarSlow = 8.0
+shader_parameter/smallStarAmount = 0.002
+shader_parameter/mediumStarAmount = 0.01
+shader_parameter/bigStarAmount = 0.02
 
 [node name="StartPage" type="Control"]
 layout_mode = 3
@@ -11,38 +22,78 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("1_gtilg")
+script = ExtResource("1_script")
 
-[node name="Background" type="Sprite2D" parent="."]
+[node name="SpaceBackground" type="ColorRect" parent="."]
+material = SubResource("SpaceMaterial")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="开始游戏" type="Button" parent="."]
-visible = false
-layout_mode = 0
-offset_left = 414.0
-offset_top = 276.0
-offset_right = 712.0
-offset_bottom = 381.0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_fonts/font = ExtResource("2_mrte2")
-theme_override_font_sizes/font_size = 41
-text = "开始游戏"
-icon = ExtResource("3_rpmoi")
-icon_alignment = 1
-expand_icon = true
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -430.0
+offset_top = -310.0
+offset_right = 430.0
+offset_bottom = 310.0
+grow_horizontal = 2
+grow_vertical = 2
+alignment = 1
+theme_override_constants/separation = 28
 
-[node name="陨石模式" type="Button" parent="."]
-layout_mode = 0
-offset_left = 418.0
-offset_top = 415.0
-offset_right = 716.0
-offset_bottom = 520.0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_fonts/font = ExtResource("2_mrte2")
-theme_override_font_sizes/font_size = 41
-text = "陨石模式"
-icon = ExtResource("3_rpmoi")
-icon_alignment = 1
-expand_icon = true
+[node name="Eyebrow" type="Label" parent="Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.38, 0.78, 0.96, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 26
+text = "社团招新 · 三分钟飞船挑战"
+horizontal_alignment = 1
 
-[connection signal="pressed" from="开始游戏" to="." method="_on_开始游戏_pressed"]
-[connection signal="pressed" from="陨石模式" to="." method="_on_陨石模式_pressed"]
+[node name="Title" type="Label" parent="Content"]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 88
+text = "最后的喷气机"
+horizontal_alignment = 1
+
+[node name="Description" type="Label" parent="Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.79, 0.88, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 30
+text = "抵御五波敌舰 · 清波选择强化 · 收集战利品"
+horizontal_alignment = 1
+
+[node name="ChallengeButton" type="Button" parent="Content"]
+custom_minimum_size = Vector2(0, 106)
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 44
+text = "开始三分钟挑战"
+
+[node name="ShowcaseButton" type="Button" parent="Content"]
+custom_minimum_size = Vector2(0, 84)
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 32
+text = "进入主测试场景"
+
+[node name="Controls" type="Label" parent="Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.52, 0.63, 0.73, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 25
+text = "鼠标瞄准  ·  左键推进  ·  Q 主炮自动开火  ·  W E R 开火"
+horizontal_alignment = 1
+
+[connection signal="pressed" from="Content/ChallengeButton" to="." method="_on_challenge_pressed"]
+[connection signal="pressed" from="Content/ShowcaseButton" to="." method="_on_showcase_pressed"]
