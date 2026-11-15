@@ -8,12 +8,15 @@ const AGGRESSIVE_PROFILE: NpcProfile = preload("res://resource/ship/npc/aggressi
 const RUN_SECONDS: float = 180.0
 const CHOICE_SECONDS: float = 5.0
 const WAVE_COUNTS: Array[int] = [2, 4, 6, 8, 10]
+const ARENA_RADIUS: float = 650.0
+const SPAWN_RADIUS: float = 380.0
 
 enum RunState { FIGHTING, CHOOSING, FINISHED }
 
 @onready var _player: Ship = $PlayerShip
 @onready var _enemies: Node2D = $Enemies
 @onready var _pickups: Node2D = $Pickups
+@onready var _background: SpaceBackground = $BackgroundLayer/SpaceBackground
 
 var _hud: RecruitmentHud
 var _rng := RandomNumberGenerator.new()
@@ -28,11 +31,18 @@ var _cooldown_multiplier: float = 1.0
 var _base_damage: Array[int] = []
 var _base_cooldown: Array[float] = []
 var _offers: Array[Dictionary] = []
+var _rush_profile: NpcProfile
 
 
 func _ready() -> void:
 	super._ready()
 	_rng.randomize()
+	_rush_profile = AGGRESSIVE_PROFILE.duplicate(true) as NpcProfile
+	_rush_profile.personality = NpcProfile.Personality.AGGRESSIVE
+	_rush_profile.attack_style = NpcProfile.AttackStyle.BOLD
+	_rush_profile.duty = NpcProfile.Duty.FREE
+	_rush_profile.flee_hp_ratio = 0.0
+	_rush_profile.engage_radius = 1000.0
 	_setup_player()
 	_hud = player_hud as RecruitmentHud
 	if _hud != null:
@@ -40,14 +50,18 @@ func _ready() -> void:
 		_hud.replay_requested.connect(func() -> void: get_tree().reload_current_scene())
 		_hud.home_requested.connect(func() -> void: SceneManager.change_scene("start_page"))
 	_player.died.connect(_on_player_died)
-	var camera := _player.get_node_or_null("Camera2D") as Camera2D
+	var camera := get_node_or_null("Camera2D") as Camera2D
 	if camera != null:
 		camera.make_current()
 	_spawn_next_wave()
+	queue_redraw()
 
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	var camera := get_viewport().get_camera_2d()
+	if camera != null:
+		(_background.material as ShaderMaterial).set_shader_parameter("offset", camera.global_position)
 	if _state == RunState.FINISHED:
 		return
 	_time_left = maxf(0.0, _time_left - delta)
@@ -63,9 +77,37 @@ func _process(delta: float) -> void:
 	_refresh_hud()
 
 
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	_keep_ship_in_arena(_player)
+	for child in _enemies.get_children():
+		_keep_ship_in_arena(child)
+
+
+func _draw() -> void:
+	draw_arc(Vector2.ZERO, ARENA_RADIUS, 0.0, TAU, 128, Color(0.3, 0.65, 1.0, 0.3), 2.0, true)
+
+
+func _keep_ship_in_arena(candidate: Variant) -> void:
+	# 敌舰死亡后会 queue_free；类型检查前先过滤已经失效的引用。
+	if not is_instance_valid(candidate) or not (candidate is Ship):
+		return
+	var ship := candidate as Ship
+	if ship.is_dead or ship.is_queued_for_deletion():
+		return
+	var limit := ARENA_RADIUS - ship.hull_radius()
+	var distance := ship.global_position.length()
+	if distance <= limit:
+		return
+	var outward := ship.global_position / distance
+	ship.global_position = outward * limit
+	var outward_speed := ship.velocity.dot(outward)
+	if outward_speed > 0.0:
+		ship.velocity -= outward * outward_speed
+
+
 func _setup_player() -> void:
-	var loadout := ShipLoadout.make_default()
-	loadout.hp_max = 420
+	var loadout := _player.loadout.duplicate(true) as ShipLoadout
 	loadout.shield_max = 90.0
 	loadout.fuel_usage_rate = 1.4
 	loadout.fuel_regen_rate = 1.0
@@ -83,9 +125,6 @@ func _setup_player() -> void:
 	for definition in loadout.weapons:
 		_base_damage.append(definition.damage)
 		_base_cooldown.append(definition.cooldown)
-	var pilot := _player.get_node_or_null("Pilot") as PlayerMousePilot
-	if pilot != null:
-		pilot.auto_fire_slot_zero = true
 
 
 func _spawn_next_wave() -> void:
@@ -108,7 +147,7 @@ func _spawn_enemy(index: int, total: int, boss: bool) -> void:
 	enemy.name = "Wave%dEnemy%d" % [_wave, index]
 	enemy.team_id = 1
 	enemy.use_player_pilot = false
-	enemy.npc_profile = AGGRESSIVE_PROFILE
+	enemy.npc_profile = _rush_profile
 	enemy.infinite_ammo = true
 	enemy.infinite_fuel = true
 	enemy.hull_tint = Color(1.0, 0.49, 0.51)
@@ -120,7 +159,7 @@ func _spawn_enemy(index: int, total: int, boss: bool) -> void:
 		definition.cooldown *= 1.8
 	enemy.loadout = loadout
 	var angle := TAU * (float(index) + _rng.randf_range(-0.22, 0.22)) / float(total)
-	var radius := 520.0 + _rng.randf_range(-65.0, 85.0)
+	var radius := SPAWN_RADIUS + _rng.randf_range(-45.0, 45.0)
 	enemy.position = _player.global_position + Vector2.from_angle(angle) * radius
 	enemy.died.connect(_on_enemy_died.bind(enemy))
 	_enemies.add_child(enemy)
@@ -178,9 +217,6 @@ func _begin_upgrade_choice() -> void:
 	_state = RunState.CHOOSING
 	_choice_left = CHOICE_SECONDS
 	_player.invincible = true
-	var pilot := _player.get_node_or_null("Pilot") as PlayerMousePilot
-	if pilot != null:
-		pilot.auto_fire_slot_zero = false
 	var deck: Array[String] = ["attack", "hull", "cooldown", "shield", "thrust"]
 	deck.shuffle()
 	_offers.clear()
@@ -226,9 +262,6 @@ func _on_upgrade_selected(upgrade_id: String) -> void:
 			_player.loadout.propulsion_acceleration *= 1.2
 			_player.propulsion_acceleration = _player.loadout.propulsion_acceleration
 	_player.invincible = false
-	var pilot := _player.get_node_or_null("Pilot") as PlayerMousePilot
-	if pilot != null:
-		pilot.auto_fire_slot_zero = true
 	_offers.clear()
 	if _hud != null:
 		_hud.hide_upgrades()

@@ -44,14 +44,40 @@ func _run_check() -> void:
 	var player := _ground.get_node("PlayerShip") as Ship
 	var enemies := _ground.get_node("Enemies") as Node2D
 	var hud := _ground.player_hud as RecruitmentHud
-	if player.hp_max != 420:
+	if not player is BattlecruiserShip:
+		_failures.append("player is not the battlecruiser")
+	if player.hp_max != 1500 or player.hp != 1500:
 		_failures.append("player HP loadout not applied")
-	if not ((player.get_node("Pilot") as PlayerMousePilot).auto_fire_slot_zero):
-		_failures.append("mode auto-fire not enabled")
+	if player.get_node("Pilot") is not PlayerMousePilot:
+		_failures.append("manual player pilot missing")
+	if player.weapon_slots[0].weapon == null or not (player.weapon_slots[3].weapon is LaserWeapon):
+		_failures.append("battlecruiser weapons not equipped")
+	if player.loadout.weapons[3].kind != WeaponLoadout.Kind.LASER:
+		_failures.append("B weapon loadout is not laser")
+	if _ground.get_node_or_null("CelestialLayer/PlanetParallax/SpacePlanet") == null or _ground.get_node_or_null("CelestialLayer/StarParallax/SpaceStar") == null:
+		_failures.append("earth or sun background missing")
+	if _ground.get_node_or_null("Camera2D") == null:
+		_failures.append("fixed arena camera missing")
 	if hud == null or hud.subject != player:
 		_failures.append("player HUD not bound")
 	if int(_ground.get("_wave")) != 1 or int(_ground.get("_remaining")) != 2:
 		_failures.append("first wave not spawned")
+	for child in enemies.get_children():
+		var enemy := child as Ship
+		if enemy.npc_profile.flee_hp_ratio != 0.0 or enemy.npc_profile.attack_style != NpcProfile.AttackStyle.BOLD:
+			_failures.append("enemy is not committed to attack")
+		if enemy.global_position.length() >= RecruitmentGround.ARENA_RADIUS:
+			_failures.append("enemy spawned outside the arena")
+	player.global_position = Vector2(1000.0, 0.0)
+	player.velocity = Vector2(100.0, 0.0)
+	_ground._keep_ship_in_arena(player)
+	if player.global_position.length() > RecruitmentGround.ARENA_RADIUS - player.hull_radius() + 0.1 or player.velocity.x > 0.1:
+		_failures.append("arena boundary did not contain the player")
+	player.global_position = Vector2.ZERO
+	player.velocity = Vector2.ZERO
+	var released_ship := Ship.new()
+	released_ship.free()
+	_ground._keep_ship_in_arena(released_ship)
 	var damage_before := player.loadout.weapons[0].damage
 	var pickup_scene := load("res://scene/entity/item/recruitment_pickup.tscn") as PackedScene
 	var pickup := pickup_scene.instantiate() as RecruitmentPickup
@@ -73,7 +99,7 @@ func _run_check() -> void:
 	if int(_ground.get("_state")) != RecruitmentGround.RunState.CHOOSING:
 		_failures.append("cleared wave did not offer upgrade")
 	_ground._on_upgrade_selected("hull")
-	if player.hp_max != 510 or int(_ground.get("_wave")) != 2:
+	if player.hp_max != 1590 or int(_ground.get("_wave")) != 2:
 		_failures.append("upgrade or next wave failed")
 	for wave in range(2, 6):
 		for child in enemies.get_children():

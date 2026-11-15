@@ -118,6 +118,8 @@ func _build_gameplay_context() -> void:
 	var joy_buttons: Array[JoyButton] = [JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_A, JOY_BUTTON_B]
 	for i in FIRE_ACTIONS.size():
 		var inputs: Array[GUIDEInput] = [_key_input(keyboard_keys[i]), _joy_button_input(joy_buttons[i])]
+		if i == 3:
+			inputs.append(_key_input(KEY_B))
 		_add_action(FIRE_ACTIONS[i], GUIDEAction.GUIDEActionValueType.BOOL, inputs, true)
 
 	# LocalPlayerPilot 原先额外支持空格开 slot 0；独立 action 保留单机/联机差异。

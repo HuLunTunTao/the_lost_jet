@@ -1,9 +1,9 @@
 class_name LaserWeapon
 extends Weapon
 
-## W 槽光束。伤害类型是 ENERGY；发射方式仍是 LASER（持续射线，要对准）。
+## 光束武器。伤害类型是 ENERGY；发射方式仍是 LASER（持续射线，要对准）。
 ## Original LaserGun is hold-to-fire and deals damage_per_second every physics
-## frame (laser_gun.tscn = 300). One W press sustains that beam for 1.0s
+## frame (laser_gun.tscn = 300). One press sustains that beam for 1.0s
 ## (original has no shot length; 1s matches the requested 0.8–1.0s floor).
 ## VFX: scene/vfx/laser_beam (MIT script/scene, CC-BY-NC-SA texture).
 
