@@ -4,7 +4,6 @@ extends Weapon
 ## 按住从机头拉锁定线，松开锁敌对目标，点按齐射 6 发追该目标。
 ## 发射方式是 MISSILE；伤害类型是 EXPLOSIVE。点防拦截本轮不做。
 
-const MISSILE_SCENE: PackedScene = preload("res://scene/entity/ship/homing_missile.tscn")
 const VOLLEY_COUNT := 6
 ## 相邻两枚至少差这么多度，否则从中点齐射会叠成一束。
 const STEP_DEG := 30.0
@@ -125,30 +124,9 @@ static func yaw_for_index(index: int) -> float:
 	return deg_to_rad((float(index) - float(VOLLEY_COUNT - 1) * 0.5) * STEP_DEG)
 
 
-func _spawn_missile(origin: Vector2, fly_dir: Vector2, team_id: int, target: Combatant, owner_ship: Node) -> void:
-	var started := _Probe.begin()
-	if OS.get_environment("COMBAT_MISSILE_BACKEND").to_lower() == "batch":
-		_spawn_batch(origin, fly_dir, team_id, target, owner_ship)
-		_Probe.end(&"MissileWeapon.spawn", started)
-		return
-	var packed := _selected_missile_scene()
-	if packed == null:
-		if is_inside_tree():
-			get_tree().quit(2)
-		return
-	var missile := packed.instantiate()
-	var host := get_tree().current_scene if is_inside_tree() else null
-	if host == null and owner_ship is Node and (owner_ship as Node).is_inside_tree():
-		host = (owner_ship as Node).get_tree().current_scene
-		if host == null:
-			host = (owner_ship as Node).get_tree().root
-	if host:
-		host.add_child(missile, true)
-	elif is_inside_tree():
-		get_tree().root.add_child(missile, true)
-	if missile.has_method("setup"):
-		missile.setup(origin, fly_dir, team_id, damage, missile_speed, damage_type, blast_radius, target, owner_ship)
-	_Probe.end(&"MissileWeapon.spawn", started)
+func _spawn_missile(_origin: Vector2, _fly_dir: Vector2, _team_id: int, _target: Combatant, _owner_ship: Node) -> void:
+	# 脚本弹体和实验原生弹体都已删除。锁定仍可用，发射没有可加载的弹体。
+	push_error("MissileWeapon: no missile body")
 
 
 func _origin_of(owner_ship: Node) -> Vector2:
@@ -230,38 +208,3 @@ func _update_paint_line(owner_ship: Node, direction: Vector2, show: bool) -> voi
 		paint_to = hit["position"]
 
 
-static var _native_scene: PackedScene
-
-static func _selected_missile_scene() -> PackedScene:
-	var backend := OS.get_environment("COMBAT_MISSILE_BACKEND").to_lower()
-	if backend.is_empty():
-		backend = "auto"
-	var available := ClassDB.class_exists(&"HomingMissileBody")
-	# 新平台保持脚本，显式原生拒绝缺失绑定，避免静默回退冒充验收。
-	var native := backend == "native" or (backend == "auto" and OS.get_name() == "macOS" and available)
-	if backend not in ["auto", "script", "native"] or (native and not available):
-		push_error("missile backend unavailable/invalid: %s" % backend)
-		return null
-	if not native:
-		return MISSILE_SCENE
-	if _native_scene == null:
-		_native_scene = load("res://scene/entity/ship/native_homing_missile.tscn") as PackedScene
-	return _native_scene
-
-
-func _spawn_batch(origin: Vector2, fly_dir: Vector2, team_id: int, target: Combatant, owner_ship: Node) -> void:
-	if not ClassDB.class_exists(&"MissileSimulation"):
-		push_error("missile batch class unavailable")
-		get_tree().quit(2)
-		return
-	var host := get_tree().current_scene
-	if host == null:
-		host = get_tree().root
-	var batch := host.get_node_or_null("MissileBatch")
-	if batch == null:
-		var script := load("res://scripts/entity/ship/missile_batch.gd") as Script
-		batch = script.new()
-		batch.name = "MissileBatch"
-		host.add_child(batch)
-	if not batch.launch(origin, fly_dir, team_id, damage, missile_speed, damage_type, blast_radius, target, owner_ship):
-		get_tree().quit(2)

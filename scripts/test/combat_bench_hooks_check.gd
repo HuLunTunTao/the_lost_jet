@@ -81,13 +81,8 @@ func _check_hooks(ground: Node2D, arena: Node2D, hooks, clog) -> PackedStringArr
 	clog.watch_ship(ship)
 	clog.watch_station(station)
 	hooks.configure_benchmark({
-		"combat_roster": {"force_linear_queries": true, "spatial_min_count": 9},
 		"isolate": {"npcs": "hide"},
 	})
-	if not bool(ground.combat_roster.force_linear_queries):
-		failures.append("roster force_linear_queries not applied")
-	if int(ground.combat_roster.spatial_min_count) != 9:
-		failures.append("roster spatial_min_count not applied")
 	if ship.visible:
 		failures.append("npc hide isolate should hide the ship")
 	var hide_snap: Dictionary = hooks.benchmark_snapshot()

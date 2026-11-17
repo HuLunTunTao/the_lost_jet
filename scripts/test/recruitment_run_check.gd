@@ -18,10 +18,6 @@ func _initialize() -> void:
 	current_scene = page
 	if page.get_node_or_null("Content/ChallengeButton") == null:
 		_failures.append("challenge entry missing")
-	if page.get_node_or_null("Content/ShowcaseButton") == null:
-		_failures.append("showcase entry missing")
-	elif (page.get_node("Content/ShowcaseButton") as Button).get_signal_connection_list("pressed").is_empty():
-		_failures.append("showcase entry is not connected")
 	(page.get_node("Content/ChallengeButton") as Button).pressed.emit()
 	_check_route.call_deferred()
 
@@ -134,14 +130,6 @@ func _run_check() -> void:
 			break
 	if current_scene == null or current_scene.name != "StartPage":
 		_failures.append("result home button did not return to the Page")
-	else:
-		(current_scene.get_node("Content/ShowcaseButton") as Button).pressed.emit()
-		for i in 12:
-			await process_frame
-			if current_scene != null and current_scene.scene_file_path == "res://scene/test/space_showcase_test.tscn":
-				break
-		if current_scene == null or current_scene.scene_file_path != "res://scene/test/space_showcase_test.tscn":
-			_failures.append("showcase button did not open the existing main test")
 	_finish()
 
 

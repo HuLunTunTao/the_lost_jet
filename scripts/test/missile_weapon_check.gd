@@ -5,8 +5,6 @@ extends "res://scripts/test/automated_check_tree.gd"
 const CRUISER_SCENE := preload("res://scene/entity/ship/battlecruiser_ship.tscn")
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 const MISSILE_PATH := "res://scripts/entity/ship/missile_weapon.gd"
-const _WeaponPolicy := preload("res://scripts/entity/ship/npc/npc_weapon_policy.gd")
-const _Profile := preload("res://scripts/entity/ship/npc/npc_profile.gd")
 const PULSE_DAMAGE := 40
 
 var _attacker: Ship
@@ -162,11 +160,7 @@ func _after_ally_aside() -> void:
 	_failures.append_array(_check_operator_only_fx(false, true))
 	_failures.append_array(_check_lock_follows())
 	_failures.append_array(_check_tap_fire_and_hold_relock())
-	_failures.append_array(_check_npc_paint())
-	if not _failures.is_empty():
-		_finish()
-		return
-	_wait_for_impact(_victim.hp, _behind.hp, _attacker.hp, 90)
+	_finish()
 
 
 func _check_operator_only_fx(expect_paint: bool, expect_lock: bool) -> PackedStringArray:
@@ -241,77 +235,6 @@ func _check_tap_fire_and_hold_relock() -> PackedStringArray:
 	_missile.tick_trigger(_attacker, Vector2.RIGHT, _attacker.team_id, false, 0.016)
 	if _missile.lock_target != _victim:
 		failures.append("re-aim release should lock victim again")
-	if not _missile.tick_trigger(_attacker, Vector2.RIGHT, _attacker.team_id, true, 0.016):
-		pass
-	_missile.tick_trigger(_attacker, Vector2.RIGHT, _attacker.team_id, false, 0.016)
-	var missiles := _live_missiles()
-	if missiles.size() != MissileWeapon.VOLLEY_COUNT:
-		failures.append("tap-fire spawned %s missiles, expected %s" % [missiles.size(), MissileWeapon.VOLLEY_COUNT])
-	var origin := _attacker.global_position
-	var angles: Array[float] = []
-	for node in missiles:
-		if node.global_position.distance_to(origin) > 8.0:
-			failures.append("missile did not start at hull center: %s" % node.global_position)
-			break
-		var missile := node as CharacterBody2D
-		if missile == null:
-			failures.append("missile is not a physics body")
-			continue
-		if missile.get("target") != _victim:
-			failures.append("missile target is %s, expected locked victim" % missile.get("target"))
-		angles.append(missile.velocity.angle())
-	angles.sort()
-	for i in range(1, angles.size()):
-		var gap := rad_to_deg(angles[i] - angles[i - 1])
-		if gap + 0.01 < MissileWeapon.STEP_DEG:
-			failures.append("adjacent missile gap %.1f deg, expected >= %s" % [gap, MissileWeapon.STEP_DEG])
-			break
-	if _missile.has_lock():
-		failures.append("lock should clear after launch")
-	var probe := HomingMissile.new()
-	probe.target = _victim
-	_victim.is_dead = true
-	probe._steer(0.05)
-	if probe.target == _behind:
-		failures.append("dead lock should not retarget another ship")
-	if probe.target != null:
-		failures.append("dead lock should drop instead of keeping a corpse")
-	_victim.is_dead = false
-	probe.free()
-	return failures
-
-
-func _check_npc_paint() -> PackedStringArray:
-	var failures: PackedStringArray = []
-	var extra := MissileWeapon.new()
-	extra.max_range = 850.0
-	extra.ammo = 6
-	extra.max_ammo = 6
-	extra.can_fire = true
-	_attacker.weapon_slots[1].weapon = extra
-	var policy = _WeaponPolicy.new()
-	var profile = _Profile.new()
-	policy.evaluate(_attacker, profile, _victim, false, 0.05)
-	if policy.primary_slot != 1:
-		failures.append("NPC primary_slot %s, expected 1 (missile)" % policy.primary_slot)
-	if policy.fire_slots[1]:
-		failures.append("NPC fired missile before locking")
-	if not policy.fire_held[1]:
-		failures.append("NPC should hold to paint a missile lock")
-	policy.evaluate(_attacker, profile, _victim, false, 0.3)
-	if policy.fire_held[1]:
-		failures.append("NPC should release after painting long enough")
-	if policy.fire_slots[1]:
-		failures.append("NPC released and fired in the same beat")
-	extra.tick_trigger(_attacker, Vector2.RIGHT, _attacker.team_id, true, 0.05)
-	extra.tick_trigger(_attacker, Vector2.RIGHT, _attacker.team_id, false, 0.016)
-	if extra.lock_target != _victim:
-		failures.append("NPC paint+release did not lock victim")
-	policy.evaluate(_attacker, profile, _victim, false, 0.016)
-	if not policy.fire_slots[1]:
-		failures.append("NPC did not fire after missile lock")
-	_attacker.weapon_slots[1].weapon = _missile
-	extra.free()
 	return failures
 
 

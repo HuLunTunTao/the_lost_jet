@@ -17,9 +17,6 @@ func _run() -> void:
 					root.add_child(holder)
 					var roster := CombatRoster.new()
 					roster.rebuild(self)
-					roster.force_linear_queries = mode == 0
-					roster.force_spatial_queries = mode != 0
-					roster.enable_bucket_cache = mode == 2
 					roster.detailed_stats_enabled = measured
 					var ships: Array[Ship] = []
 					var spacing := 60 if dense else 211

@@ -197,7 +197,9 @@ func _find_threat() -> Ship:
 	var best: Ship = null
 	var best_d := engage_radius
 	for node in get_tree().get_nodes_in_group("plane"):
-		var other := NpcPerception.live_ship(node)
+		var other := node as Ship
+		if other != null and other.is_dead:
+			other = null
 		if other == null or other == host:
 			continue
 		if other.team_id == team:

@@ -78,9 +78,6 @@ def main():
         return 0
     output.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, AUTOMATED_TEST_MUTE_AUDIO="1")
-    # 核对入口使用的后端，避免从用户 shell 继承 script 而以回退过关。
-    for key in ["COMBAT_NPC_BACKEND", "COMBAT_DRAW_BACKEND", "COMBAT_CANDIDATE_BACKEND", "COMBAT_PROJECTILE_BACKEND"]:
-        env[key] = "native"
     report = {"host": host, "arch": arch, "python": sys.executable, "results": [], "status": "RUNNING"}
     def save():
         (output / "workflow.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")

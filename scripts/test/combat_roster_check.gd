@@ -35,8 +35,6 @@ func _initialize() -> void:
 		roster.rebuild(root.get_tree())
 		if roster.ships.size() != ships.size():
 			failures.append("roster ships %s != spawned %s" % [roster.ships.size(), ships.size()])
-		roster.force_spatial_queries = true
-		roster.force_linear_queries = false
 		var queries: Array = [
 			{"from": Vector2(0, 0), "team": 0, "range": 500.0},
 			{"from": Vector2(0, 0), "team": 0, "range": 2500.0},
@@ -119,9 +117,6 @@ func _initialize() -> void:
 		for ship in ships:
 			ship.force_update_transform()
 		for mode in 3:
-			roster.force_linear_queries = mode == 0
-			roster.force_spatial_queries = mode != 0
-			roster.enable_bucket_cache = mode == 2
 			var pos := Vector2(250, 128)
 			if roster.nearest_hostile_ship(pos, 0, 1000.0) != ships[2]:
 				failures.append("early exit counterexample mode=%d" % mode)
@@ -136,15 +131,10 @@ func _initialize() -> void:
 				ship.force_update_transform()
 			var pos := Vector2(rng.randf_range(-20000, 20000), rng.randf_range(-20000, 20000))
 			for mode in 3:
-				roster.force_linear_queries = mode == 0
-				roster.force_spatial_queries = mode != 0
-				roster.enable_bucket_cache = mode == 2
 				if roster.nearest_hostile_combatant(pos, 0, null) != _linear_combatant(roster, pos, 0, null):
 					failures.append("random nearest mismatch")
 			_check_team_buckets(roster, failures)
 		# 保留诊断用线性模式，便于 A/B 对照。
-		roster.force_linear_queries = true
-		roster.force_spatial_queries = false
 		for q in queries:
 			var linear_mode_hit: Ship = roster.nearest_hostile_ship(q.from, q.team, q.range)
 			var expected := _linear_ship(roster, q.from, q.team, q.range)

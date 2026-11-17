@@ -81,6 +81,13 @@ func fire_slot_zero_held() -> bool:
 	return _actions[FIRE_ACTIONS[0]].is_triggered()
 
 
+## 每个消费者各自记按键代数，炮台和飞船不会抢走对方的这一下。
+func consume_fire_slot(consumer: Node2D, slot: int) -> bool:
+	if consumer == null or slot < 0 or slot >= FIRE_ACTIONS.size():
+		return false
+	return _consume_just_pressed(consumer, FIRE_ACTIONS[slot])
+
+
 func _current_aim_direction(ship: Node2D) -> Vector2:
 	var mouse_position: Vector2 = _actions[&"aim_mouse"].value_axis_2d
 	if _has_mouse_position and mouse_position.distance_squared_to(_last_mouse_position) > MOUSE_SWITCH_DISTANCE_SQUARED:

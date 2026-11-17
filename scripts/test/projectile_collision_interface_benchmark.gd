@@ -52,7 +52,6 @@ func _run() -> void:
 func _measure(backend: String, count: int, scenario: String) -> Dictionary:
 	var fixture := Fixture.new()
 	fixture.combat_roster = _ScriptRoster.new()
-	fixture.combat_roster.candidate_backend = backend
 	root.add_child(fixture)
 	fixture.add_to_group(&"ground")
 	var rng := RandomNumberGenerator.new()

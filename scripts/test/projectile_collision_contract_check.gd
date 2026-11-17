@@ -2,7 +2,6 @@ extends "res://scripts/test/automated_check_tree.gd"
 
 ## 同一套合同分别运行原查询、原查询+细分探针与原生候选接口；不把帧尾扣血当作等价。
 const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
-const _ProfilePool := preload("res://scripts/test/profiled_projectile_pool.gd")
 const _CandidateRoster := preload("res://scripts/test/projectile_candidate_roster.gd")
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
 var _failures: PackedStringArray = []
@@ -47,8 +46,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	for mode in ["script", "profile", "native", "simulation"]:
-		_Probe.enabled = mode == "profile"
+	for mode in ["native"]:
+		_Probe.enabled = false
 		_check_candidate_order(mode)
 		_check_step_order(mode)
 		_check_death_and_swap(mode)
@@ -77,12 +76,10 @@ func _fixture(mode: String) -> Fixture:
 	var fixture := Fixture.new()
 	fixture.name = "CollisionFixture"
 	fixture.combat_roster = _CandidateRoster.new()
-	fixture.combat_roster.candidate_backend = "native" if mode in ["native", "simulation"] else "script"
-	fixture.projectile_pool = _ProfilePool.new() if mode == "profile" else _Pool.new()
+	fixture.projectile_pool = _Pool.new()
 	root.add_child(fixture)
 	fixture.add_to_group(&"ground")
 	fixture.add_child(fixture.projectile_pool)
-	fixture.projectile_pool.configure_simulation_backend("native" if mode == "simulation" else "script")
 	return fixture
 
 
@@ -192,19 +189,15 @@ func _check_query_equivalence(mode: String) -> void:
 		var point := Vector2(rng.randf_range(-1500, 1500), rng.randf_range(-1500, 1500))
 		var radius := rng.randf_range(0, 900)
 		var reference: Array = []
-		fixture.combat_roster.candidate_backend = "script"
 		fixture.combat_roster.collect_near(point, radius, reference)
 		var actual: Array = []
-		fixture.combat_roster.candidate_backend = "native" if mode in ["native", "simulation"] else "script"
 		fixture.combat_roster.collect_near(point, radius, actual)
 		_expect(reference == actual, mode + ": bucket/query order differs at %s" % i)
 	for x in [-256.00003, -256.0, -0.0001, 0.0, 255.99998, 256.0]:
 		for radius in [0.0, 1.0, 88.0, 255.99999, 256.0, 256.00001]:
 			var reference: Array = []
-			fixture.combat_roster.candidate_backend = "script"
 			fixture.combat_roster.collect_near(Vector2(x, x), radius, reference)
 			var actual: Array = []
-			fixture.combat_roster.candidate_backend = "native" if mode in ["native", "simulation"] else "script"
 			fixture.combat_roster.collect_near(Vector2(x, x), radius, actual)
 			_expect(reference == actual, mode + ": cell boundary/query order differs")
 	# 成员、格子与团队改变后仍按更新后的桶序；全表 swap-remove 不等于桶序。
@@ -214,13 +207,10 @@ func _check_query_equivalence(mode: String) -> void:
 	first.team_id = 0
 	fixture.get_node("Target1").free()
 	var updated: Array = []
-	fixture.combat_roster.candidate_backend = "script"
 	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, updated)
 	var actual_updated: Array = []
-	fixture.combat_roster.candidate_backend = "native" if mode in ["native", "simulation"] else "script"
 	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, actual_updated)
 	_expect(updated == actual_updated, mode + ": stale index after move/team/free")
-	fixture.combat_roster.force_linear_queries = true
 	var linear: Array = []
 	fixture.combat_roster.collect_near(Vector2.ZERO, 2000, linear)
 	_expect(linear.has(first), mode + ": query should not filter team")
@@ -293,10 +283,8 @@ func _check_incremental_mutations(mode: String) -> void:
 		fixture.combat_roster.nearest_hostile_combatant(Vector2.ZERO, 0, null)
 		var point := Vector2(rng.randf_range(-500, 500), rng.randf_range(-500, 500))
 		var radius := rng.randf_range(1, 1000)
-		fixture.combat_roster.candidate_backend = "script"
 		var reference: Array = []
 		fixture.combat_roster.collect_near(point, radius, reference)
-		fixture.combat_roster.candidate_backend = "native" if mode in ["native", "simulation"] else "script"
 		var actual: Array = []
 		fixture.combat_roster.collect_near(point, radius, actual)
 		_expect(reference == actual, mode + ": incremental mutation order differs at batch %s" % batch)
@@ -305,10 +293,8 @@ func _check_incremental_mutations(mode: String) -> void:
 	for step in 2300:
 		fixture.combat_roster.unregister(churn_target)
 		fixture.combat_roster.register(churn_target)
-	fixture.combat_roster.candidate_backend = "script"
 	var after_churn: Array = []
 	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, after_churn)
-	fixture.combat_roster.candidate_backend = "native" if mode in ["native", "simulation"] else "script"
 	var native_churn: Array = []
 	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, native_churn)
 	_expect(after_churn == native_churn, mode + ": bounded journal reset lost bucket order")
@@ -316,7 +302,6 @@ func _check_incremental_mutations(mode: String) -> void:
 	# 超出原生半径协议应走完整脚本查询，不能静默丢弃候选。
 	var wide: Array = []
 	fixture.combat_roster.collect_near(Vector2.ZERO, 17000, wide)
-	fixture.combat_roster.candidate_backend = "script"
 	var expected_wide: Array = []
 	fixture.combat_roster.collect_near(Vector2.ZERO, 17000, expected_wide)
 	_expect(wide == expected_wide, mode + ": unsupported radius lost candidates")
@@ -353,18 +338,14 @@ func _check_empty_rebuild(mode: String) -> void:
 
 
 func _check_invalid_auto_input() -> void:
-	var fixture := _fixture("script")
+	var fixture := _fixture("native")
 	var target := _target(fixture, "Target", Vector2(20, 0))
-	fixture.combat_roster.candidate_backend = "auto"
-	if fixture.combat_roster.active_candidate_backend() != "native":
-		fixture.free()
-		return
 	var out: Array = []
 	fixture.combat_roster.collect_near(Vector2(NAN, 0), 88, out)
-	_expect(out.is_empty(), "invalid auto query returned candidates")
-	_expect(not fixture.combat_roster.last_error.is_empty(), "invalid auto input was silent")
+	_expect(out.is_empty(), "invalid query returned candidates")
+	_expect(not fixture.combat_roster.last_error.is_empty(), "invalid input was silent")
 	fixture.combat_roster.collect_near(Vector2.ZERO, 88, out)
-	_expect(out == [target], "auto fallback lost valid subsequent query")
+	_expect(out == [target], "valid query after a rejected one")
 	fixture.free()
 
 

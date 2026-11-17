@@ -36,7 +36,6 @@ func _run() -> void:
 	root.add_child(holder)
 	holder.add_to_group("ground")
 	roster.rebuild(self)
-	roster.force_spatial_queries = true
 	roster.detailed_stats_enabled = true
 	var a := _ship(Vector2(10, 10), 1)
 	var b := _ship(Vector2(300, 10), 1)
@@ -101,9 +100,6 @@ func _run() -> void:
 	var origin := a.global_position
 	a.free()
 	for mode in 3:
-		roster.force_linear_queries = mode == 0
-		roster.force_spatial_queries = mode != 0
-		roster.enable_bucket_cache = mode == 2
 		_expect(roster.nearest_hostile_ship(origin, 0, INF) == c, "stable tie after swap deletion")
 		_expect(roster.nearest_hostile_ship(origin + Vector2.ONE, 0, INF) == c, "same cell query right")
 		_expect(roster.nearest_hostile_ship(origin - Vector2.ONE, 0, INF) == d, "same cell query left")

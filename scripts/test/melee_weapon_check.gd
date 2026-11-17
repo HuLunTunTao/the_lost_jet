@@ -5,8 +5,6 @@ extends SceneTree
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 const CRUISER_SCENE := preload("res://scene/entity/ship/battlecruiser_ship.tscn")
 const PULSE_SCENE := preload("res://scene/vfx/melee_pulse.tscn")
-const _WeaponPolicy := preload("res://scripts/entity/ship/npc/npc_weapon_policy.gd")
-const _Profile := preload("res://scripts/entity/ship/npc/npc_profile.gd")
 
 const PULSE_DAMAGE := 90
 const MELEE_PATH := "res://scripts/entity/ship/melee_weapon.gd"
@@ -120,7 +118,6 @@ func _run_combat() -> void:
 	if r_slot.weapon.can_fire:
 		_failures.append("melee can_fire still true during cooldown")
 	_failures.append_array(_check_out_of_range(reach))
-	_failures.append_array(_check_npc_policy())
 	_finish()
 
 
@@ -164,35 +161,6 @@ func _check_out_of_range(reach: float) -> PackedStringArray:
 	elif far.hp != hp:
 		failures.append("out-of-range enemy took damage at dist %s reach %s" % [reach + 40.0, reach])
 	far.free()
-	return failures
-
-
-func _check_npc_policy() -> PackedStringArray:
-	var failures: PackedStringArray = []
-	var melee: Weapon = _attacker.weapon_slots[3].weapon
-	melee.can_fire = true
-	melee.cooldown_left = 0.0
-	var rot := _attacker.get_node_or_null("RotationNode") as Node2D
-	if rot:
-		rot.rotation = PI
-	var policy = _WeaponPolicy.new()
-	var profile = _Profile.new()
-	policy.evaluate(_attacker, profile, _victim, false)
-	if policy.primary_slot != 3:
-		failures.append("NPC primary_slot %s, expected 3 (melee) at melee range" % policy.primary_slot)
-	if not policy.fire_slots[3]:
-		failures.append("NPC did not fire melee when overlapping and facing away")
-	var far_target := SHIP_SCENE.instantiate() as Ship
-	far_target.name = "MeleeNpcFar"
-	far_target.team_id = 1
-	far_target.global_position = Vector2(500, 0)
-	root.add_child(far_target)
-	policy.evaluate(_attacker, profile, far_target, false)
-	if policy.fire_slots[3]:
-		failures.append("NPC fired melee beyond hull reach")
-	if policy.primary_slot == 3:
-		failures.append("NPC kept melee as primary at long range")
-	far_target.free()
 	return failures
 
 

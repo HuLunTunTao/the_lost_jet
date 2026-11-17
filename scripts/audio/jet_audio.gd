@@ -1,7 +1,7 @@
 class_name JetAudio
 extends RefCounted
 
-## 全局限流推进嗡鸣 + 熄火 one-shot。Ship / JetPlane 共用，避免每舰挂 AudioStreamPlayer。
+## 全局限流推进嗡鸣 + 熄火 one-shot。飞船共用，避免每舰挂 AudioStreamPlayer。
 
 const JET_STREAM: AudioStream = preload("res://resource/sound/jet.ogg")
 const SHUT_STREAM: AudioStream = preload("res://resource/sound/shut_down.mp3")

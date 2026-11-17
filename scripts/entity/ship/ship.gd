@@ -6,7 +6,7 @@ const _Replay := preload("res://scripts/debug/combat_replay.gd")
 const _JetAudio := preload("res://scripts/audio/jet_audio.gd")
 
 ## 舰体：读 Pilot 的 ShipCommand，负责转向、推进、开火、受击。
-## 飞行手感对齐 scripts/entity/plane/plane.gd（rotation_speed / 推进 / 燃油 / zeta）。
+## 飞行手感沿用原来的旋转速度、推进、燃油和阻尼。
 
 @export var loadout: ShipLoadout
 @export var explosion: PackedScene

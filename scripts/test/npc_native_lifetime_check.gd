@@ -90,7 +90,6 @@ func _check(label: String) -> void:
 	root.add_child(fixture)
 	var ship := _ship(fixture, 0)
 	var pilot := NpcPilot.new()
-	pilot.decision_backend = "script"
 	pilot.profile = NpcProfile.new()
 	pilot.profile.duty = NpcProfile.Duty.GUARD
 	ship.add_child(pilot)
