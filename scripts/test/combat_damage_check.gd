@@ -124,12 +124,8 @@ func _check_default_tags() -> PackedStringArray:
 		return failures
 	if cruiser.weapons[0].size != WeaponLoadout.Size.MEDIUM:
 		failures.append("cruiser Q should be medium")
-	if cruiser.weapons[1].kind != WeaponLoadout.Kind.MISSILE:
-		failures.append("cruiser W kind should be MISSILE")
-	if cruiser.weapons[1].damage_type != CombatDamage.Type.EXPLOSIVE:
-		failures.append("cruiser W should be explosive")
-	if cruiser.weapons[1].size != WeaponLoadout.Size.MEDIUM:
-		failures.append("cruiser W should be medium")
+	if cruiser.weapons[1] != null:
+		failures.append("cruiser W should be empty")
 	if cruiser.weapons[2].size != WeaponLoadout.Size.MEDIUM:
 		failures.append("cruiser E should be medium")
 	if cruiser.weapons[3].size != WeaponLoadout.Size.HEAVY:

@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT.parents[1]
 FORMAT_VERSION = "22.1.7"
 GODOT_TESTS = [
-    "missile_weapon_check", "projectile_collision_contract_check", "candidate_native_safety_check",
+    "projectile_collision_contract_check", "candidate_native_safety_check",
     "combat_roster_check",
     "npc_native_lifetime_check",
     "runtime_cleanup_check", "kinetic_projectile_check", "npc_pilot_check", "combat_roster_lifecycle_check", "space_showcase_check",

@@ -9,7 +9,6 @@ struct Symbols {
 	const godot::StringName type_ground{"Ground"};
 	const godot::StringName type_laser_weapon{"LaserWeapon"};
 	const godot::StringName type_melee_weapon{"MeleeWeapon"};
-	const godot::StringName type_missile_weapon{"MissileWeapon"};
 	const godot::StringName type_npc_pilot{"NpcPilot"};
 	const godot::StringName type_npc_profile{"NpcProfile"};
 	const godot::StringName type_projectile_weapon{"ProjectileWeapon"};
@@ -50,7 +49,6 @@ struct Symbols {
 	const godot::StringName guard_target{"guard_target"};
 	const godot::StringName has_ammo_for_shot{"has_ammo_for_shot"};
 	const godot::StringName has_line_of_sight{"has_line_of_sight"};
-	const godot::StringName has_lock{"has_lock"};
 	const godot::StringName home_position{"home_position"};
 	const godot::StringName hp{"hp"};
 	const godot::StringName hp_max{"hp_max"};
@@ -73,7 +71,6 @@ struct Symbols {
 	const godot::StringName nav_grid{"nav_grid"};
 	const godot::StringName nearest_hostile_combatant{"nearest_hostile_combatant"};
 	const godot::StringName obstacle{"obstacle"};
-	const godot::StringName peek_hostile{"peek_hostile"};
 	const godot::StringName personality{"personality"};
 	const godot::StringName plane{"plane"};
 	const godot::StringName preferred_range{"preferred_range"};

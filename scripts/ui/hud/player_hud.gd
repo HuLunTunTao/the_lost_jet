@@ -18,8 +18,6 @@ extends CanvasLayer
 ]
 @onready var fuel_row: FuelRowHud = $Root/VBox/Fuel
 @onready var _enemy_indicator: EnemyIndicator = $EnemyIndicator
-@onready var _lock_marker: MissileLockMarker = $MissileLockMarker
-@onready var _paint_line: Line2D = $LockPaint
 
 
 func _ready() -> void:
@@ -61,9 +59,6 @@ func refresh() -> void:
 		slot_rows[i].visible = weapon != null or show_all_slots
 	if vitality:
 		vitality.refresh(live)
-	if _lock_marker:
-		_lock_marker.follow(_locked_combatant())
-	_refresh_operator_paint(live if live is Ship else null)
 	if fuel_row == null:
 		return
 	fuel_row.visible = live is Ship
@@ -82,37 +77,3 @@ func _live_subject() -> Node:
 	return null
 
 
-func _refresh_operator_paint(live: Ship) -> void:
-	if _paint_line == null:
-		return
-	var missile := _operator_missile(live)
-	if missile == null or not missile.is_painting:
-		_paint_line.visible = false
-		return
-	var viewport := get_viewport()
-	var canvas := viewport.get_canvas_transform() if viewport else Transform2D.IDENTITY
-	_paint_line.visible = true
-	_paint_line.points = PackedVector2Array([canvas * missile.paint_from, canvas * missile.paint_to])
-
-
-func _operator_missile(live: Ship) -> MissileWeapon:
-	if live == null:
-		return null
-	for slot in live.weapon_slots:
-		if slot != null and slot.weapon is MissileWeapon:
-			return slot.weapon as MissileWeapon
-	return null
-
-
-func _locked_combatant() -> Combatant:
-	var live := _live_subject()
-	if not (live is Ship):
-		return null
-	var live_ship := live as Ship
-	for slot in live_ship.weapon_slots:
-		if slot == null or not (slot.weapon is MissileWeapon):
-			continue
-		var missile := slot.weapon as MissileWeapon
-		if missile.has_lock():
-			return missile.lock_target
-	return null

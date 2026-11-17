@@ -529,7 +529,7 @@ bool NpcController::poll(Object *ship, Object *context, Object *command, double 
 				firing = true;
 		if (firing ||
 			(t && position(ship).distance_squared_to(position(t)) <= s._profile.effective() * s._profile.effective()))
-			s.evaluate_fire(ship, t, s._last_bold, delta);
+			s.evaluate_fire(ship, t, s._last_bold);
 		s.steer(ship, delta, false);
 	} else {
 		s._cooldown = 1 / std::max(s._profile._hz, .5);
@@ -541,7 +541,7 @@ bool NpcController::poll(Object *ship, Object *context, Object *command, double 
 			s._state == Impl::Mode::IDLE || s._state == Impl::Mode::TRAVEL ? 0 : id(live(resolve(s._target)));
 		s._last_bold = s._profile._style == 1 && s._state == Impl::Mode::ATTACK;
 		s.evaluate_slots(ship, live(resolve(s._intent._target)), s._last_bold);
-		s.evaluate_fire(ship, live(resolve(s._intent._target)), s._last_bold, delta);
+		s.evaluate_fire(ship, live(resolve(s._intent._target)), s._last_bold);
 		s._intent._range = s._desired_range;
 		s.fill_intent(ship, context);
 		s.steer(ship, delta, true);

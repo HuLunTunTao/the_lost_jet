@@ -88,7 +88,6 @@ struct NpcController::Impl {
 	uint64_t _slot_target = 0;
 	double _desired_range = 450;
 	double _max_range = 900;
-	double _missile_hold = 0;
 	double _slot_distance = -1;
 	bool _slot_bold = false;
 	bool _can_fire = false;
@@ -129,7 +128,7 @@ struct NpcController::Impl {
 	bool slot_ok(Object *ship, double distance, bool bold);
 	double score(Object *ship, int i, double distance, bool bold);
 	void evaluate_slots(Object *ship, Object *target, bool bold);
-	void evaluate_fire(Object *ship, Object *target, bool bold, double delta);
+	void evaluate_fire(Object *ship, Object *target, bool bold);
 	bool friendly_blocking(Object *ship, Object *target);
 	Vector2 desired_velocity(Object *ship, double speed);
 	Vector2 avoid(Object *ship, Vector2 v, Object *grid);
