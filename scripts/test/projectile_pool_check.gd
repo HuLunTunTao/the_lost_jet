@@ -32,6 +32,7 @@ func _initialize() -> void:
 	pool.tick(0.1)
 	var moved: Vector2 = pool.kinetic_position(0)
 	_Assert.keep(not (start.distance_to(moved) < 40.0), "kinetic bullet should travel over time, start=%s now=%s" % [start, moved], failures)
+	failures.append_array(_check_replica(pool))
 	# MultiMesh 节点在 _ready 里创建；SceneTree._initialize 当帧还没 flush ready。
 	_check_batch_mesh.call_deferred(pool, failures)
 
@@ -98,6 +99,32 @@ func _native_instance(position: Vector2, velocity: Vector2, color: Color) -> Pac
 		basis.y, basis.x, 0.0, origin.y,
 		color.r, color.g, color.b, color.a,
 	])
+
+
+func _check_replica(pool) -> PackedStringArray:
+	var failures: PackedStringArray = []
+	var replica = _Pool.new()
+	replica.name = "ReplicaPool"
+	root.add_child(replica)
+	var payload: PackedFloat32Array = pool.capture_kinetics()
+	replica.apply_replica(payload)
+	_Assert.keep(int(replica.kinetic_count()) == int(pool.kinetic_count()), "replica count %s != authority %s" % [replica.kinetic_count(), pool.kinetic_count()], failures)
+	var auth: Dictionary = pool._simulation.call("inspect", 0)
+	var copy: Dictionary = replica._simulation.call("inspect", 0)
+	var auth_pos: Vector2 = auth.get("position", Vector2.INF)
+	var copy_pos: Vector2 = copy.get("position", Vector2.INF)
+	_Assert.keep(auth_pos.distance_to(copy_pos) < 0.05, "replica position %s != %s" % [copy_pos, auth_pos], failures)
+	var auth_vel: Vector2 = auth.get("velocity", Vector2.INF)
+	var copy_vel: Vector2 = copy.get("velocity", Vector2.INF)
+	_Assert.keep(auth_vel.distance_to(copy_vel) < 1.0, "replica velocity %s != %s" % [copy_vel, auth_vel], failures)
+	_Assert.keep(absf(float(auth.get("life", -1.0)) - float(copy.get("life", -2.0))) < 0.001, "replica life drifted", failures)
+	var auth_color: Color = auth.get("color", Color(0, 0, 0, 0))
+	var copy_color: Color = copy.get("color", Color(0, 0, 0, 0))
+	_Assert.keep(auth_color.is_equal_approx(copy_color), "replica color %s != %s" % [copy_color, auth_color], failures)
+	replica.apply_replica(PackedFloat32Array())
+	_Assert.keep(int(replica.kinetic_count()) == 0, "empty replica should remove bullets, live=%s" % replica.kinetic_count(), failures)
+	_Assert.keep(int(pool.kinetic_count()) == 300, "replica apply cleared the authority pool", failures)
+	return failures
 
 
 func _finish(failures: PackedStringArray) -> void:

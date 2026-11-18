@@ -8,6 +8,7 @@ const GROUND_GROUP := &"ground"
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
 const _Kinetic := preload("res://scripts/entity/ship/projectile_kinetic.gd")
 const _Sprites := preload("res://scripts/entity/ship/projectile_sprites.gd")
+const REPLICA_STRIDE := 12
 
 var _kinetic = _Kinetic.new()
 var _sprites = _Sprites.new()
@@ -83,6 +84,76 @@ func spawn_kinetic(
 	owner: Node
 ) -> void:
 	_kinetic.spawn(self, origin, direction, team_id, damage, color, speed, damage_type, owner)
+
+
+## 权威端数值副本：位置、速度、寿命、伤害、阵营、伤害类型、颜色。Join 只拿来绘制。
+func capture_kinetics() -> PackedFloat32Array:
+	if not _kinetic.ensure(self) or _kinetic._simulation == null:
+		return PackedFloat32Array()
+	var n := _kinetic.count()
+	var out := PackedFloat32Array()
+	out.resize(n * REPLICA_STRIDE)
+	for i in n:
+		var info: Dictionary = _kinetic._simulation.call("inspect", i)
+		var pos: Vector2 = info.get("position", Vector2.ZERO)
+		var vel: Vector2 = info.get("velocity", Vector2.ZERO)
+		var color: Color = info.get("color", Color.WHITE)
+		var o := i * REPLICA_STRIDE
+		out[o] = pos.x
+		out[o + 1] = pos.y
+		out[o + 2] = vel.x
+		out[o + 3] = vel.y
+		out[o + 4] = float(info.get("life", 0.0))
+		out[o + 5] = float(info.get("damage", 0))
+		out[o + 6] = float(info.get("team", 0))
+		out[o + 7] = float(info.get("damage_type", 0))
+		out[o + 8] = color.r
+		out[o + 9] = color.g
+		out[o + 10] = color.b
+		out[o + 11] = color.a
+	return out
+
+
+## 用权威快照替换本地弹。不在这里推进模拟，避免 Join 再结算一次伤害。
+func apply_replica(payload: PackedFloat32Array) -> void:
+	if payload.size() % REPLICA_STRIDE != 0:
+		push_error("ProjectilePool: replica stride %s" % payload.size())
+		return
+	if not _kinetic.ensure(self) or _kinetic._simulation == null:
+		return
+	_kinetic._simulation.call("clear")
+	_kinetic._array_live = 0
+	var n := int(payload.size() / REPLICA_STRIDE)
+	for i in n:
+		var o := i * REPLICA_STRIDE
+		var pos := Vector2(payload[o], payload[o + 1])
+		var vel := Vector2(payload[o + 2], payload[o + 3])
+		var speed := vel.length()
+		var direction := Vector2.RIGHT if speed <= 0.001 else vel / speed
+		var before := _kinetic.count()
+		_kinetic.spawn(
+			self,
+			pos,
+			direction,
+			int(payload[o + 6]),
+			int(payload[o + 5]),
+			Color(payload[o + 8], payload[o + 9], payload[o + 10], payload[o + 11]),
+			int(round(speed)),
+			int(payload[o + 7]),
+			null
+		)
+		if _kinetic.count() == before:
+			continue
+		_kinetic._simulation.call("set_lifetime", _kinetic.count() - 1, float(payload[o + 4]))
+	_kinetic._array_live = _kinetic.count()
+	_upload_sprites()
+
+
+## Join 没有新快照时仍按当前原生状态提交 MultiMesh。
+func present() -> void:
+	if not _kinetic.ensure(self):
+		return
+	_upload_sprites()
 
 
 func tick(delta: float) -> void:
