@@ -118,6 +118,8 @@ static func from_node(node: Node):
 		return null
 	var walk: Node = node
 	while walk:
+		if walk is ProjectilePool:
+			return walk
 		if walk.is_in_group(GROUND_GROUP) and walk.get("projectile_pool") != null:
 			return walk.get("projectile_pool")
 		walk = walk.get_parent()
