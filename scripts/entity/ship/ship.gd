@@ -6,7 +6,7 @@ const _Replay := preload("res://scripts/debug/combat_replay.gd")
 const _JetAudio := preload("res://scripts/audio/jet_audio.gd")
 
 ## 舰体：读 Pilot 的 ShipCommand，负责转向、推进、开火、受击。
-## 飞行手感对齐 scripts/entity/plane/plane.gd（rotation_speed / 推进 / 燃油 / zeta）。
+## 飞行手感沿用原来的旋转速度、推进、燃油和阻尼。
 
 @export var loadout: ShipLoadout
 @export var explosion: PackedScene
@@ -178,7 +178,7 @@ func _setup_weapon_slots() -> void:
 	if weapon_defs.size() < 4:
 		weapon_defs = ShipLoadout.make_default().weapons
 	for i in found.size():
-		if i < weapon_defs.size():
+		if i < weapon_defs.size() and weapon_defs[i] != null:
 			found[i].apply_definition(weapon_defs[i])
 		weapon_slots.append(found[i])
 
@@ -270,18 +270,7 @@ func _try_fire(cmd: ShipCommand) -> void:
 		return
 	var direction := facing_direction()
 	for i in mini(4, weapon_slots.size()):
-		var weapon: Weapon = weapon_slots[i].weapon if is_instance_valid(weapon_slots[i]) else null
-		if weapon is MissileWeapon:
-			var missile := weapon as MissileWeapon
-			var held := i < cmd.fire_held.size() and cmd.fire_held[i]
-			var just := i < cmd.fire_slots.size() and cmd.fire_slots[i]
-			# NPC 锁定后只拉一把 fire_slots、不按住；玩家点按走 press→release。
-			if missile.has_lock() and just and not held:
-				missile.tick_trigger(self, direction, team_id, true, 0.016)
-				missile.tick_trigger(self, direction, team_id, false, 0.016)
-			else:
-				missile.tick_trigger(self, direction, team_id, held)
-		elif i < cmd.fire_slots.size() and cmd.fire_slots[i]:
+		if i < cmd.fire_slots.size() and cmd.fire_slots[i]:
 			weapon_slots[i].try_fire(direction, team_id)
 
 

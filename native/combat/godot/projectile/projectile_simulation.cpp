@@ -252,42 +252,29 @@ bool ProjectileSimulation::tick(double delta, const godot::Variant &roster_value
 		Object *roster = npc::resolve(roster_id);
 		if (roster) {
 			Variant prepared = roster->call("prepare_projectile_query", vec(bullet.position), 88.0 + distance);
-			if (prepared.get_type() == Variant::INT && int64_t(prepared) < 0) {
+			if (prepared.get_type() == Variant::NIL || (prepared.get_type() == Variant::INT && int64_t(prepared) < 0)) {
 				_error = "candidate index preparation failed";
 				ok = false;
 				break;
 			}
 			Ref<CombatCandidateQuery> query(Object::cast_to<CombatCandidateQuery>(npc::validated_object(prepared)));
-			if (prepared.get_type() != Variant::NIL && query.is_null()) {
+			if (query.is_null()) {
 				_error = "invalid candidate adapter result";
 				ok = false;
 				break;
 			}
-			if (query.is_valid()) {
-				_candidate_ids.clear();
-				if (!query->query_ids(vec(bullet.position), 88.0 + distance, _candidate_ids)) {
-					_error = "native candidate query failed";
-					ok = false;
+			_candidate_ids.clear();
+			if (!query->query_ids(vec(bullet.position), 88.0 + distance, _candidate_ids)) {
+				_error = "native candidate query failed";
+				ok = false;
+				break;
+			}
+			for (const auto id : _candidate_ids) {
+				if (_cancel_requested) {
 					break;
 				}
-				for (const auto id : _candidate_ids) {
-					if (_cancel_requested) {
-						break;
-					}
-					if (auto *live = npc::live(npc::resolve(static_cast<uint64_t>(id)))) {
-						_candidates.push_back(npc::id(live));
-					}
-				}
-			} else {
-				Array near;
-				roster = npc::resolve(roster_id);
-				if (roster) {
-					roster->call("collect_near", vec(bullet.position), 88.0 + distance, near);
-				}
-				for (int64_t n = 0; n < near.size(); ++n) {
-					if (auto *object = npc::validated_object(near[n])) {
-						_candidates.push_back(npc::id(object));
-					}
+				if (auto *live = npc::live(npc::resolve(static_cast<uint64_t>(id)))) {
+					_candidates.push_back(npc::id(live));
 				}
 			}
 		}

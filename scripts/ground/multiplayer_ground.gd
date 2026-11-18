@@ -193,16 +193,6 @@ func adjust_safe_area_instant(new_pos: Vector2, new_size: Vector2) -> void:
 	down_collision_shape_2d.position=new_pos+new_size
 	right_collision_shape_2d.position=new_pos+new_size
 
-func _process(delta):
-	super._process(delta)
-	if Input.is_action_just_pressed("p"):
-		adjust_target_safe_area.rpc(Vector2(10,10),Vector2(500,500),5)
-		await get_tree().create_timer(5).timeout
-		adjust_safe_area_rect.rpc(Vector2(10,10),Vector2(500,500),5)
-		await get_tree().create_timer(5).timeout
-		print("finished")
-	
-
 func _on_ship_spawned(node: Node) -> void:
 	if node is MultiplayerShip and node.input_multiplayer_authority == multiplayer.get_unique_id():
 		bind_player_hud_to(node)

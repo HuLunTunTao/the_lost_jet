@@ -90,59 +90,13 @@ func _check_geometry() -> PackedStringArray:
 		if err > half + 0.02:
 			failures.append("threat-arc slot %s angle %s deg exceeds half-arc" % [i, rad_to_deg(err)])
 	e.free()
-	failures.append_array(_check_no_ram_through_center())
 	failures.append_array(_check_contour_keepout())
-	failures.append_array(_check_cooldown_heading())
-	return failures
-
-
-func _check_no_ram_through_center() -> PackedStringArray:
-	var failures: PackedStringArray = []
-	var steering_script: GDScript = preload("res://scripts/entity/ship/npc/npc_steering.gd")
-	# 护卫在圈左侧、槽位在右侧：直线 arrive 会穿心；应走切向绕开。
-	var v: Vector2 = steering_script.orbit_hold_velocity(
-		Vector2(-140, 30),
-		Vector2.ZERO,
-		Vector2(140, 0),
-		140.0,
-		Vector2.ZERO,
-		350.0
-	)
-	var toward_center := Vector2(140, -30).normalized()
-	var inward := v.dot(toward_center)
-	if inward > 25.0:
-		failures.append("escort velocity cuts through protectee: v=%s inward=%s" % [v, inward])
-	var chord := (Vector2(140, 0) - Vector2(-140, 30)).normalized()
-	if v.length() > 1.0 and v.normalized().dot(chord) > 0.7:
-		failures.append("orbit velocity follows chord through protectee: v=%s" % v)
-	# 贴在保护对象身上时必须向外推开，不能朝中心加速。
-	var v_in: Vector2 = steering_script.orbit_hold_velocity(
-		Vector2(12, 0),
-		Vector2.ZERO,
-		Vector2(140, 0),
-		140.0,
-		Vector2.ZERO,
-		350.0
-	)
-	if v_in.x < 40.0:
-		failures.append("escort overlapping protectee should thrust outward, got %s" % v_in)
-	var v_far: Vector2 = steering_script.orbit_hold_velocity(
-		Vector2(-800, 0),
-		Vector2.ZERO,
-		Vector2(140, 0),
-		140.0,
-		Vector2.ZERO,
-		350.0
-	)
-	if v_far.length() > 1.0 and absf(v_far.normalized().y) < 0.08:
-		failures.append("far escort dives through protectee instead of grazing: v=%s" % v_far)
 	return failures
 
 
 func _check_contour_keepout() -> PackedStringArray:
 	var failures: PackedStringArray = []
 	var hull_script: GDScript = preload("res://scripts/entity/ship/npc/npc_hull.gd")
-	var steering_script: GDScript = preload("res://scripts/entity/ship/npc/npc_steering.gd")
 	var rect := RectangleShape2D.new()
 	rect.size = Vector2(400, 80)
 	var xf := Transform2D.IDENTITY
@@ -160,77 +114,11 @@ func _check_contour_keepout() -> PackedStringArray:
 	var n_in: Vector2 = q_in.get("normal", Vector2.ZERO)
 	if n_in.y < 0.9:
 		failures.append("inside thin rect, outward normal should be +Y, got %s sdf=%s" % [n_in, q_in.get("sdf")])
-	var v_out: Vector2 = steering_script.contour_hold_velocity(
-		Vector2(0, 10),
-		Vector2(220, 0),
-		q_in.get("closest", Vector2(0, 60)),
-		n_in if n_in.length_squared() > 0.0001 else Vector2(0, 1),
-		float(q_in.get("sdf", -50.0)),
-		Vector2.ZERO,
-		350.0
-	)
-	if v_out.dot(Vector2(0, 1)) < 40.0:
-		failures.append("inside rect should thrust out along nearest face, got %s" % v_out)
-	var q_out: Dictionary = hull_script.query_shape(rect, xf, Vector2(250, 0), inflate)
-	var v_slide: Vector2 = steering_script.contour_hold_velocity(
-		Vector2(250, 0),
-		Vector2(-220, 0),
-		q_out.get("closest", Vector2(220, 0)),
-		q_out.get("normal", Vector2.RIGHT),
-		float(q_out.get("sdf", 30.0)),
-		Vector2.ZERO,
-		350.0
-	)
-	if v_slide.length() > 1.0 and v_slide.normalized().dot(Vector2.LEFT) > 0.72:
-		failures.append("rect contour velocity dives through hull toward far slot: v=%s" % v_slide)
 	var circ := CircleShape2D.new()
 	circ.radius = 23.0
 	var hit_c: Vector2 = hull_script.ray_surface(circ, xf, Vector2.ZERO, Vector2.RIGHT, 117.0)
 	if absf(hit_c.x - 140.0) > 2.0:
 		failures.append("circle dilated ray should stay at r=140, got %s" % hit_c)
-	return failures
-
-
-func _check_cooldown_heading() -> PackedStringArray:
-	var failures: PackedStringArray = []
-	var steering := NpcSteering.new()
-	var intent := NpcIntent.new()
-	var ship := Ship.new()
-	intent.orbit_center = Vector2(1000, 0)
-	intent.move_goal = Vector2(1000, 140)
-	intent.orbit_radius = 140.0
-	steering._use_v_smooth_go = true
-	steering._v_smooth = Vector2(350, 0)
-	var far := steering._peek_heading_target(ship, intent, null, 1.0 / 60.0)
-	if far.dot(Vector2.RIGHT) < 0.99:
-		failures.append("cooldown heading discarded catch-up velocity: %s" % far)
-	ship.position = Vector2(860, 0)
-	var near := steering._peek_heading_target(ship, intent, null, 1.0 / 60.0)
-	if near.dot(Vector2.RIGHT) > 0.01:
-		failures.append("cooldown heading must reject inward direction near protectee: %s" % near)
-	var profile := NpcProfile.new()
-	for acceleration in [25.0, 100.0, 400.0]:
-		ship.propulsion_acceleration = acceleration
-		ship.position = Vector2(880, 0)
-		intent.feedforward_velocity = Vector2(180, 0)
-		ship.velocity = Vector2(330, 0)
-		steering._v_smooth = Vector2(350, 0)
-		var braking := steering._guard_follow_velocity(ship, intent, profile)
-		if not braking.is_finite() or (braking - intent.feedforward_velocity).dot(Vector2.LEFT) <= 0.0:
-			failures.append("guard must brake inward inertia before reaching hull (accel=%s): %s" % [acceleration, braking])
-	# 非圆形保护对象使用表面距离和法线，不能拿中心距离代表到长船体的距离。
-	intent.contour_active = true
-	intent.contour_normal = Vector2.LEFT
-	intent.contour_sdf = 20.0
-	ship.position = Vector2(300, 0)
-	var contour_braking := steering._guard_follow_velocity(ship, intent, profile)
-	if (contour_braking - intent.feedforward_velocity).dot(Vector2.LEFT) <= 0.0:
-		failures.append("guard must brake before contour surface: %s" % contour_braking)
-	profile.max_speed = 40.0
-	var limited := steering._guard_follow_velocity(ship, intent, profile)
-	if not limited.is_finite() or limited.length() > 40.001:
-		failures.append("guard velocity exceeds profile maximum: %s" % limited)
-	ship.free()
 	return failures
 
 

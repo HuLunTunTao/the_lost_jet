@@ -45,15 +45,6 @@ static func host_of(root: Node) -> Node:
 func configure_benchmark(opts: Dictionary) -> void:
 	var roster = _roster()
 	var roster_opts: Dictionary = opts.get("combat_roster", {})
-	if not roster_opts.is_empty() and roster != null:
-		if roster_opts.has("force_linear_queries"):
-			roster.force_linear_queries = bool(roster_opts["force_linear_queries"])
-		if roster_opts.has("force_spatial_queries"):
-			roster.force_spatial_queries = bool(roster_opts["force_spatial_queries"])
-		if roster_opts.has("enable_bucket_cache"):
-			roster.enable_bucket_cache = bool(roster_opts["enable_bucket_cache"])
-		if roster_opts.has("spatial_min_count"):
-			roster.spatial_min_count = int(roster_opts["spatial_min_count"])
 	if opts.has("log_path"):
 		var clog := _combat_log()
 		if clog and clog.has_method("reopen"):

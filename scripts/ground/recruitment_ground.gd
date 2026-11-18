@@ -123,6 +123,10 @@ func _setup_player() -> void:
 	_base_damage.clear()
 	_base_cooldown.clear()
 	for definition in loadout.weapons:
+		if definition == null:
+			_base_damage.append(0)
+			_base_cooldown.append(0.0)
+			continue
 		_base_damage.append(definition.damage)
 		_base_cooldown.append(definition.cooldown)
 
@@ -155,6 +159,8 @@ func _spawn_enemy(index: int, total: int, boss: bool) -> void:
 	loadout.hp_max = 760 if boss else 70 + _wave * 22
 	loadout.shield_max = 70.0 if boss else 0.0
 	for definition in loadout.weapons:
+		if definition == null:
+			continue
 		definition.damage = maxi(4, int(round(float(definition.damage) * (0.05 + 0.015 * _wave))))
 		definition.cooldown *= 1.8
 	enemy.loadout = loadout
@@ -271,6 +277,8 @@ func _on_upgrade_selected(upgrade_id: String) -> void:
 func _apply_weapon_modifiers() -> void:
 	for i in mini(_player.loadout.weapons.size(), _player.weapon_slots.size()):
 		var definition := _player.loadout.weapons[i]
+		if definition == null:
+			continue
 		definition.damage = maxi(1, int(round(float(_base_damage[i]) * _attack_multiplier)))
 		definition.cooldown = maxf(0.1, _base_cooldown[i] * _cooldown_multiplier)
 		var weapon := _player.weapon_slots[i].weapon

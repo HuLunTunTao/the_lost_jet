@@ -2,24 +2,19 @@ class_name CombatRoster
 extends RefCounted
 
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
+const _Platform := preload("res://scripts/combat/combat_platform.gd")
 
 ## 由 Ground 持有的活体战斗索引。成员增量维护；查询仍基于当前变换做精确距离判断。
 
 const GROUND_GROUP := &"ground"
 const SHIP_GROUP := &"plane"
 const CELL := 256.0
-const MAX_BUCKET_CACHE := 256
 const MAX_CANDIDATE_UPDATES := 4096
 
 var ships: Array[Ship] = []
 var combatants: Array[Combatant] = []
 var ships_by_team: Dictionary = {}
 var refresh_every: int = 3
-## 此阈值只决定查询实现；索引始终维护。
-var spatial_min_count: int = 140
-var force_linear_queries: bool = false
-var force_spatial_queries: bool = false
-var enable_bucket_cache: bool = true
 var detailed_stats_enabled: bool = false
 ## 成员变更（注册/注销/换队/死亡），不含格子移动。弹池用它决定何时重建静态建筑列表。
 var index_version: int = 0
@@ -46,20 +41,15 @@ var _combat_cells: Dictionary = {}
 var _ship_cells: Dictionary = {}
 var _pending_transforms: Dictionary = {}
 var _pending_states: Dictionary = {}
-var _bucket_cache: Dictionary = {}
-var _cache_clock := 0
-var _versions: Dictionary = {}
-var _combat_counts: Dictionary = {}
-var _ship_counts: Dictionary = {}
 var _order_counter := 0
 var _spatial_revision: int = 0
 
 
-## 候选查询后端；auto 仅在已验证的 macOS 且有原生类时启用，其他平台保留脚本。
+## 候选查询只有原生索引。类缺失或协议外范围直接失败，不扫描脚本网格。
 enum CandidateResult { FALLBACK, HANDLED, REJECTED }
+const NATIVE_MAX_RADIUS := 16383.0
 var last_query_status: String = ""
 var _candidate_invalid_reported: bool = false
-var candidate_backend: String = "auto"
 ## 接口诊断单独启用，正式帧率采样关闭，避免逐查询计时影响结果。
 var profile_capture_enabled: bool = false
 var last_error: String = ""
@@ -70,19 +60,11 @@ var _candidate_query: RefCounted
 var _candidate_ids: Array[int] = []
 var _candidate_ids_borrowed: bool = false
 var _candidate_disabled: bool = false
-var _candidate_auto_resolved: bool = false
-var _candidate_auto_native: bool = false
 var _update_ids := PackedInt64Array()
 var _update_cells := PackedInt32Array()
 var _update_operations := PackedInt32Array()
 ## 未查询期间累计变更的峰值；达到上限时舍弃缓存，下次从权威桶重新初始化。
 var candidate_update_peak: int = 0
-
-
-func _init() -> void:
-	var requested := OS.get_environment("COMBAT_CANDIDATE_BACKEND")
-	if not requested.is_empty():
-		candidate_backend = requested
 
 
 func rebuild(tree: SceneTree) -> void:
@@ -139,13 +121,9 @@ func nearest_hostile_ship(from: Vector2, team_id: int, max_range: float) -> Ship
 	_flush_pending()
 	if detailed_stats_enabled:
 		query_stats["queries"] += 1
-	if not _use_spatial_queries():
-		var linear := _nearest_hostile_ship_linear(from, team_id, max_range)
-		_Probe.end(&"CombatRoster.nearest_hostile_ship", started)
-		return linear
-	var spatial: Ship = _nearest_grid(from, team_id, max_range, true) as Ship
+	var found := _nearest_from_native(from, team_id, max_range, true, null) as Ship
 	_Probe.end(&"CombatRoster.nearest_hostile_ship", started)
-	return spatial
+	return found
 
 
 func nearest_hostile_combatant(from: Vector2, team_id: int, except: Combatant) -> Combatant:
@@ -153,13 +131,9 @@ func nearest_hostile_combatant(from: Vector2, team_id: int, except: Combatant) -
 	_flush_pending()
 	if detailed_stats_enabled:
 		query_stats["queries"] += 1
-	if not _use_spatial_queries():
-		var linear := _nearest_hostile_combatant_linear(from, team_id, except)
-		_Probe.end(&"CombatRoster.nearest_hostile_combatant", started)
-		return linear
-	var spatial: Combatant = _nearest_grid(from, team_id, INF, false, except) as Combatant
+	var found := _nearest_from_native(from, team_id, INF, false, except) as Combatant
 	_Probe.end(&"CombatRoster.nearest_hostile_combatant", started)
-	return spatial
+	return found
 
 
 func tick(tree: SceneTree) -> void:
@@ -181,79 +155,30 @@ func collect_near(from: Vector2, radius: float, out: Array) -> void:
 		_candidate_reject("non-finite or negative candidate query")
 		return
 	_flush_pending()
-	var r_sq := radius * radius
-	if force_linear_queries:
-		for other in combatants:
-			var live := Combatant.live(other)
-			if live == null:
-				continue
-			if from.distance_squared_to(live.global_position) > r_sq:
-				continue
-			out.append(live)
-		return
-	if _collect_native_candidates(from, radius, out) != CandidateResult.FALLBACK:
-		return
-	var cell_radius := ceilf(radius / CELL)
-	var ox := floorf(from.x / CELL)
-	var oy := floorf(from.y / CELL)
-	if cell_radius > 64 or absf(ox) > 2147483647 - cell_radius or absf(oy) > 2147483647 - cell_radius:
-		# 协议外只遍历已占用桶，避免超大半径的 int 转换溢出或枚举数十亿空格。
-		# 按 y/x 排序与原 dy/dx 相同，仍返回整桶候选，不改成精确距离过滤。
-		var keys: Array = _combat_cells.keys()
-		keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
-		for key: Vector2i in keys:
-			if absf(float(key.x) - ox) > cell_radius or absf(float(key.y) - oy) > cell_radius:
-				continue
-			if _cell_lower_bound_sq(from, key) > r_sq:
-				continue
-			for other in _combat_cells[key]:
-				var live := Combatant.live(other)
-				if live != null:
-					out.append(live)
-		return
-	var origin := _cell(from)
-	var cell_r := maxi(0, int(cell_radius))
-	for dy in range(-cell_r, cell_r + 1):
-		for dx in range(-cell_r, cell_r + 1):
-			var key := origin + Vector2i(dx, dy)
-			if _cell_lower_bound_sq(from, key) > r_sq:
-				continue
-			var bucket: Array = _combat_cells.get(key, [])
-			for other in bucket:
-				var live := Combatant.live(other)
-				if live == null:
-					continue
-				out.append(live)
+	_collect_native_candidates(from, radius, out)
 
 
 func active_candidate_backend() -> String:
-	if candidate_backend == "script" or _candidate_disabled:
-		return "script"
-	if candidate_backend == "native":
-		return "native"
-	if candidate_backend == "auto":
-		if not _candidate_auto_resolved:
-			_candidate_auto_native = OS.get_name() == "macOS" and ClassDB.class_exists(&"CombatCandidateQuery")
-			_candidate_auto_resolved = true
-		return "native" if _candidate_auto_native else "script"
-	return "invalid"
+	if _candidate_disabled:
+		return "disabled"
+	if _Platform.missing_native(&"CombatCandidateQuery"):
+		return "unavailable"
+	return "native"
 
 
 func _collect_native_candidates(from: Vector2, radius: float, out: Array) -> CandidateResult:
 	var backend := active_candidate_backend()
-	if backend == "script":
-		return CandidateResult.FALLBACK
-	if backend == "invalid":
-		return _candidate_fail("unknown candidate backend")
-	# 原生协议之外的合法大范围查询继续执行脚本，不把空候选当作成功。
+	if backend != "native":
+		return _candidate_fail("CombatCandidateQuery unavailable")
 	if not is_finite(from.x) or not is_finite(from.y) or not is_finite(radius) or radius < 0.0:
 		return _candidate_reject("non-finite or negative candidate query")
 	var cell_radius := ceilf(radius / CELL)
 	if cell_radius > 64 or absf(floor(from.x / CELL)) > 2147483647 - cell_radius or absf(floor(from.y / CELL)) > 2147483647 - cell_radius:
 		last_query_status = "unsupported_range"
-		return CandidateResult.FALLBACK
+		last_error = "candidate query outside native range"
+		return CandidateResult.REJECTED
 	if not _prepare_candidate_index():
-		return CandidateResult.REJECTED if candidate_backend == "native" else CandidateResult.FALLBACK
+		return CandidateResult.REJECTED
 	var started := Time.get_ticks_usec() if profile_capture_enabled else 0
 	var ids: Variant
 	var query_ok := false
@@ -283,7 +208,8 @@ func _collect_native_candidates(from: Vector2, radius: float, out: Array) -> Can
 		capture_stats["query_native_us"] += Time.get_ticks_usec() - started
 	if not query_ok:
 		if last_query_status == "unsupported_range":
-			return CandidateResult.FALLBACK
+			last_error = "candidate query outside native range"
+			return CandidateResult.REJECTED
 		if last_query_status == "invalid_input":
 			return _candidate_reject("invalid candidate query")
 		return _candidate_fail(last_query_status + ": " + query_error)
@@ -361,30 +287,21 @@ func _candidate_fail(message: String) -> CandidateResult:
 	_candidate_disabled = true
 	_candidate_query = null
 	_clear_candidate_updates()
-	if candidate_backend == "native":
-		push_error("CombatRoster native candidate: " + message)
+	push_error("CombatRoster native candidate: " + message)
+	if _Platform.missing_native(&"CombatCandidateQuery"):
 		var tree := Engine.get_main_loop() as SceneTree
 		if tree != null:
 			tree.quit(2)
-		return CandidateResult.REJECTED
-	push_warning("CombatRoster candidate fallback: " + message)
-	return CandidateResult.FALLBACK
+	return CandidateResult.REJECTED
 
 
 func _candidate_reject(message: String) -> CandidateResult:
 	last_query_status = "invalid_input"
 	last_error = message
-	# 拒绝当前坏查询，不损坏或禁用有效索引；重复坏输入按实例限频。
+	# 拒绝当前坏查询，不损坏索引，也不改走脚本扫描。
 	if not _candidate_invalid_reported:
 		_candidate_invalid_reported = true
-		if candidate_backend == "native":
-			push_error("CombatRoster candidate rejected: " + message)
-		else:
-			push_warning("CombatRoster candidate rejected: " + message)
-	if candidate_backend == "native":
-		var tree := Engine.get_main_loop() as SceneTree
-		if tree != null:
-			tree.quit(2)
+		push_error("CombatRoster candidate rejected: " + message)
 	return CandidateResult.REJECTED
 
 
@@ -392,31 +309,10 @@ func _candidate_reject(message: String) -> CandidateResult:
 func for_each_near(from: Vector2, radius: float, callback: Callable) -> void:
 	if callback == null or not callback.is_valid():
 		return
-	_flush_pending()
-	var r_sq := radius * radius
-	# 弹体每发每帧都查；不能走全表线性（showcase 上千弹 × 上百单位会卡死）。
-	if force_linear_queries:
-		for other in combatants:
-			var live := Combatant.live(other)
-			if live == null:
-				continue
-			if from.distance_squared_to(live.global_position) > r_sq:
-				continue
-			callback.call(live)
-		return
-	var origin := _cell(from)
-	var cell_r := maxi(0, int(ceil(radius / CELL)))
-	for dy in range(-cell_r, cell_r + 1):
-		for dx in range(-cell_r, cell_r + 1):
-			var key := origin + Vector2i(dx, dy)
-			if _cell_lower_bound_sq(from, key) > r_sq:
-				continue
-			var bucket: Array = _combat_cells.get(key, [])
-			for other in bucket:
-				var live := Combatant.live(other)
-				if live == null:
-					continue
-				callback.call(live)
+	var found: Array = []
+	collect_near(from, radius, found)
+	for live in found:
+		callback.call(live)
 
 
 ## 保留线性查询，因为部分调用方可能依赖回调顺序；最近目标消费者使用上面的精确空间查询。
@@ -431,45 +327,6 @@ func for_each_hostile_ship(from: Vector2, team_id: int, max_range: float, callba
 		if from.distance_squared_to(ship.global_position) > max_range_sq:
 			continue
 		callback.call(ship)
-
-
-## 导弹爆炸广相复用同一索引；未flush的变化实时包含，索引版本变化后恢复线性尾部。
-func for_each_missile_hostile_ship(from: Vector2, team_id: int, max_range: float, callback: Callable) -> void:
-	if OS.get_environment("COMBAT_MISSILE_BLAST_INDEX") != "1" or force_linear_queries:
-		for_each_hostile_ship(from, team_id, max_range, callback)
-		return
-	if callback == null or not callback.is_valid():
-		return
-	var prepared: Variant = prepare_projectile_query(from, max_range)
-	if prepared is int and prepared < 0:
-		return
-	if prepared == null:
-		for_each_hostile_ship(from, team_id, max_range, callback)
-		return
-	# 输出属于本次调用，嵌套爆炸不借用全局scratch，也不执行候选的存活脚本回调。
-	var ids: Array[int] = []
-	if prepared.query_into(from, max_range, ids) != 0:
-		_candidate_fail("missile blast candidate query failed")
-		return
-	var candidates: Dictionary = {}
-	for id in ids:
-		candidates[id] = true
-	var indexed := true
-	var revision := _spatial_revision
-	var max_range_sq := max_range * max_range
-	for ship in ships:
-		if not is_instance_valid(ship) or ship.is_dead or ship.team_id == team_id:
-			continue
-		if revision != _spatial_revision:
-			indexed = false
-		var id := ship.get_instance_id()
-		# 未flush的变换/状态变化可能把原本不在候选中的舰船带入爆炸范围。
-		if indexed and not candidates.has(id) and not _pending_transforms.has(id) and not _pending_states.has(id):
-			continue
-		if from.distance_squared_to(ship.global_position) > max_range_sq:
-			continue
-		callback.call(ship)
-		# 不主动flush或快照尾部，沿用旧ships数组迭代器；递归查询flush后保守恢复线性。
 
 
 func reset_query_stats() -> void:
@@ -638,7 +495,6 @@ func _flush_pending() -> void:
 
 
 func _clear_index() -> void:
-	_candidate_auto_resolved = false
 	_candidate_query = null
 	_clear_candidate_updates()
 	for entry in _entries.values():
@@ -653,10 +509,6 @@ func _clear_index() -> void:
 	ships_by_team.clear()
 	_pending_transforms.clear()
 	_pending_states.clear()
-	_bucket_cache.clear()
-	_versions.clear()
-	_combat_counts.clear()
-	_ship_counts.clear()
 	_order_counter = 0
 	index_version += 1
 
@@ -667,227 +519,68 @@ func _mark_index_changed() -> void:
 		query_stats["index_updates"] += 1
 
 
-func _use_spatial_queries() -> bool:
-	if force_linear_queries:
-		return false
-	if force_spatial_queries:
-		return true
-	return combatants.size() >= spatial_min_count
-
-
-func _nearest_grid(from: Vector2, team_id: int, max_range: float, ships_only: bool, except: Combatant = null):
-	var origin := _cell(from)
-	var type := 1 if ships_only else 0
-	var cell_order := _get_cell_order(origin, team_id, type)
-	var started := Time.get_ticks_usec() if detailed_stats_enabled else 0
-	var best = null
-	var best_d := max_range * max_range
-	var best_order := INF
-	var cells: Dictionary = _ship_cells if ships_only else _combat_cells
-	for row in cell_order:
-		# 只有排序所用的下界才能证明后续所有桶都不可能更近。
-		if float(row[1]) > best_d:
-			break
-		var key: Vector2i = row[0]
-		if _cell_lower_bound_sq(from, key) > best_d:
-			continue
-		if detailed_stats_enabled:
-			query_stats["bucket_visits"] += 1
-		var bucket: Array = cells.get(key, [])
-		for other in bucket:
-			var live := Combatant.live(other)
-			if live == null or live == except or live.team_id == team_id:
-				continue
-			if ships_only and not (live is Ship):
-				continue
-			if detailed_stats_enabled:
-				query_stats["candidate_comparisons"] += 1
-			var d := from.distance_squared_to(live.global_position)
-			if d > best_d or (best == null and d == best_d):
-				continue
-			var entry: Dictionary = _entries.get(live.get_instance_id(), {})
-			var order := int(entry.get("order", live.get_instance_id()))
-			if d < best_d or (d == best_d and order < best_order):
-				best_d = d
-				best_order = order
-				best = live
-	if detailed_stats_enabled:
-		query_stats["search_us"] += Time.get_ticks_usec() - started
-	return best
-
-
-func _get_cell_order(origin: Vector2i, team_id: int, type: int) -> Array:
-	var started := Time.get_ticks_usec() if detailed_stats_enabled else 0
-	var key := Vector4i(origin.x, origin.y, team_id, type)
-	var version_key := Vector2i(team_id, type)
-	if not _versions.has(version_key):
-		_versions[version_key] = 0
-	var version: int = _versions[version_key]
-	if enable_bucket_cache and _bucket_cache.has(key) and int(_bucket_cache[key]["version"]) == version:
-		if detailed_stats_enabled:
-			query_stats["cache_hits"] += 1
-		_bucket_cache[key]["last"] = _cache_clock
-		_cache_clock += 1
-		if detailed_stats_enabled:
-			query_stats["ordering_us"] += Time.get_ticks_usec() - started
-		return _bucket_cache[key]["cells"]
-	if detailed_stats_enabled:
-		query_stats["cache_misses"] += 1
-	var cells: Dictionary = _ship_cells if type == 1 else _combat_cells
-	var counts: Dictionary = _ship_counts if type == 1 else _combat_counts
-	var result: Array = []
-	for cell in cells:
-		if (cells[cell] as Array).size() > int(counts[cell].get(team_id, 0)):
-			result.append([cell, _cell_cell_lower_bound_sq(origin, cell)])
-	result.sort_custom(func(a: Array, b: Array) -> bool:
-		if a[1] == b[1]:
-			if a[0].x == b[0].x:
-				return a[0].y < b[0].y
-			return a[0].x < b[0].x
-		return a[1] < b[1]
-	)
-	if enable_bucket_cache:
-		if not _bucket_cache.has(key) and _bucket_cache.size() >= MAX_BUCKET_CACHE:
-			var oldest_key: Vector4i
-			var oldest := 9223372036854775807
-			for cached_key in _bucket_cache:
-				var last := int(_bucket_cache[cached_key]["last"])
-				if last < oldest:
-					oldest = last
-					oldest_key = cached_key
-			_bucket_cache.erase(oldest_key)
-		_bucket_cache[key] = {"cells": result, "last": _cache_clock, "version": version}
-		_cache_clock += 1
-	if detailed_stats_enabled:
-		query_stats["ordering_us"] += Time.get_ticks_usec() - started
-	return result
-
-
 func _grid_append(grid: Dictionary, cell: Vector2i, node: Combatant) -> void:
-	var type := 1 if is_same(grid, _ship_cells) else 0
-	var counts: Dictionary = _ship_counts if type == 1 else _combat_counts
 	if not grid.has(cell):
 		grid[cell] = []
-		counts[cell] = {}
-	var teams: Dictionary = counts[cell]
-	var total: int = grid[cell].size()
-	var team := node.team_id
-	_update_versions(type, teams, total, team, 1)
-	teams[team] = int(teams.get(team, 0)) + 1
 	(grid[cell] as Array).append(node)
-	if type == 0 and _candidate_query != null:
+	if is_same(grid, _combat_cells) and _candidate_query != null:
 		_queue_candidate_update(node.get_instance_id(), cell, 1)
 
 
 func _grid_remove(grid: Dictionary, cell: Vector2i, node: Combatant) -> void:
 	if not grid.has(cell):
 		return
-	var type := 1 if is_same(grid, _ship_cells) else 0
-	var counts: Dictionary = _ship_counts if type == 1 else _combat_counts
-	var teams: Dictionary = counts[cell]
 	var bucket: Array = grid[cell]
-	var team: int = _entries[node.get_instance_id()]["team"]
-	_update_versions(type, teams, bucket.size(), team, -1)
-	var count := int(teams[team]) - 1
-	if count == 0:
-		teams.erase(team)
-	else:
-		teams[team] = count
 	bucket.erase(node)
-	if type == 0 and _candidate_query != null:
+	if is_same(grid, _combat_cells) and _candidate_query != null:
 		_queue_candidate_update(node.get_instance_id(), cell, 0)
 	if bucket.is_empty():
 		grid.erase(cell)
-		counts.erase(cell)
-
-
-func _update_versions(type: int, teams: Dictionary, total: int, changed_team: int, delta: int) -> void:
-	# 缓存只依赖敌方非空桶集合，桶内成员数量变化不会改变搜索顺序。
-	for key in _versions:
-		if key.y != type:
-			continue
-		var before := total - int(teams.get(key.x, 0))
-		var after := before + (delta if key.x != changed_team else 0)
-		if (before == 0) != (after == 0):
-			_versions[key] += 1
-			if detailed_stats_enabled:
-				query_stats["cache_invalidations"] += 1
 
 
 func _cell(pos: Vector2) -> Vector2i:
 	return Vector2i(int(floor(pos.x / CELL)), int(floor(pos.y / CELL)))
 
 
-func _cell_rect(cell: Vector2i) -> Rect2:
-	return Rect2(Vector2(cell) * CELL, Vector2.ONE * CELL)
-
-
-func _cell_lower_bound_sq(point: Vector2, cell: Vector2i) -> float:
-	var rect := _cell_rect(cell)
-	var dx := maxf(maxf(rect.position.x - point.x, 0.0), point.x - rect.end.x)
-	var dy := maxf(maxf(rect.position.y - point.y, 0.0), point.y - rect.end.y)
-	return dx * dx + dy * dy
-
-
-func _cell_cell_lower_bound_sq(a: Vector2i, b: Vector2i) -> float:
-	var dx := maxf((absf(float(a.x - b.x)) - 1.0) * CELL, 0.0)
-	var dy := maxf((absf(float(a.y - b.y)) - 1.0) * CELL, 0.0)
-	return dx * dx + dy * dy
-
-
-func _nearest_hostile_ship_linear(from: Vector2, team_id: int, max_range: float) -> Ship:
-	var started := Time.get_ticks_usec() if detailed_stats_enabled else 0
-	var best: Ship = null
-	var best_order := 9223372036854775807
-	var best_d := max_range * max_range
-	for ship in ships:
-		if not is_instance_valid(ship) or ship.is_dead or ship.team_id == team_id:
-			continue
-		if detailed_stats_enabled:
-			query_stats["candidate_comparisons"] += 1
-		var d := from.distance_squared_to(ship.global_position)
-		if d < best_d or (best != null and d == best_d and int(_entries[ship.get_instance_id()]["order"]) < best_order):
-			best_d = d
-			best = ship
-			best_order = int(_entries[ship.get_instance_id()]["order"])
-	if detailed_stats_enabled:
-		query_stats["search_us"] += Time.get_ticks_usec() - started
-	return best
-
-
-func _nearest_hostile_combatant_linear(from: Vector2, team_id: int, except: Combatant) -> Combatant:
-	var started := Time.get_ticks_usec() if detailed_stats_enabled else 0
-	var best: Combatant = null
-	var best_order := 9223372036854775807
-	var best_d := INF
-	for other in combatants:
-		if not is_instance_valid(other) or other == except or other.team_id == team_id:
-			continue
-		if other.is_combat_dead():
-			continue
-		if detailed_stats_enabled:
-			query_stats["candidate_comparisons"] += 1
-		var d := from.distance_squared_to(other.global_position)
-		if d < best_d or (best != null and d == best_d and int(_entries[other.get_instance_id()]["order"]) < best_order):
-			best_d = d
-			best = other
-			best_order = int(_entries[other.get_instance_id()]["order"])
-	if detailed_stats_enabled:
-		query_stats["search_us"] += Time.get_ticks_usec() - started
-	return best
-
-
-## 原生弹模拟借用现有索引；名册维护仍只有这一处权威。协议外由原 collect_near 处理。
-func prepare_projectile_query(from: Vector2, radius: float) -> Variant:
-	if force_linear_queries or active_candidate_backend() != "native":
+func _nearest_from_native(from: Vector2, team_id: int, max_range: float, ships_only: bool, except: Combatant):
+	var radius := NATIVE_MAX_RADIUS if max_range == INF or max_range > NATIVE_MAX_RADIUS else max_range
+	var found: Array = []
+	if _collect_native_candidates(from, radius, found) != CandidateResult.HANDLED:
 		return null
+	var best = null
+	var best_d := radius * radius
+	var best_order := 9223372036854775807
+	for item in found:
+		var live := item as Combatant
+		if live == null or live == except or live.team_id == team_id:
+			continue
+		if ships_only and not (live is Ship):
+			continue
+		if not ships_only and live.is_combat_dead():
+			continue
+		if ships_only and (live as Ship).is_dead:
+			continue
+		var d := from.distance_squared_to(live.global_position)
+		if max_range < INF and d > max_range * max_range:
+			continue
+		var order := int(_entries[live.get_instance_id()]["order"]) if _entries.has(live.get_instance_id()) else 0
+		if d < best_d or (best != null and d == best_d and order < best_order):
+			best = live
+			best_d = d
+			best_order = order
+	return best
+
+
+## 原生弹模拟借用现有索引；名册维护仍只有这一处权威。
+func prepare_projectile_query(from: Vector2, radius: float) -> Variant:
+	if active_candidate_backend() != "native":
+		return -1
 	var cell_radius := ceilf(radius / CELL)
 	if not is_finite(from.x) or not is_finite(from.y) or not is_finite(radius) or radius < 0.0:
-		return null
+		return -1
 	if cell_radius > 64 or absf(floor(from.x / CELL)) > 2147483647 - cell_radius or absf(floor(from.y / CELL)) > 2147483647 - cell_radius:
-		return null
+		return -1
 	_flush_pending()
-	# -1 是明确故障，不能与合法脚本/协议外路径的 null 混淆并重跑伤害。
 	return _candidate_query if _prepare_candidate_index() else -1
 
 

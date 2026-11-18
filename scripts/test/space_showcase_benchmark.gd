@@ -76,13 +76,6 @@ func _run() -> void:
 		quit(1)
 		return
 	var root := packed.instantiate() as Node
-	# 细分模拟探针只实例化测试子类；正式池没有逐候选计时分支。
-	if OS.get_environment("COMBAT_SIM_DETAIL") == "1" and _Probe.enabled:
-		var profile_script := load("res://scripts/test/profiled_projectile_pool.gd") as GDScript
-		var profile_pool := profile_script.new() as Node
-		profile_pool.name = "ProjectilePool"
-		root.add_child(profile_pool)
-		root.set("projectile_pool", profile_pool)
 	var out := String(_cfg.get("out", ""))
 	var clog := _Log.of(root)
 	if clog and not out.is_empty():
@@ -287,18 +280,12 @@ func _collect_env(root: Node) -> Dictionary:
 			draw_backend = String(pool.call("active_draw_backend"))
 	return {
 		"combat_draw_backend": draw_backend,
-		"combat_missile_backend_requested": OS.get_environment("COMBAT_MISSILE_BACKEND"),
 		"combat_projectile_backend": pool.active_simulation_backend() if pool != null else "unavailable",
 		"projectile_simulation_error": pool.simulation_last_error if pool != null else "",
-		"combat_draw_backend_requested": OS.get_environment("COMBAT_DRAW_BACKEND"),
 		"combat_sim_detail": OS.get_environment("COMBAT_SIM_DETAIL") == "1",
-		"combat_npc_backend": OS.get_environment("COMBAT_NPC_BACKEND"),
 		"npc_native_created": NpcPilot.native_created,
-		"npc_script_created": NpcPilot.script_created,
-		"combat_candidate_backend": candidate_roster.active_candidate_backend() if candidate_roster != null else "unavailable",
 		"candidate_last_error": candidate_roster.last_error if candidate_roster != null else "",
 		"candidate_roster_script": candidate_roster.get_script().resource_path if candidate_roster != null else "",
-		"candidate_force_linear": bool(candidate_roster.force_linear_queries) if candidate_roster != null else false,
 		"os": OS.get_name(),
 		"processor": OS.get_processor_name(),
 		"cpu_count": OS.get_processor_count(),

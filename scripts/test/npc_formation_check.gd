@@ -170,8 +170,8 @@ func _poll_arrival() -> void:
 			if node is Ship:
 				var p = node.get_node_or_null("Pilot")
 				var st := ""
-				if p and p.get("state_machine"):
-					st = str(p.state_machine.current_name())
+				if p and p.has_method("current_mode_name"):
+					st = str(p.current_mode_name())
 				extra += " | %s pos=%s fuel=%.0f state=%s" % [node.name, node.global_position, node.fuel_amount, st]
 		_failures.append("formation did not arrive within 90s game time%s" % extra)
 		_finish()

@@ -1,14 +1,7 @@
 extends "res://scripts/test/automated_check_tree.gd"
 
-## 原生索引拒绝整批非法修改；合法协议外查询当次回退，非法查询绝不交给脚本。
+## 原生索引拒绝整批非法修改；协议外范围直接失败，不扫描脚本网格。
 var _failures: PackedStringArray = []
-
-# 仅夹具选择原生 auto 路径，验证非严格失败策略，不扩大生产平台白名单。
-class NativeAutoRoster extends CombatRoster:
-	func active_candidate_backend() -> String:
-		if candidate_backend == "auto" and not _candidate_disabled:
-			return "native"
-		return super.active_candidate_backend()
 
 # 存活检查允许脚本回调；覆盖查询重入以及解析过程中后续候选被真实释放。
 class ReentrantCombatant extends Combatant:
@@ -47,9 +40,8 @@ func _run() -> void:
 			return
 	if "--forced-candidate" in OS.get_cmdline_user_args():
 		var strict_roster := CombatRoster.new()
-		strict_roster.candidate_backend = "native"
 		strict_roster.collect_near(Vector2(NAN, 0), 1.0, [])
-		return # 严格后端的退出 2 不得被成功退出覆盖。
+		return
 	var query: RefCounted = ClassDB.instantiate(&"CombatCandidateQuery")
 	_expect(query.has_method("query_into"), "buffered query requires rebuilt library")
 	var buffered: Array[int] = [99]
@@ -97,26 +89,16 @@ func _run() -> void:
 	for input in [[Vector2(NAN, 0), 1.0], [Vector2.ZERO, INF], [Vector2.ZERO, -1.0]]:
 		_expect(query.call("query", input[0], input[1]).get("status") == "invalid_input", "invalid classified")
 	_expect(query.call("query", Vector2(549755813888.0, 0), 1.0).get("status") == "unsupported_range", "int32 cell boundary")
-	# 默认平台选择单独验收，随后独立注入原生 auto 路径覆盖索引隔离。
 	var platform_roster := CombatRoster.new()
-	platform_roster.candidate_backend = "auto"
-	var expected_auto := "native" if OS.get_name() == "macOS" else "script"
-	_expect(platform_roster.active_candidate_backend() == expected_auto, "platform auto selection")
-	print("candidate_native_safety_check platform_auto=%s injected_auto=native" % expected_auto)
-	var roster := NativeAutoRoster.new()
-	roster.candidate_backend = "auto"
+	var roster := CombatRoster.new()
 	var out: Array = []
-	_expect(roster._collect_native_candidates(Vector2.ZERO, 16385.0, out) == CombatRoster.CandidateResult.FALLBACK, "large valid query fallback")
+	_expect(roster._collect_native_candidates(Vector2.ZERO, 16385.0, out) == CombatRoster.CandidateResult.REJECTED, "large query rejected")
 	_expect(not roster._candidate_disabled, "range does not disable native")
 	_expect(roster._collect_native_candidates(Vector2.ZERO, 1.0, out) == CombatRoster.CandidateResult.HANDLED, "native usable after range")
 	roster.collect_near(Vector2(NAN, 0), 1.0, out)
 	_expect(out.is_empty() and not roster._candidate_disabled, "invalid stops and retains native")
-	roster.candidate_backend = "script"
-	roster.force_linear_queries = true
 	roster.collect_near(Vector2.ZERO, INF, out)
-	_expect(out.is_empty() and roster.last_query_status == "invalid_input", "script linear invalid guard")
-	roster.candidate_backend = "auto"
-	roster.force_linear_queries = false
+	_expect(out.is_empty() and roster.last_query_status == "invalid_input", "non-finite radius rejected")
 	var unit := Combatant.new()
 	root.add_child(unit)
 	unit.position = Vector2(10, 10)
@@ -125,21 +107,16 @@ func _run() -> void:
 	_expect(out == [unit], "native nonempty result")
 	out.clear()
 	roster.collect_near(Vector2.ZERO, 16385.0, out)
-	_expect(out == [unit] and not roster._candidate_disabled, "large fallback complete nonempty result")
-	for input in [[Vector2.ZERO, 1.0e100], [Vector2(1.0e30, 0), 1.0e31]]:
-		out.clear()
-		roster.collect_near(input[0], input[1], out)
-		_expect(out == [unit] and not roster._candidate_disabled, "huge legal query completes without integer overflow")
+	_expect(out.is_empty() and not roster._candidate_disabled, "large query does not scan a script grid")
 	out.clear()
 	roster.collect_near(Vector2.ZERO, 1.0, out)
-	_expect(out == [unit] and roster.last_query_status == "ok", "native after fallback")
-	# 坏日志不触碰权威脚本桶；隔离原生后完整回退当前查询。
+	_expect(out == [unit] and roster.last_query_status == "ok", "native after rejected range")
 	roster._update_ids = PackedInt64Array([unit.get_instance_id()])
 	roster._update_cells = PackedInt32Array([7, 7])
 	roster._update_operations = PackedInt32Array([0])
 	out.clear()
 	roster.collect_near(Vector2.ZERO, 1.0, out)
-	_expect(out == [unit] and roster._candidate_disabled, "index error authoritative fallback")
+	_expect(out.is_empty() and roster._candidate_disabled, "index error disables native query")
 	roster.unregister(unit)
 	unit.free()
 	query = null
@@ -156,7 +133,6 @@ func _run() -> void:
 
 func _check_reentrant_resolution(release_next: bool) -> void:
 	var nested_roster := CombatRoster.new()
-	nested_roster.candidate_backend = "native"
 	var first := ReentrantCombatant.new()
 	first.roster = nested_roster
 	var second := Combatant.new()

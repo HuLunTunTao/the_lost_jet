@@ -12,12 +12,6 @@ const _Roster := preload("res://scripts/ground/combat_roster.gd")
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
 const _Hull := preload("res://scripts/entity/ship/npc/npc_hull.gd")
 const TARGET_REFRESH_EVERY := 3
-const SLOT_ACTIONS: PackedStringArray = [
-	"fire_slot_0",
-	"fire_slot_1",
-	"fire_slot_2",
-	"fire_slot_3",
-]
 
 @export var hp_max: int = 280
 @export var engage_radius: float = 2000.0
@@ -222,7 +216,7 @@ func _player_control(delta: float) -> void:
 		var weapon: Weapon = slot.weapon
 		if skip_beams and (weapon is LaserWeapon or weapon is MeleeWeapon):
 			continue
-		if i >= SLOT_ACTIONS.size() or not Input.is_action_just_pressed(SLOT_ACTIONS[i]):
+		if not PlayerInputService.consume_fire_slot(self, i):
 			continue
 		slot.try_fire(dir, team_id)
 

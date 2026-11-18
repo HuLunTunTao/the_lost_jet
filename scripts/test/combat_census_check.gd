@@ -6,7 +6,6 @@ const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 const CRUISER_SCENE := preload("res://scene/entity/ship/battlecruiser_ship.tscn")
 const STATION_SCENE := preload("res://scene/entity/building/space_station.tscn")
 const BUILDING_SCENE := preload("res://scene/entity/building/building.tscn")
-const MISSILE_SCENE := preload("res://scene/entity/ship/homing_missile.tscn")
 const HUD_SCENE := preload("res://scene/ui/hud/combat_census_hud.tscn")
 const _Census := preload("res://scripts/ground/combat_census.gd")
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
@@ -96,11 +95,6 @@ func _check_census() -> PackedStringArray:
 		int(CombatDamage.Type.KINETIC),
 		fighter
 	)
-	var missile := MISSILE_SCENE.instantiate() as Node
-	missile.name = "CensusMissile"
-	_ground.add_child(missile)
-	missile.set_physics_process(false)
-	missile.set_process(false)
 	_ground.laser_vfx_batch.sync_beam(
 		1,
 		Vector2.ZERO,
@@ -119,8 +113,8 @@ func _check_census() -> PackedStringArray:
 	snap = _Census.capture(_ground)
 	if int(snap["kinetics"]) < 1:
 		failures.append("expected kinetic barrage, got %s" % snap)
-	if int(snap["missiles"]) < 1:
-		failures.append("expected a missile, got %s" % snap)
+	if int(snap["missiles"]) != 0:
+		failures.append("expected no missile body, got %s" % snap)
 	if int(snap["lasers"]) < 1:
 		failures.append("expected a laser beam, got %s" % snap)
 	if int(snap["explosions"]) < 1:
@@ -173,7 +167,6 @@ func _check_census() -> PackedStringArray:
 	cruiser.free()
 	station.free()
 	building.free()
-	missile.free()
 	fx.free()
 	_ground.free()
 	return failures

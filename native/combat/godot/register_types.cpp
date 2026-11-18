@@ -1,6 +1,4 @@
 #include "godot/candidate/combat_candidate_query.h"
-#include "godot/missile/experimental/missile_simulation.h"
-#include "godot/missile/homing_missile_body.h"
 #include "godot/npc/npc_controller.h"
 #include "godot/projectile/projectile_draw_builder.h"
 #include "godot/projectile/projectile_simulation.h"
@@ -14,8 +12,6 @@ static void initialize_combat(godot::ModuleInitializationLevel level) {
 		npc::initialize_symbols();
 		GDREGISTER_CLASS(ProjectileDrawBuilder);
 		GDREGISTER_CLASS(ProjectileSimulation);
-		GDREGISTER_CLASS(HomingMissileBody);
-		GDREGISTER_CLASS(MissileSimulation);
 		GDREGISTER_CLASS(CombatCandidateQuery);
 		GDREGISTER_CLASS(NpcController);
 	}

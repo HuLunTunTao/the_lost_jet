@@ -86,8 +86,6 @@ func _instantiate_weapon(def: WeaponLoadout) -> Weapon:
 			return LaserWeapon.new()
 		WeaponLoadout.Kind.MELEE:
 			return MeleeWeapon.new()
-		WeaponLoadout.Kind.MISSILE:
-			return MissileWeapon.new()
 		_:
 			return ProjectileWeapon.new()
 

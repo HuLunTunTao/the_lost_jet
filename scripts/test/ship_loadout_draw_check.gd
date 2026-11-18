@@ -32,30 +32,28 @@ func _run() -> void:
 		_finish()
 		return
 	_watch_window = true
-	var requested_npc := OS.get_environment("COMBAT_NPC_BACKEND")
-	var expect_native_npc := requested_npc == "native" or ((requested_npc.is_empty() or requested_npc == "auto") and NpcPilot.native_auto_supported())
 	var npc_count: int = 0
 	for npc in ground.get_node("NpcShips").get_children():
 		var pilot := npc.get_node_or_null("Pilot") as NpcPilot
 		if pilot != null:
 			npc_count += 1
-			if pilot.active_decision_backend() != ("native" if expect_native_npc else "script"):
+			if pilot.active_decision_backend() != "native":
 				_failures.append("loadout NPC used unexpected decision backend")
 		npc.process_mode = Node.PROCESS_MODE_DISABLED
 	if npc_count == 0 or NpcPilot.native_errors > 0:
 		_failures.append("loadout NPC backend unavailable or unhealthy")
-	print("loadout NPC backend=%s pilots=%s" % ["native" if expect_native_npc else "script", npc_count])
+	print("loadout NPC backend=native pilots=%s" % npc_count)
 	var target := ground.get_node("NpcShips/NpcShip6") as Ship
 	# 先朝左、再朝右，避免初始朝右让失效鼠标输入也通过验收。
 	target.global_position = player.global_position + Vector2(-80, 0)
-	Input.warp_mouse(player.get_viewport().get_canvas_transform() * target.global_position)
+	_aim_mouse_at(player, target.global_position)
 	await create_timer(1.0).timeout
 	if player.facing_direction().dot(Vector2.LEFT) < 0.95:
 		_failures.append("mouse aim did not turn left toward target")
 	target.global_position = player.global_position + Vector2(80, 0)
 	target.hp = 100000
 	target.shield = 0.0
-	Input.warp_mouse(player.get_viewport().get_canvas_transform() * target.global_position)
+	_aim_mouse_at(player, target.global_position)
 	await create_timer(1.0).timeout
 	print("aim focus=%s mouse=%s ship=%s facing=%s" % [player.get_window().has_focus(), player.get_global_mouse_position(), player.global_position, player.facing_direction()])
 	if player.facing_direction().dot(Vector2.RIGHT) < 0.95:
@@ -85,7 +83,7 @@ func _run() -> void:
 	target.hp = 1
 	target.shield = 0.0
 	player.velocity = Vector2.ZERO
-	Input.warp_mouse(player.get_viewport().get_canvas_transform() * target.global_position)
+	_aim_mouse_at(player, target.global_position)
 	await create_timer(0.2).timeout
 	_inject_key(KEY_Q, true)
 	await create_timer(0.1).timeout
@@ -100,9 +98,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	root.get_texture().get_image().save_png(out.path_join("loadout.png"))
 	var candidate_backend: String = ground.combat_roster.active_candidate_backend()
-	var requested_candidate := OS.get_environment("COMBAT_CANDIDATE_BACKEND")
-	var expect_native := requested_candidate == "native" or (requested_candidate == "auto" and OS.get_name() == "macOS")
-	if expect_native and (candidate_backend != "native" or not ground.combat_roster.last_error.is_empty()):
+	if candidate_backend != "native" or not ground.combat_roster.last_error.is_empty():
 		_failures.append("loadout did not use a healthy native candidate backend")
 	print("ship_loadout_draw_check draw=%s candidate=%s" % [ground.projectile_pool.active_draw_backend(), candidate_backend])
 	ground.queue_free()
@@ -110,6 +106,15 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_finish()
+
+
+func _aim_mouse_at(player: Ship, world_position: Vector2) -> void:
+	var screen := player.get_viewport().get_canvas_transform() * world_position
+	Input.warp_mouse(screen)
+	var motion := InputEventMouseMotion.new()
+	motion.position = screen
+	motion.global_position = screen
+	GUIDE.inject_input(motion)
 
 
 func _inject_key(key: Key, pressed: bool) -> void:

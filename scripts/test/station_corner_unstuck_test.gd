@@ -48,12 +48,6 @@ func _on_physics_frame() -> void:
 		_finish()
 		return
 
-	var pilot = _test_ship.get_node_or_null("Pilot") as NpcPilot
-	if pilot != null and pilot.perception != null:
-		var turret = _station.get_node_or_null("TurretLeft3") as Combatant
-		if turret != null and is_instance_valid(turret):
-			pilot.perception.primary_target = turret
-
 	var q: Dictionary = _Hull.query_body(_station, _test_ship.global_position, _test_ship.hull_radius())
 	var sdf: float = float(q.get("sdf", 100.0))
 	var dist_to_center := _test_ship.global_position.distance_to(_station.global_position)

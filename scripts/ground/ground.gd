@@ -2,7 +2,6 @@ class_name Ground
 extends Node2D
 
 const PLAYER_HUD_SCENE: PackedScene = preload("res://scene/ui/hud/player_hud.tscn")
-const PLANE_HUD_SCENE: PackedScene = preload("res://scene/ui/hud/plane_hud.tscn")
 const PLAYER_HUD_SLOT_NAME := "PlayerHud"
 const PLAYER_HUD_LAYER := 10
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
@@ -16,7 +15,7 @@ var player_hud: Node
 var combat_roster = _Roster.new()
 var projectile_pool
 var laser_vfx_batch
-## 战场 A* 栅格；进攻绕障接近时由 NpcAttackState 读取。
+## 战场 A* 栅格；原生 NPC 寻路读取。
 var nav_grid: NpcNavGrid
 
 
@@ -52,9 +51,6 @@ func get_player_ship() -> Node:
 		if from_path:
 			return from_path
 	var named := get_node_or_null("PlayerShip")
-	if named:
-		return named
-	named = get_node_or_null("Plane")
 	if named:
 		return named
 	if "plane" in self:
@@ -96,9 +92,6 @@ func _apply_hud_binding() -> void:
 		return
 	if player_hud is CanvasLayer:
 		(player_hud as CanvasLayer).layer = PLAYER_HUD_LAYER
-	var global_node := get_tree().root.get_node_or_null(^"Global")
-	if global_node:
-		global_node.set("hud", player_hud)
 	if player_hud is ShipAmmoHud:
 		var player := get_player_ship()
 		if player is Ship:

@@ -2,29 +2,12 @@
 
 [ext_resource type="Script" uid="uid://cdf4q1yyswlap" path="res://scripts/entity/ship/ship_loadout.gd" id="1_loadout"]
 [ext_resource type="Script" uid="uid://bbjffynw2ushj" path="res://scripts/entity/ship/weapon_loadout.gd" id="2_weapon"]
-[ext_resource type="PackedScene" path="res://scene/entity/ship/missile_weapon.tscn" id="3_missile"]
 
 [sub_resource type="Resource" id="Weapon_q"]
 script = ExtResource("2_weapon")
 size = 1
 display_name = "脉冲弹"
 max_ammo = 60
-
-[sub_resource type="Resource" id="Weapon_w"]
-script = ExtResource("2_weapon")
-kind = 3
-damage_type = 3
-size = 1
-weapon_scene = ExtResource("3_missile")
-display_name = "制导导弹"
-max_ammo = 18
-ammo_regen_per_sec = 0.15
-damage = 40
-cooldown = 2.2
-bullet_speed = 320
-color = Color(0.55, 0.45, 1, 1)
-preferred_range = 380.0
-max_range = 850.0
 
 [sub_resource type="Resource" id="Weapon_e"]
 script = ExtResource("2_weapon")
@@ -52,4 +35,4 @@ fuel_usage_rate = 1.6
 propulsion_acceleration = 70.0
 rotation_speed = 6.5
 zeta = 18.0
-weapons = Array[ExtResource("2_weapon")]([SubResource("Weapon_q"), SubResource("Weapon_w"), SubResource("Weapon_e"), SubResource("Weapon_r")])
+weapons = Array[ExtResource("2_weapon")]([SubResource("Weapon_q"), null, SubResource("Weapon_e"), SubResource("Weapon_r")])
