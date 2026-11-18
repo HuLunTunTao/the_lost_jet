@@ -109,7 +109,7 @@ python3 native/combat/measure_builds.py
 
 窗口驱动目前面向 macOS；`--launch-services` 适用于碰撞/NPC 驱动，经 LaunchServices 启动并传递环境变量。其他平台需使用对应窗口启动方式。候选 A/B 固定绘制后端，NPC A/B 固定绘制和候选后端，仅切换待测模块。
 
-微测包含跨语言传参、结果回传及索引维护。kinetic_draw_scale 的 draw/full 模式和细分探针仅用于归因，不能替代正式战场成绩；探针本身有开销。
+微测包含跨语言传参、结果回传及索引维护。细分探针只用于归因，不能替代正式战场成绩；探针本身有开销。
 
 ## 应用与自动检查退出
 

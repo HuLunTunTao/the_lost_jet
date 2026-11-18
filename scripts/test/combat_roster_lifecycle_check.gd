@@ -56,22 +56,16 @@ func _run() -> void:
 	_expect(roster.nearest_hostile_ship(a.global_position, 0, 1) == a, "automatic parent notification")
 	a.position = Vector2(10, 10)
 	await process_frame
-	roster.nearest_hostile_ship(a.global_position, 0, INF)
-	var before: int = roster.query_stats.cache_hits
+	# 脚本格子缓存已删除。同格移动后，下一次查询必须看到新位置。
 	a.position += Vector2.ONE
 	await process_frame
-	roster.nearest_hostile_ship(a.global_position, 0, INF)
-	_expect(roster.query_stats.cache_hits > before, "same cell cache reuse")
-	# 两个桶都有同阵营留守成员，迁移不会改变敌方非空桶集合。
+	_expect(roster.nearest_hostile_ship(a.global_position, 0, 1) == a, "same cell move")
 	var keep_a := _ship(a.global_position + Vector2(5, 0), 1)
 	var keep_b := _ship(b.global_position + Vector2(5, 0), 1)
 	var query_origin := a.global_position
-	roster.nearest_hostile_ship(query_origin, 0, INF)
-	before = roster.query_stats.cache_hits
 	a.global_position = b.global_position + Vector2.ONE
 	await process_frame
-	roster.nearest_hostile_ship(query_origin, 0, INF)
-	_expect(roster.query_stats.cache_hits > before, "occupied bucket migration reuses order")
+	_expect(roster.nearest_hostile_ship(query_origin, 0, 50) != null, "occupied bucket migration")
 	keep_a.free()
 	keep_b.free()
 	a.team_id = 2
@@ -110,9 +104,6 @@ func _run() -> void:
 	roster.register(station)
 	_expect(roster.nearest_hostile_combatant(origin, 0, null) == station, "protectee origin")
 	_expect(roster.nearest_hostile_ship(origin, 0, INF) == c, "ship only")
-	for i in 300:
-		roster.nearest_hostile_ship(Vector2(i * 256, -i * 256), 0, INF)
-	_expect(roster._bucket_cache.size() <= 256, "bounded LRU")
 	# 真实炮塔的恢复通知由既有站体验收覆盖。
 	c.free()
 	d.free()

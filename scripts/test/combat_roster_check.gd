@@ -71,7 +71,6 @@ func _initialize() -> void:
 		# 下一次查询必须立即看到新位置，无需使索引失效。
 		var cached_from := Vector2(0, 0)
 		var cached_before: Ship = roster.nearest_hostile_ship(cached_from, 0, 2500.0)
-		var cache_stats_before := roster.get_query_stats()
 		ships[1].global_position = Vector2(450, 40)
 		ships[1].notify_transform_changed()
 		roster.tick(root.get_tree())
@@ -79,8 +78,6 @@ func _initialize() -> void:
 		var linear_after := _linear_ship(roster, cached_from, 0, 2500.0)
 		if cached_after != linear_after or cached_before == null:
 			failures.append("same-cell move returned stale nearest ship")
-		if int(roster.get_query_stats()["cache_hits"]) <= int(cache_stats_before["cache_hits"]):
-			failures.append("bucket order cache did not hit on repeated query")
 
 		# 跨越格子边界时，同时更新舰船和战斗单位索引。
 		ships[1].global_position = Vector2(1024, 1024)
@@ -130,9 +127,9 @@ func _initialize() -> void:
 				ship.team_id = rng.randi_range(0, 2)
 				ship.force_update_transform()
 			var pos := Vector2(rng.randf_range(-20000, 20000), rng.randf_range(-20000, 20000))
-			for mode in 3:
-				if roster.nearest_hostile_combatant(pos, 0, null) != _linear_combatant(roster, pos, 0, null):
-					failures.append("random nearest mismatch")
+			# 最近敌舰查询封顶 16383px，和原生 cell radius 64 一致。
+			if roster.nearest_hostile_combatant(pos, 0, null) != _linear_combatant(roster, pos, 0, null):
+				failures.append("random nearest mismatch")
 			_check_team_buckets(roster, failures)
 		# 保留诊断用线性模式，便于 A/B 对照。
 		for q in queries:
@@ -168,7 +165,8 @@ func _linear_ship(_roster, from: Vector2, team_id: int, max_range: float) -> Shi
 
 func _linear_combatant(_roster, from: Vector2, team_id: int, except: Combatant) -> Combatant:
 	var best: Combatant = null
-	var best_d := INF
+	# 与 CombatRoster.nearest_hostile_combatant 的原生半径上限一致。
+	var best_d := 16383.0 * 16383.0
 	for other in _entities:
 		var live := Combatant.live(other)
 		if live == null or live == except or live.team_id == team_id:

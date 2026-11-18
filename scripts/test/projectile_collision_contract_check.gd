@@ -299,12 +299,15 @@ func _check_incremental_mutations(mode: String) -> void:
 	fixture.combat_roster.collect_near(Vector2.ZERO, 1000, native_churn)
 	_expect(after_churn == native_churn, mode + ": bounded journal reset lost bucket order")
 	_expect(fixture.combat_roster.candidate_update_peak <= 4096, mode + ": unbounded candidate journal")
-	# 超出原生半径协议应走完整脚本查询，不能静默丢弃候选。
+	# 超出原生 cell radius 64 的查询直接拒绝，不退回脚本扫描。
 	var wide: Array = []
 	fixture.combat_roster.collect_near(Vector2.ZERO, 17000, wide)
-	var expected_wide: Array = []
-	fixture.combat_roster.collect_near(Vector2.ZERO, 17000, expected_wide)
-	_expect(wide == expected_wide, mode + ": unsupported radius lost candidates")
+	_expect(wide.is_empty(), mode + ": unsupported radius returned candidates")
+	_expect(
+		fixture.combat_roster.last_error == "candidate query outside native range",
+		mode + ": unsupported radius was silent"
+	)
+	fixture.combat_roster.last_error = ""
 	_finish_case(fixture, mode)
 
 

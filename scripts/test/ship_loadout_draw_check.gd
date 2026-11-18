@@ -46,14 +46,14 @@ func _run() -> void:
 	var target := ground.get_node("NpcShips/NpcShip6") as Ship
 	# 先朝左、再朝右，避免初始朝右让失效鼠标输入也通过验收。
 	target.global_position = player.global_position + Vector2(-80, 0)
-	Input.warp_mouse(player.get_viewport().get_canvas_transform() * target.global_position)
+	_aim_mouse_at(player, target.global_position)
 	await create_timer(1.0).timeout
 	if player.facing_direction().dot(Vector2.LEFT) < 0.95:
 		_failures.append("mouse aim did not turn left toward target")
 	target.global_position = player.global_position + Vector2(80, 0)
 	target.hp = 100000
 	target.shield = 0.0
-	Input.warp_mouse(player.get_viewport().get_canvas_transform() * target.global_position)
+	_aim_mouse_at(player, target.global_position)
 	await create_timer(1.0).timeout
 	print("aim focus=%s mouse=%s ship=%s facing=%s" % [player.get_window().has_focus(), player.get_global_mouse_position(), player.global_position, player.facing_direction()])
 	if player.facing_direction().dot(Vector2.RIGHT) < 0.95:
@@ -83,7 +83,7 @@ func _run() -> void:
 	target.hp = 1
 	target.shield = 0.0
 	player.velocity = Vector2.ZERO
-	Input.warp_mouse(player.get_viewport().get_canvas_transform() * target.global_position)
+	_aim_mouse_at(player, target.global_position)
 	await create_timer(0.2).timeout
 	_inject_key(KEY_Q, true)
 	await create_timer(0.1).timeout
@@ -106,6 +106,15 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_finish()
+
+
+func _aim_mouse_at(player: Ship, world_position: Vector2) -> void:
+	var screen := player.get_viewport().get_canvas_transform() * world_position
+	Input.warp_mouse(screen)
+	var motion := InputEventMouseMotion.new()
+	motion.position = screen
+	motion.global_position = screen
+	GUIDE.inject_input(motion)
 
 
 func _inject_key(key: Key, pressed: bool) -> void:
