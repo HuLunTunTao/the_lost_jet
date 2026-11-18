@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：CombatLog 不依赖 Showcase，能写文件、记命中/阵亡/站恢复。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 const STATION_SCENE := preload("res://scene/entity/building/space_station.tscn")
 const _Log := preload("res://scripts/test/combat_log.gd")
@@ -66,17 +68,14 @@ func _check_log(host: Node2D, arena: Node2D, clog) -> PackedStringArray:
 	station.process_mode = Node.PROCESS_MODE_DISABLED
 	arena.add_child(station)
 	clog.watch_station(station)
-	if int(clog.spawned_stations) != 1:
-		failures.append("watch_station should count 1, got %s" % clog.spawned_stations)
+	_Assert.keep(not (int(clog.spawned_stations) != 1), "watch_station should count 1, got %s" % clog.spawned_stations, failures)
 	station.destroyed.emit()
 	station.restored.emit(40, true, 2)
-	if int(clog.restore_count) != 1:
-		failures.append("restore_count should be 1, got %s" % clog.restore_count)
+	_Assert.keep(not (int(clog.restore_count) != 1), "restore_count should be 1, got %s" % clog.restore_count, failures)
 	ship.hp = 0
 	ship.is_dead = true
 	ship.free()
-	if int(clog.dead_ships) != 1:
-		failures.append("dead_ships should be 1, got %s" % clog.dead_ships)
+	_Assert.keep(not (int(clog.dead_ships) != 1), "dead_ships should be 1, got %s" % clog.dead_ships, failures)
 	var hud := HUD_SCENE.instantiate()
 	hud.name = "CombatCensusHud"
 	host.add_child(hud)
@@ -90,8 +89,7 @@ func _check_log(host: Node2D, arena: Node2D, clog) -> PackedStringArray:
 	clog.close_log()
 	var text := FileAccess.get_file_as_string(clog.resolved_path)
 	for token in ["STATION", "HIT", "DEAD", "DOWN", "RESTORE"]:
-		if not token in text:
-			failures.append("log missing %s, got: %s" % [token, text])
+		_Assert.keep(token in text, "log missing %s, got: %s" % [token, text], failures)
 	return failures
 
 

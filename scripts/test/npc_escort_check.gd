@@ -2,6 +2,8 @@ extends "res://scripts/test/automated_check_tree.gd"
 
 ## Headless：护航槽位几何、战后不穿心、跟随半径、护卫挡弹。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const ESCORT_SCRIPT := preload("res://scripts/entity/ship/npc/npc_escort.gd")
 const ESCORT_SCENE := preload("res://scene/test/npc_escort_test.tscn")
 const SHIP_DIAMETER := 46.0
@@ -75,20 +77,17 @@ func _check_geometry() -> PackedStringArray:
 		for j in range(i + 1, 5):
 			var d: float = e.slot_position(i).distance_to(e.slot_position(j))
 			min_pair = minf(min_pair, d)
-	if min_pair < SHIP_DIAMETER:
-		failures.append("ring slot spacing %s < ship diameter %s" % [min_pair, SHIP_DIAMETER])
+	_Assert.keep(not (min_pair < SHIP_DIAMETER), "ring slot spacing %s < ship diameter %s" % [min_pair, SHIP_DIAMETER], failures)
 	var a0: float = e.slot_angle(0)
 	e._tick(0.5)
 	var a1: float = e.slot_angle(0)
 	var da := wrapf(a1 - a0, -PI, PI)
-	if da <= 0.0:
-		failures.append("orbit angle did not advance: %s -> %s (da=%s)" % [a0, a1, da])
+	_Assert.keep(not (da <= 0.0), "orbit angle did not advance: %s -> %s (da=%s)" % [a0, a1, da], failures)
 	e.snap_geometry(true, Vector2.RIGHT)
 	var half := deg_to_rad(e.threat_arc_deg * 0.5)
 	for i in 5:
 		var err := absf(wrapf(e.slot_angle(i), -PI, PI))
-		if err > half + 0.02:
-			failures.append("threat-arc slot %s angle %s deg exceeds half-arc" % [i, rad_to_deg(err)])
+		_Assert.keep(not (err > half + 0.02), "threat-arc slot %s angle %s deg exceeds half-arc" % [i, rad_to_deg(err)], failures)
 	e.free()
 	failures.append_array(_check_contour_keepout())
 	return failures
@@ -102,23 +101,18 @@ func _check_contour_keepout() -> PackedStringArray:
 	var xf := Transform2D.IDENTITY
 	var inflate := 20.0
 	var q_side: Dictionary = hull_script.query_shape(rect, xf, Vector2(300, 0), inflate)
-	if q_side.get("sdf", -999.0) < 50.0 or q_side.get("sdf", 999.0) > 110.0:
-		failures.append("rect right-side sdf expected ~80, got %s" % q_side.get("sdf"))
+	_Assert.keep(not (q_side.get("sdf", -999.0) < 50.0 or q_side.get("sdf", 999.0) > 110.0), "rect right-side sdf expected ~80, got %s" % q_side.get("sdf"), failures)
 	var n_side: Vector2 = q_side.get("normal", Vector2.ZERO)
-	if n_side.x < 0.9:
-		failures.append("rect right-side normal should face +X, got %s" % n_side)
+	_Assert.keep(not (n_side.x < 0.9), "rect right-side normal should face +X, got %s" % n_side, failures)
 	var hit: Vector2 = hull_script.ray_surface(rect, xf, Vector2.ZERO, Vector2.RIGHT, inflate)
-	if absf(hit.x - 220.0) > 3.0 or absf(hit.y) > 3.0:
-		failures.append("rect ray along +X should hit dilated face at x=220, got %s" % hit)
+	_Assert.keep(not (absf(hit.x - 220.0) > 3.0 or absf(hit.y) > 3.0), "rect ray along +X should hit dilated face at x=220, got %s" % hit, failures)
 	var q_in: Dictionary = hull_script.query_shape(rect, xf, Vector2(0, 10), inflate)
 	var n_in: Vector2 = q_in.get("normal", Vector2.ZERO)
-	if n_in.y < 0.9:
-		failures.append("inside thin rect, outward normal should be +Y, got %s sdf=%s" % [n_in, q_in.get("sdf")])
+	_Assert.keep(not (n_in.y < 0.9), "inside thin rect, outward normal should be +Y, got %s sdf=%s" % [n_in, q_in.get("sdf")], failures)
 	var circ := CircleShape2D.new()
 	circ.radius = 23.0
 	var hit_c: Vector2 = hull_script.ray_surface(circ, xf, Vector2.ZERO, Vector2.RIGHT, 117.0)
-	if absf(hit_c.x - 140.0) > 2.0:
-		failures.append("circle dilated ray should stay at r=140, got %s" % hit_c)
+	_Assert.keep(not (absf(hit_c.x - 140.0) > 2.0), "circle dilated ray should stay at r=140, got %s" % hit_c, failures)
 	return failures
 
 
@@ -191,8 +185,7 @@ func _wipe_enemies() -> void:
 			var ship := child as Ship
 			# 护盾先于船体吸收伤害；必须覆盖两者，才能验证真正无威胁的战后阶段。
 			ship.hit(float(ship.hp) + ship.shield + 1.0, CombatDamage.Type.UNTYPED)
-			if not ship.is_dead:
-				_failures.append("enemy survived peace-phase cleanup: " + String(ship.name))
+			_Assert.keep(ship.is_dead, "enemy survived peace-phase cleanup: " + String(ship.name), _failures)
 
 
 func _poll() -> void:
@@ -272,17 +265,12 @@ func _eval_runtime() -> void:
 	print("npc_escort_check follow samples=%s dist=[%.1f, %.1f] peace_min=%.1f (%s) orange_hits=%s escort_hits=%s lag=%s" % [
 		_sample_n, _min_dist, _max_dist, _peace_min_dist, _peace_min_name, _orange_hits, _escort_hits, _lag_sec
 	])
-	if _sample_n < MIN_SAMPLES:
-		_failures.append("follow sampler only ran %s times, expected >= %s" % [_sample_n, MIN_SAMPLES])
-	if _peace_min_dist < SHIP_DIAMETER:
-		_failures.append("escorts rammed protectee after threats died (min dist %.1f)" % _peace_min_dist)
+	_Assert.keep(not (_sample_n < MIN_SAMPLES), "follow sampler only ran %s times, expected >= %s" % [_sample_n, MIN_SAMPLES], _failures)
+	_Assert.keep(not (_peace_min_dist < SHIP_DIAMETER), "escorts rammed protectee after threats died (min dist %.1f)" % _peace_min_dist, _failures)
 	for key in _lag_sec:
-		if float(_lag_sec[key]) > 5.0:
-			_failures.append("%s left the ring for %.2fs (expected <= 5)" % [key, _lag_sec[key]])
-	if _escort_hits <= 0:
-		_failures.append("escorts took 0 hits, expected to block incoming fire")
-	if _orange_hits >= _escort_hits:
-		_failures.append("protectee hits %s >= escort hits %s" % [_orange_hits, _escort_hits])
+		_Assert.keep(not (float(_lag_sec[key]) > 5.0), "%s left the ring for %.2fs (expected <= 5)" % [key, _lag_sec[key]], _failures)
+	_Assert.keep(not (_escort_hits <= 0), "escorts took 0 hits, expected to block incoming fire", _failures)
+	_Assert.keep(not (_orange_hits >= _escort_hits), "protectee hits %s >= escort hits %s" % [_orange_hits, _escort_hits], _failures)
 
 
 func _finish() -> void:

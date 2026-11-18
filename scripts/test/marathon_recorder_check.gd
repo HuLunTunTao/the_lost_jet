@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：MarathonRecorder 流式写出 perf/units/events CSV（不依赖完整 Showcase/Ground）。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const _Recorder := preload("res://scripts/test/marathon_recorder.gd")
 const _Spawner := preload("res://scripts/ground/fleet_spawner.gd")
 const AGGRESSIVE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres")
@@ -45,19 +47,13 @@ func _initialize() -> void:
 func _check_outputs(out_dir: String, summary: Dictionary, fleet: Node) -> PackedStringArray:
 	var failures: PackedStringArray = []
 	for name in ["perf_frames.csv", "perf_agg.csv", "units.csv", "buckets.csv", "events.csv", "config.json"]:
-		if not FileAccess.file_exists("%s/%s" % [out_dir, name]):
-			failures.append("missing %s" % name)
+		_Assert.keep(FileAccess.file_exists("%s/%s" % [out_dir, name]), "missing %s" % name, failures)
 	var counts: Dictionary = summary.get("line_counts", {})
-	if int(counts.get("perf_frames", 0)) < 10:
-		failures.append("perf_frames too few: %s" % counts.get("perf_frames", 0))
-	if int(counts.get("perf_agg", 0)) < 1:
-		failures.append("perf_agg too few")
-	if int(counts.get("units", 0)) < 8:
-		failures.append("units rows too few: %s" % counts.get("units", 0))
-	if fleet and int(fleet.spawned_ships) < 8:
-		failures.append("fleet should spawn 8 ships, got %s" % fleet.spawned_ships)
-	if not bool(summary.get("marathon", false)):
-		failures.append("summary should mark marathon=true")
+	_Assert.keep(not (int(counts.get("perf_frames", 0)) < 10), "perf_frames too few: %s" % counts.get("perf_frames", 0), failures)
+	_Assert.keep(not (int(counts.get("perf_agg", 0)) < 1), "perf_agg too few", failures)
+	_Assert.keep(not (int(counts.get("units", 0)) < 8), "units rows too few: %s" % counts.get("units", 0), failures)
+	_Assert.keep(not (fleet and int(fleet.spawned_ships) < 8), "fleet should spawn 8 ships, got %s" % fleet.spawned_ships, failures)
+	_Assert.keep(bool(summary.get("marathon", false)), "summary should mark marathon=true", failures)
 	return failures
 
 

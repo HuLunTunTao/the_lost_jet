@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：观察 / 跟踪 / 操作三层模式；开场隐藏玩家 HUD；可接管舰和炮塔。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const CAMERA_SCRIPT := preload("res://scripts/test/observer_camera.gd")
 const HUD_SCENE := preload("res://scene/ui/hud/player_hud.tscn")
 const CENSUS_SCENE := preload("res://scene/ui/hud/combat_census_hud.tscn")
@@ -63,77 +65,45 @@ func _check_modes(camera, hud, census, ship: Ship, turret: StationTurret) -> Pac
 	if not camera.has_method("toggle_ui_hidden"):
 		failures.append("ObserverCamera missing toggle_ui_hidden")
 		return failures
-	if not census.fps_label.visible:
-		failures.append("census overlay should start visible")
-	if int(camera.get("mode")) != MODE_OBSERVE:
-		failures.append("start mode should be OBSERVE, got %s" % camera.get("mode"))
-	if hud.visible:
-		failures.append("observe mode should hide PlayerHud")
-	if not camera.select_unit(ship):
-		failures.append("select_unit(ship) failed")
-	if int(camera.get("mode")) != MODE_FOLLOW:
-		failures.append("select ship should follow, got %s" % camera.get("mode"))
-	if not hud.visible:
-		failures.append("follow ship should show PlayerHud")
+	_Assert.keep(census.fps_label.visible, "census overlay should start visible", failures)
+	_Assert.keep(not (int(camera.get("mode")) != MODE_OBSERVE), "start mode should be OBSERVE, got %s" % camera.get("mode"), failures)
+	_Assert.keep(not (hud.visible), "observe mode should hide PlayerHud", failures)
+	_Assert.keep(camera.select_unit(ship), "select_unit(ship) failed", failures)
+	_Assert.keep(not (int(camera.get("mode")) != MODE_FOLLOW), "select ship should follow, got %s" % camera.get("mode"), failures)
+	_Assert.keep(hud.visible, "follow ship should show PlayerHud", failures)
 	camera.toggle_ui_hidden()
-	if hud.visible or census.fps_label.visible:
-		failures.append("ui hidden should hide both census and PlayerHud")
+	_Assert.keep(not (hud.visible or census.fps_label.visible), "ui hidden should hide both census and PlayerHud", failures)
 	camera.toggle_ui_hidden()
-	if not census.fps_label.visible:
-		failures.append("ui shown should restore census overlay")
-	if not hud.visible:
-		failures.append("ui shown in follow mode should restore PlayerHud")
-	if hud.subject != ship:
-		failures.append("HUD should bind the followed ship")
-	if hud.fuel_row and not hud.fuel_row.visible:
-		failures.append("ship HUD should show fuel")
-	if not camera.enter_control():
-		failures.append("enter_control(ship) failed")
-	if int(camera.get("mode")) != MODE_CONTROL:
-		failures.append("F from follow should control, got %s" % camera.get("mode"))
-	if not ship.use_player_pilot:
-		failures.append("controlled ship should use player pilot")
-	if ship.get_node_or_null("Pilot") == null or not (ship.get_node("Pilot") is PlayerMousePilot):
-		failures.append("controlled ship should have PlayerMousePilot")
+	_Assert.keep(census.fps_label.visible, "ui shown should restore census overlay", failures)
+	_Assert.keep(hud.visible, "ui shown in follow mode should restore PlayerHud", failures)
+	_Assert.keep(not (hud.subject != ship), "HUD should bind the followed ship", failures)
+	_Assert.keep(not (hud.fuel_row and not hud.fuel_row.visible), "ship HUD should show fuel", failures)
+	_Assert.keep(camera.enter_control(), "enter_control(ship) failed", failures)
+	_Assert.keep(not (int(camera.get("mode")) != MODE_CONTROL), "F from follow should control, got %s" % camera.get("mode"), failures)
+	_Assert.keep(ship.use_player_pilot, "controlled ship should use player pilot", failures)
+	_Assert.keep(not (ship.get_node_or_null("Pilot") == null or not (ship.get_node("Pilot") is PlayerMousePilot)), "controlled ship should have PlayerMousePilot", failures)
 	camera.step_back()
-	if int(camera.get("mode")) != MODE_FOLLOW:
-		failures.append("Esc from control should follow, got %s" % camera.get("mode"))
-	if ship.use_player_pilot:
-		failures.append("leaving control should restore NPC pilot")
-	if ship.get_node_or_null("Pilot") == null or not (ship.get_node("Pilot") is NpcPilot):
-		failures.append("restored ship should have NpcPilot")
+	_Assert.keep(not (int(camera.get("mode")) != MODE_FOLLOW), "Esc from control should follow, got %s" % camera.get("mode"), failures)
+	_Assert.keep(not (ship.use_player_pilot), "leaving control should restore NPC pilot", failures)
+	_Assert.keep(not (ship.get_node_or_null("Pilot") == null or not (ship.get_node("Pilot") is NpcPilot)), "restored ship should have NpcPilot", failures)
 	camera.step_back()
-	if int(camera.get("mode")) != MODE_OBSERVE:
-		failures.append("Esc from follow should observe, got %s" % camera.get("mode"))
-	if hud.visible:
-		failures.append("observe after Esc should hide PlayerHud")
-	if not camera.select_unit(turret):
-		failures.append("select_unit(turret) failed")
-	if int(camera.get("mode")) != MODE_FOLLOW:
-		failures.append("select turret should follow")
-	if not hud.visible:
-		failures.append("follow turret should show PlayerHud")
-	if hud.subject != turret:
-		failures.append("HUD should bind the followed turret")
-	if hud.fuel_row and hud.fuel_row.visible:
-		failures.append("turret HUD should hide fuel")
+	_Assert.keep(not (int(camera.get("mode")) != MODE_OBSERVE), "Esc from follow should observe, got %s" % camera.get("mode"), failures)
+	_Assert.keep(not (hud.visible), "observe after Esc should hide PlayerHud", failures)
+	_Assert.keep(camera.select_unit(turret), "select_unit(turret) failed", failures)
+	_Assert.keep(not (int(camera.get("mode")) != MODE_FOLLOW), "select turret should follow", failures)
+	_Assert.keep(hud.visible, "follow turret should show PlayerHud", failures)
+	_Assert.keep(not (hud.subject != turret), "HUD should bind the followed turret", failures)
+	_Assert.keep(not (hud.fuel_row and hud.fuel_row.visible), "turret HUD should hide fuel", failures)
 	if hud.slot_rows.size() >= 4:
-		if not hud.slot_rows[0].visible or not hud.slot_rows[1].visible:
-			failures.append("turret HUD should show Q/W")
-		if hud.slot_rows[2].visible or hud.slot_rows[3].visible:
-			failures.append("turret HUD should hide empty E/R")
-	if not camera.enter_control():
-		failures.append("enter_control(turret) failed")
-	if not bool(turret.player_controlled):
-		failures.append("controlled turret should set player_controlled")
+		_Assert.keep(not (not hud.slot_rows[0].visible or not hud.slot_rows[1].visible), "turret HUD should show Q/W", failures)
+		_Assert.keep(not (hud.slot_rows[2].visible or hud.slot_rows[3].visible), "turret HUD should hide empty E/R", failures)
+	_Assert.keep(camera.enter_control(), "enter_control(turret) failed", failures)
+	_Assert.keep(bool(turret.player_controlled), "controlled turret should set player_controlled", failures)
 	camera.step_back()
-	if bool(turret.player_controlled):
-		failures.append("leaving turret control should clear player_controlled")
+	_Assert.keep(not (bool(turret.player_controlled)), "leaving turret control should clear player_controlled", failures)
 	turret.wreck()
-	if int(camera.get("mode")) != MODE_OBSERVE:
-		failures.append("wrecked follow target should drop to observe")
-	if hud.visible:
-		failures.append("observe after wreck should hide PlayerHud")
+	_Assert.keep(not (int(camera.get("mode")) != MODE_OBSERVE), "wrecked follow target should drop to observe", failures)
+	_Assert.keep(not (hud.visible), "observe after wreck should hide PlayerHud", failures)
 	return failures
 
 

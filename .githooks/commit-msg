@@ -1,8 +1,11 @@
 #!/bin/sh
-# 轻量提交说明检查。启用：git config core.hooksPath .githooks
+# 轻量提交说明检查，外加生产代码环境变量棘轮。
+# 启用：git config core.hooksPath .githooks
 # 首行：<type>(<scope>): <含中文的标题>
 # type：feat fix refactor perf test docs build ci chore
-# 合并、回退、fixup、squash 不检查。
+# 合并、回退、fixup、squash 不检查说明格式。
+# 生产代码（scripts/test、addons、native/combat/tests 以外）里
+# OS.get_environment / OS.has_environment / getenv( 必须保持 0。
 
 msg_file=$1
 if [ -z "$msg_file" ] || [ ! -f "$msg_file" ]; then
@@ -30,3 +33,23 @@ sys.stderr.write(
 )
 sys.exit(1)
 PY
+status=$?
+if [ "$status" -ne 0 ]; then
+	exit "$status"
+fi
+
+# 棘轮看即将提交的索引。测试脚本可以读环境变量；生产代码不行。
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+	matches=$(git grep --cached -n -E 'OS\.get_environment|OS\.has_environment|getenv[[:space:]]*\(' -- '*.gd' '*.cpp' '*.h' ':(exclude)scripts/test' ':(exclude)addons' ':(exclude)native/combat/tests')
+	status=$?
+	if [ "$status" -eq 0 ]; then
+		echo "commit-msg: 生产代码读取会改变运行路径的环境变量，棘轮要求保持 0" >&2
+		echo "$matches" >&2
+		exit 1
+	fi
+	if [ "$status" -gt 1 ]; then
+		echo "commit-msg: 环境变量棘轮无法检索索引" >&2
+		exit 1
+	fi
+fi
+exit 0

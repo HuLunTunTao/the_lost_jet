@@ -1,6 +1,8 @@
 extends SceneTree
 
 ## 候选接口实验：包含增量维护、查询、ID→对象、实时存活检查；不含弹体推进/伤害或 GPU。
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const _ScriptRoster := preload("res://scripts/ground/combat_roster.gd")
 var _target_count: int = 150
 var _rows: Array = []
@@ -92,14 +94,10 @@ func _measure(backend: String, count: int, scenario: String) -> Dictionary:
 		fixture.combat_roster.reset_capture_stats()
 		_batch(fixture.combat_roster, targets, positions, scenario, 6)
 		diagnostic = fixture.combat_roster.capture_stats.duplicate()
-		if not fixture.combat_roster.last_error.is_empty():
-			_failures.append("native interface failed")
-		if scenario == "frame_cells" and int(diagnostic["updates"]) != 1:
-			_failures.append("frame_cells did not update exactly once")
-		if scenario == "per_query_team" and int(diagnostic["updates"]) != count:
-			_failures.append("per_query_team did not update for every change")
-		if scenario == "static" and int(diagnostic["updates"]) != 0:
-			_failures.append("static unexpectedly updated index")
+		_Assert.keep(fixture.combat_roster.last_error.is_empty(), "native interface failed", _failures)
+		_Assert.keep(not (scenario == "frame_cells" and int(diagnostic["updates"]) != 1), "frame_cells did not update exactly once", _failures)
+		_Assert.keep(not (scenario == "per_query_team" and int(diagnostic["updates"]) != count), "per_query_team did not update for every change", _failures)
+		_Assert.keep(not (scenario == "static" and int(diagnostic["updates"]) != 0), "static unexpectedly updated index", _failures)
 	var result := {"median_us_per_query": samples[2], "blocks_us_per_query": samples,
 		"checksum": checksum, "initial_snapshot": initial, "diagnostic": diagnostic}
 	fixture.free()

@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：projectiles_only 混战约 25s，确认舰/站/炮塔 HP 下降或出现阵亡。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const _Config := preload("res://scripts/test/space_showcase_bench_config.gd")
 const _Rng := preload("res://scripts/debug/sim_rng.gd")
 const _Hooks := preload("res://scripts/test/combat_bench_hooks.gd")
@@ -42,12 +44,9 @@ func _after_ready(ground: Node) -> void:
 	var turret_hurt := int(end["turret_hp"]) < int(start["turret_hp"]) or int(end["turret_wrecks"]) > int(start["turret_wrecks"])
 	var saw_shots := int(end["projectiles"]) > 0 or int(start["projectiles"]) > 0 or int(end["peak_live"]) > 0
 	var failures: PackedStringArray = []
-	if not ship_hurt:
-		failures.append("ships did not lose HP or die")
-	if not station_hurt and not turret_hurt:
-		failures.append("stations/turrets did not lose HP or wreck")
-	if not saw_shots:
-		failures.append("no kinetic projectiles observed")
+	_Assert.keep(ship_hurt, "ships did not lose HP or die", failures)
+	_Assert.keep(not (not station_hurt and not turret_hurt), "stations/turrets did not lose HP or wreck", failures)
+	_Assert.keep(saw_shots, "no kinetic projectiles observed", failures)
 	if failures.is_empty():
 		print("kinetic_casualty_check: OK")
 		quit(0)

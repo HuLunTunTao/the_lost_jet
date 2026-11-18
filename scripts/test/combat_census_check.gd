@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：CombatCensus 不依赖 Showcase，从普通 ground 节点采集活单位/弹幕/帧时。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 const CRUISER_SCENE := preload("res://scene/entity/ship/battlecruiser_ship.tscn")
 const STATION_SCENE := preload("res://scene/entity/building/space_station.tscn")
@@ -68,22 +70,16 @@ func _check_census() -> PackedStringArray:
 	_ground.combat_roster.rebuild(_ground.get_tree())
 
 	var snap: Dictionary = _Census.capture(_ground)
-	if int(snap["fighters"]) < 1:
-		failures.append("expected a live fighter, got %s" % snap)
-	if int(snap["cruisers"]) < 1:
-		failures.append("expected a live cruiser, got %s" % snap)
-	if int(snap["stations"]) < 1:
-		failures.append("expected a live station, got %s" % snap)
-	if int(snap["buildings"]) < 1:
-		failures.append("expected a live building, got %s" % snap)
-	if int(snap["turrets"]) < 1:
-		failures.append("station should contribute live turrets, got %s" % snap)
+	_Assert.keep(not (int(snap["fighters"]) < 1), "expected a live fighter, got %s" % snap, failures)
+	_Assert.keep(not (int(snap["cruisers"]) < 1), "expected a live cruiser, got %s" % snap, failures)
+	_Assert.keep(not (int(snap["stations"]) < 1), "expected a live station, got %s" % snap, failures)
+	_Assert.keep(not (int(snap["buildings"]) < 1), "expected a live building, got %s" % snap, failures)
+	_Assert.keep(not (int(snap["turrets"]) < 1), "station should contribute live turrets, got %s" % snap, failures)
 	var expected_units := (
 		int(snap["fighters"]) + int(snap["cruisers"]) + int(snap["turrets"])
 		+ int(snap["stations"]) + int(snap["buildings"])
 	)
-	if int(snap["units"]) != expected_units:
-		failures.append("units mismatch %s vs %s" % [snap["units"], expected_units])
+	_Assert.keep(not (int(snap["units"]) != expected_units), "units mismatch %s vs %s" % [snap["units"], expected_units], failures)
 
 	_ground.projectile_pool.spawn_kinetic(
 		Vector2.ZERO,
@@ -111,21 +107,15 @@ func _check_census() -> PackedStringArray:
 	_ground.add_child(fx)
 
 	snap = _Census.capture(_ground)
-	if int(snap["kinetics"]) < 1:
-		failures.append("expected kinetic barrage, got %s" % snap)
-	if int(snap["missiles"]) != 0:
-		failures.append("expected no missile body, got %s" % snap)
-	if int(snap["lasers"]) < 1:
-		failures.append("expected a laser beam, got %s" % snap)
-	if int(snap["explosions"]) < 1:
-		failures.append("expected an explosion, got %s" % snap)
-	if not ("fps" in snap) or not ("frame_ms" in snap) or not ("draw_calls" in snap):
-		failures.append("perf keys missing, got %s" % snap.keys())
+	_Assert.keep(not (int(snap["kinetics"]) < 1), "expected kinetic barrage, got %s" % snap, failures)
+	_Assert.keep(not (int(snap["missiles"]) != 0), "expected no missile body, got %s" % snap, failures)
+	_Assert.keep(not (int(snap["lasers"]) < 1), "expected a laser beam, got %s" % snap, failures)
+	_Assert.keep(not (int(snap["explosions"]) < 1), "expected an explosion, got %s" % snap, failures)
+	_Assert.keep(not (not ("fps" in snap) or not ("frame_ms" in snap) or not ("draw_calls" in snap)), "perf keys missing, got %s" % snap.keys(), failures)
 
 	var overlay: String = _Census.format_overlay(snap)
 	for token in ["单位", "小船", "大船", "炮台", "太空站", "建筑", "弹幕", "激光", "导弹", "爆炸", "ms", "物理", "绘制"]:
-		if not token in overlay:
-			failures.append("overlay missing %s, got: %s" % [token, overlay])
+		_Assert.keep(token in overlay, "overlay missing %s, got: %s" % [token, overlay], failures)
 
 	fighter.is_dead = true
 	fighter._notify_combat_state_changed()
@@ -147,20 +137,16 @@ func _check_census() -> PackedStringArray:
 			failures.append("hud census label missing units, got %s" % [
 				hud.census_label.text if hud.census_label else "null"
 			])
-		if hud.extra_label == null or hud.extra_label.text != "scene extra":
-			failures.append("hud extra text not applied")
-		if hud.fps_label == null or not "FPS" in hud.fps_label.text:
-			failures.append("hud fps label missing")
+		_Assert.keep(not (hud.extra_label == null or hud.extra_label.text != "scene extra"), "hud extra text not applied", failures)
+		_Assert.keep(not (hud.fps_label == null or not "FPS" in hud.fps_label.text), "hud fps label missing", failures)
 		if hud.elapsed_label == null or not hud.elapsed_label.text.ends_with("s"):
 			failures.append("hud elapsed label missing, got %s" % [
 				hud.elapsed_label.text if hud.elapsed_label else "null"
 			])
 		hud.set_overlay_visible(false)
-		if hud.fps_label.visible or hud.census_label.visible:
-			failures.append("set_overlay_visible(false) should hide census labels")
+		_Assert.keep(not (hud.fps_label.visible or hud.census_label.visible), "set_overlay_visible(false) should hide census labels", failures)
 		hud.toggle_overlay()
-		if not hud.fps_label.visible:
-			failures.append("toggle_overlay() should restore census labels")
+		_Assert.keep(hud.fps_label.visible, "toggle_overlay() should restore census labels", failures)
 		hud.free()
 
 	fighter.free()

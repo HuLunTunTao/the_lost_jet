@@ -3,6 +3,8 @@ extends SceneTree
 ## Headless：燃料/弹药战斗中也回，但持续消耗时净变化为负。
 
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 func _initialize() -> void:
 	var failures: PackedStringArray = []
 	failures.append_array(_check_fuel_tick())
@@ -32,13 +34,11 @@ func _check_fuel_tick() -> PackedStringArray:
 	ship.fuel_amount = 50.0
 	ship.is_thrusting = false
 	ship._tick_fuel(1.0)
-	if absf(ship.fuel_amount - 50.4) > 0.001:
-		failures.append("idle fuel should regen to 50.4, got %s" % ship.fuel_amount)
+	_Assert.keep(not (absf(ship.fuel_amount - 50.4) > 0.001), "idle fuel should regen to 50.4, got %s" % ship.fuel_amount, failures)
 	ship.fuel_amount = 50.0
 	ship.is_thrusting = true
 	ship._tick_fuel(1.0)
-	if absf(ship.fuel_amount - 48.4) > 0.001:
-		failures.append("thrust fuel should net 50+0.4-2=48.4, got %s" % ship.fuel_amount)
+	_Assert.keep(not (absf(ship.fuel_amount - 48.4) > 0.001), "thrust fuel should net 50+0.4-2=48.4, got %s" % ship.fuel_amount, failures)
 	ship.fuel_amount = 99.8
 	ship.is_thrusting = false
 	ship._tick_fuel(1.0)
@@ -49,8 +49,7 @@ func _check_fuel_tick() -> PackedStringArray:
 	ship.fuel_regen_rate = 0.0
 	ship.fuel_amount = 40.0
 	ship._tick_fuel(1.0)
-	if absf(ship.fuel_amount - 40.0) > 0.001:
-		failures.append("zero fuel regen should stay 40, got %s" % ship.fuel_amount)
+	_Assert.keep(not (absf(ship.fuel_amount - 40.0) > 0.001), "zero fuel regen should stay 40, got %s" % ship.fuel_amount, failures)
 	ship.queue_free()
 	return failures
 
@@ -66,18 +65,15 @@ func _check_ammo_tick() -> PackedStringArray:
 	weapon.ammo = 20
 	weapon.ammo_regen_per_sec = 1.0
 	weapon._process(1.0)
-	if weapon.ammo != 21:
-		failures.append("ammo 20 + 1.0*1.0 should become 21, got %s" % weapon.ammo)
+	_Assert.keep(not (weapon.ammo != 21), "ammo 20 + 1.0*1.0 should become 21, got %s" % weapon.ammo, failures)
 	weapon.ammo = 39
 	weapon.ammo_regen_per_sec = 2.0
 	weapon._process(2.0)
-	if weapon.ammo != 40:
-		failures.append("ammo should clamp at max 40, got %s" % weapon.ammo)
+	_Assert.keep(not (weapon.ammo != 40), "ammo should clamp at max 40, got %s" % weapon.ammo, failures)
 	weapon.ammo = 10
 	weapon.ammo_regen_per_sec = 0.0
 	weapon._process(3.0)
-	if weapon.ammo != 10:
-		failures.append("zero ammo regen should stay 10, got %s" % weapon.ammo)
+	_Assert.keep(not (weapon.ammo != 10), "zero ammo regen should stay 10, got %s" % weapon.ammo, failures)
 	weapon.free()
 	return failures
 
@@ -110,7 +106,6 @@ func _check_loadout_slower_than_spend() -> PackedStringArray:
 	var weapon := Weapon.new()
 	var q: WeaponLoadout = made.weapons[0]
 	weapon.configure_from_loadout(q)
-	if absf(weapon.ammo_regen_per_sec - q.ammo_regen_per_sec) > 0.001:
-		failures.append("configure_from_loadout dropped ammo_regen_per_sec")
+	_Assert.keep(not (absf(weapon.ammo_regen_per_sec - q.ammo_regen_per_sec) > 0.001), "configure_from_loadout dropped ammo_regen_per_sec", failures)
 	weapon.free()
 	return failures

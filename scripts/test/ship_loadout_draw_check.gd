@@ -1,6 +1,8 @@
 extends "res://scripts/test/automated_check_tree.gd"
 
 ## 真实窗口加载 F6 场景，注入同一输入动作验证 QWER、推进、击杀与 HUD 绑定。
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 var _failures: PackedStringArray = []
 var _watch_window: bool = false
 var _focus_lost_frames: int = 0
@@ -37,27 +39,23 @@ func _run() -> void:
 		var pilot := npc.get_node_or_null("Pilot") as NpcPilot
 		if pilot != null:
 			npc_count += 1
-			if pilot.active_decision_backend() != "native":
-				_failures.append("loadout NPC used unexpected decision backend")
+			_Assert.keep(not (pilot.active_decision_backend() != "native"), "loadout NPC used unexpected decision backend", _failures)
 		npc.process_mode = Node.PROCESS_MODE_DISABLED
-	if npc_count == 0 or NpcPilot.native_errors > 0:
-		_failures.append("loadout NPC backend unavailable or unhealthy")
+	_Assert.keep(not (npc_count == 0 or NpcPilot.native_errors > 0), "loadout NPC backend unavailable or unhealthy", _failures)
 	print("loadout NPC backend=native pilots=%s" % npc_count)
 	var target := ground.get_node("NpcShips/NpcShip6") as Ship
 	# 先朝左、再朝右，避免初始朝右让失效鼠标输入也通过验收。
 	target.global_position = player.global_position + Vector2(-80, 0)
 	_aim_mouse_at(player, target.global_position)
 	await create_timer(1.0).timeout
-	if player.facing_direction().dot(Vector2.LEFT) < 0.95:
-		_failures.append("mouse aim did not turn left toward target")
+	_Assert.keep(not (player.facing_direction().dot(Vector2.LEFT) < 0.95), "mouse aim did not turn left toward target", _failures)
 	target.global_position = player.global_position + Vector2(80, 0)
 	target.hp = 100000
 	target.shield = 0.0
 	_aim_mouse_at(player, target.global_position)
 	await create_timer(1.0).timeout
 	print("aim focus=%s mouse=%s ship=%s facing=%s" % [player.get_window().has_focus(), player.get_global_mouse_position(), player.global_position, player.facing_direction()])
-	if player.facing_direction().dot(Vector2.RIGHT) < 0.95:
-		_failures.append("mouse aim did not turn toward target")
+	_Assert.keep(not (player.facing_direction().dot(Vector2.RIGHT) < 0.95), "mouse aim did not turn toward target", _failures)
 	var slot_keys: Array[Key] = [KEY_Q, KEY_W, KEY_E, KEY_R]
 	for slot in 4:
 		var weapon := player.weapon_slots[slot].weapon
@@ -66,14 +64,12 @@ func _run() -> void:
 		await create_timer(0.1).timeout
 		_inject_key(slot_keys[slot], false)
 		await create_timer(0.15).timeout
-		if weapon.ammo >= before:
-			_failures.append("slot %s did not spend ammo" % slot)
+		_Assert.keep(not (weapon.ammo >= before), "slot %s did not spend ammo" % slot, _failures)
 	var origin := player.global_position
 	_inject_mouse_button(MOUSE_BUTTON_LEFT, true)
 	await create_timer(0.3).timeout
 	_inject_mouse_button(MOUSE_BUTTON_LEFT, false)
-	if player.global_position.distance_to(origin) < 1.0:
-		_failures.append("thrust did not move ship")
+	_Assert.keep(not (player.global_position.distance_to(origin) < 1.0), "thrust did not move ship", _failures)
 	for slot in player.weapon_slots:
 		if slot.weapon is LaserWeapon:
 			(slot.weapon as LaserWeapon).stop_casting()
@@ -89,17 +85,14 @@ func _run() -> void:
 	await create_timer(0.1).timeout
 	_inject_key(KEY_Q, false)
 	await create_timer(0.6).timeout
-	if is_instance_valid(target) and not target.is_dead:
-		_failures.append("stationary target not killed by kinetic shot")
+	_Assert.keep(not (is_instance_valid(target) and not target.is_dead), "stationary target not killed by kinetic shot", _failures)
 	var hud := ground.player_hud as ShipAmmoHud
-	if hud == null or hud.subject != player or hud.slot_rows.size() != 4:
-		_failures.append("HUD not bound to player/four slots")
+	_Assert.keep(not (hud == null or hud.subject != player or hud.slot_rows.size() != 4), "HUD not bound to player/four slots", _failures)
 	var out := OS.get_environment("CPP_DRAW_OUT")
 	DirAccess.make_dir_recursive_absolute(out)
 	root.get_texture().get_image().save_png(out.path_join("loadout.png"))
 	var candidate_backend: String = ground.combat_roster.active_candidate_backend()
-	if candidate_backend != "native" or not ground.combat_roster.last_error.is_empty():
-		_failures.append("loadout did not use a healthy native candidate backend")
+	_Assert.keep(not (candidate_backend != "native" or not ground.combat_roster.last_error.is_empty()), "loadout did not use a healthy native candidate backend", _failures)
 	print("ship_loadout_draw_check draw=%s candidate=%s" % [ground.projectile_pool.active_draw_backend(), candidate_backend])
 	ground.queue_free()
 	scene = null
@@ -135,8 +128,7 @@ func _inject_mouse_button(button: MouseButton, pressed: bool) -> void:
 func _finish() -> void:
 	_watch_window = false
 	print("loadout window focus_lost_frames=%d minimized_frames=%d" % [_focus_lost_frames, _minimized_frames])
-	if _focus_lost_frames > 0 or _minimized_frames > 0:
-		_failures.append("window lost focus or was minimized during acceptance")
+	_Assert.keep(not (_focus_lost_frames > 0 or _minimized_frames > 0), "window lost focus or was minimized during acceptance", _failures)
 	if _failures.is_empty():
 		print("ship_loadout_draw_check: OK")
 		finish_check.call_deferred(0)

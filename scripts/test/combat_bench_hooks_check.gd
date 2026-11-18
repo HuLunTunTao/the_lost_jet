@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：CombatBenchHooks 不依赖 Showcase，能隔离、改 roster、给出稳定 snapshot 键。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 const STATION_SCENE := preload("res://scene/entity/building/space_station.tscn")
 const _Hooks := preload("res://scripts/test/combat_bench_hooks.gd")
@@ -66,8 +68,7 @@ func _after_ready(ground: Node2D, arena: Node2D, hooks, clog) -> void:
 
 func _check_hooks(ground: Node2D, arena: Node2D, hooks, clog) -> PackedStringArray:
 	var failures: PackedStringArray = []
-	if _Hooks.host_of(ground) != hooks:
-		failures.append("host_of should find CombatBenchHooks child")
+	_Assert.keep(not (_Hooks.host_of(ground) != hooks), "host_of should find CombatBenchHooks child", failures)
 	var ship := SHIP_SCENE.instantiate() as Ship
 	ship.name = "BenchFighter"
 	ship.use_player_pilot = false
@@ -83,35 +84,25 @@ func _check_hooks(ground: Node2D, arena: Node2D, hooks, clog) -> PackedStringArr
 	hooks.configure_benchmark({
 		"isolate": {"npcs": "hide"},
 	})
-	if ship.visible:
-		failures.append("npc hide isolate should hide the ship")
+	_Assert.keep(not (ship.visible), "npc hide isolate should hide the ship", failures)
 	var hide_snap: Dictionary = hooks.benchmark_snapshot()
-	if int(hide_snap.get("ships_visible", -1)) != 0:
-		failures.append("hidden ship should not count as visible")
-	if not (hide_snap.get("isolate", {}) as Dictionary).has("npcs"):
-		failures.append("snapshot isolate should keep applied modes")
+	_Assert.keep(not (int(hide_snap.get("ships_visible", -1)) != 0), "hidden ship should not count as visible", failures)
+	_Assert.keep((hide_snap.get("isolate", {}) as Dictionary).has("npcs"), "snapshot isolate should keep applied modes", failures)
 	ship.visible = true
 	hooks.configure_benchmark({"isolate": {"npcs": "stop_fire", "weapons": "projectiles_only"}})
-	if not bool(ship.get_meta(_Hooks.BLOCK_FIRE, false)):
-		failures.append("stop_fire should set bench_block_fire")
-	if not Weapon.block_laser_and_melee:
-		failures.append("projectiles_only should block laser/melee")
+	_Assert.keep(bool(ship.get_meta(_Hooks.BLOCK_FIRE, false)), "stop_fire should set bench_block_fire", failures)
+	_Assert.keep(Weapon.block_laser_and_melee, "projectiles_only should block laser/melee", failures)
 	var fire_snap: Dictionary = hooks.benchmark_snapshot()
-	if int(fire_snap.get("ships_can_fire", -1)) != 0:
-		failures.append("blocked ship should not count as can_fire")
-	if int(fire_snap.get("stations", 0)) < 1:
-		failures.append("snapshot should see the station")
-	if int(fire_snap.get("dead_ships", -1)) != 0:
-		failures.append("dead_ships should read 0 from CombatLog")
+	_Assert.keep(not (int(fire_snap.get("ships_can_fire", -1)) != 0), "blocked ship should not count as can_fire", failures)
+	_Assert.keep(not (int(fire_snap.get("stations", 0)) < 1), "snapshot should see the station", failures)
+	_Assert.keep(not (int(fire_snap.get("dead_ships", -1)) != 0), "dead_ships should read 0 from CombatLog", failures)
 	for key in SNAP_KEYS:
-		if not fire_snap.has(key):
-			failures.append("snapshot missing key %s" % key)
+		_Assert.keep(fire_snap.has(key), "snapshot missing key %s" % key, failures)
 	ship.hp = 0
 	ship.is_dead = true
 	ship.free()
 	var after: Dictionary = hooks.benchmark_snapshot()
-	if int(after.get("dead_ships", 0)) != 1:
-		failures.append("snapshot dead_ships should follow CombatLog, got %s" % after.get("dead_ships", -1))
+	_Assert.keep(not (int(after.get("dead_ships", 0)) != 1), "snapshot dead_ships should follow CombatLog, got %s" % after.get("dead_ships", -1), failures)
 	station.free()
 	return failures
 

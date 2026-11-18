@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：FleetSpawner 不依赖 Showcase，能刷初始舰、波次增援与 REPLACE home 补员。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const _Spawner := preload("res://scripts/ground/fleet_spawner.gd")
 const AGGRESSIVE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres")
 
@@ -45,8 +47,7 @@ func _check_spawner(spawner, host: Node2D) -> PackedStringArray:
 	var failures: PackedStringArray = []
 	spawner.spawn_initial()
 	var expected: int = (int(spawner.initial_fighters) + int(spawner.initial_cruisers)) * int(spawner.team_count)
-	if int(spawner.spawned_ships) != expected:
-		failures.append("initial spawned %s expected %s" % [spawner.spawned_ships, expected])
+	_Assert.keep(not (int(spawner.spawned_ships) != expected), "initial spawned %s expected %s" % [spawner.spawned_ships, expected], failures)
 	var fighters := 0
 	var cruisers := 0
 	for child in host.get_children():
@@ -54,26 +55,20 @@ func _check_spawner(spawner, host: Node2D) -> PackedStringArray:
 			cruisers += 1
 		elif child is Ship:
 			fighters += 1
-	if fighters != spawner.initial_fighters * spawner.team_count:
-		failures.append("fighters %s expected %s" % [fighters, spawner.initial_fighters * spawner.team_count])
-	if cruisers != spawner.initial_cruisers * spawner.team_count:
-		failures.append("cruisers %s expected %s" % [cruisers, spawner.initial_cruisers * spawner.team_count])
+	_Assert.keep(not (fighters != spawner.initial_fighters * spawner.team_count), "fighters %s expected %s" % [fighters, spawner.initial_fighters * spawner.team_count], failures)
+	_Assert.keep(not (cruisers != spawner.initial_cruisers * spawner.team_count), "cruisers %s expected %s" % [cruisers, spawner.initial_cruisers * spawner.team_count], failures)
 	var hp_ok := false
 	for child in host.get_children():
 		if child is Ship and not (child is BattlecruiserShip) and (child as Ship).hp_max == 200:
 			hp_ok = true
 			break
-	if not hp_ok:
-		failures.append("fighter hp_max should follow fighter_hp")
+	_Assert.keep(hp_ok, "fighter hp_max should follow fighter_hp", failures)
 	spawner.tick_waves(0.02)
-	if int(spawner.wave_ships) != 0:
-		failures.append("waves should not fire while reinforcing is off")
+	_Assert.keep(not (int(spawner.wave_ships) != 0), "waves should not fire while reinforcing is off", failures)
 	spawner.reinforcing = true
 	spawner.tick_waves(0.02)
-	if int(spawner.wave_ships) != spawner.wave_min * spawner.team_count:
-		failures.append("wave ships %s expected %s" % [spawner.wave_ships, spawner.wave_min * spawner.team_count])
-	if int(spawner.wave_index[0]) != 1:
-		failures.append("wave index should advance")
+	_Assert.keep(not (int(spawner.wave_ships) != spawner.wave_min * spawner.team_count), "wave ships %s expected %s" % [spawner.wave_ships, spawner.wave_min * spawner.team_count], failures)
+	_Assert.keep(not (int(spawner.wave_index[0]) != 1), "wave index should advance", failures)
 	return failures
 
 
@@ -106,23 +101,18 @@ func _check_spawn_supply_flags() -> void:
 		host.free()
 		return
 	var ship := host.get_child(0) as Ship
-	if not ship.infinite_fuel:
-		_failures.append("spawn_infinite_fuel should apply to spawned ship")
-	if not ship.infinite_ammo:
-		_failures.append("spawn_infinite_ammo should apply to spawned ship")
+	_Assert.keep(ship.infinite_fuel, "spawn_infinite_fuel should apply to spawned ship", _failures)
+	_Assert.keep(ship.infinite_ammo, "spawn_infinite_ammo should apply to spawned ship", _failures)
 	ship.fuel_amount = 1.0
 	ship.is_thrusting = true
 	ship._tick_fuel(1.0)
-	if absf(ship.fuel_amount - ship.fuel_amount_max) > 0.001:
-		_failures.append("infinite fuel ship should stay at max after thrust")
+	_Assert.keep(not (absf(ship.fuel_amount - ship.fuel_amount_max) > 0.001), "infinite fuel ship should stay at max after thrust", _failures)
 	var weapon: Weapon = ship.weapon_slots[0].weapon if not ship.weapon_slots.is_empty() else null
 	if weapon:
 		weapon.ammo = weapon.ammo_cost
-		if not weapon.has_ammo_for_shot():
-			_failures.append("infinite ammo weapon should pass has_ammo_for_shot")
+		_Assert.keep(weapon.has_ammo_for_shot(), "infinite ammo weapon should pass has_ammo_for_shot", _failures)
 		if weapon.try_fire(ship, Vector2.RIGHT, ship.team_id):
-			if weapon.ammo != weapon.ammo_cost:
-				_failures.append("infinite ammo try_fire should not consume ammo")
+			_Assert.keep(not (weapon.ammo != weapon.ammo_cost), "infinite ammo try_fire should not consume ammo", _failures)
 	spawner.free()
 	host.free()
 	await process_frame
@@ -158,12 +148,9 @@ func _check_replace_mode() -> void:
 	ship.hit(99999)
 	for _i in 8:
 		await process_frame
-	if host.get_child_count() != 1:
-		_failures.append("replace mode should keep 1 live ship, got %d" % host.get_child_count())
-	if int(spawner.wave_ships) != 0:
-		_failures.append("replace mode should not spawn wave ships")
-	if int(spawner.spawned_ships) <= spawned_before:
-		_failures.append("replace mode should increment spawned_ships after respawn")
+	_Assert.keep(not (host.get_child_count() != 1), "replace mode should keep 1 live ship, got %d" % host.get_child_count(), _failures)
+	_Assert.keep(not (int(spawner.wave_ships) != 0), "replace mode should not spawn wave ships", _failures)
+	_Assert.keep(not (int(spawner.spawned_ships) <= spawned_before), "replace mode should increment spawned_ships after respawn", _failures)
 	var replacement := host.get_child(0) as Ship
 	if replacement.global_position.distance_to(home_pos) > 1.0:
 		_failures.append("replacement should spawn at fleet home slot, not death pos (home dist %.1f death dist %.1f)" % [
@@ -171,8 +158,7 @@ func _check_replace_mode() -> void:
 			replacement.global_position.distance_to(death_pos),
 		])
 	spawner.tick_waves(1.0)
-	if int(spawner.wave_ships) != 0:
-		_failures.append("replace mode tick_waves should stay idle")
+	_Assert.keep(not (int(spawner.wave_ships) != 0), "replace mode tick_waves should stay idle", _failures)
 	spawner.free()
 	host.free()
 

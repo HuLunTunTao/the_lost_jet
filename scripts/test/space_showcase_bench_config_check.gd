@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：未知 case/span 必须失败；合法配置打印完整解析结果。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const _Config := preload("res://scripts/test/space_showcase_bench_config.gd")
 
 
@@ -13,17 +15,14 @@ func _initialize() -> void:
 	elif not String(bad.get("error", "")).contains("unknown case"):
 		failures.append("unknown case error should mention unknown case")
 	var bad_span := _Config.parse(PackedStringArray(["--case=baseline", "--span=forever"]))
-	if bool(bad_span.get("ok", true)):
-		failures.append("unknown span should fail")
+	_Assert.keep(not (bool(bad_span.get("ok", true))), "unknown span should fail", failures)
 	var missing := _Config.parse(PackedStringArray([]))
-	if bool(missing.get("ok", true)):
-		failures.append("missing case should fail")
+	_Assert.keep(not (bool(missing.get("ok", true))), "missing case should fail", failures)
 	var ok := _Config.parse(PackedStringArray(["--case=baseline", "--span=long", "--probe=0", "--seed=7"]))
 	if not bool(ok.get("ok", false)):
 		failures.append("valid baseline/long should parse: %s" % String(ok.get("error", "")))
 	else:
-		if absf(float(ok["warmup"]) - 10.0) > 0.001 or absf(float(ok["sample"]) - 170.0) > 0.001:
-			failures.append("long span should be 10/170 (wall 180s)")
+		_Assert.keep(not (absf(float(ok["warmup"]) - 10.0) > 0.001 or absf(float(ok["sample"]) - 170.0) > 0.001), "long span should be 10/170 (wall 180s)", failures)
 		print("config %s" % _Config.dump_config(ok))
 	var short_ok := _Config.parse(PackedStringArray(["--case=baseline", "--span=short", "--probe=0"]))
 	if not bool(short_ok.get("ok", false)):
@@ -40,8 +39,7 @@ func _initialize() -> void:
 	if not bool(stress.get("ok", false)):
 		failures.append("npcs_200/stress60 should parse: %s" % String(stress.get("error", "")))
 	else:
-		if absf(float(stress["warmup"]) - 5.0) > 0.001 or absf(float(stress["sample"]) - 60.0) > 0.001:
-			failures.append("stress60 should be warmup 5 + sample 60")
+		_Assert.keep(not (absf(float(stress["warmup"]) - 5.0) > 0.001 or absf(float(stress["sample"]) - 60.0) > 0.001), "stress60 should be warmup 5 + sample 60", failures)
 	var marathon_short := _Config.parse(PackedStringArray(["--case=baseline", "--span=marathon_short", "--probe=0"]))
 	if not bool(marathon_short.get("ok", false)):
 		failures.append("marathon_short should parse: %s" % String(marathon_short.get("error", "")))
@@ -54,8 +52,7 @@ func _initialize() -> void:
 		failures.append("marathon should be 60/25200")
 	elif not _Config.is_marathon_span("marathon"):
 		failures.append("is_marathon_span should recognize marathon")
-		if _Config.find_case("npcs_250").is_empty() or _Config.find_case("npcs_300").is_empty():
-			failures.append("npcs_250 and npcs_300 cases missing")
+		_Assert.keep(not (_Config.find_case("npcs_250").is_empty() or _Config.find_case("npcs_300").is_empty()), "npcs_250 and npcs_300 cases missing", failures)
 	var hide_npcs := _Config.find_case("hide_npc_ships")
 	var stop_npcs := _Config.find_case("stop_npc_ships")
 	if hide_npcs.is_empty() or stop_npcs.is_empty():
@@ -69,15 +66,13 @@ func _initialize() -> void:
 		failures.append("all_no_fire case missing")
 	else:
 		var iso: Dictionary = all_no_fire["opts"]["isolate"]
-		if String(iso.get("npcs", "")) != "stop_fire" or String(iso.get("turrets", "")) != "stop_fire":
-			failures.append("all_no_fire must stop NPC and turret fire")
+		_Assert.keep(not (String(iso.get("npcs", "")) != "stop_fire" or String(iso.get("turrets", "")) != "stop_fire"), "all_no_fire must stop NPC and turret fire", failures)
 	var projectiles_only := _Config.find_case("projectiles_only")
 	if projectiles_only.is_empty():
 		failures.append("projectiles_only case missing")
 	else:
 		var poi: Dictionary = projectiles_only["opts"]["isolate"]
-		if String(poi.get("weapons", "")) != "projectiles_only":
-			failures.append("projectiles_only must isolate weapons=projectiles_only")
+		_Assert.keep(not (String(poi.get("weapons", "")) != "projectiles_only"), "projectiles_only must isolate weapons=projectiles_only", failures)
 	if failures.is_empty():
 		print("space_showcase_bench_config_check: OK")
 		quit(0)

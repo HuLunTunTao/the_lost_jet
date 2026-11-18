@@ -3,6 +3,8 @@ extends "res://scripts/test/automated_check_tree.gd"
 ## Headless：拦截解误差 < 1px；flee 双阈值滞回无抖动。
 ## preload 避免依赖尚未写入的 global class cache。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const _Profile := preload("res://scripts/entity/ship/npc/npc_profile.gd")
 const _Pilot := preload("res://scripts/entity/ship/npc/npc_pilot.gd")
 const DUEL_HP := 8000
@@ -71,8 +73,7 @@ func _check_flee_hysteresis() -> PackedStringArray:
 		var hp: float = row[0]
 		var expect: bool = row[1]
 		in_flee = _step_flee(in_flee, hp, enter, exit_hp, 0.0)
-		if in_flee != expect:
-			failures.append("flee hysteresis hp=%s got %s expected %s" % [hp, in_flee, expect])
+		_Assert.keep(not (in_flee != expect), "flee hysteresis hp=%s got %s expected %s" % [hp, in_flee, expect], failures)
 	in_flee = true
 	for i in 20:
 		var hp := 0.149 if i % 2 == 0 else 0.151
@@ -81,10 +82,8 @@ func _check_flee_hysteresis() -> PackedStringArray:
 			failures.append("flee chatter around 0.15 at step %s" % i)
 			break
 	# 安全计时到期可以离开，但 HP 仍低于进入线时不应立刻再进 ATTACK 抖动
-	if not _Profile.should_exit_flee(0.12, exit_hp, 4.0, 4.0):
-		failures.append("flee should exit after safe seconds")
-	if not _Profile.should_enter_flee(0.12, enter):
-		failures.append("hp 0.12 should still be below enter line")
+	_Assert.keep(_Profile.should_exit_flee(0.12, exit_hp, 4.0, 4.0), "flee should exit after safe seconds", failures)
+	_Assert.keep(_Profile.should_enter_flee(0.12, enter), "hp 0.12 should still be below enter line", failures)
 	return failures
 
 
@@ -112,14 +111,10 @@ func _check_weapon_ranges() -> PackedStringArray:
 	for i in expected.size():
 		var def = loadout.weapons[i]
 		var pair: Array = expected[i]
-		if not is_equal_approx(def.preferred_range, pair[0]):
-			failures.append("slot %s preferred_range %s expected %s" % [i, def.preferred_range, pair[0]])
-		if not is_equal_approx(def.max_range, pair[1]):
-			failures.append("slot %s max_range %s expected %s" % [i, def.max_range, pair[1]])
-	if loadout.weapons[3].kind != WeaponLoadout.Kind.MELEE:
-		failures.append("R kind is %s, expected MELEE" % loadout.weapons[3].kind)
-	if loadout.weapons[3].damage_type != CombatDamage.Type.ENERGY:
-		failures.append("R damage_type is %s, expected ENERGY" % loadout.weapons[3].damage_type)
+		_Assert.keep(is_equal_approx(def.preferred_range, pair[0]), "slot %s preferred_range %s expected %s" % [i, def.preferred_range, pair[0]], failures)
+		_Assert.keep(is_equal_approx(def.max_range, pair[1]), "slot %s max_range %s expected %s" % [i, def.max_range, pair[1]], failures)
+	_Assert.keep(not (loadout.weapons[3].kind != WeaponLoadout.Kind.MELEE), "R kind is %s, expected MELEE" % loadout.weapons[3].kind, failures)
+	_Assert.keep(not (loadout.weapons[3].damage_type != CombatDamage.Type.ENERGY), "R damage_type is %s, expected ENERGY" % loadout.weapons[3].damage_type, failures)
 	return failures
 
 
@@ -131,14 +126,11 @@ func _check_bold_range() -> PackedStringArray:
 	profile.minimum_safe_range = 80.0
 	var preferred := 450.0
 	var bold := maxf(profile.minimum_safe_range, preferred * profile.bold_range_multiplier)
-	if absf(bold - 292.5) > 0.01:
-		failures.append("bold desired_range %s expected 292.5" % bold)
-	if _Profile.new().effective_engage_radius() != 900.0:
-		failures.append("normal engage radius should stay 900")
+	_Assert.keep(not (absf(bold - 292.5) > 0.01), "bold desired_range %s expected 292.5" % bold, failures)
+	_Assert.keep(not (_Profile.new().effective_engage_radius() != 900.0), "normal engage radius should stay 900", failures)
 	profile.personality = _Profile.Personality.AGGRESSIVE
 	profile.engage_radius = 1200.0
-	if absf(profile.effective_engage_radius() - 1800.0) > 0.01:
-		failures.append("aggressive engage should expand to 1800, got %s" % profile.effective_engage_radius())
+	_Assert.keep(not (absf(profile.effective_engage_radius() - 1800.0) > 0.01), "aggressive engage should expand to 1800, got %s" % profile.effective_engage_radius(), failures)
 	return failures
 
 
@@ -155,8 +147,7 @@ func _check_freed_ship_refs() -> PackedStringArray:
 	var npc = _Pilot.new()
 	npc.set_guard_target(protectee)
 	protectee.free()
-	if npc.live_guard_target() != null or npc.guard_target != null:
-		failures.append("guard_target should be cleared after protectee is freed")
+	_Assert.keep(not (npc.live_guard_target() != null or npc.guard_target != null), "guard_target should be cleared after protectee is freed", failures)
 	npc.free()
 	guard.free()
 	print("npc_pilot_check freed ship refs: OK")
@@ -176,8 +167,7 @@ func _check_hp_apply() -> PackedStringArray:
 	print("npc_pilot_check default ship HP: %s/%s slots=%s" % [
 		default_ship.hp, default_ship.hp_max, default_ship.weapon_slots.size()
 	])
-	if default_ship.weapon_slots.size() < 4:
-		failures.append("default ship _ready did not apply weapons during hp probe")
+	_Assert.keep(not (default_ship.weapon_slots.size() < 4), "default ship _ready did not apply weapons during hp probe", failures)
 	if default_ship.hp != 3000 or default_ship.hp_max != 3000:
 		failures.append(
 			"default ship HP %s/%s, expected 3000/3000 from default_ship_loadout"
@@ -222,20 +212,16 @@ func _check_duel_runtime() -> void:
 				"duel ship %s spawned hp=%s/%s, expected %s/%s from npc_ai_duel_loadout"
 				% [ship.name, ship.hp, ship.hp_max, DUEL_HP, DUEL_HP]
 			)
-		if duel_lo != null and ship.loadout != duel_lo:
-			failures.append("duel ship %s should use npc_ai_duel_loadout" % ship.name)
+		_Assert.keep(not (duel_lo != null and ship.loadout != duel_lo), "duel ship %s should use npc_ai_duel_loadout" % ship.name, failures)
 		if ship.use_player_pilot:
 			player_pilots += 1
 		if ship.team_id == 0 and ship.npc_profile != null and ship.npc_profile.personality == _Profile.Personality.NORMAL:
 			team0_normal += 1
 		if ship.team_id == 1 and ship.npc_profile != null and ship.npc_profile.attack_style == _Profile.AttackStyle.BOLD:
 			team1_aggro += 1
-	if team0_normal != 1:
-		failures.append("duel scene expected 1 team0 NORMAL, got %s" % team0_normal)
-	if team1_aggro != 3:
-		failures.append("duel scene expected 3 team1 BOLD aggressive, got %s" % team1_aggro)
-	if player_pilots != 0:
-		failures.append("duel scene should not use player pilots, got %s" % player_pilots)
+	_Assert.keep(not (team0_normal != 1), "duel scene expected 1 team0 NORMAL, got %s" % team0_normal, failures)
+	_Assert.keep(not (team1_aggro != 3), "duel scene expected 3 team1 BOLD aggressive, got %s" % team1_aggro, failures)
+	_Assert.keep(not (player_pilots != 0), "duel scene should not use player pilots, got %s" % player_pilots, failures)
 	failures.append_array(_check_hp_apply())
 	_scene_failures = failures
 	process_frame.connect(_sample_steering, CONNECT_ONE_SHOT)
@@ -263,18 +249,12 @@ func _sample_steering() -> void:
 		% [_aim_samples, mean, _aim_max_deg, _aim_flips, reversal_ratio, _thrust_flips, thrust_on_ratio, mean_speed, _max_moved]
 	)
 	# 玩家鼠标是平滑的；每帧独立噪声会让机头左右对打，模式切换会 180° 甩头。
-	if _aim_max_deg > 85.0:
-		failures.append("max frame-to-frame facing change %.2f deg, expected <= 85" % _aim_max_deg)
-	if reversal_ratio > 0.33:
-		failures.append("facing delta reversed on %.1f%% of samples, expected <= 33%%" % (reversal_ratio * 100.0))
-	if flip_ratio > 0.08:
-		failures.append("facing flips >40deg on %.1f%% of samples, expected <= 8%%" % (flip_ratio * 100.0))
-	if _thrust_flips > 36:
-		failures.append("thrust on/off flipped %s times in 120 frames, expected <= 36" % _thrust_flips)
-	if _max_moved < 24.0:
-		failures.append("ships barely moved (max %.1f px); steering should still fly" % _max_moved)
-	if thrust_on_ratio < 0.05:
-		failures.append("thrust held on %.1f%% of samples, expected some flying" % (thrust_on_ratio * 100.0))
+	_Assert.keep(not (_aim_max_deg > 85.0), "max frame-to-frame facing change %.2f deg, expected <= 85" % _aim_max_deg, failures)
+	_Assert.keep(not (reversal_ratio > 0.33), "facing delta reversed on %.1f%% of samples, expected <= 33%%" % (reversal_ratio * 100.0), failures)
+	_Assert.keep(not (flip_ratio > 0.08), "facing flips >40deg on %.1f%% of samples, expected <= 8%%" % (flip_ratio * 100.0), failures)
+	_Assert.keep(not (_thrust_flips > 36), "thrust on/off flipped %s times in 120 frames, expected <= 36" % _thrust_flips, failures)
+	_Assert.keep(not (_max_moved < 24.0), "ships barely moved (max %.1f px); steering should still fly" % _max_moved, failures)
+	_Assert.keep(not (thrust_on_ratio < 0.05), "thrust held on %.1f%% of samples, expected some flying" % (thrust_on_ratio * 100.0), failures)
 	_finish(failures)
 
 

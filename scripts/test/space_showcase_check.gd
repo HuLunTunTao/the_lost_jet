@@ -2,6 +2,8 @@ extends "res://scripts/test/automated_check_tree.gd"
 
 ## Headless：综合场景含太空站、多队飞船、行星/恒星与 Parallax2D。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const _Census := preload("res://scripts/ground/combat_census.gd")
 
 const EXPECTED_SHIPS := 150
@@ -35,10 +37,8 @@ func _after_ready() -> void:
 func _check_scene() -> PackedStringArray:
 	var failures: PackedStringArray = []
 	var arena := _ground.get_node_or_null("Arena")
-	if arena == null:
-		failures.append("missing Arena")
-	if arena and arena.get_node_or_null("PlayerShip") != null:
-		failures.append("PlayerShip should be removed; observer-only")
+	_Assert.keep(not (arena == null), "missing Arena", failures)
+	_Assert.keep(not (arena and arena.get_node_or_null("PlayerShip") != null), "PlayerShip should be removed; observer-only", failures)
 
 	var station_count := 0
 	var npc_count := 0
@@ -51,10 +51,8 @@ func _check_scene() -> PackedStringArray:
 				npc_count += 1
 				var tid: int = child.team_id
 				teams[tid] = int(teams.get(tid, 0)) + 1
-	if station_count < 6:
-		failures.append("expected at least 6 stations, got %d" % station_count)
-	if npc_count < EXPECTED_SHIPS:
-		failures.append("expected %d spawned NPC ships, got %d" % [EXPECTED_SHIPS, npc_count])
+	_Assert.keep(not (station_count < 6), "expected at least 6 stations, got %d" % station_count, failures)
+	_Assert.keep(not (npc_count < EXPECTED_SHIPS), "expected %d spawned NPC ships, got %d" % [EXPECTED_SHIPS, npc_count], failures)
 	for team in 3:
 		if not teams.has(team):
 			failures.append("missing ships on team %d" % team)
@@ -67,10 +65,8 @@ func _check_scene() -> PackedStringArray:
 	if celestial == null:
 		failures.append("missing CelestialLayer")
 	else:
-		if celestial.get_node_or_null("PlanetParallax/SpacePlanet") == null:
-			failures.append("missing background planet")
-		if celestial.get_node_or_null("StarParallax/SpaceStar") == null:
-			failures.append("missing background star")
+		_Assert.keep(not (celestial.get_node_or_null("PlanetParallax/SpacePlanet") == null), "missing background planet", failures)
+		_Assert.keep(not (celestial.get_node_or_null("StarParallax/SpaceStar") == null), "missing background star", failures)
 		var planet_parallax := celestial.get_node_or_null("PlanetParallax") as Parallax2D
 		var star_parallax := celestial.get_node_or_null("StarParallax") as Parallax2D
 		if planet_parallax == null:
@@ -80,8 +76,7 @@ func _check_scene() -> PackedStringArray:
 		elif planet_parallax.scroll_scale.x <= star_parallax.scroll_scale.x:
 			failures.append("planet scroll_scale should exceed star scroll_scale")
 
-	if _ground.get_node_or_null("ObserverCamera") == null:
-		failures.append("missing ObserverCamera")
+	_Assert.keep(not (_ground.get_node_or_null("ObserverCamera") == null), "missing ObserverCamera", failures)
 	var player_hud := _ground.get_node_or_null("PlayerHud")
 	if player_hud == null:
 		failures.append("missing PlayerHud")
@@ -91,23 +86,17 @@ func _check_scene() -> PackedStringArray:
 		failures.append("missing FleetSpawner")
 	else:
 		var fleet = _ground.get_node("FleetSpawner")
-		if int(fleet.spawned_ships) < EXPECTED_SHIPS:
-			failures.append("FleetSpawner should have spawned %d ships, got %s" % [EXPECTED_SHIPS, fleet.spawned_ships])
-		if int(fleet.reinforcement_mode) != FleetSpawner.ReinforcementMode.REPLACE:
-			failures.append("FleetSpawner should use REPLACE reinforcement")
-		if int(fleet.guards_per_team) != 0:
-			failures.append("FleetSpawner guards_per_team should be 0")
-	if _ground.get_node_or_null("CombatLog") == null:
-		failures.append("missing CombatLog")
-	if _ground.get_node_or_null("CombatBenchHooks") == null:
-		failures.append("missing CombatBenchHooks")
+		_Assert.keep(not (int(fleet.spawned_ships) < EXPECTED_SHIPS), "FleetSpawner should have spawned %d ships, got %s" % [EXPECTED_SHIPS, fleet.spawned_ships], failures)
+		_Assert.keep(not (int(fleet.reinforcement_mode) != FleetSpawner.ReinforcementMode.REPLACE), "FleetSpawner should use REPLACE reinforcement", failures)
+		_Assert.keep(not (int(fleet.guards_per_team) != 0), "FleetSpawner guards_per_team should be 0", failures)
+	_Assert.keep(not (_ground.get_node_or_null("CombatLog") == null), "missing CombatLog", failures)
+	_Assert.keep(not (_ground.get_node_or_null("CombatBenchHooks") == null), "missing CombatBenchHooks", failures)
 	var live_restore := 0
 	if arena:
 		for child in arena.get_children():
 			if child is SpaceStation and bool(child.get("auto_restore")):
 				live_restore += 1
-	if live_restore < 6:
-		failures.append("showcase stations should enable auto_restore, got %d" % live_restore)
+	_Assert.keep(not (live_restore < 6), "showcase stations should enable auto_restore, got %d" % live_restore, failures)
 	if not ("combat_roster" in _ground) or _ground.combat_roster == null:
 		failures.append("Ground missing combat_roster")
 	else:
@@ -118,10 +107,8 @@ func _check_scene() -> PackedStringArray:
 			_ground.combat_roster.rebuild(_ground.get_tree())
 			var seen: Array = [0]
 			roster.for_each_hostile_ship(Vector2.ZERO, 0, 20000.0, func(ship): seen[0] = int(seen[0]) + 1)
-			if int(seen[0]) < 1:
-				failures.append("for_each_hostile_ship saw no hostiles")
-	if not ("projectile_pool" in _ground) or _ground.projectile_pool == null:
-		failures.append("Ground missing projectile_pool")
+			_Assert.keep(not (int(seen[0]) < 1), "for_each_hostile_ship saw no hostiles", failures)
+	_Assert.keep(not (not ("projectile_pool" in _ground) or _ground.projectile_pool == null), "Ground missing projectile_pool", failures)
 
 	var hud := _ground.get_node_or_null("CombatCensusHud")
 	if hud == null:
@@ -133,13 +120,10 @@ func _check_scene() -> PackedStringArray:
 			clog.call("refresh_status")
 		var census_text := String(hud.census_label.text) if hud.census_label else ""
 		for token in ["单位", "小船", "大船", "炮台", "太空站", "弹幕", "激光", "导弹", "爆炸", "ms"]:
-			if not token in census_text:
-				failures.append("census overlay missing %s, got: %s" % [token, census_text])
-		if hud.fps_label == null or not "FPS" in String(hud.fps_label.text):
-			failures.append("census FPS label missing")
+			_Assert.keep(token in census_text, "census overlay missing %s, got: %s" % [token, census_text], failures)
+		_Assert.keep(not (hud.fps_label == null or not "FPS" in String(hud.fps_label.text)), "census FPS label missing", failures)
 		var extra := String(hud.extra_label.text) if hud.extra_label else ""
-		if not "三阵营混战" in extra:
-			failures.append("showcase extra text missing, got: %s" % extra)
+		_Assert.keep("三阵营混战" in extra, "showcase extra text missing, got: %s" % extra, failures)
 		var field: Dictionary = _Census.capture(_ground)
 		var expected_units := (
 			int(field.get("fighters", 0))
@@ -148,16 +132,11 @@ func _check_scene() -> PackedStringArray:
 			+ int(field.get("stations", 0))
 			+ int(field.get("buildings", 0))
 		)
-		if int(field.get("units", -1)) != expected_units:
-			failures.append("units should equal live fighters+cruisers+turrets+stations+buildings")
-		if int(field.get("fighters", 0)) < 1:
-			failures.append("expected live fighters in census, got %s" % field)
-		if int(field.get("cruisers", 0)) < 1:
-			failures.append("expected live cruisers in census, got %s" % field)
-		if int(field.get("stations", 0)) < 6:
-			failures.append("expected 6 live stations in census, got %s" % field.get("stations", 0))
-		if int(field.get("turrets", 0)) < 1:
-			failures.append("expected live turrets in census, got %s" % field)
+		_Assert.keep(not (int(field.get("units", -1)) != expected_units), "units should equal live fighters+cruisers+turrets+stations+buildings", failures)
+		_Assert.keep(not (int(field.get("fighters", 0)) < 1), "expected live fighters in census, got %s" % field, failures)
+		_Assert.keep(not (int(field.get("cruisers", 0)) < 1), "expected live cruisers in census, got %s" % field, failures)
+		_Assert.keep(not (int(field.get("stations", 0)) < 6), "expected 6 live stations in census, got %s" % field.get("stations", 0), failures)
+		_Assert.keep(not (int(field.get("turrets", 0)) < 1), "expected live turrets in census, got %s" % field, failures)
 
 	# 帧信号内结束采样，交由帧尾删除，避免打断仍在更新的渲染材质。
 	_ground.queue_free()

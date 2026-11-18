@@ -2,6 +2,8 @@ extends "res://scripts/test/automated_check_tree.gd"
 
 ## 无窗口模式：增量名册、空间查询和共享桶缓存必须与线性答案一致。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 var _entities: Array = []
@@ -33,8 +35,7 @@ func _initialize() -> void:
 		ships.append(ship)
 	process_frame.connect(func() -> void:
 		roster.rebuild(root.get_tree())
-		if roster.ships.size() != ships.size():
-			failures.append("roster ships %s != spawned %s" % [roster.ships.size(), ships.size()])
+		_Assert.keep(not (roster.ships.size() != ships.size()), "roster ships %s != spawned %s" % [roster.ships.size(), ships.size()], failures)
 		var queries: Array = [
 			{"from": Vector2(0, 0), "team": 0, "range": 500.0},
 			{"from": Vector2(0, 0), "team": 0, "range": 2500.0},
@@ -45,13 +46,11 @@ func _initialize() -> void:
 		for q in queries:
 			var grid_hit: Ship = roster.nearest_hostile_ship(q.from, q.team, q.range)
 			var linear_hit := _linear_ship(roster, q.from, q.team, q.range)
-			if grid_hit != linear_hit:
-				failures.append("ship nearest mismatch from=%s team=%s range=%s" % [q.from, q.team, q.range])
+			_Assert.keep(not (grid_hit != linear_hit), "ship nearest mismatch from=%s team=%s range=%s" % [q.from, q.team, q.range], failures)
 			var except: Combatant = ships[0]
 			var grid_c: Combatant = roster.nearest_hostile_combatant(q.from, q.team, except)
 			var linear_c := _linear_combatant(roster, q.from, q.team, except)
-			if grid_c != linear_c:
-				failures.append("combatant nearest mismatch from=%s team=%s" % [q.from, q.team])
+			_Assert.keep(not (grid_c != linear_c), "combatant nearest mismatch from=%s team=%s" % [q.from, q.team], failures)
 
 		var near_a: Array = []
 		var near_b: Array = []
@@ -64,8 +63,7 @@ func _initialize() -> void:
 				if near_a[i] != near_b[i]:
 					failures.append("collect_near order mismatch at %s" % i)
 					break
-		if int(roster.index_version) <= 0:
-			failures.append("index_version should increase after rebuild")
+		_Assert.keep(not (int(roster.index_version) <= 0), "index_version should increase after rebuild", failures)
 
 		# 缓存只保存格子顺序，不保存最终目标。单位在同一格内移动后，
 		# 下一次查询必须立即看到新位置，无需使索引失效。
@@ -76,32 +74,27 @@ func _initialize() -> void:
 		roster.tick(root.get_tree())
 		var cached_after: Ship = roster.nearest_hostile_ship(cached_from, 0, 2500.0)
 		var linear_after := _linear_ship(roster, cached_from, 0, 2500.0)
-		if cached_after != linear_after or cached_before == null:
-			failures.append("same-cell move returned stale nearest ship")
+		_Assert.keep(not (cached_after != linear_after or cached_before == null), "same-cell move returned stale nearest ship", failures)
 
 		# 跨越格子边界时，同时更新舰船和战斗单位索引。
 		ships[1].global_position = Vector2(1024, 1024)
 		ships[1].notify_transform_changed()
 		roster.tick(root.get_tree())
 		var moved_hit: Ship = roster.nearest_hostile_ship(Vector2(1024, 1000), 0, 500.0)
-		if moved_hit != ships[1]:
-			failures.append("cross-cell move was not reflected in ship index hit=%s pos=%s stats=%s" % [moved_hit, ships[1].global_position, roster.get_query_stats()])
+		_Assert.keep(not (moved_hit != ships[1]), "cross-cell move was not reflected in ship index hit=%s pos=%s stats=%s" % [moved_hit, ships[1].global_position, roster.get_query_stats()], failures)
 
 		# 换队以及死亡/复活都作为增量状态变化处理。
 		ships[2].team_id = 0
 		roster.tick(root.get_tree())
-		if roster.nearest_hostile_ship(ships[0].global_position, 1, 3000.0) == ships[2]:
-			failures.append("team change left stale hostile ship")
+		_Assert.keep(not (roster.nearest_hostile_ship(ships[0].global_position, 1, 3000.0) == ships[2]), "team change left stale hostile ship", failures)
 		ships[2].is_dead = true
 		ships[2]._notify_combat_state_changed()
 		roster.tick(root.get_tree())
-		if roster.ships.has(ships[2]) or roster.combatants.has(ships[2]):
-			failures.append("dead ship remained in roster")
+		_Assert.keep(not (roster.ships.has(ships[2]) or roster.combatants.has(ships[2])), "dead ship remained in roster", failures)
 		ships[2].is_dead = false
 		roster.mark_combat_state_dirty(ships[2])
 		roster.tick(root.get_tree())
-		if not roster.ships.has(ships[2]):
-			failures.append("revived ship was not re-registered")
+		_Assert.keep(roster.ships.has(ships[2]), "revived ship was not re-registered", failures)
 
 		_check_team_buckets(roster, failures)
 		# 构造旧的提前结束反例，不从名册读取参照。
@@ -115,10 +108,8 @@ func _initialize() -> void:
 			ship.force_update_transform()
 		for mode in 3:
 			var pos := Vector2(250, 128)
-			if roster.nearest_hostile_ship(pos, 0, 1000.0) != ships[2]:
-				failures.append("early exit counterexample mode=%d" % mode)
-			if roster.nearest_hostile_ship(pos, 0, 7.0) != null:
-				failures.append("strict range boundary mode=%d" % mode)
+			_Assert.keep(not (roster.nearest_hostile_ship(pos, 0, 1000.0) != ships[2]), "early exit counterexample mode=%d" % mode, failures)
+			_Assert.keep(not (roster.nearest_hostile_ship(pos, 0, 7.0) != null), "strict range boundary mode=%d" % mode, failures)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 81921
 		for trial in 300:
@@ -128,15 +119,13 @@ func _initialize() -> void:
 				ship.force_update_transform()
 			var pos := Vector2(rng.randf_range(-20000, 20000), rng.randf_range(-20000, 20000))
 			# 最近敌舰查询封顶 16383px，和原生 cell radius 64 一致。
-			if roster.nearest_hostile_combatant(pos, 0, null) != _linear_combatant(roster, pos, 0, null):
-				failures.append("random nearest mismatch")
+			_Assert.keep(not (roster.nearest_hostile_combatant(pos, 0, null) != _linear_combatant(roster, pos, 0, null)), "random nearest mismatch", failures)
 			_check_team_buckets(roster, failures)
 		# 保留诊断用线性模式，便于 A/B 对照。
 		for q in queries:
 			var linear_mode_hit: Ship = roster.nearest_hostile_ship(q.from, q.team, q.range)
 			var expected := _linear_ship(roster, q.from, q.team, q.range)
-			if linear_mode_hit != expected:
-				failures.append("forced linear mode mismatch from=%s team=%s" % [q.from, q.team])
+			_Assert.keep(not (linear_mode_hit != expected), "forced linear mode mismatch from=%s team=%s" % [q.from, q.team], failures)
 		for ship in ships:
 			if is_instance_valid(ship):
 				ship.free()
@@ -182,9 +171,7 @@ func _check_team_buckets(roster, failures: PackedStringArray) -> void:
 	for ship in _entities:
 		if not is_instance_valid(ship) or ship.is_dead:
 			continue
-		if roster.ships.count(ship) != 1 or roster.combatants.count(ship) != 1:
-			failures.append("missing/duplicate live member")
+		_Assert.keep(not (roster.ships.count(ship) != 1 or roster.combatants.count(ship) != 1), "missing/duplicate live member", failures)
 		for team in roster.ships_by_team:
 			var count: int = roster.ships_by_team[team].count(ship)
-			if count != (1 if team == ship.team_id else 0):
-				failures.append("stale/duplicate team member")
+			_Assert.keep(not (count != (1 if team == ship.team_id else 0)), "stale/duplicate team member", failures)

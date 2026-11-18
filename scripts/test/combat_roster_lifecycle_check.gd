@@ -1,5 +1,7 @@
 extends "res://scripts/test/automated_check_tree.gd"
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 var roster := CombatRoster.new()
 var failures: PackedStringArray = []
@@ -26,8 +28,7 @@ func _ship(pos: Vector2, team: int) -> Ship:
 
 
 func _expect(ok: bool, label: String) -> void:
-	if not ok:
-		failures.append(label)
+	_Assert.keep(ok, label, failures)
 
 
 func _run() -> void:

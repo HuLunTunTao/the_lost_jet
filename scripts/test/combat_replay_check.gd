@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：固定 tick 录制后回放，开火槽位一致。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const _Replay := preload("res://scripts/debug/combat_replay.gd")
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 
@@ -29,10 +31,8 @@ func _initialize() -> void:
 		for tick in 8:
 			_Replay.advance_physics()
 			var replayed := _Replay.command_for("TapeShip")
-			if not replayed.thrusting:
-				failures.append("tick %d missing thrust" % tick)
-			if not replayed.fire_slots[0]:
-				failures.append("tick %d missing fire slot 0" % tick)
+			_Assert.keep(replayed.thrusting, "tick %d missing thrust" % tick, failures)
+			_Assert.keep(replayed.fire_slots[0], "tick %d missing fire slot 0" % tick, failures)
 	var packed := SHIP_SCENE
 	if packed == null:
 		failures.append("missing ship scene")
