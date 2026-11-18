@@ -8,7 +8,7 @@ extends Weapon
 ## VFX: scene/vfx/laser_beam (MIT script/scene, CC-BY-NC-SA texture).
 
 const BEAM_SCENE: PackedScene = preload("res://scene/vfx/laser_beam/laser_beam.tscn")
-## Same mask as bullet.tscn / GDQuest player projectile_mask: ships + rocks.
+## 与动能弹相同的命中层：船体 + 岩石。
 const HIT_MASK: int = 6
 const SUSTAIN_SECONDS: float = 1.0
 const DEFAULT_DAMAGE_PER_SECOND: float = 300.0
@@ -26,8 +26,8 @@ var _damage_accum: float = 0.0
 var _sustain_left: float = 0.0
 
 
-func configure_from_loadout(def: WeaponLoadout, fallback_bullet_scene: PackedScene = null) -> void:
-	super.configure_from_loadout(def, fallback_bullet_scene)
+func configure_from_loadout(def: WeaponLoadout) -> void:
+	super.configure_from_loadout(def)
 	if def == null:
 		return
 	if def.damage > 0:

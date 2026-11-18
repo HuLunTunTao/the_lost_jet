@@ -265,8 +265,14 @@ func _check_turret_infinite_ammo(turret: StationTurret) -> PackedStringArray:
 		return failures
 	weapon.ammo = weapon.ammo_cost
 	_Assert.keep(weapon.has_ammo_for_shot(), "infinite ammo turret should pass has_ammo_for_shot", failures)
+	var ground := Ground.new()
+	ground.name = "TurretProjectileGround"
+	root.add_child(ground)
 	if weapon.try_fire(turret, Vector2.RIGHT, turret.team_id):
 		_Assert.keep(not (weapon.ammo != weapon.ammo_cost), "infinite ammo turret try_fire should not consume ammo", failures)
+	else:
+		failures.append("infinite ammo turret kinetic try_fire failed without a projectile pool")
+	ground.free()
 	_station.turret_invincible = true
 	var hp_before := turret.hp
 	turret.hit(99999)

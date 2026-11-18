@@ -5,7 +5,6 @@
 [ext_resource type="SpriteFrames" uid="uid://bchullframes01" path="res://resource/sprite/ship/klaed/battlecruiser_hull_frames.tres" id="3_hull"]
 [ext_resource type="SpriteFrames" uid="uid://bcengineframes01" path="res://resource/sprite/ship/klaed/battlecruiser_engine_frames.tres" id="4_engine"]
 [ext_resource type="Script" uid="uid://dacb7010yxp80" path="res://scripts/entity/ship/weapon_slot.gd" id="7_slot"]
-[ext_resource type="PackedScene" uid="uid://d2mh31wu1vnh8" path="res://scene/entity/plane/component/bullet.tscn" id="8_bullet"]
 [ext_resource type="Resource" uid="uid://bcruiserload01" path="res://resource/ship/battlecruiser_loadout.tres" id="9_loadout"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_hull"]
@@ -38,25 +37,21 @@ animation = &"jet0"
 [node name="WeaponSlot0" type="Node2D" parent="RotationNode"]
 position = Vector2(58, -18)
 script = ExtResource("7_slot")
-bullet_scene = ExtResource("8_bullet")
 accepted_sizes = Array[int]([1, 2])
 
 [node name="WeaponSlot1" type="Node2D" parent="RotationNode"]
 position = Vector2(62, 0)
 script = ExtResource("7_slot")
-bullet_scene = ExtResource("8_bullet")
 accepted_sizes = Array[int]([1, 2])
 
 [node name="WeaponSlot2" type="Node2D" parent="RotationNode"]
 position = Vector2(58, 18)
 script = ExtResource("7_slot")
-bullet_scene = ExtResource("8_bullet")
 accepted_sizes = Array[int]([1, 2])
 
 [node name="WeaponSlot3" type="Node2D" parent="RotationNode"]
 position = Vector2(52, 0)
 script = ExtResource("7_slot")
-bullet_scene = ExtResource("8_bullet")
 accepted_sizes = Array[int]([1, 2])
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="RotationNode"]

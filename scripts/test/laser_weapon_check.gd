@@ -10,8 +10,11 @@ var _ship: Ship
 
 func _initialize() -> void:
 	var ship_scene := load("res://scene/entity/ship/ship.tscn") as PackedScene
+	var ground := Ground.new()
+	ground.name = "LaserCheckGround"
+	root.add_child(ground)
 	_ship = ship_scene.instantiate() as Ship
-	root.add_child(_ship)
+	ground.add_child(_ship)
 	process_frame.connect(_run_check, CONNECT_ONE_SHOT)
 
 

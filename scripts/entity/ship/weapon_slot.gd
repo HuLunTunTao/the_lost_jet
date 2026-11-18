@@ -3,7 +3,6 @@ extends Node2D
 
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
 
-@export var bullet_scene: PackedScene
 ## 这个硬点能装的规格。不匹配则拒装，避免巡洋重炮塞进战机槽却无声失败。
 @export var accepted_sizes: Array[WeaponLoadout.Size] = [
 	WeaponLoadout.Size.LIGHT,
@@ -37,7 +36,7 @@ func apply_definition(def: WeaponLoadout) -> void:
 		push_error("WeaponSlot %s rejects size %s" % [name, def.size])
 		return
 	_ensure_weapon(def)
-	weapon.configure_from_loadout(def, bullet_scene)
+	weapon.configure_from_loadout(def)
 
 
 func ammo_percent() -> int:

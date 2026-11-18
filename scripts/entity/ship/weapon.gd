@@ -16,7 +16,7 @@ var _ammo_regen_bank: float = 0.0
 static var block_laser_and_melee: bool = false
 
 
-func configure_from_loadout(def: WeaponLoadout, _fallback_bullet_scene: PackedScene = null) -> void:
+func configure_from_loadout(def: WeaponLoadout) -> void:
 	if def == null:
 		return
 	var named := def.display_name.strip_edges()

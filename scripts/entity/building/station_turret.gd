@@ -146,7 +146,6 @@ func _setup_slots() -> void:
 		rotation_node = Node2D.new()
 		rotation_node.name = "RotationNode"
 		add_child(rotation_node)
-	var bullet: PackedScene = load("res://scene/entity/plane/component/bullet.tscn") as PackedScene
 	## 用工厂而不是 .tres：避免和 laser_weapon 场景在 _ready 里互相 load。
 	var loadout := ShipLoadout.make_default()
 	var defs: Array = loadout.weapons if loadout else []
@@ -159,8 +158,6 @@ func _setup_slots() -> void:
 			rotation_node.add_child(slot)
 		elif slot.get_script() != SLOT_SCRIPT:
 			slot.set_script(SLOT_SCRIPT)
-		if slot.get("bullet_scene") == null and bullet:
-			slot.set("bullet_scene", bullet)
 		weapon_slots.append(slot)
 		if i < defs.size() and slot.has_method("apply_definition"):
 			slot.apply_definition(defs[i])

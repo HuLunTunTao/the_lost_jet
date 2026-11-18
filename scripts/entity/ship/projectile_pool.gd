@@ -1,8 +1,7 @@
 class_name ProjectilePool
 extends Node2D
 
-## Ground 上的弹体池。节点弹在这里复用；动能模拟和 MultiMesh 分别交给旁边的脚本。
-## 无 Ground 的验收场景仍 instantiate / queue_free 节点弹。
+## Ground 上的动能弹池。数值状态在原生模拟里，这里只负责发射、计数和把绘制缓冲交给 MultiMesh。
 ## 同队接触：只对敌方结算伤害；友军穿过去，避免旧 move_and_collide 卡在友军身上不退役。
 
 const GROUND_GROUP := &"ground"
@@ -10,9 +9,6 @@ const _Probe := preload("res://scripts/debug/perf_probe.gd")
 const _Kinetic := preload("res://scripts/entity/ship/projectile_kinetic.gd")
 const _Sprites := preload("res://scripts/entity/ship/projectile_sprites.gd")
 
-var _inactive_by_scene: Dictionary = {}
-var _live: Array = []
-var _node_live: int = 0
 var _kinetic = _Kinetic.new()
 var _sprites = _Sprites.new()
 
@@ -61,14 +57,11 @@ func _ready() -> void:
 
 
 func idle_count() -> int:
-	var n := 0
-	for key in _inactive_by_scene.keys():
-		n += (_inactive_by_scene[key] as Array).size()
-	return n + _kinetic.idle_count()
+	return _kinetic.idle_count()
 
 
 func live_count() -> int:
-	return kinetic_count() + _node_live
+	return kinetic_count()
 
 
 func kinetic_count() -> int:
@@ -92,57 +85,12 @@ func spawn_kinetic(
 	_kinetic.spawn(self, origin, direction, team_id, damage, color, speed, damage_type, owner)
 
 
-func acquire(scene: PackedScene) -> Node:
-	if scene == null:
-		return null
-	var key := scene.resource_path
-	if key.is_empty():
-		key = str(scene.get_instance_id())
-	var idle: Array = _inactive_by_scene.get(key, [])
-	var bullet: Node = null
-	while not idle.is_empty() and bullet == null:
-		var candidate = idle.pop_back()
-		if is_instance_valid(candidate):
-			bullet = candidate
-	_inactive_by_scene[key] = idle
-	if bullet == null:
-		bullet = scene.instantiate()
-		bullet.set_meta(&"pool_scene_key", key)
-		_Probe.bump(&"projectile.alloc")
-	else:
-		_Probe.bump(&"projectile.reuse")
-	bullet.set_meta(&"projectile_pool", self)
-	_node_live += 1
-	_live.append(bullet)
-	_Probe.bump(&"projectile.acquire")
-	_Probe.note_peak(&"projectile.live", float(live_count()))
-	_Probe.note_peak(&"projectile.idle", float(idle_count()))
-	if bullet.has_method("prepare_pooled"):
-		bullet.call("prepare_pooled")
-	else:
-		bullet.set_process(false)
-	return bullet
-
-
 func tick(delta: float) -> void:
 	var sim_started := _Probe.begin()
 	if not _kinetic.ensure(self):
 		return
 	if not _kinetic.advance(self, delta):
 		return
-	var write := 0
-	for i in _live.size():
-		var bullet = _live[i]
-		if not is_instance_valid(bullet):
-			continue
-		if bullet.get_parent() != null and bullet.has_method("batch_tick"):
-			bullet.call("batch_tick", delta)
-		if is_instance_valid(bullet) and bullet.get_parent() != null:
-			_live[write] = bullet
-			write += 1
-	if write != _live.size():
-		_live.resize(write)
-	_node_live = write
 	_Probe.end(&"ProjectilePool.sim", sim_started)
 	var upload_started := _Probe.begin()
 	_upload_sprites()
@@ -153,39 +101,8 @@ func _upload_sprites() -> void:
 	_sprites.upload(self, _kinetic)
 
 
-func release(bullet: Node) -> void:
-	if not is_instance_valid(bullet):
-		return
-	_node_live = maxi(0, _node_live - 1)
-	var parent := bullet.get_parent()
-	if parent:
-		parent.remove_child(bullet)
-	if bullet.has_method("set_process"):
-		bullet.set_process(false)
-	if bullet is CharacterBody2D:
-		(bullet as CharacterBody2D).velocity = Vector2.ZERO
-	var key := String(bullet.get_meta(&"pool_scene_key", ""))
-	if key.is_empty() and bullet.scene_file_path:
-		key = bullet.scene_file_path
-	if not _inactive_by_scene.has(key):
-		_inactive_by_scene[key] = []
-	(_inactive_by_scene[key] as Array).append(bullet)
-	_Probe.bump(&"projectile.release")
-	_Probe.note_peak(&"projectile.idle", float(idle_count()))
-
-
 func _exit_tree() -> void:
 	_kinetic.release_native()
-	for bullet in _live:
-		if is_instance_valid(bullet) and bullet.get_parent() == null:
-			bullet.free()
-	_live.clear()
-	for key in _inactive_by_scene.keys():
-		for bullet in _inactive_by_scene[key]:
-			if is_instance_valid(bullet):
-				bullet.free()
-	_inactive_by_scene.clear()
-	_node_live = 0
 	_kinetic.reset_static()
 	_sprites.reset()
 
