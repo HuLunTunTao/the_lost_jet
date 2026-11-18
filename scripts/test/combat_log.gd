@@ -1,4 +1,3 @@
-class_name CombatLog
 extends Node
 
 ## 战场文件日志：生成/命中/阵亡/站体恢复、定时普查。挂到任意 Ground 下即可。

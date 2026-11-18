@@ -2,7 +2,6 @@ extends "res://scripts/test/automated_check_tree.gd"
 
 ## 同一套合同分别运行原查询、原查询+细分探针与原生候选接口；不把帧尾扣血当作等价。
 const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
-const _CandidateRoster := preload("res://scripts/test/projectile_candidate_roster.gd")
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
 var _failures: PackedStringArray = []
 var _events: Array = []
@@ -75,7 +74,7 @@ func _fixture(mode: String) -> Fixture:
 	_events = []
 	var fixture := Fixture.new()
 	fixture.name = "CollisionFixture"
-	fixture.combat_roster = _CandidateRoster.new()
+	fixture.combat_roster = CombatRoster.new()
 	fixture.projectile_pool = _Pool.new()
 	root.add_child(fixture)
 	fixture.add_to_group(&"ground")
@@ -173,7 +172,7 @@ func _check_expiry_swap(mode: String) -> void:
 	_target(fixture, "Target", Vector2(45, 0))
 	for damage in [1, 2, 3]:
 		_spawn(fixture, damage)
-	fixture.projectile_pool.set_kinetic_lifetime(0, 0.01)
+	fixture.projectile_pool._simulation.call("set_lifetime", 0, 0.01)
 	fixture.projectile_pool.tick(0.1)
 	_expect(_events == [["Target", 3], ["Target", 2]], mode + ": expiry swap order changed")
 	_finish_case(fixture, mode)

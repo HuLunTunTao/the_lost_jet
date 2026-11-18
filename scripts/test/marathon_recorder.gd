@@ -1,4 +1,3 @@
-class_name MarathonRecorder
 extends RefCounted
 
 ## 长跑流式记录：perf 10Hz / agg 1Hz / units 5s / buckets 15s。不在内存攒全量帧。

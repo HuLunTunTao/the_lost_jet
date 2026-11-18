@@ -1,4 +1,3 @@
-class_name CombatBenchHooks
 extends Node
 
 ## 正式压测钩子：隔离层、缩放单位、snapshot。挂到任意 Ground 下。
