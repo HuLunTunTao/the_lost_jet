@@ -6,7 +6,7 @@ const _Assert := preload("res://scripts/test/check_assert.gd")
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
 const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
-const _NATIVE := ["ProjectileSimulation", "ProjectileDrawBuilder", "CombatCandidateQuery", "NpcController"]
+const _NATIVE := ["ProjectileSimulation", "CombatCandidateQuery", "NpcController"]
 const _SPRITE_OFFSET := Vector2(7.0, -0.5)
 
 
