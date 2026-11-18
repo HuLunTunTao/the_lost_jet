@@ -2,12 +2,11 @@
 
 三平台的统一入口、工具链和验收经验见 [构建与测试指南](TESTING.md)。设备配置和单次运行日志不放在公开文档中。
 
-本模块注册四个原生接口。所有平台都只走这些类；类不存在就是失败，没有脚本兜底。iOS arm64 与 Intel Mac（x86_64）的 debug/release 库按 `combat.gdextension` 放在 `bin/`。没有做签名、真机或加载验收。
+本模块注册三个原生接口。所有平台都只走这些类；类不存在就是失败，没有脚本兜底。iOS arm64 与 Intel Mac（x86_64）的 debug/release 库按 `combat.gdextension` 放在 `bin/`。没有做签名、真机或加载验收。
 
 | 接口 | 职责 | 接入方式 |
 |---|---|---|
-| `ProjectileDrawBuilder` | 生成 MultiMesh 绘制数据 | 动能模拟直接复用其纯计算核心 |
-| `ProjectileSimulation` | 动能弹状态、移动、命中及即时伤害桥接 | 唯一动能弹状态 |
+| `ProjectileSimulation` | 动能弹状态、移动、命中及即时伤害桥接；`build_draw` 直接调用 `core/projectile_draw` | 唯一动能弹状态与绘制数据 |
 | `CombatCandidateQuery` | 保留空间桶顺序的数值 ID 索引 | 唯一候选查询 |
 | `NpcController` | 完整 NPC 决策，输出 ShipCommand | 唯一 NPC 决策 |
 
