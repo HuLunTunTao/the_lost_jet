@@ -1,4 +1,3 @@
-class_name ObserverCamera
 extends Camera2D
 
 ## 调试观测者：观察 / 跟踪 / 操作。观察时不显示玩家 HUD；左键选舰或炮塔。

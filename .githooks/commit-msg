@@ -1,0 +1,32 @@
+#!/bin/sh
+# 轻量提交说明检查。启用：git config core.hooksPath .githooks
+# 首行：<type>(<scope>): <含中文的标题>
+# type：feat fix refactor perf test docs build ci chore
+# 合并、回退、fixup、squash 不检查。
+
+msg_file=$1
+if [ -z "$msg_file" ] || [ ! -f "$msg_file" ]; then
+	echo "commit-msg: missing message file" >&2
+	exit 1
+fi
+
+python3 - "$msg_file" << 'PY'
+import re
+import sys
+
+line = open(sys.argv[1], encoding="utf-8").readline().strip()
+if line.startswith(("Merge ", "Revert ", "fixup! ", "squash! ")):
+    sys.exit(0)
+pattern = re.compile(
+    r"^(feat|fix|refactor|perf|test|docs|build|ci|chore)"
+    r"(\([A-Za-z0-9._-]+\))?: \S.*[\u4e00-\u9fff]"
+)
+if pattern.match(line):
+    sys.exit(0)
+sys.stderr.write(
+    "提交说明首行需要是：<type>(<scope>): <中文标题>\n"
+    "type 只允许 feat、fix、refactor、perf、test、docs、build、ci、chore。\n"
+    "收到：%s\n" % (line or "(空)")
+)
+sys.exit(1)
+PY

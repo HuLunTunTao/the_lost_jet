@@ -9,7 +9,7 @@ const _Census := preload("res://scripts/ground/combat_census.gd")
 @export var census_interval: float = 0.35
 ## 有 CombatLog 时与其共用开局时钟；空则自 _ready 起算
 @export var combat_log_path: NodePath = NodePath("../CombatLog")
-## H 切换左上角 overlay；有 ObserverCamera 时由相机统一处理，此处应关闭
+## H 切换左上角 overlay；观察相机在场时由它统一处理，此处应关闭
 @export var toggle_input_enabled: bool = true
 @export var toggle_key: Key = KEY_H
 
@@ -49,7 +49,8 @@ func _ready() -> void:
 
 func _defer_toggle_input_owner() -> void:
 	var cam := get_viewport().get_camera_2d() if get_viewport() else null
-	if cam is ObserverCamera:
+	# 观察相机提供 enter_control。不引用测试脚本，避免把它放进生产全局类。
+	if cam != null and cam.has_method("enter_control"):
 		toggle_input_enabled = false
 
 

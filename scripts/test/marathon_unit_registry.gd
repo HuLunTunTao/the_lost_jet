@@ -1,4 +1,3 @@
-class_name MarathonUnitRegistry
 extends RefCounted
 
 ## 长跑记录用稳定 uid：初始槽位固定，REPLACE 补员沿用 recipe 内 uid。

@@ -97,7 +97,9 @@ func _scan_dir(path: String, found: Array[PackedScene]) -> void:
 	var file_name := dir.get_next()
 	while file_name != "":
 		if dir.current_is_dir() and not file_name.begins_with("."):
-			_scan_dir(path.path_join(file_name), found)
+			# 测试场景不在生产预热里。否则启动会 load 整个 scene/test。
+			if file_name != "test":
+				_scan_dir(path.path_join(file_name), found)
 		elif file_name.ends_with(".tscn"):
 			var packed := load(path.path_join(file_name)) as PackedScene
 			if packed != null and _packed_wants_prewarm(packed):
