@@ -1,7 +1,7 @@
 class_name ShipLoadout
 extends Resource
 
-## 船体属性来源。与 default_ship_loadout.tres 对齐，避免工厂和资源两套数。
+## 船体属性来源。工厂保留自己的 HP 和盾；四槽武器从默认资源复制，不在代码里再写一套。
 @export var hp_max: int = 500
 @export var shield_max: float = 160.0
 @export var shield_regen_delay: float = 3.0
@@ -44,72 +44,16 @@ static func make_default() -> ShipLoadout:
 	loadout.propulsion_acceleration = 100.0
 	loadout.rotation_speed = 10.0
 	loadout.zeta = 25.0
-	loadout.weapons = [
-		_make_weapon(40, Color(0.35, 0.65, 1.0, 1.0), 450.0, 900.0, 600, "脉冲弹"),
-		_make_laser_weapon(),
-		_make_weapon(28, Color(0.3, 1.0, 0.4, 1.0), 450.0, 900.0, 600, "脉冲弹"),
-		_make_melee_weapon(),
-	]
+	# load() 而不是 preload：默认资源的脚本就是本类，互相 preload 会在冷导入时成环。
+	var source := load("res://resource/ship/default_ship_loadout.tres") as ShipLoadout
+	if source == null:
+		push_error("ShipLoadout.make_default: missing default_ship_loadout.tres")
+		return loadout
+	var copied: Array[WeaponLoadout] = []
+	for weapon in source.weapons:
+		if weapon == null:
+			copied.append(null)
+		else:
+			copied.append(weapon.duplicate(true) as WeaponLoadout)
+	loadout.weapons = copied
 	return loadout
-
-
-static func _make_weapon(
-		max_ammo: int,
-		color: Color,
-		preferred_range: float = 450.0,
-		max_range: float = 900.0,
-		bullet_speed: int = 600,
-		display_name: String = "脉冲弹"
-	) -> WeaponLoadout:
-	var weapon := WeaponLoadout.new()
-	weapon.kind = WeaponLoadout.Kind.PROJECTILE
-	weapon.damage_type = CombatDamage.Type.KINETIC
-	weapon.size = WeaponLoadout.Size.LIGHT
-	weapon.display_name = display_name
-	weapon.max_ammo = max_ammo
-	weapon.ammo_cost = 1
-	weapon.ammo_regen_per_sec = 0.4
-	weapon.damage = 30
-	weapon.cooldown = 0.5
-	weapon.bullet_speed = bullet_speed
-	weapon.color = color
-	weapon.preferred_range = preferred_range
-	weapon.max_range = max_range
-	return weapon
-
-
-static func _make_laser_weapon() -> WeaponLoadout:
-	var weapon := WeaponLoadout.new()
-	weapon.kind = WeaponLoadout.Kind.LASER
-	weapon.damage_type = CombatDamage.Type.ENERGY
-	weapon.size = WeaponLoadout.Size.MEDIUM
-	weapon.weapon_scene = preload("res://scene/entity/ship/laser_weapon.tscn")
-	weapon.display_name = "聚焦激光"
-	weapon.max_ammo = 100
-	weapon.ammo_cost = 10 # 10% of max_ammo
-	weapon.ammo_regen_per_sec = 1.2
-	weapon.damage = 300 # GDQuest laser_gun.tscn damage_per_second
-	weapon.cooldown = 2.0
-	weapon.color = Color(0.3, 0.65, 1.0, 1.0)
-	weapon.preferred_range = 250.0
-	weapon.max_range = 1400.0
-	return weapon
-
-
-static func _make_melee_weapon() -> WeaponLoadout:
-	var weapon := WeaponLoadout.new()
-	## Kind 仍是圈伤发射方式；伤害类型与光束同属能量，方便装甲减免。
-	weapon.kind = WeaponLoadout.Kind.MELEE
-	weapon.damage_type = CombatDamage.Type.ENERGY
-	weapon.size = WeaponLoadout.Size.MEDIUM
-	weapon.weapon_scene = preload("res://scene/entity/ship/melee_weapon.tscn")
-	weapon.display_name = "近战圈"
-	weapon.max_ammo = 16
-	weapon.ammo_cost = 1
-	weapon.ammo_regen_per_sec = 0.25
-	weapon.damage = 90
-	weapon.cooldown = 1.2
-	weapon.color = Color(0.2, 1.0, 0.35, 1.0)
-	weapon.preferred_range = 0.0
-	weapon.max_range = 0.0
-	return weapon

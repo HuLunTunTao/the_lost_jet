@@ -107,19 +107,10 @@ func _keep_ship_in_arena(candidate: Variant) -> void:
 
 
 func _setup_player() -> void:
+	# 船体和武器数值在 recruitment_battlecruiser_loadout.tres。
+	# Ship._ready 已经按那份资源装配。这里只留一份本局可写的副本，供强化改写。
 	var loadout := _player.loadout.duplicate(true) as ShipLoadout
-	loadout.shield_max = 90.0
-	loadout.fuel_usage_rate = 1.4
-	loadout.fuel_regen_rate = 1.0
-	loadout.weapons[0].damage = 58
-	loadout.weapons[0].cooldown = 0.3
-	loadout.weapons[0].max_ammo = 72
-	loadout.weapons[0].ammo_regen_per_sec = 4.0
-	loadout.weapons[2].damage = 48
-	loadout.weapons[2].cooldown = 0.45
 	_player.loadout = loadout
-	_player._apply_loadout()
-	_player._setup_weapon_slots()
 	_base_damage.clear()
 	_base_cooldown.clear()
 	for definition in loadout.weapons:
@@ -284,6 +275,7 @@ func _apply_weapon_modifiers() -> void:
 		var weapon := _player.weapon_slots[i].weapon
 		if weapon == null:
 			continue
+		# 只改这一发需要的伤害和冷却。弹药、回弹累计和剩余冷却留在武器上。
 		weapon.cooldown = definition.cooldown
 		if weapon is LaserWeapon:
 			(weapon as LaserWeapon).damage_per_second = float(definition.damage)

@@ -43,6 +43,16 @@ func _run_check() -> void:
 	var hud := _ground.player_hud as RecruitmentHud
 	_Assert.keep(player is BattlecruiserShip, "player is not the battlecruiser", _failures)
 	_Assert.keep(not (player.hp_max != 1500 or player.hp != 1500), "player HP loadout not applied", _failures)
+	_Assert.keep(is_equal_approx(player.shield_max, 90.0), "player shield %s, expected 90" % player.shield_max, _failures)
+	_Assert.keep(is_equal_approx(player.fuel_usage_rate, 1.4), "player fuel use %s, expected 1.4" % player.fuel_usage_rate, _failures)
+	_Assert.keep(is_equal_approx(player.fuel_regen_rate, 1.0), "player fuel regen %s, expected 1.0" % player.fuel_regen_rate, _failures)
+	var q := player.weapon_slots[0].weapon
+	var e := player.weapon_slots[2].weapon
+	_Assert.keep(q != null and q.get("damage") == 58 and is_equal_approx(q.cooldown, 0.3) and q.max_ammo == 72 and is_equal_approx(q.ammo_regen_per_sec, 4.0), "Q loadout was not applied once from the tres", _failures)
+	_Assert.keep(e != null and e.get("damage") == 48 and is_equal_approx(e.cooldown, 0.45), "E loadout was not applied once from the tres", _failures)
+	_Assert.keep(player.weapon_slots[1].weapon == null, "W slot should stay empty", _failures)
+	var disk := load("res://resource/ship/recruitment_battlecruiser_loadout.tres") as ShipLoadout
+	_Assert.keep(player.loadout != disk and player.loadout.weapons[0] != disk.weapons[0], "run loadout aliases the tres or its Q weapon", _failures)
 	_Assert.keep(not (player.get_node("Pilot") is not PlayerMousePilot), "manual player pilot missing", _failures)
 	_Assert.keep(not (player.weapon_slots[0].weapon == null or not (player.weapon_slots[3].weapon is LaserWeapon)), "battlecruiser weapons not equipped", _failures)
 	_Assert.keep(not (player.loadout.weapons[3].kind != WeaponLoadout.Kind.LASER), "B weapon loadout is not laser", _failures)
@@ -74,6 +84,15 @@ func _run_check() -> void:
 	for i in 3:
 		await physics_frame
 	_Assert.keep(not (player.loadout.weapons[0].damage <= damage_before), "attack pickup collision did not increase damage", _failures)
+	var q_weapon := player.weapon_slots[0].weapon
+	q_weapon.ammo = 3
+	q_weapon.cooldown_left = 0.17
+	q_weapon._ammo_regen_bank = 0.4
+	_ground._apply_weapon_modifiers()
+	_Assert.keep(q_weapon.ammo == 3, "upgrade reset ammo to %s" % q_weapon.ammo, _failures)
+	_Assert.keep(is_equal_approx(q_weapon.cooldown_left, 0.17), "upgrade reset cooldown_left to %s" % q_weapon.cooldown_left, _failures)
+	_Assert.keep(is_equal_approx(q_weapon._ammo_regen_bank, 0.4), "upgrade reset ammo regen bank to %s" % q_weapon._ammo_regen_bank, _failures)
+	_Assert.keep(disk.weapons[0].damage == 58, "upgrade leaked into the tres Q damage", _failures)
 	player.hp = 100
 	_ground._on_pickup_collected(RecruitmentPickup.Kind.HEAL, 48.0)
 	_Assert.keep(not (player.hp != 148), "heal pickup did not restore HP", _failures)
@@ -102,8 +121,11 @@ func _run_check() -> void:
 	if replayed == null or replayed.get_instance_id() == previous_id or int(replayed.get("_wave")) != 1:
 		_failures.append("replay button did not restart the run")
 	else:
-		replayed.set("_time_left", 0.01)
-		await process_frame
+		replayed.set("_time_left", 0.0)
+		for _i in 5:
+			await process_frame
+			if int(replayed.get("_state")) == RecruitmentGround.RunState.FINISHED:
+				break
 		_Assert.keep(not (int(replayed.get("_state")) != RecruitmentGround.RunState.FINISHED), "three-minute limit did not end the run", _failures)
 		(replayed.player_hud as RecruitmentHud).home_requested.emit()
 	for i in 12:

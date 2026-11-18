@@ -8,13 +8,18 @@
 script = ExtResource("2_weapon")
 size = 1
 display_name = "脉冲弹"
-max_ammo = 60
+max_ammo = 72
+ammo_regen_per_sec = 4.0
+damage = 58
+cooldown = 0.3
 
 [sub_resource type="Resource" id="Weapon_e"]
 script = ExtResource("2_weapon")
 size = 1
 display_name = "脉冲弹"
 max_ammo = 40
+damage = 48
+cooldown = 0.45
 color = Color(0.3, 1, 0.4, 1)
 
 [sub_resource type="Resource" id="Weapon_b"]
@@ -36,9 +41,10 @@ max_range = 1400.0
 [resource]
 script = ExtResource("1_loadout")
 hp_max = 1500
-shield_max = 280.0
+shield_max = 90.0
 fuel_amount_max = 220.0
-fuel_usage_rate = 1.6
+fuel_usage_rate = 1.4
+fuel_regen_rate = 1.0
 propulsion_acceleration = 70.0
 rotation_speed = 6.5
 zeta = 18.0
