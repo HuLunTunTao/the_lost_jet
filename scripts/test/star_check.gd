@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：恒星材质接到噪声纹理，并带像素化与圆形日冕参数。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 var _failures: PackedStringArray = []
 
 func _initialize() -> void:
@@ -16,20 +18,15 @@ func _check_shader() -> PackedStringArray:
 	if mat == null or mat.shader == null:
 		failures.append("missing star_material")
 		return failures
-	if mat.shader.resource_path != "res://resource/shader/space/star.gdshader":
-		failures.append("star shader path %s" % mat.shader.resource_path)
+	_Assert.keep(not (mat.shader.resource_path != "res://resource/shader/space/star.gdshader"), "star shader path %s" % mat.shader.resource_path, failures)
 	var noise: Variant = mat.get_shader_parameter("noise_texture")
-	if noise == null:
-		failures.append("star noise_texture is empty")
+	_Assert.keep(not (noise == null), "star noise_texture is empty", failures)
 	var cells: Variant = mat.get_shader_parameter("pixel_cells")
-	if cells == null or float(cells) < 8.0:
-		failures.append("pixel_cells should stylize the interior")
+	_Assert.keep(not (cells == null or float(cells) < 8.0), "pixel_cells should stylize the interior", failures)
 	var core: Variant = mat.get_shader_parameter("core_radius")
-	if core == null or float(core) <= 0.0 or float(core) >= 1.0:
-		failures.append("core_radius should leave a corona ring")
+	_Assert.keep(not (core == null or float(core) <= 0.0 or float(core) >= 1.0), "core_radius should leave a corona ring", failures)
 	var glow: Variant = mat.get_shader_parameter("outer_glow_level")
-	if glow == null or float(glow) <= 0.0:
-		failures.append("outer_glow_level should be > 0")
+	_Assert.keep(not (glow == null or float(glow) <= 0.0), "outer_glow_level should be > 0", failures)
 	return failures
 
 
@@ -48,26 +45,19 @@ func _check_scene() -> PackedStringArray:
 	star.set("pixel_cells", 32.0)
 	star.set("animation_speed", 2.0)
 	star.set("dark_color", Color(0.9, 0.05, 0.0, 1.0))
-	if absf(float(star.get("pixel_cells")) - 32.0) > 0.1:
-		failures.append("pixel_cells export did not stick")
-	if absf(float(star.get("animation_speed")) - 2.0) > 0.01:
-		failures.append("animation_speed export did not stick")
-	if absf(float(star.get("body_diameter")) - 400.0) > 0.1:
-		failures.append("body_diameter export did not stick")
+	_Assert.keep(not (absf(float(star.get("pixel_cells")) - 32.0) > 0.1), "pixel_cells export did not stick", failures)
+	_Assert.keep(not (absf(float(star.get("animation_speed")) - 2.0) > 0.01), "animation_speed export did not stick", failures)
+	_Assert.keep(not (absf(float(star.get("body_diameter")) - 400.0) > 0.1), "body_diameter export did not stick", failures)
 	var core := star.get_node_or_null("Core") as Sprite2D
 	if core == null:
 		failures.append("star Core missing")
 		star.free()
 		return failures
-	if core.material != null:
-		failures.append("star Core should display the cell bake, not run the shader at screen size")
+	_Assert.keep(not (core.material != null), "star Core should display the cell bake, not run the shader at screen size", failures)
 	var bake := star.get_node_or_null("CellViewport/Bake") as ColorRect
-	if bake == null or bake.material == null:
-		failures.append("star cell bake missing shader material")
-	if core.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST:
-		failures.append("star Core should use nearest filter")
-	if star.get_node_or_null("VfxPrewarmEntry") == null:
-		failures.append("star missing VfxPrewarmEntry")
+	_Assert.keep(not (bake == null or bake.material == null), "star cell bake missing shader material", failures)
+	_Assert.keep(not (core.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST), "star Core should use nearest filter", failures)
+	_Assert.keep(not (star.get_node_or_null("VfxPrewarmEntry") == null), "star missing VfxPrewarmEntry", failures)
 	star.free()
 	return failures
 

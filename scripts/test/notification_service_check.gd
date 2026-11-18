@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：NotificationHud 立即替换、定时淡出。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const HUD_SCENE: PackedScene = preload("res://scene/ui/hud/notification_hud.tscn")
 const HUD := preload("res://scripts/ui/hud/notification_hud.gd")
 
@@ -30,13 +32,11 @@ func _check_hud(hud: Node) -> PackedStringArray:
 	await process_frame
 	hud.push("第二条", "", 0.0, HUD.Style.CONTROL, true)
 	await process_frame
-	if hud.current_title() != "第二条":
-		failures.append("replace should update title immediately, got '%s'" % hud.current_title())
+	_Assert.keep(not (hud.current_title() != "第二条"), "replace should update title immediately, got '%s'" % hud.current_title(), failures)
 	hud.push("淡出测试", "", 0.05, HUD.Style.NEUTRAL, true)
 	await create_timer(0.9).timeout
 	await process_frame
-	if hud.is_showing():
-		failures.append("timed notification should fade out")
+	_Assert.keep(not (hud.is_showing()), "timed notification should fade out", failures)
 	return failures
 
 

@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：太空站被毁时守卫暂停围绕；恢复后重新生效并弹出卡住的飞船。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const STATION_SCENE: PackedScene = preload("res://scene/entity/building/space_station.tscn")
 const SHIP_SCENE: PackedScene = preload("res://scene/entity/ship/ship.tscn")
 const _Pilot := preload("res://scripts/entity/ship/npc/npc_pilot.gd")
@@ -26,22 +28,16 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var failures: PackedStringArray = []
-	if _npc.live_guard_target() != _station:
-		failures.append("guard should track live station")
+	_Assert.keep(not (_npc.live_guard_target() != _station), "guard should track live station", failures)
 	_station.hit(_station.hp_max)
-	if not _station.is_destroyed:
-		failures.append("station should be destroyed")
-	if _npc.live_guard_target() != null:
-		failures.append("destroyed station should not be a live guard target")
-	if _npc.guard_target != _station:
-		failures.append("guard_target ref should remain for restore")
+	_Assert.keep(_station.is_destroyed, "station should be destroyed", failures)
+	_Assert.keep(not (_npc.live_guard_target() != null), "destroyed station should not be a live guard target", failures)
+	_Assert.keep(not (_npc.guard_target != _station), "guard_target ref should remain for restore", failures)
 	_guard.global_position = _station.global_position
 	_station.restore()
-	if _npc.live_guard_target() != _station:
-		failures.append("restored station should be live guard target again")
+	_Assert.keep(not (_npc.live_guard_target() != _station), "restored station should be live guard target again", failures)
 	var q: Dictionary = _Hull.query_body(_station, _guard.global_position, _guard.hull_radius())
-	if float(q.get("sdf", 0.0)) < 0.0:
-		failures.append("restore should eject overlapping guard ship")
+	_Assert.keep(not (float(q.get("sdf", 0.0)) < 0.0), "restore should eject overlapping guard ship", failures)
 	if failures.is_empty():
 		print("station_guard_restore_check: OK")
 		quit(0)

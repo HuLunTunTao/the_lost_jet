@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：左右各 5 座同尺寸炮台；Q/W 两槽；能打非同队舰。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const STATION_SCENE := preload("res://scene/entity/building/space_station.tscn")
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
@@ -32,8 +34,7 @@ func _initialize() -> void:
 
 
 func _after_ready() -> void:
-	if _station.get_node_or_null("Hull") == null:
-		_failures.append("missing Hull")
+	_Assert.keep(not (_station.get_node_or_null("Hull") == null), "missing Hull", _failures)
 	var left: Array[StationTurret] = []
 	var right: Array[StationTurret] = []
 	var turrets: Array[StationTurret] = []
@@ -45,10 +46,8 @@ func _after_ready() -> void:
 				left.append(turret)
 			elif String(turret.name).begins_with("TurretRight"):
 				right.append(turret)
-	if left.size() != 5:
-		_failures.append("left turrets=%d, expected 5" % left.size())
-	if right.size() != left.size():
-		_failures.append("right turrets=%d, expected %d" % [right.size(), left.size()])
+	_Assert.keep(not (left.size() != 5), "left turrets=%d, expected 5" % left.size(), _failures)
+	_Assert.keep(not (right.size() != left.size()), "right turrets=%d, expected %d" % [right.size(), left.size()], _failures)
 	for turret in turrets:
 		if turret.scale != TURRET_SCALE:
 			_failures.append("%s scale=%s, expected %s" % [turret.name, turret.scale, TURRET_SCALE])
@@ -85,11 +84,9 @@ func _after_ready() -> void:
 			if absf((ys[i] - ys[i - 1]) - step) > 0.5:
 				_failures.append("left turret y not regular: %s" % ys)
 				break
-		if absf(left[0].position.x + right[0].position.x) > 0.5:
-			_failures.append("left/right should be mirrored on x")
+		_Assert.keep(not (absf(left[0].position.x + right[0].position.x) > 0.5), "left/right should be mirrored on x", _failures)
 	var portal := _station.get_node_or_null("Portal") as Area2D
-	if portal == null:
-		_failures.append("missing Portal Area2D")
+	_Assert.keep(not (portal == null), "missing Portal Area2D", _failures)
 	var north := _station.get_node_or_null("TurretNorth") as StationTurret
 	if north == null or north.get_node_or_null("CollisionShape2D") == null:
 		_failures.append("turret missing its own collision")
@@ -99,15 +96,11 @@ func _after_ready() -> void:
 		var station_hp := _station.hp
 		var before := north.hp
 		north.hit(40)
-		if north.hp != before - 40:
-			_failures.append("turret hit did not drop its own hp")
-		if _station.hp != station_hp:
-			_failures.append("turret hit leaked damage to the station")
+		_Assert.keep(not (north.hp != before - 40), "turret hit did not drop its own hp", _failures)
+		_Assert.keep(not (_station.hp != station_hp), "turret hit leaked damage to the station", _failures)
 		north.hit(99999)
-		if not north.is_destroyed:
-			_failures.append("turret should wreck at 0 hp")
-		if _station.hp != station_hp or _station.is_destroyed:
-			_failures.append("wrecking a turret should not wreck the station")
+		_Assert.keep(north.is_destroyed, "turret should wreck at 0 hp", _failures)
+		_Assert.keep(not (_station.hp != station_hp or _station.is_destroyed), "wrecking a turret should not wreck the station", _failures)
 	_failures.append_array(_check_auto_restore())
 	_probe_turret = _station.get_node_or_null("TurretRight2") as StationTurret
 	_enemy = SHIP_SCENE.instantiate() as Ship
@@ -128,10 +121,8 @@ func _wait_fire(frames_left: int) -> void:
 		_finish()
 		return
 	if frames_left <= 0:
-		if not _enemy_was_hurt():
-			_failures.append("turrets never damaged a hostile ship")
-		if not _probe_was_hit():
-			_failures.append("ray from outside did not hit a turret first")
+		_Assert.keep(_enemy_was_hurt(), "turrets never damaged a hostile ship", _failures)
+		_Assert.keep(_probe_was_hit(), "ray from outside did not hit a turret first", _failures)
 		_finish()
 		return
 	physics_frame.connect(_wait_fire.bind(frames_left - 1), CONNECT_ONE_SHOT)
@@ -139,8 +130,7 @@ func _wait_fire(frames_left: int) -> void:
 
 func _check_turret_target_stagger(turret: StationTurret) -> PackedStringArray:
 	var failures: PackedStringArray = []
-	if turret.get("TARGET_REFRESH_EVERY") != 3:
-		failures.append("StationTurret.TARGET_REFRESH_EVERY should be 3")
+	_Assert.keep(not (turret.get("TARGET_REFRESH_EVERY") != 3), "StationTurret.TARGET_REFRESH_EVERY should be 3", failures)
 	if not ("_cached_target" in turret):
 		failures.append("StationTurret missing _cached_target")
 		return failures
@@ -157,14 +147,12 @@ func _check_turret_target_stagger(turret: StationTurret) -> PackedStringArray:
 	second.global_position = turret.global_position + Vector2(900, 0)
 	root.add_child(second)
 	turret._physics_process(0.016)
-	if turret._cached_target != first:
-		failures.append("turret should acquire nearer ship first")
+	_Assert.keep(not (turret._cached_target != first), "turret should acquire nearer ship first", failures)
 	var phase := int(turret.get_instance_id() % 3)
 	turret._scan_age = 31 - phase
 	second.global_position = turret.global_position + Vector2(120, 0)
 	turret._physics_process(0.016)
-	if turret._cached_target == second:
-		failures.append("turret should keep cached target between refresh frames")
+	_Assert.keep(not (turret._cached_target == second), "turret should keep cached target between refresh frames", failures)
 	first.free()
 	second.free()
 	return failures
@@ -204,8 +192,7 @@ func _check_shared_target_matches_roster(turret: StationTurret) -> PackedStringA
 	(station as SpaceStation)._hostile_tick = -1
 	var shared: Ship = (station as SpaceStation).nearest_hostile_for(turret)
 	var linear: Ship = ground.combat_roster.nearest_hostile_ship(turret.global_position, turret.team_id, turret.engage_radius)
-	if shared != linear:
-		failures.append("shared turret target %s != roster %s" % [shared, linear])
+	_Assert.keep(not (shared != linear), "shared turret target %s != roster %s" % [shared, linear], failures)
 	for ship in ships:
 		if is_instance_valid(ship):
 			ship.free()
@@ -237,10 +224,8 @@ func _probe_was_hit() -> bool:
 
 func _check_auto_restore() -> PackedStringArray:
 	var failures: PackedStringArray = []
-	if _station.auto_restore:
-		failures.append("packed station should leave auto_restore off")
-	if _station.try_auto_restore():
-		failures.append("disabled auto restore should not fire")
+	_Assert.keep(not (_station.auto_restore), "packed station should leave auto_restore off", failures)
+	_Assert.keep(not (_station.try_auto_restore()), "disabled auto restore should not fire", failures)
 	_station.auto_restore = true
 	_station.restore_while_standing = false
 	var north := _station.get_node_or_null("TurretNorth") as StationTurret
@@ -251,15 +236,11 @@ func _check_auto_restore() -> PackedStringArray:
 			failures.append("auto restore should revive wrecked turret")
 	else:
 		_station.hit(_station.hp_max)
-		if not _station.is_destroyed:
-			failures.append("station should wreck for restore test")
-		if not _station.try_auto_restore():
-			failures.append("wrecked station should auto restore")
-		if _station.is_destroyed:
-			failures.append("auto restore should clear station wreck")
+		_Assert.keep(_station.is_destroyed, "station should wreck for restore test", failures)
+		_Assert.keep(_station.try_auto_restore(), "wrecked station should auto restore", failures)
+		_Assert.keep(not (_station.is_destroyed), "auto restore should clear station wreck", failures)
 	_station.restore_while_standing = false
-	if _station.try_auto_restore():
-		failures.append("healthy station should skip when restore_while_standing=false")
+	_Assert.keep(not (_station.try_auto_restore()), "healthy station should skip when restore_while_standing=false", failures)
 	_station.auto_restore = false
 	return failures
 
@@ -269,8 +250,7 @@ func _check_station_invincible() -> PackedStringArray:
 	var hp_before := _station.hp
 	_station.invincible = true
 	_station.hit(99999)
-	if _station.hp != hp_before:
-		failures.append("invincible station should ignore hit damage")
+	_Assert.keep(not (_station.hp != hp_before), "invincible station should ignore hit damage", failures)
 	_station.invincible = false
 	return failures
 
@@ -278,23 +258,19 @@ func _check_station_invincible() -> PackedStringArray:
 func _check_turret_infinite_ammo(turret: StationTurret) -> PackedStringArray:
 	var failures: PackedStringArray = []
 	_station.turret_infinite_ammo = true
-	if not turret.infinite_ammo:
-		failures.append("station turret_infinite_ammo should apply to turrets")
+	_Assert.keep(turret.infinite_ammo, "station turret_infinite_ammo should apply to turrets", failures)
 	var weapon: Weapon = turret.weapon_slots[0].weapon if not turret.weapon_slots.is_empty() else null
 	if weapon == null:
 		failures.append("turret infinite ammo check missing weapon")
 		return failures
 	weapon.ammo = weapon.ammo_cost
-	if not weapon.has_ammo_for_shot():
-		failures.append("infinite ammo turret should pass has_ammo_for_shot")
+	_Assert.keep(weapon.has_ammo_for_shot(), "infinite ammo turret should pass has_ammo_for_shot", failures)
 	if weapon.try_fire(turret, Vector2.RIGHT, turret.team_id):
-		if weapon.ammo != weapon.ammo_cost:
-			failures.append("infinite ammo turret try_fire should not consume ammo")
+		_Assert.keep(not (weapon.ammo != weapon.ammo_cost), "infinite ammo turret try_fire should not consume ammo", failures)
 	_station.turret_invincible = true
 	var hp_before := turret.hp
 	turret.hit(99999)
-	if turret.hp != hp_before:
-		failures.append("turret_invincible should apply to turrets")
+	_Assert.keep(not (turret.hp != hp_before), "turret_invincible should apply to turrets", failures)
 	_station.turret_invincible = false
 	turret.invincible = false
 	return failures

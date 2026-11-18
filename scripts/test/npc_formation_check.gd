@@ -2,6 +2,8 @@ extends "res://scripts/test/automated_check_tree.gd"
 
 ## Headless：编队槽位几何、建筑受击摧毁后网格打通、验收场景 90s 内抵达。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const FORMATION_SCRIPT := preload("res://scripts/entity/ship/npc/npc_formation.gd")
 const NAV_SCRIPT := preload("res://scripts/entity/ship/npc/npc_nav_grid.gd")
 const BUILDING_SCENE := preload("res://scene/entity/building/building.tscn")
@@ -54,13 +56,11 @@ func _check_wedge_slots() -> PackedStringArray:
 	var b: Vector2 = f.slot_position(1)
 	var c: Vector2 = f.slot_position(2)
 	var bc := b.distance_to(c)
-	if bc < 110.0 * 0.8:
-		failures.append("WEDGE slot 1-2 distance %s, expected >= 88" % bc)
+	_Assert.keep(not (bc < 110.0 * 0.8), "WEDGE slot 1-2 distance %s, expected >= 88" % bc, failures)
 	f.anchor_heading = PI * 0.5
 	var b2: Vector2 = f.slot_position(1)
 	var expected := Vector2(-110.0 * 0.45, -110.0).rotated(PI * 0.5)
-	if b2.distance_to(expected) > 1.0:
-		failures.append("WEDGE slot 1 did not rotate with heading: %s vs %s" % [b2, expected])
+	_Assert.keep(not (b2.distance_to(expected) > 1.0), "WEDGE slot 1 did not rotate with heading: %s vs %s" % [b2, expected], failures)
 	f.free()
 	return failures
 
@@ -89,8 +89,7 @@ func _tick() -> void:
 		_probe_frames = 0
 		return
 	if _phase == 4:
-		if _grid.is_blocked(Vector2(400, 160)):
-			_failures.append("building center still blocked after destroy+rebuild")
+		_Assert.keep(not (_grid.is_blocked(Vector2(400, 160))), "building center still blocked after destroy+rebuild", _failures)
 		if is_instance_valid(_world):
 			_world.queue_free()
 		_world = null
@@ -112,8 +111,7 @@ func _eval_building_path_then_destroy() -> void:
 		_failures.append("nav probe missing nodes")
 		_phase = 5
 		return
-	if not _grid.is_blocked(Vector2(400, 160)):
-		_failures.append("building center should be blocked before destroy")
+	_Assert.keep(_grid.is_blocked(Vector2(400, 160)), "building center should be blocked before destroy", _failures)
 	var path_before: PackedVector2Array = _grid.find_path(Vector2(40, 160), Vector2(760, 160))
 	if path_before.is_empty():
 		_failures.append("path around intact building is empty")
@@ -124,18 +122,15 @@ func _eval_building_path_then_destroy() -> void:
 				break
 	var hp_before := _building.hp
 	_building.hit(30)
-	if _building.hp != hp_before - 30:
-		_failures.append("building hit did not subtract HP: %s -> %s" % [hp_before, _building.hp])
+	_Assert.keep(not (_building.hp != hp_before - 30), "building hit did not subtract HP: %s -> %s" % [hp_before, _building.hp], _failures)
 	while _building.hp > 0 and not _building.is_destroyed:
 		_building.hit(40)
-	if not _building.is_destroyed:
-		_failures.append("building did not destroy at HP 0")
+	_Assert.keep(_building.is_destroyed, "building did not destroy at HP 0", _failures)
 	var any_col_on := false
 	for child in _building.get_children():
 		if child is CollisionShape2D and not (child as CollisionShape2D).disabled:
 			any_col_on = true
-	if any_col_on:
-		_failures.append("destroyed building still has enabled CollisionShape2D")
+	_Assert.keep(not (any_col_on), "destroyed building still has enabled CollisionShape2D", _failures)
 	_phase = 3
 	_probe_frames = 0
 
@@ -191,8 +186,7 @@ func _poll_arrival() -> void:
 		print("npc_formation_check arrived=true samples=%s reversals=%s" % [_travel_samples, _reversals])
 		for name in _reversals:
 			# 起步占位允许 1 次；巡航中再逆着锚点飞就是往返摇摆回归。
-			if int(_reversals[name]) > 2:
-				_failures.append("%s flew against the anchor %s times during travel (expected <= 2)" % [name, _reversals[name]])
+			_Assert.keep(not (int(_reversals[name]) > 2), "%s flew against the anchor %s times during travel (expected <= 2)" % [name, _reversals[name]], _failures)
 		_finish()
 
 

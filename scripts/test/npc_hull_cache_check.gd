@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：几何缓存与未缓存对 closest/normal/sdf 等价；失效后重扫。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const _Hull := preload("res://scripts/entity/ship/npc/npc_hull.gd")
 const STATION_SCENE := preload("res://scene/entity/building/space_station.tscn")
 
@@ -42,8 +44,7 @@ func _after_ready(station: SpaceStation) -> void:
 		_failures.append("cached primary shape should match scan")
 	for i in froms.size():
 		var cached_q := _Hull.query_body(station, froms[i], 48.0)
-		if not _same_query(uncached[i], cached_q):
-			_failures.append("query mismatch at %s" % str(froms[i]))
+		_Assert.keep(_same_query(uncached[i], cached_q), "query mismatch at %s" % str(froms[i]), _failures)
 	station.rotation = 0.7
 	_Hull.cache_enabled = false
 	_Hull.clear_cache()
@@ -51,13 +52,11 @@ func _after_ready(station: SpaceStation) -> void:
 	_Hull.cache_enabled = true
 	_Hull.clear_cache()
 	var rotated_cached := _Hull.query_body(station, station.global_position + Vector2(400, 0), 48.0)
-	if not _same_query(rotated_uncached, rotated_cached):
-		_failures.append("rotated station cache mismatch")
+	_Assert.keep(_same_query(rotated_uncached, rotated_cached), "rotated station cache mismatch", _failures)
 	var before := _Hull.primary_shape(station)
 	_Hull.bump_epoch(station)
 	var after := _Hull.primary_shape(station)
-	if before.is_empty() or after.is_empty() or before.shape != after.shape:
-		_failures.append("epoch bump should rescan to the same selected shape")
+	_Assert.keep(not (before.is_empty() or after.is_empty() or before.shape != after.shape), "epoch bump should rescan to the same selected shape", _failures)
 	_Hull.cache_enabled = false
 	_Hull.clear_cache()
 	var uncached_list: Array = _Hull.shape_list(station)
@@ -65,8 +64,7 @@ func _after_ready(station: SpaceStation) -> void:
 	_Hull.clear_cache()
 	var cached_list: Array = _Hull.shape_list(station)
 	var cached_again: Array = _Hull.shape_list(station)
-	if uncached_list.size() < 1:
-		_failures.append("station shape_list should find collision shapes")
+	_Assert.keep(not (uncached_list.size() < 1), "station shape_list should find collision shapes", _failures)
 	if cached_list.size() != uncached_list.size() or cached_again.size() != cached_list.size():
 		_failures.append("cached shape_list size mismatch")
 	elif not cached_list.is_empty() and cached_list[0].shape != uncached_list[0].shape:
@@ -76,19 +74,16 @@ func _after_ready(station: SpaceStation) -> void:
 	var xf := Transform2D(0.3, Vector2(120, -40))
 	var from_center := _Hull.ray_surface(circle, xf, xf.origin, Vector2.RIGHT, 48.0)
 	var expect := xf.origin + Vector2.RIGHT * (23.0 + 48.0)
-	if from_center.distance_to(expect) > 0.2:
-		_failures.append("circle ray from center should hit inflated surface")
+	_Assert.keep(not (from_center.distance_to(expect) > 0.2), "circle ray from center should hit inflated surface", _failures)
 	var outside := xf.origin + Vector2(400, 0)
 	var from_out := _Hull.ray_surface(circle, xf, outside, Vector2.LEFT, 48.0)
-	if from_out.distance_to(outside) > 0.2:
-		_failures.append("circle ray from outside should keep origin")
+	_Assert.keep(not (from_out.distance_to(outside) > 0.2), "circle ray from outside should keep origin", _failures)
 	if not after.is_empty():
 		var inflate := 48.0
 		for from in froms:
 			var q := _Hull.query_shape(after.shape, after.xf, from, inflate)
 			var sdf := _Hull.sdf_shape(after.shape, after.xf, from, inflate)
-			if absf(float(q.sdf) - sdf) > 0.05:
-				_failures.append("sdf_shape mismatch at %s" % str(from))
+			_Assert.keep(not (absf(float(q.sdf) - sdf) > 0.05), "sdf_shape mismatch at %s" % str(from), _failures)
 	station.free()
 	_finish()
 

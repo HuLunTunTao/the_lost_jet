@@ -1,6 +1,8 @@
 extends "res://scripts/test/automated_check_tree.gd"
 
 ## 原生索引拒绝整批非法修改；协议外范围直接失败，不扫描脚本网格。
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 var _failures: PackedStringArray = []
 
 # 存活检查允许脚本回调；覆盖查询重入以及解析过程中后续候选被真实释放。
@@ -24,8 +26,7 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _expect(condition: bool, label: String) -> void:
-	if not condition:
-		_failures.append(label)
+	_Assert.keep(condition, label, _failures)
 
 func _run() -> void:
 	if not ClassDB.class_exists(&"CombatCandidateQuery"):

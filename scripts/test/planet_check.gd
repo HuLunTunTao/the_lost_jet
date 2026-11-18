@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Headless：像素行星接到调色盘，并带大小 / 精细程度 / 动画速度导出。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 var _failures: PackedStringArray = []
 
 
@@ -17,14 +19,11 @@ func _check_shader() -> PackedStringArray:
 	if mat == null or mat.shader == null:
 		failures.append("missing planet_material")
 		return failures
-	if mat.shader.resource_path != "res://resource/shader/space/planet.gdshader":
-		failures.append("planet shader path %s" % mat.shader.resource_path)
+	_Assert.keep(not (mat.shader.resource_path != "res://resource/shader/space/planet.gdshader"), "planet shader path %s" % mat.shader.resource_path, failures)
 	var scale: Variant = mat.get_shader_parameter("pixel_scale")
-	if scale == null or float(scale) < 8.0:
-		failures.append("pixel_scale should stylize the surface")
+	_Assert.keep(not (scale == null or float(scale) < 8.0), "pixel_scale should stylize the surface", failures)
 	var radius: Variant = mat.get_shader_parameter("surface_radius")
-	if radius == null or float(radius) <= 0.0 or float(radius) >= 0.5:
-		failures.append("surface_radius should leave room for atmosphere")
+	_Assert.keep(not (radius == null or float(radius) <= 0.0 or float(radius) >= 0.5), "surface_radius should leave room for atmosphere", failures)
 	return failures
 
 
@@ -43,33 +42,25 @@ func _check_scene() -> PackedStringArray:
 	planet.set("pixel_cells", 48.0)
 	planet.set("animation_speed", 2.0)
 	planet.set("ocean_color", Color(0.05, 0.2, 0.55, 1.0))
-	if absf(float(planet.get("pixel_cells")) - 48.0) > 0.1:
-		failures.append("pixel_cells export did not stick")
-	if absf(float(planet.get("animation_speed")) - 2.0) > 0.01:
-		failures.append("animation_speed export did not stick")
-	if absf(float(planet.get("body_diameter")) - 400.0) > 0.1:
-		failures.append("body_diameter export did not stick")
+	_Assert.keep(not (absf(float(planet.get("pixel_cells")) - 48.0) > 0.1), "pixel_cells export did not stick", failures)
+	_Assert.keep(not (absf(float(planet.get("animation_speed")) - 2.0) > 0.01), "animation_speed export did not stick", failures)
+	_Assert.keep(not (absf(float(planet.get("body_diameter")) - 400.0) > 0.1), "body_diameter export did not stick", failures)
 	var core := planet.get_node_or_null("Core") as Sprite2D
 	if core == null:
 		failures.append("planet Core missing")
 		planet.free()
 		return failures
-	if core.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST:
-		failures.append("planet Core should use nearest filter")
-	if core.material != null:
-		failures.append("planet Core should display the cell bake, not run the shader at screen size")
+	_Assert.keep(not (core.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST), "planet Core should use nearest filter", failures)
+	_Assert.keep(not (core.material != null), "planet Core should display the cell bake, not run the shader at screen size", failures)
 	var bake := planet.get_node_or_null("CellViewport/Bake") as ColorRect
-	if bake == null or bake.material == null:
-		failures.append("planet cell bake missing shader material")
+	_Assert.keep(not (bake == null or bake.material == null), "planet cell bake missing shader material", failures)
 	var vp := planet.get_node_or_null("CellViewport") as SubViewport
 	if vp == null or vp.size.x < 16:
 		failures.append("planet CellViewport should match pixel_cells")
 	elif absf(float(vp.size.x) - 49.0) > 0.5:
 		failures.append("pixel_cells should resize CellViewport to odd bake size, got %s" % vp.size)
-	if planet.get_node_or_null("VfxPrewarmEntry") == null:
-		failures.append("planet missing VfxPrewarmEntry")
-	if absf(core.scale.x - 400.0 / 49.0) > 0.05:
-		failures.append("body_diameter did not scale Core from cell bake")
+	_Assert.keep(not (planet.get_node_or_null("VfxPrewarmEntry") == null), "planet missing VfxPrewarmEntry", failures)
+	_Assert.keep(not (absf(core.scale.x - 400.0 / 49.0) > 0.05), "body_diameter did not scale Core from cell bake", failures)
 	planet.free()
 	return failures
 

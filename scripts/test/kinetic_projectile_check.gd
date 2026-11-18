@@ -2,6 +2,8 @@ extends "res://scripts/test/automated_check_tree.gd"
 
 ## Headless：数组动能弹会位移、打伤敌舰、不伤同队；友军接触会穿过而不是卡住。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const SHIP_SCENE := preload("res://scene/entity/ship/ship.tscn")
 const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
@@ -45,33 +47,26 @@ func _initialize() -> void:
 	ally.global_position = Vector2(0, 180)
 	process_frame.connect(func() -> void:
 		ground.combat_roster.rebuild(self)
-		if ground.combat_roster.ships.size() < 3:
-			failures.append("roster ships %s, expected 3" % ground.combat_roster.ships.size())
+		_Assert.keep(not (ground.combat_roster.ships.size() < 3), "roster ships %s, expected 3" % ground.combat_roster.ships.size(), failures)
 		var pool = ground.projectile_pool
 		var enemy_hp := enemy.hp
 		var enemy_shield := enemy.shield
 		pool.spawn_kinetic(Vector2(40, 0), Vector2.RIGHT, 0, 30, Color.WHITE, 600, int(CombatDamage.Type.KINETIC), shooter)
-		if pool.kinetic_count() < 1:
-			failures.append("spawn_kinetic did not add a live slot")
+		_Assert.keep(not (pool.kinetic_count() < 1), "spawn_kinetic did not add a live slot", failures)
 		var start_pos: Vector2 = pool.kinetic_position(0)
 		for _i in 40:
 			pool.tick(1.0 / 60.0)
-		if enemy.hp >= enemy_hp and enemy.shield >= enemy_shield:
-			failures.append("enemy hull/shield stayed hp=%s shield=%s (start_pos=%s)" % [enemy.hp, enemy.shield, start_pos])
-		if pool.kinetic_count() != 0:
-			failures.append("bullet should retire after hitting enemy, live=%s" % pool.kinetic_count())
+		_Assert.keep(not (enemy.hp >= enemy_hp and enemy.shield >= enemy_shield), "enemy hull/shield stayed hp=%s shield=%s (start_pos=%s)" % [enemy.hp, enemy.shield, start_pos], failures)
+		_Assert.keep(not (pool.kinetic_count() != 0), "bullet should retire after hitting enemy, live=%s" % pool.kinetic_count(), failures)
 		var ally_hp := ally.hp
 		var ally_shield := ally.shield
 		pool.spawn_kinetic(Vector2(0, 40), Vector2.DOWN, 0, 30, Color.WHITE, 600, int(CombatDamage.Type.KINETIC), shooter)
 		for _j in 40:
 			pool.tick(1.0 / 60.0)
-		if ally.hp != ally_hp or not is_equal_approx(ally.shield, ally_shield):
-			failures.append("same-team ship took damage hp %s->%s shield %s->%s" % [ally_hp, ally.hp, ally_shield, ally.shield])
-		if pool.kinetic_count() < 1:
-			failures.append("friendly pass-through should keep the bullet alive")
+		_Assert.keep(not (ally.hp != ally_hp or not is_equal_approx(ally.shield, ally_shield)), "same-team ship took damage hp %s->%s shield %s->%s" % [ally_hp, ally.hp, ally_shield, ally.shield], failures)
+		_Assert.keep(not (pool.kinetic_count() < 1), "friendly pass-through should keep the bullet alive", failures)
 		var after_friend: Vector2 = pool.kinetic_position(0)
-		if after_friend.y < 80.0:
-			failures.append("bullet should pass through ally, pos=%s" % after_friend)
+		_Assert.keep(not (after_friend.y < 80.0), "bullet should pass through ally, pos=%s" % after_friend, failures)
 		_finish(failures)
 	, CONNECT_ONE_SHOT)
 

@@ -3,6 +3,8 @@ extends SceneTree
 ## Headless：合批 MultiMesh 的 custom_aabb 必须覆盖当前所有实例。
 ## 相机远离原点后 AABB 过期会让弹体/激光粒子被视锥剔除，看起来"不显示"。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const _PoolScript: GDScript = preload("res://scripts/entity/ship/projectile_pool.gd")
 const _BatchScript: GDScript = preload("res://scripts/vfx/laser_vfx_batch.gd")
 
@@ -49,12 +51,13 @@ func _check_pool_aabb() -> void:
 	var aabb: AABB = _pool._multimesh.custom_aabb
 	_require_covered("projectile pool", aabb, FAR_A, "far bullet A")
 	_require_covered("projectile pool", aabb, FAR_B, "far bullet B")
-	# 清空后应收成空 AABB，避免整批永远不被剔除
+	# 绘制读的是原生模拟里的弹，只改计数清不掉包围盒。
+	if _pool._simulation != null:
+		_pool._simulation.call("clear")
 	_pool._array_live = 0
 	_pool._upload_sprites()
 	var empty: AABB = _pool._multimesh.custom_aabb
-	if empty.size.x > 0.0 or empty.size.y > 0.0:
-		_failures.append("projectile pool: empty pool keeps non-zero custom_aabb %s" % empty)
+	_Assert.keep(not (empty.size.x > 0.0 or empty.size.y > 0.0), "projectile pool: empty pool keeps non-zero custom_aabb %s" % empty, _failures)
 
 
 func _check_laser_aabb() -> void:
@@ -70,8 +73,7 @@ func _check_laser_aabb() -> void:
 	_batch._beams.clear()
 	_batch._upload()
 	var empty: AABB = _batch._multimesh.custom_aabb
-	if empty.size.x > 0.0 or empty.size.y > 0.0:
-		_failures.append("laser batch: empty batch keeps non-zero custom_aabb %s" % empty)
+	_Assert.keep(not (empty.size.x > 0.0 or empty.size.y > 0.0), "laser batch: empty batch keeps non-zero custom_aabb %s" % empty, _failures)
 
 
 func _require_covered(tag: String, aabb: AABB, point: Vector2, label: String) -> void:
@@ -80,5 +82,4 @@ func _require_covered(tag: String, aabb: AABB, point: Vector2, label: String) ->
 		return
 	var min_v := Vector2(aabb.position.x, aabb.position.y)
 	var max_v := min_v + Vector2(aabb.size.x, aabb.size.y)
-	if point.x < min_v.x or point.y < min_v.y or point.x > max_v.x or point.y > max_v.y:
-		_failures.append("%s: custom_aabb %s..%s misses %s %s" % [tag, min_v, max_v, label, point])
+	_Assert.keep(not (point.x < min_v.x or point.y < min_v.y or point.x > max_v.x or point.y > max_v.y), "%s: custom_aabb %s..%s misses %s %s" % [tag, min_v, max_v, label, point], _failures)

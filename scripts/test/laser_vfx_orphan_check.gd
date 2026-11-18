@@ -3,6 +3,8 @@ extends SceneTree
 ## Headless：舰毁或停火后 LaserVfxBatch 不应残留光束条目（悬空激光根因）。
 ## 另验证 Ground 的 _ready 晚于船体子节点时，LaserBeam2D 首次开火必须补上合批并丢掉本地 GPUParticles。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const SHIP_SCENE: PackedScene = preload("res://scene/entity/ship/ship.tscn")
 const DEFAULT_LOADOUT: ShipLoadout = preload("res://resource/ship/default_ship_loadout.tres")
 const _BatchScript: GDScript = preload("res://scripts/vfx/laser_vfx_batch.gd")
@@ -72,8 +74,7 @@ func _after_fire_physics() -> void:
 func _after_fire_before_death() -> void:
 	var player: Ship = _ground.get_child(1) as Ship
 	var beam := (player.weapon_slots[1].weapon as LaserWeapon).get_node_or_null("LaserBeam2D") as LaserBeam2D
-	if _batch._beams.size() <= 0:
-		_failures.append("beam not registered in batch after fire")
+	_Assert.keep(not (_batch._beams.size() <= 0), "beam not registered in batch after fire", _failures)
 	_death_beam_id = beam.get_instance_id() if beam else 0
 	player.free()
 	process_frame.connect(_after_ship_death, CONNECT_ONE_SHOT)
@@ -114,8 +115,7 @@ func _clean_stop_fire() -> void:
 
 
 func _finish() -> void:
-	if _batch._beams.size() > 0:
-		_failures.append("beam still in batch after clean stop: count=%d" % _batch._beams.size())
+	_Assert.keep(not (_batch._beams.size() > 0), "beam still in batch after clean stop: count=%d" % _batch._beams.size(), _failures)
 	# 先清掉本 case 的 Ground：它的 LaserVfxBatch 还在组里，否则懒解析会误绑到它。
 	_ground.free()
 	_batch = null
@@ -134,16 +134,13 @@ func _lazy_batch_ready() -> void:
 		_failures.append("lazy: no LaserBeam2D")
 		_finish_all()
 		return
-	if _lazy_ground.beam_ready_batch != null:
-		_failures.append("lazy: beam resolved batch during _ready (test no longer reproduces production order)")
-	if beam._batch != null:
-		_failures.append("lazy: beam already batched before first fire")
+	_Assert.keep(not (_lazy_ground.beam_ready_batch != null), "lazy: beam resolved batch during _ready (test no longer reproduces production order)", _failures)
+	_Assert.keep(not (beam._batch != null), "lazy: beam already batched before first fire", _failures)
 	if _lazy_ground.laser_vfx_batch == null:
 		_failures.append("lazy: Ground did not create LaserVfxBatch")
 		_finish_all()
 		return
-	if not _lazy_ground.ship.weapon_slots[1].try_fire(Vector2.RIGHT, _lazy_ground.ship.team_id):
-		_failures.append("lazy: first W try_fire failed")
+	_Assert.keep(_lazy_ground.ship.weapon_slots[1].try_fire(Vector2.RIGHT, _lazy_ground.ship.team_id), "lazy: first W try_fire failed", _failures)
 	# 光束条目由 LaserBeam2D._physics_process 写入，等一个物理帧再断言。
 	physics_frame.connect(_lazy_batch_fired, CONNECT_ONE_SHOT)
 
@@ -159,10 +156,8 @@ func _lazy_batch_settled() -> void:
 		_failures.append("lazy: beam never joined LaserVfxBatch on first fire")
 	elif beam._batch != batch:
 		_failures.append("lazy: beam joined a foreign LaserVfxBatch")
-	if batch._beams.size() <= 0:
-		_failures.append("lazy: no beam registered in batch after fire")
-	if beam.get("casting_particles") != null or beam.get("beam_particles") != null:
-		_failures.append("lazy: local GPUParticles still attached, batched beam would double-emit")
+	_Assert.keep(not (batch._beams.size() <= 0), "lazy: no beam registered in batch after fire", _failures)
+	_Assert.keep(not (beam.get("casting_particles") != null or beam.get("beam_particles") != null), "lazy: local GPUParticles still attached, batched beam would double-emit", _failures)
 	_finish_all()
 
 

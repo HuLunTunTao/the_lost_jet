@@ -1,6 +1,8 @@
 extends "res://scripts/test/automated_check_tree.gd"
 
 ## 覆盖脱树池所有权、跨重载归还、退出幂等性及尚未执行的音频挂树回调。
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 var _failures: PackedStringArray = []
 
 func _initialize() -> void:
@@ -79,5 +81,4 @@ func _run() -> void:
 		finish_check(1)
 
 func _expect(condition: bool, message: String) -> void:
-	if not condition:
-		_failures.append(message)
+	_Assert.keep(condition, message, _failures)

@@ -2,6 +2,8 @@ extends "res://scripts/test/automated_check_tree.gd"
 
 ## 验收首页入口、首波、清波强化、掉落效果与结算。
 
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 var _failures: PackedStringArray = []
 var _ground: RecruitmentGround
 
@@ -16,8 +18,7 @@ func _initialize() -> void:
 	var page := home.instantiate() as Control
 	root.add_child(page)
 	current_scene = page
-	if page.get_node_or_null("Content/ChallengeButton") == null:
-		_failures.append("challenge entry missing")
+	_Assert.keep(not (page.get_node_or_null("Content/ChallengeButton") == null), "challenge entry missing", _failures)
 	(page.get_node("Content/ChallengeButton") as Button).pressed.emit()
 	_check_route.call_deferred()
 
@@ -40,35 +41,23 @@ func _run_check() -> void:
 	var player := _ground.get_node("PlayerShip") as Ship
 	var enemies := _ground.get_node("Enemies") as Node2D
 	var hud := _ground.player_hud as RecruitmentHud
-	if not player is BattlecruiserShip:
-		_failures.append("player is not the battlecruiser")
-	if player.hp_max != 1500 or player.hp != 1500:
-		_failures.append("player HP loadout not applied")
-	if player.get_node("Pilot") is not PlayerMousePilot:
-		_failures.append("manual player pilot missing")
-	if player.weapon_slots[0].weapon == null or not (player.weapon_slots[3].weapon is LaserWeapon):
-		_failures.append("battlecruiser weapons not equipped")
-	if player.loadout.weapons[3].kind != WeaponLoadout.Kind.LASER:
-		_failures.append("B weapon loadout is not laser")
-	if _ground.get_node_or_null("CelestialLayer/PlanetParallax/SpacePlanet") == null or _ground.get_node_or_null("CelestialLayer/StarParallax/SpaceStar") == null:
-		_failures.append("earth or sun background missing")
-	if _ground.get_node_or_null("Camera2D") == null:
-		_failures.append("fixed arena camera missing")
-	if hud == null or hud.subject != player:
-		_failures.append("player HUD not bound")
-	if int(_ground.get("_wave")) != 1 or int(_ground.get("_remaining")) != 2:
-		_failures.append("first wave not spawned")
+	_Assert.keep(player is BattlecruiserShip, "player is not the battlecruiser", _failures)
+	_Assert.keep(not (player.hp_max != 1500 or player.hp != 1500), "player HP loadout not applied", _failures)
+	_Assert.keep(not (player.get_node("Pilot") is not PlayerMousePilot), "manual player pilot missing", _failures)
+	_Assert.keep(not (player.weapon_slots[0].weapon == null or not (player.weapon_slots[3].weapon is LaserWeapon)), "battlecruiser weapons not equipped", _failures)
+	_Assert.keep(not (player.loadout.weapons[3].kind != WeaponLoadout.Kind.LASER), "B weapon loadout is not laser", _failures)
+	_Assert.keep(not (_ground.get_node_or_null("CelestialLayer/PlanetParallax/SpacePlanet") == null or _ground.get_node_or_null("CelestialLayer/StarParallax/SpaceStar") == null), "earth or sun background missing", _failures)
+	_Assert.keep(not (_ground.get_node_or_null("Camera2D") == null), "fixed arena camera missing", _failures)
+	_Assert.keep(not (hud == null or hud.subject != player), "player HUD not bound", _failures)
+	_Assert.keep(not (int(_ground.get("_wave")) != 1 or int(_ground.get("_remaining")) != 2), "first wave not spawned", _failures)
 	for child in enemies.get_children():
 		var enemy := child as Ship
-		if enemy.npc_profile.flee_hp_ratio != 0.0 or enemy.npc_profile.attack_style != NpcProfile.AttackStyle.BOLD:
-			_failures.append("enemy is not committed to attack")
-		if enemy.global_position.length() >= RecruitmentGround.ARENA_RADIUS:
-			_failures.append("enemy spawned outside the arena")
+		_Assert.keep(not (enemy.npc_profile.flee_hp_ratio != 0.0 or enemy.npc_profile.attack_style != NpcProfile.AttackStyle.BOLD), "enemy is not committed to attack", _failures)
+		_Assert.keep(not (enemy.global_position.length() >= RecruitmentGround.ARENA_RADIUS), "enemy spawned outside the arena", _failures)
 	player.global_position = Vector2(1000.0, 0.0)
 	player.velocity = Vector2(100.0, 0.0)
 	_ground._keep_ship_in_arena(player)
-	if player.global_position.length() > RecruitmentGround.ARENA_RADIUS - player.hull_radius() + 0.1 or player.velocity.x > 0.1:
-		_failures.append("arena boundary did not contain the player")
+	_Assert.keep(not (player.global_position.length() > RecruitmentGround.ARENA_RADIUS - player.hull_radius() + 0.1 or player.velocity.x > 0.1), "arena boundary did not contain the player", _failures)
 	player.global_position = Vector2.ZERO
 	player.velocity = Vector2.ZERO
 	var released_ship := Ship.new()
@@ -84,19 +73,15 @@ func _run_check() -> void:
 	_ground.get_node("Pickups").add_child(pickup)
 	for i in 3:
 		await physics_frame
-	if player.loadout.weapons[0].damage <= damage_before:
-		_failures.append("attack pickup collision did not increase damage")
+	_Assert.keep(not (player.loadout.weapons[0].damage <= damage_before), "attack pickup collision did not increase damage", _failures)
 	player.hp = 100
 	_ground._on_pickup_collected(RecruitmentPickup.Kind.HEAL, 48.0)
-	if player.hp != 148:
-		_failures.append("heal pickup did not restore HP")
+	_Assert.keep(not (player.hp != 148), "heal pickup did not restore HP", _failures)
 	for child in enemies.get_children():
 		(child as Ship).hit(100000)
-	if int(_ground.get("_state")) != RecruitmentGround.RunState.CHOOSING:
-		_failures.append("cleared wave did not offer upgrade")
+	_Assert.keep(not (int(_ground.get("_state")) != RecruitmentGround.RunState.CHOOSING), "cleared wave did not offer upgrade", _failures)
 	_ground._on_upgrade_selected("hull")
-	if player.hp_max != 1590 or int(_ground.get("_wave")) != 2:
-		_failures.append("upgrade or next wave failed")
+	_Assert.keep(not (player.hp_max != 1590 or int(_ground.get("_wave")) != 2), "upgrade or next wave failed", _failures)
 	for wave in range(2, 6):
 		for child in enemies.get_children():
 			var enemy := child as Ship
@@ -104,10 +89,8 @@ func _run_check() -> void:
 				enemy.hit(100000)
 		if wave < 5:
 			_ground._on_upgrade_selected("attack")
-	if int(_ground.get("_state")) != RecruitmentGround.RunState.FINISHED:
-		_failures.append("final wave did not finish the run")
-	if int(_ground.get("_kills")) != 31:
-		_failures.append("unexpected total kill count")
+	_Assert.keep(not (int(_ground.get("_state")) != RecruitmentGround.RunState.FINISHED), "final wave did not finish the run", _failures)
+	_Assert.keep(not (int(_ground.get("_kills")) != 31), "unexpected total kill count", _failures)
 	var previous_id := _ground.get_instance_id()
 	hud.replay_requested.emit()
 	var replayed: RecruitmentGround
@@ -121,15 +104,13 @@ func _run_check() -> void:
 	else:
 		replayed.set("_time_left", 0.01)
 		await process_frame
-		if int(replayed.get("_state")) != RecruitmentGround.RunState.FINISHED:
-			_failures.append("three-minute limit did not end the run")
+		_Assert.keep(not (int(replayed.get("_state")) != RecruitmentGround.RunState.FINISHED), "three-minute limit did not end the run", _failures)
 		(replayed.player_hud as RecruitmentHud).home_requested.emit()
 	for i in 12:
 		await process_frame
 		if current_scene != null and current_scene.name == "StartPage":
 			break
-	if current_scene == null or current_scene.name != "StartPage":
-		_failures.append("result home button did not return to the Page")
+	_Assert.keep(not (current_scene == null or current_scene.name != "StartPage"), "result home button did not return to the Page", _failures)
 	_finish()
 
 

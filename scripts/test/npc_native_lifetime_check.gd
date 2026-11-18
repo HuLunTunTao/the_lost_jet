@@ -1,6 +1,8 @@
 extends "res://scripts/test/automated_check_tree.gd"
 
 ## 直接调用原生 poll；不先运行脚本决策或护卫清理，避免掩盖悬空 Variant。
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const SHIP := preload("res://scene/entity/ship/ship.tscn")
 var failures: PackedStringArray = []
 var cases: int = 0
@@ -78,10 +80,8 @@ func _ship(parent: Node, team: int) -> Ship:
 
 func _poll(native: RefCounted, ship: Ship, pilot: NpcPilot, command: ShipCommand, label: String) -> void:
 	native.call("notify_hit")
-	if not bool(native.call("poll", ship, pilot, command, 0.2, false)):
-		failures.append(label + ": poll rejected")
-	if not command.aim_direction.is_finite():
-		failures.append(label + ": non-finite aim")
+	_Assert.keep(bool(native.call("poll", ship, pilot, command, 0.2, false)), label + ": poll rejected", failures)
+	_Assert.keep(command.aim_direction.is_finite(), label + ": non-finite aim", failures)
 
 func _check(label: String) -> void:
 	cases += 1
@@ -99,10 +99,8 @@ func _check(label: String) -> void:
 	var native: RefCounted = ClassDB.instantiate(&"NpcController")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 91827
-	if not bool(native.call("setup", pilot.profile, rng, "Guard")):
-		failures.append(label + ": setup rejected")
-	if OS.get_environment("NPC_REQUIRE_SANITIZERS") == "1" and native.call("inspect").get("sanitizers", "none") != "address,undefined":
-		failures.append(label + ": expected instrumented extension")
+	_Assert.keep(bool(native.call("setup", pilot.profile, rng, "Guard")), label + ": setup rejected", failures)
+	_Assert.keep(not (OS.get_environment("NPC_REQUIRE_SANITIZERS") == "1" and native.call("inspect").get("sanitizers", "none") != "address,undefined"), label + ": expected instrumented extension", failures)
 	var command := ShipCommand.new()
 	var callback_grid: GridFixture
 	match label:
@@ -111,8 +109,7 @@ func _check(label: String) -> void:
 		"guard_queued":
 			target.queue_free()
 			_poll(native, ship, pilot, command, label + " pending")
-			if pilot.guard_target != null:
-				failures.append(label + ": pending target retained")
+			_Assert.keep(not (pilot.guard_target != null), label + ": pending target retained", failures)
 			await process_frame
 			await process_frame
 		"guard_dead_ship":
@@ -124,12 +121,10 @@ func _check(label: String) -> void:
 			pilot.guard_target = building
 			building.is_destroyed = true
 			_poll(native, ship, pilot, command, label + " dead")
-			if pilot.guard_target != building:
-				failures.append(label + ": destroyed building cleared")
+			_Assert.keep(not (pilot.guard_target != building), label + ": destroyed building cleared", failures)
 			building.is_destroyed = false
 			_poll(native, ship, pilot, command, label + " revived")
-			if native.call("inspect")["state"] != "Guard":
-				failures.append(label + ": guarding did not resume")
+			_Assert.keep(not (native.call("inspect")["state"] != "Guard"), label + ": guarding did not resume", failures)
 		"escort_freed", "escort_callback", "escort_self_free":
 			var escort := EscortFixture.new()
 			escort.protectee = target
@@ -175,19 +170,12 @@ func _check(label: String) -> void:
 		"ground_exit":
 			root.remove_child(fixture)
 	_poll(native, ship, pilot, command, label)
-	if label == "grid_callback" and not callback_grid.is_queued_for_deletion():
-		failures.append(label + ": navigation callback not exercised")
-	if label == "grid_callback" and callback_grid.path_calls != 0:
-		failures.append(label + ": reused queued grid after callback")
-	if label == "formation_freed" and pilot.formation != null:
-		failures.append(label + ": formation not cleared")
-	if label in ["escort_self_free", "escort_node_freed"] and pilot.escort != null:
-		failures.append(label + ": escort not cleared")
-	if label in ["escort_freed", "escort_callback"] and pilot.escort.protectee != null:
-		failures.append(label + ": protectee not cleared")
-	if label in ["guard_freed", "guard_queued", "guard_dead_ship"] and pilot.guard_target != null:
-		failures.append(label + ": guard_target not cleared")
+	_Assert.keep(not (label == "grid_callback" and not callback_grid.is_queued_for_deletion()), label + ": navigation callback not exercised", failures)
+	_Assert.keep(not (label == "grid_callback" and callback_grid.path_calls != 0), label + ": reused queued grid after callback", failures)
+	_Assert.keep(not (label == "formation_freed" and pilot.formation != null), label + ": formation not cleared", failures)
+	_Assert.keep(not (label in ["escort_self_free", "escort_node_freed"] and pilot.escort != null), label + ": escort not cleared", failures)
+	_Assert.keep(not (label in ["escort_freed", "escort_callback"] and pilot.escort.protectee != null), label + ": protectee not cleared", failures)
+	_Assert.keep(not (label in ["guard_freed", "guard_queued", "guard_dead_ship"] and pilot.guard_target != null), label + ": guard_target not cleared", failures)
 	for fire in command.fire_slots:
-		if fire:
-			failures.append(label + ": fired without hostile")
+		_Assert.keep(not (fire), label + ": fired without hostile", failures)
 	fixture.free()

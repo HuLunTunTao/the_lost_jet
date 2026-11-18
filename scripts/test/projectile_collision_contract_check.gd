@@ -1,6 +1,8 @@
 extends "res://scripts/test/automated_check_tree.gd"
 
 ## 同一套合同分别运行原查询、原查询+细分探针与原生候选接口；不把帧尾扣血当作等价。
+const _Assert := preload("res://scripts/test/check_assert.gd")
+
 const _Pool := preload("res://scripts/entity/ship/projectile_pool.gd")
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
 var _failures: PackedStringArray = []
@@ -100,8 +102,7 @@ func _spawn(fixture: Fixture, damage: int = 10) -> void:
 
 
 func _expect(condition: bool, message: String) -> void:
-	if not condition:
-		_failures.append(message)
+	_Assert.keep(condition, message, _failures)
 
 
 func _finish_case(fixture: Fixture, mode: String) -> void:
