@@ -120,7 +120,19 @@ func _check_make_default_aligned() -> PackedStringArray:
 	var failures: PackedStringArray = []
 	var made := ShipLoadout.make_default()
 	var tres := load("res://resource/ship/default_ship_loadout.tres") as ShipLoadout
-	_Assert.keep(not (made.hp_max != tres.hp_max), "make_default hp_max %s != tres %s" % [made.hp_max, tres.hp_max], failures)
+	_Assert.keep(made.hp_max == 500, "make_default hp_max %s, expected 500" % made.hp_max, failures)
+	_Assert.keep(is_equal_approx(made.shield_max, 160.0), "make_default shield_max %s, expected 160" % made.shield_max, failures)
+	_Assert.keep(tres.hp_max == 3000, "default tres hp_max %s, expected 3000" % tres.hp_max, failures)
+	_Assert.keep(is_equal_approx(tres.shield_max, 400.0), "default tres shield_max %s, expected 400" % tres.shield_max, failures)
+	_Assert.keep(made.weapons.size() == tres.weapons.size(), "make_default weapon count %s != tres %s" % [made.weapons.size(), tres.weapons.size()], failures)
+	for i in mini(made.weapons.size(), tres.weapons.size()):
+		var copy := made.weapons[i]
+		var source := tres.weapons[i]
+		if copy == null or source == null:
+			_Assert.keep(copy == source, "make_default weapon %s null mismatch" % i, failures)
+			continue
+		_Assert.keep(copy != source, "make_default weapon %s aliases the tres" % i, failures)
+		_Assert.keep(copy.kind == source.kind and copy.damage == source.damage, "make_default weapon %s diverges from tres" % i, failures)
 	_Assert.keep(not (made.weapons[3].damage_type != CombatDamage.Type.ENERGY), "make_default R should be ENERGY", failures)
 	_Assert.keep(not (made.weapons[3].kind != WeaponLoadout.Kind.MELEE), "make_default R kind should be MELEE", failures)
 	return failures
