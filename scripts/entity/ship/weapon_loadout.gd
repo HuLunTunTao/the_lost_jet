@@ -35,7 +35,6 @@ enum Size {
 ## 弹体初速。
 @export var bullet_speed: int = 600
 @export var color: Color = Color(0.35, 0.65, 1.0, 1.0)
-@export var bullet_scene: PackedScene
 ## AI 用：理想交战距离与最大有效距离。近战的 max_range 即脉冲半径。
 @export var preferred_range: float = 450.0
 @export var max_range: float = 900.0

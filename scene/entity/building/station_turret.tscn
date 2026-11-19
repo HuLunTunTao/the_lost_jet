@@ -3,7 +3,6 @@
 [ext_resource type="Script" uid="uid://doqlcbtol5avu" path="res://scripts/entity/building/station_turret.gd" id="1_script"]
 [ext_resource type="Texture2D" uid="uid://bca5dpxi86ip5" path="res://resource/sprite/station/station_turret.png" id="2_turret"]
 [ext_resource type="Script" path="res://scripts/entity/ship/weapon_slot.gd" id="3_slot"]
-[ext_resource type="PackedScene" uid="uid://d2mh31wu1vnh8" path="res://scene/entity/plane/component/bullet.tscn" id="4_bullet"]
 
 [sub_resource type="CircleShape2D" id="Circle_hull"]
 radius = 30.0
@@ -28,11 +27,9 @@ texture = ExtResource("2_turret")
 [node name="WeaponSlot0" type="Node2D" parent="RotationNode"]
 position = Vector2(36, -4)
 script = ExtResource("3_slot")
-bullet_scene = ExtResource("4_bullet")
 accepted_sizes = Array[int]([0, 1])
 
 [node name="WeaponSlot1" type="Node2D" parent="RotationNode"]
 position = Vector2(36, 4)
 script = ExtResource("3_slot")
-bullet_scene = ExtResource("4_bullet")
 accepted_sizes = Array[int]([0, 1])

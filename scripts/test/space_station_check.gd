@@ -28,7 +28,11 @@ func _initialize() -> void:
 		_finish()
 		return
 	_station.team_id = 0
-	root.add_child(_station)
+	var pool_script: GDScript = load("res://scripts/entity/ship/projectile_pool.gd")
+	var pool: Node = pool_script.new()
+	pool.name = "StationProjectilePool"
+	root.add_child(pool)
+	pool.add_child(_station)
 	# SceneTree -s 里 add_child 的 _ready 会延到第一帧，不能在这里读槽位。
 	physics_frame.connect(_after_ready, CONNECT_ONE_SHOT)
 
@@ -267,6 +271,8 @@ func _check_turret_infinite_ammo(turret: StationTurret) -> PackedStringArray:
 	_Assert.keep(weapon.has_ammo_for_shot(), "infinite ammo turret should pass has_ammo_for_shot", failures)
 	if weapon.try_fire(turret, Vector2.RIGHT, turret.team_id):
 		_Assert.keep(not (weapon.ammo != weapon.ammo_cost), "infinite ammo turret try_fire should not consume ammo", failures)
+	else:
+		failures.append("infinite ammo turret kinetic try_fire failed without a projectile pool")
 	_station.turret_invincible = true
 	var hp_before := turret.hp
 	turret.hit(99999)

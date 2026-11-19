@@ -380,6 +380,9 @@ godot::Dictionary ProjectileSimulation::inspect(int64_t index) const {
 		result["velocity"] = vec(p.velocity);
 		result["life"] = double(p.life);
 		result["damage"] = p.damage;
+		result["team"] = p.team;
+		result["damage_type"] = p.damage_type;
+		result["color"] = godot::Color(p.color[0], p.color[1], p.color[2], p.color[3]);
 	}
 	return result;
 }

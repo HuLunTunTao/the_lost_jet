@@ -36,8 +36,64 @@ var fuel_scene: PackedScene = preload("res://scene/entity/item/fuel.tscn")
 var black_hole: PackedScene = preload("res://scene/entity/obstacle/black_hole.tscn")
 var ship_loadout: ShipLoadout = preload("res://resource/ship/default_ship_loadout.tres")
 
+const _REPLICA_TIMEOUT_MSEC := 300
+var _kinetic_net_live := 0
+var _replica_stamp_msec := 0
+
+
 func _init() -> void:
 	player_hud_scene = PLAYER_HUD_SCENE
+
+
+func _process(delta: float) -> void:
+	if not _projectile_sync_online():
+		super._process(delta)
+		return
+	if is_multiplayer_authority():
+		super._process(delta)
+		_publish_kinetics()
+		return
+	# Join 不调用模拟 tick：那会用本地世界再结算伤害。绘制只反映权威快照。
+	_drop_stale_replica()
+	if projectile_pool != null and projectile_pool.has_method("present"):
+		projectile_pool.present()
+
+
+func _projectile_sync_online() -> bool:
+	var peer := multiplayer.multiplayer_peer
+	return peer != null and not (peer is OfflineMultiplayerPeer)
+
+
+func _publish_kinetics() -> void:
+	if projectile_pool == null or not projectile_pool.has_method("capture_kinetics"):
+		return
+	if multiplayer.get_peers().is_empty():
+		return
+	var payload: PackedFloat32Array = projectile_pool.capture_kinetics()
+	var count := int(payload.size() / 12)
+	if count == 0 and _kinetic_net_live == 0:
+		return
+	_kinetic_net_live = count
+	_replicate_kinetics.rpc(payload)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func _replicate_kinetics(payload: PackedFloat32Array) -> void:
+	if projectile_pool == null or not projectile_pool.has_method("apply_replica"):
+		return
+	projectile_pool.apply_replica(payload)
+	_replica_stamp_msec = Time.get_ticks_msec()
+
+
+func _drop_stale_replica() -> void:
+	if _replica_stamp_msec == 0:
+		return
+	if Time.get_ticks_msec() - _replica_stamp_msec < _REPLICA_TIMEOUT_MSEC:
+		return
+	if projectile_pool != null and projectile_pool.has_method("apply_replica"):
+		projectile_pool.apply_replica(PackedFloat32Array())
+	_replica_stamp_msec = 0
+	_kinetic_net_live = 0
 
 
 # 初始化

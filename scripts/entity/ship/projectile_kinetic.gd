@@ -1,6 +1,6 @@
 extends RefCounted
 
-## 动能弹的原生模拟和静态目标刷新。节点池、绘制和伤害回调仍留在 ProjectilePool。
+## 动能弹的原生模拟和静态目标刷新。绘制提交和伤害回调仍由 ProjectilePool 转发。
 
 const _Probe := preload("res://scripts/debug/perf_probe.gd")
 const _Platform := preload("res://scripts/combat/combat_platform.gd")

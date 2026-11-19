@@ -14,8 +14,8 @@ var damage: int = 90
 var color: Color = Color(0.2, 1.0, 0.35, 1.0)
 
 
-func configure_from_loadout(def: WeaponLoadout, fallback_bullet_scene: PackedScene = null) -> void:
-	super.configure_from_loadout(def, fallback_bullet_scene)
+func configure_from_loadout(def: WeaponLoadout) -> void:
+	super.configure_from_loadout(def)
 	if def == null:
 		return
 	if def.damage > 0:

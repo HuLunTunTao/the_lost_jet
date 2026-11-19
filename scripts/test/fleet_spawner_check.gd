@@ -105,14 +105,20 @@ func _check_spawn_supply_flags() -> void:
 	_Assert.keep(ship.infinite_ammo, "spawn_infinite_ammo should apply to spawned ship", _failures)
 	ship.fuel_amount = 1.0
 	ship.is_thrusting = true
-	ship._tick_fuel(1.0)
+	ship._tick_fuel(1.0, 1.0)
 	_Assert.keep(not (absf(ship.fuel_amount - ship.fuel_amount_max) > 0.001), "infinite fuel ship should stay at max after thrust", _failures)
 	var weapon: Weapon = ship.weapon_slots[0].weapon if not ship.weapon_slots.is_empty() else null
 	if weapon:
 		weapon.ammo = weapon.ammo_cost
 		_Assert.keep(weapon.has_ammo_for_shot(), "infinite ammo weapon should pass has_ammo_for_shot", _failures)
+		var ground := Ground.new()
+		ground.name = "SupplyProjectileGround"
+		root.add_child(ground)
 		if weapon.try_fire(ship, Vector2.RIGHT, ship.team_id):
 			_Assert.keep(not (weapon.ammo != weapon.ammo_cost), "infinite ammo try_fire should not consume ammo", _failures)
+		else:
+			_failures.append("infinite ammo kinetic try_fire failed without a projectile pool")
+		ground.free()
 	spawner.free()
 	host.free()
 	await process_frame
