@@ -317,14 +317,15 @@ bool Impl::thrust_aligned(Vector2 face, Vector2 direction) const {
 	return direction.length_squared() >= .0001 &&
 		   std::abs(double(face.angle_to(direction))) * 180 / NPC_PI < (_was_thrusting ? 62.0 : 50.0);
 }
-void Impl::steer(Object *ship, double delta, bool full) {
+void Impl::steer(Object *ship, double delta, bool full, double decision_dt) {
 	delta = std::max(delta, .0001);
 	_intent._target = id(live(resolve(_intent._target)));
 	Vector2 face = facing(ship), raw;
 	if (full) {
 		Vector2 desired = desired_velocity(ship, _profile._max_speed);
-		_v_smooth =
-			_v_smooth.length_squared() < .0001 ? desired : _v_smooth.lerp(desired, to_real(1 - std::exp(-delta / .16)));
+		_v_smooth = _v_smooth.length_squared() < .0001
+						? desired
+						: _v_smooth.lerp(desired, to_real(1 - std::exp(-decision_dt / .16)));
 		Vector2 shot = shot_direction(ship, delta), go = shot;
 		double on = _intent._radius > 1 ? 10 : 14, off = _intent._radius > 1 ? 6 : 8;
 		if (_v_smooth.length() > on)

@@ -58,6 +58,7 @@ struct Symbols {
 	const godot::StringName is_arrived{"is_arrived"};
 	const godot::StringName is_blocked{"is_blocked"};
 	const godot::StringName is_combat_dead{"is_combat_dead"};
+	const godot::StringName invincible{"invincible"};
 	const godot::StringName is_dead{"is_dead"};
 	const godot::StringName kind{"kind"};
 	const godot::StringName leash_radius{"leash_radius"};
@@ -70,6 +71,7 @@ struct Symbols {
 	const godot::StringName minimum_safe_range{"minimum_safe_range"};
 	const godot::StringName nav_grid{"nav_grid"};
 	const godot::StringName nearest_hostile_combatant{"nearest_hostile_combatant"};
+	const godot::StringName nearest_hostile_ship{"nearest_hostile_ship"};
 	const godot::StringName obstacle{"obstacle"};
 	const godot::StringName personality{"personality"};
 	const godot::StringName plane{"plane"};

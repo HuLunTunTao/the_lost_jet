@@ -64,9 +64,14 @@ struct NpcController::Impl {
 	Vector2 _last_pos;
 	Vector2 _flee_direction = Vector2(1, 0);
 	uint64_t _target = 0;
+	uint64_t _threat = 0;
+	uint64_t _pending_target = 0;
+	uint64_t _switch_ban_target = 0;
 	double _cooldown = 0;
+	double _decision_elapsed = 0;
 	double _perception_cooldown = 0;
-	double _perception_interval = 1.0 / 6.0;
+	double _target_lock_left = 0;
+	double _switch_ban_left = 0;
 	double _hit_left = 0;
 	double _safe_elapsed = 0;
 	double _nearest = std::numeric_limits<double>::infinity();
@@ -116,8 +121,9 @@ struct NpcController::Impl {
 	static godot::String name(Mode mode);
 	void transition(Mode next);
 	Object *guard(Object *context);
-	void perceive(Object *ship, Object *context, double delta);
-	void tick_state(Object *ship, Object *context, double delta);
+	void perceive(Object *ship, Object *context);
+	void select_target(Object *current, Object *candidate, Vector2 origin);
+	void tick_state(Object *ship, Object *context, double decision_dt);
 	void fill_intent(Object *ship, Object *context);
 	npc::ObjectValue weapon_at(Object *ship, int i);
 	npc::ObjectValue definition(Object *ship, int i);
@@ -138,6 +144,6 @@ struct NpcController::Impl {
 	bool inward(Object *ship, Vector2 direction);
 	Vector2 shot_direction(Object *ship, double delta);
 	bool thrust_aligned(Vector2 face, Vector2 direction) const;
-	void steer(Object *ship, double delta, bool full);
+	void steer(Object *ship, double delta, bool full, double decision_dt);
 	godot::Dictionary inspect() const;
 };

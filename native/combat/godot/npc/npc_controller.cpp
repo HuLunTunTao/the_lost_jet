@@ -7,6 +7,16 @@
 using namespace godot;
 using namespace npc;
 using Impl = NpcController::Impl;
+constexpr double TARGET_SCAN_SECONDS = 0.75;
+constexpr double TARGET_LOCK_SECONDS = 2.0;
+constexpr double TARGET_SWITCH_BAN_SECONDS = 2.0;
+constexpr double TARGET_CLOSER_PIXELS = 120.0;
+constexpr double TARGET_CLOSER_RATIO = 0.72;
+
+static Object *live_hostile(uint64_t handle, int64_t team) {
+	Object *target = live(resolve(handle));
+	return target && integer(target, symbols().team_id) != team ? target : nullptr;
+}
 static bool is_known_state(const String &state) {
 	return state == "Idle" || state == "Attack" || state == "Flee" || state == "Guard" || state == "Return" ||
 		   state == "Travel";
@@ -90,80 +100,127 @@ Object *Impl::guard(Object *context) {
 		return nullptr;
 	return Object::cast_to<Node2D>(g);
 }
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) 船体与 NpcPilot 上下文按位置传递是既有调用契约
-void Impl::perceive(Object *ship, Object *context, double delta) {
-	_perception_cooldown -= delta;
-	Object *t = live(resolve(_target));
-	_target = id(t);
-	if (_built && _perception_cooldown > 0) {
-		_nearest = t ? position(ship).distance_to(position(t)) : INFINITY;
+void Impl::select_target(Object *current, Object *candidate, Vector2 origin) {
+	const uint64_t candidate_id = id(candidate);
+	const uint64_t current_id = id(current);
+	const bool current_damageable = current && !boolean(current, symbols().invincible);
+	const bool candidate_damageable = candidate && !boolean(candidate, symbols().invincible);
+	const double current_distance = origin.distance_to(position(current));
+	const double candidate_distance = origin.distance_to(position(candidate));
+	const bool banned = candidate_id == _switch_ban_target && _switch_ban_left > 0.0;
+	const bool challenger = current_damageable && candidate_damageable && candidate_id != current_id && !banned &&
+							candidate_distance + TARGET_CLOSER_PIXELS <= current_distance &&
+							candidate_distance < current_distance * TARGET_CLOSER_RATIO;
+	const bool confirmed = challenger && _pending_target == candidate_id;
+	// 本轮扫描无有效挑战时清掉上一轮记录，两轮必须相邻。
+	_pending_target = challenger ? candidate_id : 0;
+	if (current_damageable && (!confirmed || _target_lock_left > 0.0))
 		return;
+	if (candidate_id != _target) {
+		_target = candidate_id;
+		_target_lock_left = candidate_damageable ? TARGET_LOCK_SECONDS : 0.0;
+		_pending_target = 0;
+		if (current_damageable) {
+			_switch_ban_target = current_id;
+			_switch_ban_left = TARGET_SWITCH_BAN_SECONDS;
+		}
 	}
-	_perception_cooldown = _perception_interval;
-	_built = true;
-	ObjectValue r = roster(ship);
-	Object *g = guard(context);
-	const uint64_t guard_id = id(g);
-	Vector2 origin = _profile._duty == 1 && g ? position(g) : position(ship);
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) 船体与 NpcPilot 上下文按位置传递是既有调用契约
+void Impl::perceive(Object *ship, Object *context) {
 	auto *node = Object::cast_to<Node>(ship);
 	if (!node || !node->is_inside_tree()) {
 		_target = 0;
+		_threat = 0;
+		_pending_target = 0;
+		_nearest = INFINITY;
 		return;
 	}
-	Array enemies, allies;
-	if (!r) {
-		Array list = node->get_tree()->get_nodes_in_group(symbols().plane);
-		for (int64_t i = 0; i < list.size(); ++i) {
-			Object *o = live(list[i]);
-			if (!kind(o, symbols().type_ship) || o == ship)
-				continue;
-			if (number(o, symbols().team_id) == number(ship, symbols().team_id))
-				allies.append(o);
-			else
-				enemies.append(o);
-		}
+	const int64_t team = integer(ship, symbols().team_id);
+	const Vector2 ship_pos = position(ship);
+	Object *current = live_hostile(_target, team);
+	const bool scan = !_built || _perception_cooldown <= 0.0 || (!current && _target != 0);
+	if (!scan) {
+		Object *threat = _threat == _target ? current : live_hostile(_threat, team);
+		const double locked_distance = current ? ship_pos.distance_to(position(current)) : INFINITY;
+		_nearest = threat ? std::min<double>(locked_distance, ship_pos.distance_to(position(threat))) : locked_distance;
+		return;
 	}
-	if (r)
-		t = live(r->call(symbols().nearest_hostile_combatant, origin, integer(ship, symbols().team_id), ship));
-	else {
-		t = nullptr;
-		double best = INFINITY;
+	// 首次立即感知。只给第二次扫描加随机相位，错开同批出生的 NPC。
+	_perception_cooldown = TARGET_SCAN_SECONDS + (_built ? 0.0 : _perception_cooldown);
+	_built = true;
+	const uint64_t ship_id = id(ship);
+	ObjectValue r = roster(ship);
+	Object *g = guard(context);
+	const uint64_t guard_id = id(g);
+	const Vector2 origin = _profile._duty == 1 && g ? position(g) : ship_pos;
+	uint64_t nearest_id = 0, fallback_ship_id = 0;
+	Array allies;
+	double nearest_distance = INFINITY, fallback_ship_distance = INFINITY;
+	if (r) {
+		nearest_id = id(live(r->call(symbols().nearest_hostile_combatant, origin, team, ship)));
+		Object *nearest = resolve(nearest_id);
+		if (nearest && boolean(nearest, symbols().invincible) && r) {
+			const double radius = std::max(_profile.effective() * 1.35, 1200.0);
+			if (r->has_method(symbols().nearest_hostile_ship))
+				fallback_ship_id = id(live(r->call(symbols().nearest_hostile_ship, origin, team, radius)));
+		}
+	} else {
 		Array list = node->get_tree()->get_nodes_in_group(symbols().combatant);
+		const double radius = std::max(_profile.effective() * 1.35, 1200.0);
 		for (int64_t i = 0; i < list.size(); ++i) {
 			Object *o = live(list[i]);
-			if (!o || o == ship || number(o, symbols().team_id) == number(ship, symbols().team_id))
+			if (!o || o == ship)
 				continue;
-			double d = position(o).distance_squared_to(origin);
-			if (d < best) {
-				best = d;
-				t = o;
+			const bool is_ship = kind(o, symbols().type_ship);
+			if (integer(o, symbols().team_id) == team) {
+				if (is_ship)
+					allies.append(o);
+				continue;
+			}
+			const double distance = position(o).distance_squared_to(origin);
+			if (distance < nearest_distance) {
+				nearest_distance = distance;
+				nearest_id = id(o);
+			}
+			if (is_ship && !boolean(o, symbols().invincible) && distance <= radius * radius &&
+				distance < fallback_ship_distance) {
+				fallback_ship_distance = distance;
+				fallback_ship_id = id(o);
 			}
 		}
 	}
-	_target = id(t);
-	if (t) {
-		_last_pos = position(t);
+	if (resolve(ship_id) != ship)
+		return;
+	current = live_hostile(_target, team);
+	Object *nearest = live_hostile(nearest_id, team);
+	Object *fallback_ship = live_hostile(fallback_ship_id, team);
+	Object *candidate = nearest;
+	if (nearest && boolean(nearest, symbols().invincible) && fallback_ship &&
+		!boolean(fallback_ship, symbols().invincible) &&
+		((current && !boolean(current, symbols().invincible)) ||
+		 origin.distance_to(position(fallback_ship)) < origin.distance_to(position(nearest)) * 2.5 + 300.0))
+		candidate = fallback_ship;
+	select_target(current, candidate, origin);
+	Object *target = resolve(_target);
+	if (target) {
+		_last_pos = position(target);
 		_last_valid = true;
 	}
-	_nearest = INFINITY;
+	// 选敌粘性不能遮住更近的威胁。两次扫描间继续跟踪已知威胁的位置。
+	_threat = id(nearest);
+	Object *threat = nearest;
+	if (target &&
+		(!threat || ship_pos.distance_squared_to(position(target)) < ship_pos.distance_squared_to(position(threat))))
+		threat = target;
+	_nearest = threat ? ship_pos.distance_to(position(threat)) : INFINITY;
 	Vector2 flee;
-	if (t) {
-		Vector2 offset = position(ship) - position(t);
+	if (threat) {
+		Vector2 offset = ship_pos - position(threat);
 		double d = offset.length_squared();
-		_nearest = d > 0 ? std::sqrt(d) : 0;
 		flee += d < 1 ? Vector2(1, 0) : offset / to_real(d);
 	}
-	if (!r && !t)
-		for (int64_t i = 0; i < enemies.size(); ++i) {
-			Object *o = live(enemies[i]);
-			if (!o)
-				continue;
-			Vector2 offset = position(ship) - position(o);
-			double d = offset.length_squared();
-			if (d < _nearest * _nearest)
-				_nearest = d > 0 ? std::sqrt(d) : 0;
-			flee += d < 1 ? Vector2(1, 0) : offset / to_real(d);
-		}
 	if (r) {
 		Dictionary teams = r->get(symbols().ships_by_team);
 		allies = teams.get(integer(ship, symbols().team_id), Array());
@@ -187,7 +244,7 @@ void Impl::perceive(Object *ship, Object *context, double delta) {
 	if (g && r)
 		r->call(symbols().nearest_hostile_combatant, position(g), integer(ship, symbols().team_id), ship);
 }
-void Impl::tick_state(Object *ship, Object *context, double delta) {
+void Impl::tick_state(Object *ship, Object *context, double decision_dt) {
 	double hp = number(ship, symbols().hp_max) > 0 ? number(ship, symbols().hp) / number(ship, symbols().hp_max) : 1;
 	Object *g = guard(context);
 	ObjectValue formation = node_property(context, symbols().formation),
@@ -225,7 +282,7 @@ void Impl::tick_state(Object *ship, Object *context, double delta) {
 		break;
 	case Mode::FLEE:
 		if (_nearest > std::max(_profile.effective() * .75, 200.0))
-			_safe_elapsed += delta;
+			_safe_elapsed += decision_dt;
 		else
 			_safe_elapsed = 0;
 		if (hp >= _profile._exit_hp || _safe_elapsed >= _profile._safe_seconds)
@@ -469,8 +526,7 @@ bool NpcController::setup(Object *profile, Object *rng, const String &initial) {
 	auto &s = *_impl;
 	s._profile = config;
 	s._rng = Ref<RandomNumberGenerator>(Object::cast_to<RandomNumberGenerator>(rng));
-	s._perception_interval = 1 / std::max(s._profile._hz, .5);
-	s._perception_cooldown = s._rng->randf() * s._perception_interval;
+	s._perception_cooldown = s._rng->randf() * TARGET_SCAN_SECONDS;
 	s._cooldown = s._rng->randf() / std::max(s._profile._hz, .5);
 	s._state = Impl::parse(initial);
 	_last_error = ErrorCode::OK;
@@ -506,6 +562,10 @@ bool NpcController::poll(Object *ship, Object *context, Object *command, double 
 	s._profile = candidate_profile;
 	s._blocked_beams = block_beams;
 	s._hit_left = std::max(0.0, s._hit_left - delta);
+	s._perception_cooldown = std::max(0.0, s._perception_cooldown - delta);
+	s._target_lock_left = std::max(0.0, s._target_lock_left - delta);
+	s._switch_ban_left = std::max(0.0, s._switch_ban_left - delta);
+	s._decision_elapsed += delta;
 	if (!s._home_set) {
 		s._home = candidate_home;
 		context->set(symbols().home_position, s._home);
@@ -530,12 +590,14 @@ bool NpcController::poll(Object *ship, Object *context, Object *command, double 
 		if (firing ||
 			(t && position(ship).distance_squared_to(position(t)) <= s._profile.effective() * s._profile.effective()))
 			s.evaluate_fire(ship, t, s._last_bold);
-		s.steer(ship, delta, false);
+		s.steer(ship, delta, false, 0.0);
 	} else {
 		s._cooldown = 1 / std::max(s._profile._hz, .5);
 		++s._full_polls;
-		s.perceive(ship, context, delta);
-		s.tick_state(ship, context, delta);
+		const double decision_dt = s._decision_elapsed;
+		s._decision_elapsed = 0.0;
+		s.perceive(ship, context);
+		s.tick_state(ship, context, decision_dt);
 		s._intent = Impl::Intent();
 		s._intent._target =
 			s._state == Impl::Mode::IDLE || s._state == Impl::Mode::TRAVEL ? 0 : id(live(resolve(s._target)));
@@ -544,7 +606,7 @@ bool NpcController::poll(Object *ship, Object *context, Object *command, double 
 		s.evaluate_fire(ship, live(resolve(s._intent._target)), s._last_bold);
 		s._intent._range = s._desired_range;
 		s.fill_intent(ship, context);
-		s.steer(ship, delta, true);
+		s.steer(ship, delta, true, decision_dt);
 	}
 	// 晚期拒绝不写入任何命令字段；决策状态已推进，不允许直接脚本重试。
 	_last_error = ErrorCode::OUTPUT_CHANGED;
