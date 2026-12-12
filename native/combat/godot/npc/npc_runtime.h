@@ -63,15 +63,31 @@ struct NpcController::Impl {
 	Vector2 _home;
 	Vector2 _last_pos;
 	Vector2 _flee_direction = Vector2(1, 0);
+	Vector2 _separation;
 	uint64_t _target = 0;
 	double _cooldown = 0;
-	double _perception_cooldown = 0;
-	double _perception_interval = 1.0 / 6.0;
+	// 累计自上次完整决策以来的真实经过时间，避免低频分支误用单帧 delta。
+	double _full_elapsed = 0;
+	// 全图选敌间隔，按真实每帧时间递减。完整决策约 6Hz，扫描本身不跟着每拍跑。
+	double _scan_cooldown = 0;
+	// 锁上可击毁目标后的最短保持，以及刚换走的目标的回切禁令。都按真实帧时间递减。
+	double _lock_left = 0;
+	double _switch_ban_left = 0;
+	uint64_t _switch_ban_id = 0;
+	// 连续扫描都明显更近的挑战者。中间没扫到的帧不增加次数。
+	uint64_t _pending_target = 0;
+	int _pending_hits = 0;
 	double _hit_left = 0;
 	double _safe_elapsed = 0;
 	double _nearest = std::numeric_limits<double>::infinity();
 	int64_t _full_polls = 0;
+	double _accel = 100.0;
+	double _zeta = 25.0;
+	double _rot_speed = 10.0;
+	double _hull_radius = 23.0;
+	double _hull_max_length = 46.0;
 	struct Slot {
+		uint64_t _slot_node = 0;
 		uint64_t _weapon = 0;
 		int _kind = -1;
 		// 与脚本求拦截点前的标量转换一致，输入边界转 double，不改资源弹速。
@@ -96,19 +112,16 @@ struct NpcController::Impl {
 	bool _blocked_beams = false;
 	Vector2 _aim_point;
 	godot::Ref<godot::PhysicsRayQueryParameters2D> _ray;
-	// 转向滞回和低通状态，严格使用原帧时钟与随机流。
+	// 转向、速度控制与推瞄仲裁状态，所有计时均按真实帧时间推进。
 	Vector2 _aim = Vector2(1, 0);
 	Vector2 _heading = Vector2(1, 0);
 	Vector2 _v_smooth;
-	Vector2 _smooth_aim;
-	uint64_t _aim_target = 0;
 	bool _thrusting = false;
 	bool _was_thrusting = false;
+	double _thrust_strength = 1.0;
 	bool _want_speed = false;
-	bool _use_velocity = false;
 	bool _commit_aim = false;
-	double _shoot_left = 0;
-	double _thrust_left = .4;
+	double _mode_lock_left = 0;
 	double _orbit_sign = 0;
 	double _noise_rad = 0;
 	double _avoid_sign = 1;
@@ -116,15 +129,17 @@ struct NpcController::Impl {
 	static godot::String name(Mode mode);
 	void transition(Mode next);
 	Object *guard(Object *context);
-	void perceive(Object *ship, Object *context, double delta);
-	void tick_state(Object *ship, Object *context, double delta);
+	void perceive(Object *ship, Object *context);
+	void tick_state(Object *ship, Object *context, double full_dt);
 	void fill_intent(Object *ship, Object *context);
 	npc::ObjectValue weapon_at(Object *ship, int i);
 	npc::ObjectValue definition(Object *ship, int i);
 	void sync_slots(Object *ship);
 	Vector2 ranges(Object *ship, int i);
 	bool ready(Object *ship, int i);
+	bool has_ammo(Object *ship, int i);
 	bool close(Object *ship, int i);
+	bool slot_usable(Object *ship, int i, double distance, bool bold);
 	bool slot_ok(Object *ship, double distance, bool bold);
 	double score(Object *ship, int i, double distance, bool bold);
 	void evaluate_slots(Object *ship, Object *target, bool bold);
@@ -136,8 +151,8 @@ struct NpcController::Impl {
 	Vector2 outward(Vector2 from) const;
 	Vector2 reject_inward(Object *ship, Vector2 direction);
 	bool inward(Object *ship, Vector2 direction);
-	Vector2 shot_direction(Object *ship, double delta);
+	Vector2 shot_direction(Object *ship);
 	bool thrust_aligned(Vector2 face, Vector2 direction) const;
-	void steer(Object *ship, double delta, bool full);
+	void steer(Object *ship, double delta, bool full, double full_dt);
 	godot::Dictionary inspect() const;
 };

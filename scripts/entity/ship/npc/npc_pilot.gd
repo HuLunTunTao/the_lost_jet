@@ -136,6 +136,7 @@ func _neutral_command() -> ShipCommand:
 	if not command.aim_direction.is_finite() or command.aim_direction.length_squared() < 0.0001:
 		command.aim_direction = Vector2.RIGHT
 	command.thrusting = false
+	command.thrust_strength = 1.0
 	command.fire_slots.resize(4)
 	command.fire_slots.fill(false)
 	command.fire_held.resize(4)

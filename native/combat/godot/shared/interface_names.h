@@ -55,6 +55,7 @@ struct Symbols {
 	const godot::StringName hull_max_length{"hull_max_length"};
 	const godot::StringName hull_radius{"hull_radius"};
 	const godot::StringName infinite_fuel{"infinite_fuel"};
+	const godot::StringName invincible{"invincible"};
 	const godot::StringName is_arrived{"is_arrived"};
 	const godot::StringName is_blocked{"is_blocked"};
 	const godot::StringName is_combat_dead{"is_combat_dead"};
@@ -70,6 +71,7 @@ struct Symbols {
 	const godot::StringName minimum_safe_range{"minimum_safe_range"};
 	const godot::StringName nav_grid{"nav_grid"};
 	const godot::StringName nearest_hostile_combatant{"nearest_hostile_combatant"};
+	const godot::StringName nearest_hostile_ship{"nearest_hostile_ship"};
 	const godot::StringName obstacle{"obstacle"};
 	const godot::StringName personality{"personality"};
 	const godot::StringName plane{"plane"};
@@ -80,13 +82,16 @@ struct Symbols {
 	const godot::StringName protectee_position{"protectee_position"};
 	const godot::StringName protectee_velocity{"protectee_velocity"};
 	const godot::StringName ring_radius_px{"ring_radius_px"};
+	const godot::StringName rotation_speed{"rotation_speed"};
 	const godot::StringName ships_by_team{"ships_by_team"};
 	const godot::StringName slot_position{"slot_position"};
 	const godot::StringName team_id{"team_id"};
+	const godot::StringName thrust_strength{"thrust_strength"};
 	const godot::StringName thrusting{"thrusting"};
 	const godot::StringName weapon{"weapon"};
 	const godot::StringName weapon_slots{"weapon_slots"};
 	const godot::StringName weapons{"weapons"};
+	const godot::StringName zeta{"zeta"};
 };
 // 主线程扩展 SCENE 生命周期拥有这些名称，卸载前显式释放，禁止静态 Godot 对象析构。
 void initialize_symbols();
