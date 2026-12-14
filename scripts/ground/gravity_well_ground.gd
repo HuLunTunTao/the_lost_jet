@@ -59,6 +59,8 @@ func _ready() -> void:
 		_state.current_well_id = &"qiming_hub"
 		_well = _state.current_well()
 	_apply_well_tint()
+	_apply_well_planet()
+	_apply_well_star()
 	_spawn_station_and_gate()
 	_spawn_player_ship()
 	_spawn_wingmates()
@@ -241,6 +243,36 @@ func _apply_well_tint() -> void:
 		var mat := (_background.material as ShaderMaterial).duplicate() as ShaderMaterial
 		mat.set_shader_parameter("bg_color", _well.ambient_tint)
 		_background.material = mat
+
+
+func _apply_well_planet() -> void:
+	var parallax := $CelestialLayer/PlanetParallax as Parallax2D
+	var planet := $CelestialLayer/PlanetParallax/SpacePlanet as SpacePlanet
+	parallax.scroll_offset = _well.planet_offset
+	planet.body_diameter = _well.planet_diameter
+	planet.abyss_color = _well.planet_abyss
+	planet.ocean_color = _well.planet_ocean
+	planet.coast_color = _well.planet_coast
+	planet.land_color = _well.planet_land
+	planet.highland_color = _well.planet_highland
+	planet.atmosphere_inner_color = _well.planet_atmosphere
+	planet.atmosphere_outer_color = Color(_well.planet_atmosphere, 0.2)
+	planet.cloud_cover = _well.planet_cloud_cover
+
+
+func _apply_well_star() -> void:
+	var parallax := $CelestialLayer/StarParallax as Parallax2D
+	var star := $CelestialLayer/StarParallax/SpaceStar as SpaceStar
+	parallax.scroll_offset = _well.star_offset
+	star.position = _well.star_position
+	star.body_diameter = _well.star_diameter
+	star.dark_color = _well.star_dark
+	star.mid_color = _well.star_mid
+	star.bright_color = _well.star_bright
+	star.glow_color = _well.star_glow
+	star.corona_color = _well.star_corona
+	star.noise_scale = _well.star_noise_scale
+	star.color_bands = _well.star_color_bands
 
 
 func _spawn_station_and_gate() -> void:
