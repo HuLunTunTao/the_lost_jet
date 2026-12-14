@@ -9,6 +9,7 @@ const ENEMY_SHIP_SCENE: PackedScene = preload("res://scene/entity/ship/ship.tscn
 const GUARD_PROFILE: NpcProfile = preload("res://resource/ship/npc/guard.tres")
 const AGGRESSIVE_PROFILE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres")
 const UI_FONT: Font = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
+const DeveloperTools := preload("res://scripts/debug/rpg_developer_tools.gd")
 
 const STATION_POSITION: Vector2 = Vector2(-360.0, 0.0)
 const JUMP_GATE_POSITION: Vector2 = Vector2(1760.0, 0.0)
@@ -48,6 +49,7 @@ var _guide_layer: Control
 var _modal_root: Control
 var _rescue_panel: PanelContainer
 var _rng := RandomNumberGenerator.new()
+var _developer_tools: Node
 
 
 func _ready() -> void:
@@ -63,6 +65,10 @@ func _ready() -> void:
 	_apply_well_star()
 	_spawn_station_and_gate()
 	_spawn_player_ship()
+	if OS.is_debug_build():
+		_developer_tools = DeveloperTools.new()
+		_developer_tools.setup(self, _player, _camera, _state)
+		add_child(_developer_tools)
 	_spawn_wingmates()
 	_spawn_ambient_fleets()
 	_build_overlay_ui()
@@ -89,7 +95,7 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
-	if is_instance_valid(_player) and _camera != null:
+	if is_instance_valid(_player) and _camera != null and (not is_instance_valid(_developer_tools) or not _developer_tools.free_camera):
 		_camera.global_position = _camera.global_position.lerp(_player.global_position, minf(1.0, delta * 8.0))
 	if _background != null and _camera != null and _background.material is ShaderMaterial:
 		(_background.material as ShaderMaterial).set_shader_parameter("offset", _camera.global_position)

@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scene/vfx/star.tscn" id="1"]
+
+[node name="BlueStar" instance=ExtResource("1")]
+body_diameter = 500.0
+dark_color = Color(0.08, 0.18, 0.7, 1)
+mid_color = Color(0.25, 0.52, 1, 1)
+bright_color = Color(0.78, 0.92, 1, 1)
+glow_color = Color(0.3, 0.5, 1, 1)
+corona_color = Color(0.38, 0.25, 0.95, 1)
+pixel_cells = 48.0
+noise_scale = 0.65
+color_bands = 8.0
+animation_speed = 0.2

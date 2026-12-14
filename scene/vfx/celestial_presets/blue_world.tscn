@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scene/vfx/planet.tscn" id="1"]
+
+[node name="BlueWorld" instance=ExtResource("1")]
+body_diameter = 1400.0
+cloud_cover = 0.22
+cloud_shadows = false
+pixel_cells = 120.0
+surface_cells = 8
+surface_secondary = false
+animation_speed = 0.2

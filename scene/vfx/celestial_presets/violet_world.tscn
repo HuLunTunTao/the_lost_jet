@@ -1,0 +1,19 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scene/vfx/planet.tscn" id="1"]
+
+[node name="VioletWorld" instance=ExtResource("1")]
+body_diameter = 1400.0
+abyss_color = Color(0.035, 0.025, 0.1, 1)
+ocean_color = Color(0.12, 0.07, 0.23, 1)
+coast_color = Color(0.28, 0.16, 0.38, 1)
+land_color = Color(0.43, 0.32, 0.48, 1)
+highland_color = Color(0.68, 0.6, 0.7, 1)
+atmosphere_inner_color = Color(0.57, 0.32, 0.8, 0.65)
+atmosphere_outer_color = Color(0.57, 0.32, 0.8, 0.2)
+cloud_cover = 0.12
+cloud_shadows = false
+pixel_cells = 120.0
+surface_cells = 8
+surface_secondary = false
+animation_speed = 0.2

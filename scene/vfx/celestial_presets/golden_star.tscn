@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scene/vfx/star.tscn" id="1"]
+
+[node name="GoldenStar" instance=ExtResource("1")]
+body_diameter = 500.0
+pixel_cells = 48.0
+noise_scale = 1.0
+animation_speed = 0.2
