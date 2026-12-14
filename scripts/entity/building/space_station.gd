@@ -30,6 +30,8 @@ extends Building
 			_apply_turret_supply()
 
 signal restored(hp_before: int, was_destroyed: bool, turrets_revived: int)
+signal ship_entered_portal(ship: Ship)
+signal ship_exited_portal(ship: Ship)
 
 const HOSTILE_REFRESH_EVERY := 3
 const _Roster := preload("res://scripts/ground/combat_roster.gd")
@@ -171,12 +173,16 @@ func notify_gate(ship: Ship, action: String) -> void:
 
 func _on_portal_body_entered(body: Node2D) -> void:
 	if body is Ship:
-		notify_gate(body as Ship, "enter")
+		var ship := body as Ship
+		notify_gate(ship, "enter")
+		ship_entered_portal.emit(ship)
 
 
 func _on_portal_body_exited(body: Node2D) -> void:
 	if body is Ship:
-		notify_gate(body as Ship, "exit")
+		var ship := body as Ship
+		notify_gate(ship, "exit")
+		ship_exited_portal.emit(ship)
 
 
 func _flash() -> void:

@@ -1,0 +1,374 @@
+class_name UniverseState
+extends RefCounted
+
+## 单一权威 RPG 运行时状态根对象：跨重力井、2D 空间站与 UI 保持持久化。
+
+const INITIAL_CREDITS: int = 1200
+
+var current_well_id: StringName = &"qiming_hub"
+## 空字符串表示当前位于重力井太空中；非空表示正停靠在对应空间站。
+var docked_station_id: StringName = &"qiming_station"
+## 进井出生方式：&"undock"（空间站外）或 &"jump_gate"（跃迁门旁）。
+var last_well_entry_mode: StringName = &"undock"
+
+var credits: int = INITIAL_CREDITS
+## commodity_id -> int
+var cargo: Dictionary = {}
+## 仓库/机库中未安装的备选武器（WeaponLoadout）。
+var owned_weapons: Array[WeaponLoadout] = []
+## ship_id -> ShipLoadout 可写副本
+var owned_ships: Dictionary = {}
+var active_ship_id: StringName = &"starter_fighter"
+var active_ship_hp: int = 800
+
+## 已招募的跟随僚机 ID 列表。
+var recruited_wingmates: Array[StringName] = []
+
+## 静态与动态世界数据。
+var commodities: Dictionary = {}
+var wells: Dictionary = {}
+var markets: Dictionary = {}
+var ship_catalog: Dictionary = {}
+var weapon_shop: Array[Dictionary] = []
+var wingmate_catalog: Dictionary = {}
+var quests: Dictionary = {}
+var story_flags: Dictionary = {}
+var news_feed: Array[Dictionary] = []
+
+
+static func create_new() -> UniverseState:
+	var state := UniverseState.new()
+	state.commodities = RpgCatalog.build_commodities()
+	state.wells = RpgCatalog.build_gravity_wells()
+	state.markets = RpgCatalog.build_markets(state.commodities, state.wells)
+	state.ship_catalog = RpgCatalog.build_ship_catalog()
+	state.weapon_shop = RpgCatalog.build_weapon_shop()
+	state.wingmate_catalog = RpgCatalog.build_wingmate_catalog()
+	state.quests = RpgCatalog.build_quests()
+
+	var starter := RpgCatalog.make_initial_loadout(&"starter_fighter")
+	state.owned_ships[&"starter_fighter"] = starter
+	state.active_ship_id = &"starter_fighter"
+	state.active_ship_hp = starter.hp_max
+
+	state.news_feed = [
+		{
+			"tag": "星网快讯",
+			"title": "启明港咖啡孵化器单日诞生 14 份“去中心化跃迁协议”BP",
+			"detail": "业内人士点评：PPT 帧率比原型舰推进速度还高。",
+		},
+		{
+			"tag": "大宗行情",
+			"title": "赤铁矿带聚变电池清仓甩卖，启明港装卸区报价持续走高",
+			"detail": "跑商提示：低买高卖是脱离社畜命运的第一桶金。",
+		},
+		{
+			"tag": "空域警告",
+			"title": "碎星边缘近期海盗活跃，酒馆悬赏池已上调赏金",
+			"detail": "建议在启明港酒馆拉一位靠谱僚机再去碰瓷。",
+		},
+	]
+	return state
+
+
+func current_well() -> GravityWellDef:
+	return wells.get(current_well_id) as GravityWellDef
+
+
+func market_for(station_id: StringName) -> StationMarketState:
+	return markets.get(station_id) as StationMarketState
+
+
+func active_ship_info() -> Dictionary:
+	return ship_catalog.get(active_ship_id, {})
+
+
+func active_loadout() -> ShipLoadout:
+	return owned_ships.get(active_ship_id) as ShipLoadout
+
+
+func cargo_capacity() -> int:
+	var info := active_ship_info()
+	return int(info.get("cargo_capacity", 20))
+
+
+func used_cargo() -> int:
+	var total := 0
+	for cid in cargo:
+		var qty := int(cargo[cid])
+		if qty <= 0:
+			continue
+		var def := commodities.get(cid) as CommodityDef
+		var vol := def.cargo_volume if def != null else 1
+		total += qty * vol
+	return total
+
+
+func free_cargo() -> int:
+	return maxi(0, cargo_capacity() - used_cargo())
+
+
+func cargo_qty(commodity_id: StringName) -> int:
+	return int(cargo.get(commodity_id, 0))
+
+
+func buy_commodity(station_id: StringName, commodity_id: StringName, quantity: int) -> Dictionary:
+	if quantity <= 0:
+		return {"ok": false, "reason": "购买数量必须大于 0"}
+	var market := market_for(station_id)
+	var def := commodities.get(commodity_id) as CommodityDef
+	if market == null or def == null or not market.has_commodity(commodity_id):
+		return {"ok": false, "reason": "该站点未挂牌此商品"}
+	var stock := market.stock_of(commodity_id)
+	if stock < quantity:
+		return {"ok": false, "reason": "站点库存不足"}
+	var need_vol := quantity * def.cargo_volume
+	if need_vol > free_cargo():
+		return {"ok": false, "reason": "货舱剩余空间不足"}
+	# 先按当前价格试算总价，防止余额不足扣一半。
+	var preview_cost := _preview_buy_cost(market, commodity_id, quantity)
+	if preview_cost > credits:
+		return {"ok": false, "reason": "信用点不足（需要 %d）" % preview_cost}
+	var spent := market.execute_buy(commodity_id, quantity)
+	credits -= spent
+	cargo[commodity_id] = cargo_qty(commodity_id) + quantity
+	_sync_cargo_quests()
+	return {"ok": true, "spent": spent, "quantity": quantity}
+
+
+func sell_commodity(station_id: StringName, commodity_id: StringName, quantity: int) -> Dictionary:
+	if quantity <= 0:
+		return {"ok": false, "reason": "卖出数量必须大于 0"}
+	var market := market_for(station_id)
+	if market == null or not market.has_commodity(commodity_id):
+		return {"ok": false, "reason": "该站点不收购此商品"}
+	var owned := cargo_qty(commodity_id)
+	if owned < quantity:
+		return {"ok": false, "reason": "货舱内数量不足"}
+	var gain := market.execute_sell(commodity_id, quantity)
+	credits += gain
+	var left := owned - quantity
+	if left <= 0:
+		cargo.erase(commodity_id)
+	else:
+		cargo[commodity_id] = left
+	_sync_cargo_quests()
+	return {"ok": true, "gain": gain, "quantity": quantity}
+
+
+func _preview_buy_cost(market: StationMarketState, commodity_id: StringName, quantity: int) -> int:
+	var row: Dictionary = market.entries[commodity_id]
+	var saved_stock := int(row["stock"])
+	var total := 0
+	for _i in quantity:
+		total += market.buy_price(commodity_id)
+		row["stock"] = int(row["stock"]) - 1
+	row["stock"] = saved_stock
+	return total
+
+
+func active_accepted_sizes() -> Array:
+	return active_ship_info().get("accepted_sizes", [WeaponLoadout.Size.LIGHT, WeaponLoadout.Size.MEDIUM])
+
+
+func can_equip_size_on_active_ship(size: WeaponLoadout.Size) -> bool:
+	return active_accepted_sizes().has(size)
+
+
+func buy_and_equip_weapon(shop_weapon_id: StringName, slot_index: int) -> Dictionary:
+	if slot_index < 0 or slot_index >= 4:
+		return {"ok": false, "reason": "无效武器槽位"}
+	var entry := _find_weapon_shop_entry(shop_weapon_id)
+	if entry.is_empty():
+		return {"ok": false, "reason": "商店无此武器"}
+	var template := entry["loadout"] as WeaponLoadout
+	if template == null:
+		return {"ok": false, "reason": "武器配置无效"}
+	if not can_equip_size_on_active_ship(template.size):
+		return {
+			"ok": false,
+			"reason": "当前舰船硬点拒绝 %s 规格（需先换装巡洋舰）" % RpgCatalog.size_label(template.size),
+		}
+	var price := int(entry["price"])
+	if credits < price:
+		return {"ok": false, "reason": "信用点不足（需要 %d）" % price}
+	credits -= price
+	var loadout := active_loadout()
+	while loadout.weapons.size() < 4:
+		loadout.weapons.append(null)
+	var previous := loadout.weapons[slot_index]
+	if previous != null:
+		owned_weapons.append(previous)
+	loadout.weapons[slot_index] = template.duplicate(true) as WeaponLoadout
+	push_news("机库改装", "自由舰长在启明港完成 %s 换装" % template.display_name, "铃音点评：至少这次没用胶带绑炮管。")
+	return {"ok": true, "spent": price, "weapon_name": template.display_name}
+
+
+func equip_owned_weapon(owned_index: int, slot_index: int) -> Dictionary:
+	if slot_index < 0 or slot_index >= 4:
+		return {"ok": false, "reason": "无效武器槽位"}
+	if owned_index < 0 or owned_index >= owned_weapons.size():
+		return {"ok": false, "reason": "仓库中无此备件"}
+	var candidate := owned_weapons[owned_index]
+	if candidate == null or not can_equip_size_on_active_ship(candidate.size):
+		return {
+			"ok": false,
+			"reason": "当前舰船硬点拒绝 %s 规格" % RpgCatalog.size_label(candidate.size if candidate else WeaponLoadout.Size.HEAVY),
+		}
+	var loadout := active_loadout()
+	while loadout.weapons.size() < 4:
+		loadout.weapons.append(null)
+	var previous := loadout.weapons[slot_index]
+	loadout.weapons[slot_index] = candidate
+	owned_weapons.remove_at(owned_index)
+	if previous != null:
+		owned_weapons.append(previous)
+	return {"ok": true, "weapon_name": candidate.display_name}
+
+
+func buy_or_switch_ship(ship_id: StringName) -> Dictionary:
+	if not ship_catalog.has(ship_id):
+		return {"ok": false, "reason": "未知舰船型号"}
+	var info: Dictionary = ship_catalog[ship_id]
+	var next_capacity := int(info["cargo_capacity"])
+	if used_cargo() > next_capacity:
+		return {"ok": false, "reason": "当前货舱货物（%d）超过目标舰容量（%d），请先卸货" % [used_cargo(), next_capacity]}
+	if not owned_ships.has(ship_id):
+		var price := int(info["price"])
+		if credits < price:
+			return {"ok": false, "reason": "信用点不足（需要 %d）" % price}
+		credits -= price
+		owned_ships[ship_id] = RpgCatalog.make_initial_loadout(ship_id)
+		push_news("星舰消费", "启明港机库成交一艘全新 %s" % String(info["name"]), "星网热评：全款提舰？这年头不按揭的都是狠人。")
+	active_ship_id = ship_id
+	var active := active_loadout()
+	active_ship_hp = active.hp_max
+	return {"ok": true, "ship_name": String(info["name"])}
+
+
+func repair_cost() -> int:
+	var loadout := active_loadout()
+	if loadout == null:
+		return 0
+	var missing := maxi(0, loadout.hp_max - active_ship_hp)
+	if missing <= 0:
+		return 0
+	return maxi(10, int(ceil(float(missing) * 0.25)))
+
+
+func repair_active_ship() -> Dictionary:
+	var loadout := active_loadout()
+	if loadout == null:
+		return {"ok": false, "reason": "无活动舰船"}
+	var cost := repair_cost()
+	if cost <= 0:
+		return {"ok": false, "reason": "舰体状态完好，无需维修"}
+	if credits < cost:
+		return {"ok": false, "reason": "信用点不足（需要 %d）" % cost}
+	credits -= cost
+	active_ship_hp = loadout.hp_max
+	return {"ok": true, "spent": cost}
+
+
+func is_wingmate_recruited(wingmate_id: StringName) -> bool:
+	return recruited_wingmates.has(wingmate_id)
+
+
+func recruit_wingmate(wingmate_id: StringName) -> Dictionary:
+	if is_wingmate_recruited(wingmate_id):
+		return {"ok": false, "reason": "该僚机已在编队中"}
+	if not wingmate_catalog.has(wingmate_id):
+		return {"ok": false, "reason": "未知僚机"}
+	var info: Dictionary = wingmate_catalog[wingmate_id]
+	var cost := int(info.get("hire_cost", 0))
+	if credits < cost:
+		return {"ok": false, "reason": "签约金不足（需要 %d 信用点）" % cost}
+	credits -= cost
+	recruited_wingmates.append(wingmate_id)
+	push_news("佣兵动态", "前大厂机师 %s 正式签约加入自由编队" % String(info["name"]), "白露表示：只要按时打款，护航绝不摸鱼。")
+	return {"ok": true, "spent": cost, "name": String(info["name"])}
+
+
+func quest_for(quest_id: StringName) -> RpgQuestState:
+	return quests.get(quest_id) as RpgQuestState
+
+
+func accept_quest(quest_id: StringName) -> bool:
+	var q := quest_for(quest_id)
+	if q == null or q.status != RpgQuestState.Status.AVAILABLE:
+		return false
+	q.status = RpgQuestState.Status.ACTIVE
+	_sync_cargo_quests()
+	return true
+
+
+func record_pirate_kill(well_id: StringName) -> void:
+	if well_id != &"shattered_rim":
+		return
+	var q := quest_for(&"quest_rim_pirates")
+	if q == null:
+		return
+	if q.status != RpgQuestState.Status.ACTIVE:
+		return
+	q.progress = mini(q.target, q.progress + 1)
+	if q.progress >= q.target:
+		q.status = RpgQuestState.Status.READY_TO_TURN_IN
+		push_news("空域战报", "碎星边缘海盗小队遭自由编队重创", "酒馆赏金板已点亮结算标记。")
+
+
+func turn_in_quest(quest_id: StringName) -> Dictionary:
+	_sync_cargo_quests()
+	var q := quest_for(quest_id)
+	if q == null or q.status != RpgQuestState.Status.READY_TO_TURN_IN:
+		return {"ok": false, "reason": "任务尚未满足交付条件"}
+	if quest_id == &"quest_startup_cells":
+		if cargo_qty(&"fusion_cell") < q.target:
+			return {"ok": false, "reason": "货舱内聚变电池不足 %d 组" % q.target}
+		var left := cargo_qty(&"fusion_cell") - q.target
+		if left <= 0:
+			cargo.erase(&"fusion_cell")
+		else:
+			cargo[&"fusion_cell"] = left
+		story_flags["xingjian_angel_voucher"] = true
+		push_news("创投八卦", "「星见动力」拿到首批廉价聚变电池，宣布原型机进入 PPT 2.0 阶段", "神秘天使投资人获赠原始股凭证一份。")
+	elif quest_id == &"quest_rim_pirates":
+		story_flags["rim_pirates_cleared"] = true
+		push_news("赏金结算", "碎星边缘清剿悬赏已由阿九结清", "海盗频道吐槽：现在连自由舰长都带护航编队了？")
+	credits += q.reward_credits
+	q.status = RpgQuestState.Status.COMPLETED
+	return {"ok": true, "reward": q.reward_credits, "note": q.reward_note}
+
+
+func active_quest_summary() -> String:
+	for qid in [&"quest_startup_cells", &"quest_rim_pirates"]:
+		var q := quest_for(qid)
+		if q != null and (q.status == RpgQuestState.Status.ACTIVE or q.status == RpgQuestState.Status.READY_TO_TURN_IN):
+			return "%s：%s" % [q.title, q.status_label()]
+	return "暂无进行中任务（去启明港中庭或酒馆聊聊）"
+
+
+func push_news(tag: String, title: String, detail: String) -> void:
+	news_feed.push_front({
+		"tag": tag,
+		"title": title,
+		"detail": detail,
+	})
+	if news_feed.size() > 8:
+		news_feed.resize(8)
+
+
+func _sync_cargo_quests() -> void:
+	var q := quest_for(&"quest_startup_cells")
+	if q == null:
+		return
+	if q.status != RpgQuestState.Status.ACTIVE and q.status != RpgQuestState.Status.READY_TO_TURN_IN:
+		return
+	q.progress = mini(q.target, cargo_qty(&"fusion_cell"))
+	q.status = RpgQuestState.Status.READY_TO_TURN_IN if q.progress >= q.target else RpgQuestState.Status.ACTIVE
+
+
+func _find_weapon_shop_entry(shop_weapon_id: StringName) -> Dictionary:
+	for entry in weapon_shop:
+		if entry.get("id", &"") == shop_weapon_id:
+			return entry
+	return {}

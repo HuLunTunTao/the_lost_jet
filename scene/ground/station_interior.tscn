@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ground/station_interior.gd" id="1_script"]
+
+[node name="StationInterior" type="Node2D"]
+script = ExtResource("1_script")
+
+[node name="WorldRoot" type="Node2D" parent="."]
+
+[node name="UiLayer" type="CanvasLayer" parent="."]
+layer = 20

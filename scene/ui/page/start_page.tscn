@@ -80,6 +80,13 @@ theme_override_fonts/font = ExtResource("3_font")
 theme_override_font_sizes/font_size = 44
 text = "开始三分钟挑战"
 
+[node name="RpgButton" type="Button" parent="Content"]
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 40
+text = "进入太空 RPG（首版探索）"
+
 [node name="Controls" type="Label" parent="Content"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.52, 0.63, 0.73, 1)
@@ -89,3 +96,4 @@ text = "鼠标瞄准  ·  左键推进  ·  Q W E 开火  ·  R / B 激光"
 horizontal_alignment = 1
 
 [connection signal="pressed" from="Content/ChallengeButton" to="." method="_on_challenge_pressed"]
+[connection signal="pressed" from="Content/RpgButton" to="." method="_on_rpg_pressed"]

@@ -29,8 +29,17 @@ func can_accept(def: WeaponLoadout) -> bool:
 	return accepted_sizes.has(def.size)
 
 
+func clear_weapon() -> void:
+	if is_instance_valid(weapon):
+		if weapon.get_parent() == self:
+			remove_child(weapon)
+		weapon.queue_free()
+	weapon = null
+
+
 func apply_definition(def: WeaponLoadout) -> void:
 	if def == null:
+		clear_weapon()
 		return
 	if not can_accept(def):
 		push_error("WeaponSlot %s rejects size %s" % [name, def.size])
@@ -55,14 +64,25 @@ func try_fire(direction: Vector2, team_id: int) -> bool:
 
 
 func _ensure_weapon(def: WeaponLoadout) -> void:
+	if not is_instance_valid(weapon):
+		weapon = _find_weapon_child()
+	if is_instance_valid(weapon) and _matches_kind(weapon, def):
+		return
 	if is_instance_valid(weapon):
-		return
-	weapon = _find_weapon_child()
-	if weapon != null:
-		return
+		clear_weapon()
 	weapon = _instantiate_weapon(def)
 	weapon.name = "Weapon"
 	add_child(weapon)
+
+
+func _matches_kind(existing: Weapon, def: WeaponLoadout) -> bool:
+	match def.kind:
+		WeaponLoadout.Kind.LASER:
+			return existing is LaserWeapon
+		WeaponLoadout.Kind.MELEE:
+			return existing is MeleeWeapon
+		_:
+			return existing is ProjectileWeapon
 
 
 func _find_weapon_child() -> Weapon:

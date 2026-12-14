@@ -21,6 +21,8 @@ var nav_grid: NpcNavGrid
 
 func _ready() -> void:
 	add_to_group(_Roster.GROUND_GROUP)
+	if PlayerInputService != null:
+		PlayerInputService.set_base_mode(PlayerInputService.InputMode.SPACE_FLIGHT)
 	if projectile_pool == null:
 		projectile_pool = _Pool.new()
 		projectile_pool.name = "ProjectilePool"
