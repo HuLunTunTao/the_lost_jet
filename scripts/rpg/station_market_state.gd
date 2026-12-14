@@ -49,27 +49,90 @@ func target_stock_of(commodity_id: StringName) -> int:
 func price_multiplier(commodity_id: StringName) -> float:
 	if not entries.has(commodity_id):
 		return 1.0
+	return _price_multiplier_at_stock(commodity_id, stock_of(commodity_id))
+
+
+func _price_multiplier_at_stock(commodity_id: StringName, stock: int) -> float:
 	var row: Dictionary = entries[commodity_id]
-	var stock := float(row["stock"])
 	var target := float(maxi(1, int(row["target_stock"])))
 	var bias := float(row["bias"])
 	# 库存低于目标时涨价，高于目标时打折；用平滑比值避免 stock=0 除零。
-	var scarcity := (target + 4.0) / (stock + 4.0)
+	var scarcity := (target + 4.0) / (float(maxi(0, stock)) + 4.0)
 	return clampf(scarcity * bias, MIN_PRICE_MULTIPLIER, MAX_PRICE_MULTIPLIER)
+
+
+## 以指定库存试算买入价；不修改行情，供预览与实际成交共用同一公式。
+func buy_price_at_stock(commodity_id: StringName, stock: int) -> int:
+	if not entries.has(commodity_id):
+		return 0
+	var base := float(entries[commodity_id]["base_price"])
+	return maxi(1, int(round(base * _price_multiplier_at_stock(commodity_id, stock))))
+
+
+func sell_price_at_stock(commodity_id: StringName, stock: int) -> int:
+	var buy := buy_price_at_stock(commodity_id, stock)
+	if buy <= 0:
+		return 0
+	return maxi(1, int(floor(float(buy) * SELL_SPREAD)))
 
 
 func buy_price(commodity_id: StringName) -> int:
 	if not entries.has(commodity_id):
 		return 0
-	var base := float(entries[commodity_id]["base_price"])
-	return maxi(1, int(round(base * price_multiplier(commodity_id))))
+	return buy_price_at_stock(commodity_id, stock_of(commodity_id))
 
 
 func sell_price(commodity_id: StringName) -> int:
-	var buy := buy_price(commodity_id)
-	if buy <= 0:
+	if not entries.has(commodity_id):
 		return 0
-	return maxi(1, int(floor(float(buy) * SELL_SPREAD)))
+	return sell_price_at_stock(commodity_id, stock_of(commodity_id))
+
+
+## 只读试算一批交易：逐件价格、合计、成交后库存与下一件价格。
+## rows 会把连续同价的件次合并；调用方必须自行按数量上限夹紧，本函数不修改行情。
+func preview_trade(commodity_id: StringName, quantity: int, is_buy: bool) -> Dictionary:
+	var stock := stock_of(commodity_id)
+	if quantity <= 0 or not entries.has(commodity_id):
+		return {
+			"quantity": 0,
+			"rows": [],
+			"total": 0,
+			"average": 0.0,
+			"stock_before": stock,
+			"stock_after": stock,
+			"target_stock": target_stock_of(commodity_id),
+			"base_price": int(entries[commodity_id]["base_price"]) if entries.has(commodity_id) else 0,
+			"bias": float(entries[commodity_id]["bias"]) if entries.has(commodity_id) else 1.0,
+			"multiplier": price_multiplier(commodity_id),
+			"next_buy_price": buy_price(commodity_id),
+			"next_sell_price": sell_price(commodity_id),
+		}
+	var taken := mini(quantity, stock) if is_buy else quantity
+	var rows: Array[Dictionary] = []
+	var total := 0
+	for _i in taken:
+		var price := buy_price_at_stock(commodity_id, stock) if is_buy else sell_price_at_stock(commodity_id, stock)
+		total += price
+		if not rows.is_empty() and int(rows[-1]["unit_price"]) == price:
+			rows[-1]["quantity"] = int(rows[-1]["quantity"]) + 1
+			rows[-1]["subtotal"] = int(rows[-1]["subtotal"]) + price
+		else:
+			rows.append({"quantity": 1, "unit_price": price, "subtotal": price})
+		stock += -1 if is_buy else 1
+	return {
+		"quantity": taken,
+		"rows": rows,
+		"total": total,
+		"average": float(total) / float(taken) if taken > 0 else 0.0,
+		"stock_before": stock_of(commodity_id),
+		"stock_after": stock,
+		"target_stock": target_stock_of(commodity_id),
+		"base_price": int(entries[commodity_id]["base_price"]),
+		"bias": float(entries[commodity_id]["bias"]),
+		"multiplier": price_multiplier(commodity_id),
+		"next_buy_price": buy_price_at_stock(commodity_id, stock),
+		"next_sell_price": sell_price_at_stock(commodity_id, stock),
+	}
 
 
 func execute_buy(commodity_id: StringName, quantity: int) -> int:

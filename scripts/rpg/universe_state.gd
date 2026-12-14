@@ -118,6 +118,33 @@ func cargo_qty(commodity_id: StringName) -> int:
 	return int(cargo.get(commodity_id, 0))
 
 
+## 计算某商品的买入上限：库存、货舱空间与逐件累计后的余额三者取最小。
+## 返回各限制的件数与最终 max，供交易单说明“为什么最多只能买这么多”。
+func buy_limits(station_id: StringName, commodity_id: StringName) -> Dictionary:
+	var market := market_for(station_id)
+	var def := commodities.get(commodity_id) as CommodityDef
+	if market == null or def == null or not market.has_commodity(commodity_id):
+		return {"stock": 0, "space": 0, "credit": 0, "max": 0}
+	var stock := market.stock_of(commodity_id)
+	var space := int(free_cargo() / maxi(1, def.cargo_volume))
+	var credit := 0
+	var pending_stock := stock
+	var spent := 0
+	for _i in stock:
+		var price := market.buy_price_at_stock(commodity_id, pending_stock)
+		if spent + price > credits:
+			break
+		spent += price
+		credit += 1
+		pending_stock -= 1
+	return {
+		"stock": stock,
+		"space": space,
+		"credit": credit,
+		"max": mini(stock, mini(space, credit)),
+	}
+
+
 func buy_commodity(station_id: StringName, commodity_id: StringName, quantity: int) -> Dictionary:
 	if quantity <= 0:
 		return {"ok": false, "reason": "购买数量必须大于 0"}
@@ -162,15 +189,54 @@ func sell_commodity(station_id: StringName, commodity_id: StringName, quantity: 
 	return {"ok": true, "gain": gain, "quantity": quantity}
 
 
+## 买入预览（只读）：数量按可买上限夹紧，返回逐件明细与玩家侧变化。
+func preview_buy(station_id: StringName, commodity_id: StringName, quantity: int) -> Dictionary:
+	var market := market_for(station_id)
+	var def := commodities.get(commodity_id) as CommodityDef
+	if market == null or def == null or not market.has_commodity(commodity_id):
+		return {"ok": false, "reason": "该站点未挂牌此商品"}
+	var limits := buy_limits(station_id, commodity_id)
+	var max_qty := int(limits["max"])
+	var qty := clampi(quantity, 0, max_qty)
+	var quote := market.preview_trade(commodity_id, qty, true)
+	var volume := maxi(1, def.cargo_volume)
+	quote["ok"] = true
+	quote["requested"] = quantity
+	quote["quantity"] = qty
+	quote["max"] = max_qty
+	quote["limits"] = limits
+	quote["cargo_volume"] = volume
+	quote["credits_after"] = credits - int(quote["total"])
+	quote["used_cargo_after"] = used_cargo() + qty * volume
+	quote["held_after"] = cargo_qty(commodity_id) + qty
+	return quote
+
+
+## 卖出预览（只读）：数量按持有量夹紧，返回逐件明细与玩家侧变化。
+func preview_sell(station_id: StringName, commodity_id: StringName, quantity: int) -> Dictionary:
+	var market := market_for(station_id)
+	var def := commodities.get(commodity_id) as CommodityDef
+	if market == null or def == null or not market.has_commodity(commodity_id):
+		return {"ok": false, "reason": "该站点不收购此商品"}
+	var owned := cargo_qty(commodity_id)
+	var qty := clampi(quantity, 0, owned)
+	var quote := market.preview_trade(commodity_id, qty, false)
+	var volume := maxi(1, def.cargo_volume)
+	quote["ok"] = true
+	quote["requested"] = quantity
+	quote["quantity"] = qty
+	quote["max"] = owned
+	quote["limits"] = {"owned": owned}
+	quote["cargo_volume"] = volume
+	quote["credits_after"] = credits + int(quote["total"])
+	quote["used_cargo_after"] = used_cargo() - qty * volume
+	quote["held_after"] = owned - qty
+	return quote
+
+
 func _preview_buy_cost(market: StationMarketState, commodity_id: StringName, quantity: int) -> int:
-	var row: Dictionary = market.entries[commodity_id]
-	var saved_stock := int(row["stock"])
-	var total := 0
-	for _i in quantity:
-		total += market.buy_price(commodity_id)
-		row["stock"] = int(row["stock"]) - 1
-	row["stock"] = saved_stock
-	return total
+	# 与成交共用逐件定价，避免界面预览和真实扣款出现算法差异。
+	return int(market.preview_trade(commodity_id, quantity, true)["total"])
 
 
 func active_accepted_sizes() -> Array:
