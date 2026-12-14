@@ -48,7 +48,8 @@ func refresh() -> void:
 	if not is_node_ready():
 		return
 	var live := _live_subject()
-	var show_all_slots := live is Ship
+	var is_ship := live is Ship
+	var armed := (live as Ship).weapons_armed if is_ship else true
 	for i in slot_rows.size():
 		var weapon: Weapon = null
 		if live != null and "weapon_slots" in live:
@@ -56,13 +57,13 @@ func refresh() -> void:
 			if i < slots.size() and is_instance_valid(slots[i]):
 				weapon = slots[i].weapon if slots[i].get("weapon") else null
 		slot_rows[i].refresh(InputPrompt.slot_label(i), weapon)
-		slot_rows[i].visible = weapon != null or show_all_slots
+		slot_rows[i].visible = armed and (weapon != null or is_ship)
 	if vitality:
 		vitality.refresh(live)
 	if fuel_row == null:
 		return
-	fuel_row.visible = live is Ship
-	if live is Ship:
+	fuel_row.visible = is_ship
+	if is_ship:
 		var live_ship := live as Ship
 		fuel_row.refresh(live_ship.fuel_amount, live_ship.fuel_amount_max)
 	else:

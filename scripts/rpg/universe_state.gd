@@ -20,6 +20,12 @@ var owned_weapons: Array[WeaponLoadout] = []
 var owned_ships: Dictionary = {}
 var active_ship_id: StringName = &"starter_fighter"
 var active_ship_hp: int = 800
+## RPG 探索模式下默认关闭武器保险，进入高危空域或按快捷键再展开；跨重力井持久化。
+var weapons_armed: bool = false
+## 四槽武器剩余弹药缓存（-1 表示满弹），用于跃迁/停靠时保持真实弹药状态。
+var active_ship_weapon_ammo: Array[int] = [-1, -1, -1, -1]
+## 平板上次打开的应用 ID。
+var last_tablet_app: StringName = &"profile"
 
 ## 已招募的跟随僚机 ID 列表。
 var recruited_wingmates: Array[StringName] = []
@@ -200,6 +206,8 @@ func buy_and_equip_weapon(shop_weapon_id: StringName, slot_index: int) -> Dictio
 	if previous != null:
 		owned_weapons.append(previous)
 	loadout.weapons[slot_index] = template.duplicate(true) as WeaponLoadout
+	if slot_index < active_ship_weapon_ammo.size():
+		active_ship_weapon_ammo[slot_index] = -1
 	push_news("机库改装", "自由舰长在启明港完成 %s 换装" % template.display_name, "铃音点评：至少这次没用胶带绑炮管。")
 	return {"ok": true, "spent": price, "weapon_name": template.display_name}
 
@@ -223,6 +231,8 @@ func equip_owned_weapon(owned_index: int, slot_index: int) -> Dictionary:
 	owned_weapons.remove_at(owned_index)
 	if previous != null:
 		owned_weapons.append(previous)
+	if slot_index < active_ship_weapon_ammo.size():
+		active_ship_weapon_ammo[slot_index] = -1
 	return {"ok": true, "weapon_name": candidate.display_name}
 
 
@@ -243,6 +253,7 @@ func buy_or_switch_ship(ship_id: StringName) -> Dictionary:
 	active_ship_id = ship_id
 	var active := active_loadout()
 	active_ship_hp = active.hp_max
+	active_ship_weapon_ammo = [-1, -1, -1, -1]
 	return {"ok": true, "ship_name": String(info["name"])}
 
 
@@ -267,6 +278,7 @@ func repair_active_ship() -> Dictionary:
 		return {"ok": false, "reason": "信用点不足（需要 %d）" % cost}
 	credits -= cost
 	active_ship_hp = loadout.hp_max
+	active_ship_weapon_ammo = [-1, -1, -1, -1]
 	return {"ok": true, "spent": cost}
 
 

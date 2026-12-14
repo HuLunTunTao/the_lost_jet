@@ -11,6 +11,7 @@ signal closed
 
 var _state: UniverseState
 var _can_jump: bool = false
+var _embedded: bool = false
 var _selected_well_id: StringName = &""
 var _frame: PanelContainer
 var _detail_label: Label
@@ -19,40 +20,51 @@ var _map_canvas: _StarmapCanvas
 var _well_buttons: Dictionary = {}
 
 
-func setup(state: UniverseState, can_jump: bool) -> void:
+func setup(state: UniverseState, can_jump: bool, embedded: bool = false) -> void:
 	_state = state
 	_can_jump = can_jump
+	_embedded = embedded
 	_selected_well_id = state.current_well_id
 
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var host: Control
+	if _embedded:
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		size_flags_vertical = Control.SIZE_EXPAND_FILL
+		host = self
+	else:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var bg := ColorRect.new()
+		bg.color = Color(0.01, 0.02, 0.05, 0.78)
+		add_child(bg)
+		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var bg := ColorRect.new()
-	bg.color = Color(0.01, 0.02, 0.05, 0.78)
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var center := CenterContainer.new()
+		add_child(center)
+		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	_frame = PanelContainer.new()
-	_frame.name = "StarmapFrame"
-	_frame.custom_minimum_size = Vector2(1180.0, 680.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.03, 0.06, 0.13, 0.96)
-	style.border_color = Color(0.32, 0.82, 1.0, 0.92)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(24)
-	_frame.add_theme_stylebox_override("panel", style)
-	center.add_child(_frame)
+		_frame = PanelContainer.new()
+		_frame.name = "StarmapFrame"
+		_frame.custom_minimum_size = Vector2(1180.0, 680.0)
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.03, 0.06, 0.13, 0.96)
+		style.border_color = Color(0.32, 0.82, 1.0, 0.92)
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(10)
+		style.set_content_margin_all(24)
+		_frame.add_theme_stylebox_override("panel", style)
+		center.add_child(_frame)
+		host = _frame
 
 	var root_box := VBoxContainer.new()
-	root_box.add_theme_constant_override("separation", 16)
-	_frame.add_child(root_box)
+	root_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_box.add_theme_constant_override("separation", 14)
+	host.add_child(root_box)
+	if _embedded:
+		root_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 12)
@@ -67,19 +79,20 @@ func _ready() -> void:
 	header.add_child(title)
 
 	var mode_tag := Label.new()
-	mode_tag.text = "[跃迁门就绪]" if _can_jump else "[预览模式 · 需靠近跃迁门]"
+	mode_tag.text = "[星门跃迁链路就绪]" if _can_jump else "[预览模式 · 靠拢星门即可跃迁]"
 	mode_tag.add_theme_font_override("font", UI_FONT)
 	mode_tag.add_theme_font_size_override("font_size", 19)
 	mode_tag.add_theme_color_override("font_color", Color(0.45, 0.98, 0.72, 1.0) if _can_jump else Color(1.0, 0.8, 0.36, 1.0))
 	header.add_child(mode_tag)
 
-	var close_btn := Button.new()
-	close_btn.text = "关闭 [Esc / M]"
-	close_btn.custom_minimum_size = Vector2(150.0, 42.0)
-	close_btn.add_theme_font_override("font", UI_FONT)
-	close_btn.add_theme_font_size_override("font_size", 18)
-	close_btn.pressed.connect(func() -> void: closed.emit())
-	header.add_child(close_btn)
+	if not _embedded:
+		var close_btn := Button.new()
+		close_btn.text = "关闭 %s" % InputPrompt.bracket(&"cancel")
+		close_btn.custom_minimum_size = Vector2(150.0, 42.0)
+		close_btn.add_theme_font_override("font", UI_FONT)
+		close_btn.add_theme_font_size_override("font_size", 18)
+		close_btn.pressed.connect(func() -> void: closed.emit())
+		header.add_child(close_btn)
 
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -89,7 +102,7 @@ func _ready() -> void:
 	var map_panel := PanelContainer.new()
 	map_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	map_panel.custom_minimum_size = Vector2(740.0, 520.0)
+	map_panel.custom_minimum_size = Vector2(620.0, 460.0)
 	map_panel.clip_contents = true
 	var mstyle := StyleBoxFlat.new()
 	mstyle.bg_color = Color(0.015, 0.03, 0.075, 1.0)
@@ -155,7 +168,9 @@ func _ready() -> void:
 
 
 func get_frame_rect() -> Rect2:
-	return _frame.get_global_rect() if is_instance_valid(_frame) else Rect2()
+	if is_instance_valid(_frame):
+		return _frame.get_global_rect()
+	return get_global_rect()
 
 
 func get_map_canvas() -> Control:

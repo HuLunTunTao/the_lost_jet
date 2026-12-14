@@ -27,6 +27,7 @@ var _active_modal_id: StringName = &""
 var _modal_root: Control
 var _status_label: Label
 var _quest_label: Label
+var _tablet_btn: Button
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
 var _toast_label: Label
@@ -42,10 +43,21 @@ func _ready() -> void:
 	_spawn_interactables()
 	_spawn_avatar()
 	_build_hud()
+	if PlayerInputService != null and not PlayerInputService.input_device_changed.is_connected(_on_input_device_changed):
+		PlayerInputService.input_device_changed.connect(_on_input_device_changed)
 	_refresh_ship_pad_preview()
 	_refresh_hud()
-	_show_toast("已停靠启明综合空间站：WASD 走动，[F] 与 NPC/柜台/飞船交互")
+	_show_toast("已停靠启明综合空间站：%s 走动 · %s 交互 · %s 打开平板" % [
+		InputPrompt.action_label(&"move"),
+		InputPrompt.bracket(&"interact"),
+		InputPrompt.bracket(&"tablet"),
+	])
 	queue_redraw()
+
+
+func _exit_tree() -> void:
+	if PlayerInputService != null and PlayerInputService.input_device_changed.is_connected(_on_input_device_changed):
+		PlayerInputService.input_device_changed.disconnect(_on_input_device_changed)
 
 
 func _process(delta: float) -> void:
@@ -55,21 +67,35 @@ func _process(delta: float) -> void:
 			_toast_label.visible = _toast_time > 0.0
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey):
-		return
-	var key := event as InputEventKey
-	if not key.pressed or key.echo:
-		return
+func _input(event: InputEvent) -> void:
 	var mode := PlayerInputService.current_mode()
-	if key.keycode == KEY_ESCAPE:
+	if PlayerInputService.is_event_action(event, &"cancel"):
 		if mode == PlayerInputService.InputMode.UI_MODAL:
 			_mark_input_handled()
 			close_active_modal()
 		return
-	if mode != PlayerInputService.InputMode.STATION_WALK:
+	if PlayerInputService.is_event_action(event, &"tablet"):
+		if mode == PlayerInputService.InputMode.UI_MODAL and PlayerInputService.top_modal() == &"tablet":
+			_mark_input_handled()
+			close_active_modal()
+		elif mode == PlayerInputService.InputMode.STATION_WALK:
+			_mark_input_handled()
+			open_tablet(_state.last_tablet_app)
 		return
-	if key.keycode == KEY_F and is_instance_valid(_avatar) and is_instance_valid(_avatar.nearest_interactable):
+	if PlayerInputService.is_event_action(event, &"starmap"):
+		if mode == PlayerInputService.InputMode.UI_MODAL and _active_modal is TabletShell and (_active_modal as TabletShell).active_app_id() == &"starmap":
+			_mark_input_handled()
+			close_active_modal()
+		elif mode == PlayerInputService.InputMode.STATION_WALK:
+			_mark_input_handled()
+			open_tablet(&"starmap")
+		return
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if PlayerInputService.current_mode() != PlayerInputService.InputMode.STATION_WALK:
+		return
+	if PlayerInputService.is_event_action(event, &"interact") and is_instance_valid(_avatar) and is_instance_valid(_avatar.nearest_interactable):
 		_mark_input_handled()
 		trigger_interactable(_avatar.nearest_interactable.interact_id)
 
@@ -312,6 +338,7 @@ func _spawn_avatar() -> void:
 
 func _build_hud() -> void:
 	_ui_layer.layer = 20
+	_ui_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 
 	var top_bar := PanelContainer.new()
 	top_bar.name = "StationTopBar"
@@ -347,6 +374,12 @@ func _build_hud() -> void:
 	_quest_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.48, 1.0))
 	info_col.add_child(_quest_label)
 
+	_tablet_btn = Button.new()
+	_tablet_btn.focus_mode = Control.FOCUS_NONE
+	_tablet_btn.add_theme_font_override("font", UI_FONT)
+	_tablet_btn.add_theme_font_size_override("font_size", 18)
+	_tablet_btn.pressed.connect(func() -> void: open_tablet(_state.last_tablet_app))
+	hbox.add_child(_tablet_btn)
 	_add_nav_button(hbox, "瞬移:机库", func() -> void: _avatar.teleport_to(HANGAR_SPAWN))
 	_add_nav_button(hbox, "瞬移:中庭", func() -> void: _avatar.teleport_to(ATRIUM_SPAWN))
 	_add_nav_button(hbox, "瞬移:酒馆", func() -> void: _avatar.teleport_to(LOUNGE_SPAWN))
@@ -399,6 +432,7 @@ func _build_hud() -> void:
 
 func _add_nav_button(parent: HBoxContainer, label: String, cb: Callable) -> void:
 	var btn := Button.new()
+	btn.focus_mode = Control.FOCUS_NONE
 	btn.text = label
 	btn.add_theme_font_override("font", UI_FONT)
 	btn.add_theme_font_size_override("font_size", 18)
@@ -426,6 +460,8 @@ func _refresh_hud() -> void:
 		_state.recruited_wingmates.size(),
 	]
 	_quest_label.text = "当前任务: %s" % _state.active_quest_summary()
+	if _tablet_btn != null:
+		_tablet_btn.text = "平板 %s" % InputPrompt.bracket(&"tablet")
 
 
 func _on_nearest_interactable_changed(target: StationInteractable) -> void:
@@ -434,8 +470,14 @@ func _on_nearest_interactable_changed(target: StationInteractable) -> void:
 	if target == null or PlayerInputService.has_open_modal():
 		_prompt_panel.visible = false
 		return
-	_prompt_label.text = "按 [F] %s · %s" % [target.display_name, target.action_prompt]
+	_prompt_label.text = "按 %s %s · %s" % [InputPrompt.bracket(&"interact"), target.display_name, target.action_prompt]
 	_prompt_panel.visible = true
+
+
+func _on_input_device_changed(_device: InputPrompt.Device, _style: InputPrompt.JoyStyle) -> void:
+	_refresh_hud()
+	if is_instance_valid(_avatar):
+		_on_nearest_interactable_changed(_avatar.nearest_interactable)
 
 
 func _open_modal(panel: Control, modal_id: StringName) -> void:
@@ -462,27 +504,35 @@ func _show_toast(msg: String) -> void:
 	_toast_time = 3.2
 
 
-func _open_trade_panel() -> void:
-	var panel := TradePanel.new()
-	panel.setup(_state, &"qiming_station")
-	panel.closed.connect(close_active_modal)
-	panel.transaction_completed.connect(func(msg: String) -> void:
-		_refresh_hud()
-		_show_toast(msg)
-	)
-	_open_modal(panel, &"trade")
-
-
-func _open_refit_panel() -> void:
-	var panel := RefitPanel.new()
-	panel.setup(_state)
-	panel.closed.connect(close_active_modal)
-	panel.refit_changed.connect(func(msg: String) -> void:
+func open_tablet(initial_app: StringName = &"profile") -> void:
+	var tablet := TabletShell.new()
+	tablet.setup(_state, {
+		"initial_app": initial_app,
+		"can_jump": false,
+		"station_id": &"qiming_station",
+		"allow_trade": true,
+		"allow_refit": true,
+		"allow_repair": true,
+	})
+	tablet.closed.connect(close_active_modal)
+	tablet.data_changed.connect(func(msg: String) -> void:
 		_refresh_ship_pad_preview()
 		_refresh_hud()
 		_show_toast(msg)
 	)
-	_open_modal(panel, &"refit")
+	_open_modal(tablet, &"tablet")
+
+
+func _open_trade_panel() -> void:
+	open_tablet(&"trade")
+
+
+func _open_refit_panel() -> void:
+	open_tablet(&"refit")
+
+
+func _open_news_board() -> void:
+	open_tablet(&"finance")
 
 
 func _open_lingyin_dialogue() -> void:
@@ -637,79 +687,3 @@ func _on_recruit_bailu() -> void:
 	else:
 		_show_toast(String(res.get("reason", "招募失败")))
 	close_active_modal()
-
-
-func _open_news_board() -> void:
-	var overlay := ColorRect.new()
-	overlay.color = Color(0.01, 0.02, 0.05, 0.72)
-
-	var center := CenterContainer.new()
-	overlay.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(960.0, 620.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.07, 0.14, 0.96)
-	style.border_color = Color(0.75, 0.52, 1.0, 0.9)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(22)
-	panel.add_theme_stylebox_override("panel", style)
-	center.add_child(panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 14)
-	panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "星网资讯大屏 · 三重力井行情参考（Phase 2 星网入口预留）"
-	title.add_theme_font_override("font", UI_FONT)
-	title.add_theme_font_size_override("font_size", 24)
-	title.add_theme_color_override("font_color", Color(0.84, 0.68, 1.0, 1.0))
-	vbox.add_child(title)
-
-	var price_summary := Label.new()
-	var lines: PackedStringArray = ["【三站实时参考买入价】"]
-	for cid in [&"red_iron_ore", &"fusion_cell", &"compute_chip", &"synth_milk_tea"]:
-		var def := _state.commodities[cid] as CommodityDef
-		var p_qm := _state.market_for(&"qiming_station").buy_price(cid)
-		var p_ir := _state.market_for(&"red_iron_station").buy_price(cid)
-		var p_rm := _state.market_for(&"shattered_outpost").buy_price(cid)
-		lines.append("  %-10s  启明港: %4d  |  赤铁矿带: %4d  |  碎星黑市: %4d" % [def.display_name, p_qm, p_ir, p_rm])
-	price_summary.text = "\n".join(lines)
-	price_summary.add_theme_font_override("font", UI_FONT)
-	price_summary.add_theme_font_size_override("font_size", 18)
-	price_summary.add_theme_color_override("font_color", Color(0.78, 0.94, 0.98, 1.0))
-	vbox.add_child(price_summary)
-
-	var sep := HSeparator.new()
-	vbox.add_child(sep)
-
-	var news_scroll := ScrollContainer.new()
-	news_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_child(news_scroll)
-
-	var news_list := VBoxContainer.new()
-	news_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	news_list.add_theme_constant_override("separation", 10)
-	news_scroll.add_child(news_list)
-
-	for item in _state.news_feed:
-		var lbl := Label.new()
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.text = "[%s] %s\n    %s" % [String(item["tag"]), String(item["title"]), String(item["detail"])]
-		lbl.add_theme_font_override("font", UI_FONT)
-		lbl.add_theme_font_size_override("font_size", 17)
-		lbl.add_theme_color_override("font_color", Color(0.92, 0.92, 0.96, 1.0))
-		news_list.add_child(lbl)
-
-	var close_btn := Button.new()
-	close_btn.text = "关闭资讯大屏 [Esc]"
-	close_btn.custom_minimum_size = Vector2(0.0, 44.0)
-	close_btn.add_theme_font_override("font", UI_FONT)
-	close_btn.add_theme_font_size_override("font_size", 20)
-	close_btn.pressed.connect(close_active_modal)
-	vbox.add_child(close_btn)
-
-	_open_modal(overlay, &"news_board")

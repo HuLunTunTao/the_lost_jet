@@ -38,6 +38,8 @@ var _active_modal_id: StringName = &""
 
 var _hud_info_label: Label
 var _hud_quest_label: Label
+var _weapon_btn: Button
+var _tablet_btn: Button
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
 var _toast_label: Label
@@ -62,13 +64,25 @@ func _ready() -> void:
 	_spawn_wingmates()
 	_spawn_ambient_fleets()
 	_build_overlay_ui()
+	if PlayerInputService != null and not PlayerInputService.input_device_changed.is_connected(_on_input_device_changed):
+		PlayerInputService.input_device_changed.connect(_on_input_device_changed)
 	if _camera != null:
 		_camera.make_current()
 		if is_instance_valid(_player):
 			_camera.global_position = _player.global_position
 	_refresh_overlay_text()
-	_show_toast("已进入 %s（%s）" % [_well.display_name, _well.subtitle])
+	_show_toast("已进入 %s（%s）· %s 开关武器 · %s 打开平板" % [
+		_well.display_name,
+		_well.subtitle,
+		InputPrompt.bracket(&"toggle_weapons"),
+		InputPrompt.bracket(&"tablet"),
+	])
 	queue_redraw()
+
+
+func _exit_tree() -> void:
+	if PlayerInputService != null and PlayerInputService.input_device_changed.is_connected(_on_input_device_changed):
+		PlayerInputService.input_device_changed.disconnect(_on_input_device_changed)
 
 
 func _process(delta: float) -> void:
@@ -100,29 +114,39 @@ func _draw() -> void:
 	draw_arc(Vector2.ZERO, WELL_BOUNDARY_RADIUS, 0.0, TAU, 128, Color(0.35, 0.55, 0.9, 0.16), 2.0, true)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey):
-		return
-	var key := event as InputEventKey
-	if not key.pressed or key.echo:
-		return
+func _input(event: InputEvent) -> void:
 	var mode := PlayerInputService.current_mode()
-	if key.keycode == KEY_ESCAPE:
+	if PlayerInputService.is_event_action(event, &"cancel"):
 		if mode == PlayerInputService.InputMode.UI_MODAL and _active_modal != null:
 			_mark_input_handled()
 			close_active_modal()
 		return
-	if key.keycode == KEY_M:
-		if mode == PlayerInputService.InputMode.UI_MODAL and PlayerInputService.top_modal() == &"starmap":
+	if PlayerInputService.is_event_action(event, &"tablet"):
+		if mode == PlayerInputService.InputMode.UI_MODAL and PlayerInputService.top_modal() == &"tablet":
+			_mark_input_handled()
+			close_active_modal()
+		elif mode == PlayerInputService.InputMode.SPACE_FLIGHT:
+			_mark_input_handled()
+			open_tablet(_state.last_tablet_app, _can_jump_now())
+		return
+	if PlayerInputService.is_event_action(event, &"starmap"):
+		if mode == PlayerInputService.InputMode.UI_MODAL and _active_modal is TabletShell and (_active_modal as TabletShell).active_app_id() == &"starmap":
 			_mark_input_handled()
 			close_active_modal()
 		elif mode == PlayerInputService.InputMode.SPACE_FLIGHT:
 			_mark_input_handled()
 			open_starmap(_can_jump_now())
 		return
-	if mode != PlayerInputService.InputMode.SPACE_FLIGHT:
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if PlayerInputService.current_mode() != PlayerInputService.InputMode.SPACE_FLIGHT:
 		return
-	if key.keycode == KEY_F:
+	if PlayerInputService.is_event_action(event, &"toggle_weapons"):
+		_mark_input_handled()
+		toggle_player_weapons()
+		return
+	if PlayerInputService.is_event_action(event, &"space_interact"):
 		if _can_dock_now():
 			_mark_input_handled()
 			request_dock()
@@ -137,23 +161,56 @@ func _mark_input_handled() -> void:
 		vp.set_input_as_handled()
 
 
+func toggle_player_weapons() -> bool:
+	if not is_instance_valid(_player) or _player.is_dead:
+		return false
+	var armed := _player.toggle_weapons_armed()
+	_state.weapons_armed = armed
+	if player_hud is ShipAmmoHud:
+		(player_hud as ShipAmmoHud).refresh()
+	_refresh_overlay_text()
+	_show_toast("武器系统已展开 · 自由开火" if armed else "武器系统已收起 · 安全航行模式")
+	return armed
+
+
 func request_dock() -> void:
 	if _well == null or not is_instance_valid(_player) or _player.is_dead:
 		return
-	_save_player_hp()
+	_sync_ship_state_to_universe()
 	if _well.has_walkable_interior:
 		RpgSession.dock_station(_well.station_id)
 		return
 	_state.docked_station_id = _well.station_id
-	_open_port_terminal()
+	open_tablet(&"trade", false, {
+		"station_id": _well.station_id,
+		"allow_trade": true,
+		"allow_refit": false,
+		"allow_repair": true,
+	})
 
 
 func open_starmap(can_jump: bool) -> void:
-	var panel := StarmapPanel.new()
-	panel.setup(_state, can_jump)
-	panel.jump_requested.connect(_on_starmap_jump_requested)
-	panel.closed.connect(close_active_modal)
-	_open_modal(panel, &"starmap")
+	open_tablet(&"starmap", can_jump)
+
+
+func open_tablet(initial_app: StringName = &"profile", can_jump: bool = false, extra_options: Dictionary = {}) -> void:
+	_sync_ship_state_to_universe()
+	var opts := {
+		"initial_app": initial_app,
+		"can_jump": can_jump,
+	}
+	for k in extra_options:
+		opts[k] = extra_options[k]
+	var tablet := TabletShell.new()
+	tablet.setup(_state, opts)
+	tablet.jump_requested.connect(_on_starmap_jump_requested)
+	tablet.repaired.connect(_on_tablet_repaired)
+	tablet.data_changed.connect(func(msg: String) -> void:
+		_refresh_overlay_text()
+		_show_toast(msg)
+	)
+	tablet.closed.connect(close_active_modal)
+	_open_modal(tablet, &"tablet")
 
 
 func close_active_modal() -> void:
@@ -226,6 +283,7 @@ func _spawn_player_ship() -> void:
 	_player.name = "PlayerShip"
 	_player.team_id = 0
 	_player.use_player_pilot = true
+	_player.weapons_armed = _state.weapons_armed
 	var loadout := _state.active_loadout()
 	if loadout != null:
 		_player.loadout = loadout.duplicate(true) as ShipLoadout
@@ -237,6 +295,7 @@ func _spawn_player_ship() -> void:
 	_ships_root.add_child(_player)
 	if _state.active_ship_hp > 0:
 		_player.hp = clampi(_state.active_ship_hp, 1, _player.hp_max)
+	_player.apply_weapon_ammo(_state.active_ship_weapon_ammo)
 	bind_player_hud_to(_player)
 
 
@@ -344,7 +403,7 @@ func _spawn_ambient_fleets() -> void:
 
 func _build_overlay_ui() -> void:
 	_overlay_layer.layer = 25
-	_overlay_layer.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	_overlay_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 
 	_guide_layer = _SpaceGuideControl.new(self)
 	_guide_layer.name = "SpaceGuides"
@@ -386,17 +445,25 @@ func _build_overlay_ui() -> void:
 	_hud_quest_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45, 1.0))
 	left_col.add_child(_hud_quest_label)
 
-	var map_btn := Button.new()
-	map_btn.text = "星图 [M]"
-	map_btn.add_theme_font_override("font", UI_FONT)
-	map_btn.add_theme_font_size_override("font_size", 20)
-	map_btn.pressed.connect(func() -> void: open_starmap(_can_jump_now()))
-	hbox.add_child(map_btn)
+	_weapon_btn = Button.new()
+	_weapon_btn.focus_mode = Control.FOCUS_NONE
+	_weapon_btn.add_theme_font_override("font", UI_FONT)
+	_weapon_btn.add_theme_font_size_override("font_size", 19)
+	_weapon_btn.pressed.connect(func() -> void: toggle_player_weapons())
+	hbox.add_child(_weapon_btn)
+
+	_tablet_btn = Button.new()
+	_tablet_btn.focus_mode = Control.FOCUS_NONE
+	_tablet_btn.add_theme_font_override("font", UI_FONT)
+	_tablet_btn.add_theme_font_size_override("font_size", 19)
+	_tablet_btn.pressed.connect(func() -> void: open_tablet(_state.last_tablet_app, _can_jump_now()))
+	hbox.add_child(_tablet_btn)
 
 	var home_btn := Button.new()
+	home_btn.focus_mode = Control.FOCUS_NONE
 	home_btn.text = "返回标题"
 	home_btn.add_theme_font_override("font", UI_FONT)
-	home_btn.add_theme_font_size_override("font_size", 20)
+	home_btn.add_theme_font_size_override("font_size", 19)
 	home_btn.pressed.connect(_on_return_home_pressed)
 	hbox.add_child(home_btn)
 
@@ -456,6 +523,12 @@ func _refresh_overlay_text() -> void:
 		_state.recruited_wingmates.size(),
 	]
 	_hud_quest_label.text = "追踪任务: %s" % _state.active_quest_summary()
+	if _weapon_btn != null:
+		var armed := _player.weapons_armed if is_instance_valid(_player) else _state.weapons_armed
+		_weapon_btn.text = "武器:%s %s" % ["已展开" if armed else "已收起", InputPrompt.bracket(&"toggle_weapons")]
+		_weapon_btn.modulate = Color(1.0, 0.72, 0.45, 1.0) if armed else Color(0.68, 0.88, 1.0, 1.0)
+	if _tablet_btn != null:
+		_tablet_btn.text = "平板 %s" % InputPrompt.bracket(&"tablet")
 
 
 func _update_prompt_banner() -> void:
@@ -464,12 +537,13 @@ func _update_prompt_banner() -> void:
 	if PlayerInputService.has_open_modal() or not is_instance_valid(_player) or _player.is_dead:
 		_prompt_panel.visible = false
 		return
+	var key_hint := InputPrompt.bracket(&"space_interact")
 	if _can_dock_now():
-		var action := "停靠进入「%s」" % _well.station_name if _well.has_walkable_interior else "接驳「%s」港口终端" % _well.station_name
-		_prompt_label.text = "按 [F] %s" % action
+		var action := "停靠进入「%s」" % _well.station_name if _well.has_walkable_interior else "平板接入「%s」" % _well.station_name
+		_prompt_label.text = "按 %s %s" % [key_hint, action]
 		_prompt_panel.visible = true
 	elif _can_jump_now():
-		_prompt_label.text = "按 [F] 开启星图跃迁"
+		_prompt_label.text = "按 %s 打开平板 · 星门跃迁" % key_hint
 		_prompt_panel.visible = true
 	else:
 		_prompt_panel.visible = false
@@ -491,16 +565,18 @@ func _can_jump_now() -> bool:
 	return _player.global_position.distance_to(_jump_gate.global_position) <= _jump_gate.gate_radius + 35.0
 
 
-func _open_port_terminal() -> void:
-	var terminal := PortTerminalPanel.new()
-	terminal.setup(_state, _well)
-	terminal.repaired.connect(func() -> void:
-		if is_instance_valid(_player):
-			_player.hp = _player.hp_max
-		_refresh_overlay_text()
-	)
-	terminal.closed.connect(close_active_modal)
-	_open_modal(terminal, &"port_terminal")
+func _on_tablet_repaired() -> void:
+	if is_instance_valid(_player):
+		_player.hp = _player.hp_max
+		for slot in _player.weapon_slots:
+			if is_instance_valid(slot) and is_instance_valid(slot.weapon):
+				slot.weapon.restore_ammo(slot.weapon.max_ammo)
+	_refresh_overlay_text()
+
+
+func _on_input_device_changed(_device: InputPrompt.Device, _style: InputPrompt.JoyStyle) -> void:
+	_refresh_overlay_text()
+	_update_prompt_banner()
 
 
 func _open_modal(panel: Control, modal_id: StringName) -> void:
@@ -509,7 +585,7 @@ func _open_modal(panel: Control, modal_id: StringName) -> void:
 		_active_modal.queue_free()
 	_active_modal = panel
 	_active_modal_id = modal_id
-	_active_modal.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	_active_modal.process_mode = Node.PROCESS_MODE_ALWAYS
 	PlayerInputService.push_modal(modal_id)
 	if prev_id != &"" and prev_id != modal_id:
 		PlayerInputService.pop_modal(prev_id)
@@ -518,9 +594,11 @@ func _open_modal(panel: Control, modal_id: StringName) -> void:
 	get_tree().paused = true
 
 
-func _save_player_hp() -> void:
+func _sync_ship_state_to_universe() -> void:
 	if _state != null and is_instance_valid(_player) and not _player.is_dead:
 		_state.active_ship_hp = clampi(_player.hp, 1, _player.hp_max)
+		_state.weapons_armed = _player.weapons_armed
+		_state.active_ship_weapon_ammo = _player.export_weapon_ammo()
 
 
 func _contain_in_well(candidate: Variant) -> void:
@@ -568,7 +646,7 @@ func _on_gate_exited(ship: Ship) -> void:
 
 
 func _on_starmap_jump_requested(target_well_id: StringName) -> void:
-	_save_player_hp()
+	_sync_ship_state_to_universe()
 	close_active_modal()
 	RpgSession.enter_gravity_well(target_well_id, &"jump_gate")
 

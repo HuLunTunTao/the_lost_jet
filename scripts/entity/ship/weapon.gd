@@ -36,6 +36,15 @@ func _enter_tree() -> void:
 	_refresh_idle_process()
 
 
+## 恢复跨场景保存的弹药量，不重置冷却状态，也不超过上限。
+func restore_ammo(value: int) -> void:
+	if value < 0:
+		return
+	ammo = clampi(value, 0, max_ammo)
+	_ammo_regen_bank = 0.0
+	_refresh_idle_process()
+
+
 func ammo_percent() -> int:
 	if max_ammo <= 0:
 		return 0

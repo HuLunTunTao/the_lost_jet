@@ -35,7 +35,7 @@ func setup(
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	process_mode = Node.PROCESS_MODE_ALWAYS
 
 	var dim := ColorRect.new()
 	dim.color = Color(0.01, 0.02, 0.05, 0.65)

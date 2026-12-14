@@ -20,6 +20,8 @@ const _JetAudio := preload("res://scripts/audio/jet_audio.gd")
 @export var infinite_fuel: bool = false
 ## 无限弹药：开火不扣弹，冷却仍生效。
 @export var infinite_ammo: bool = false
+## 武器系统总开关：关闭时禁止开火、立即中断光束并隐藏 HUD 武器槽，不重置弹药与冷却。
+@export var weapons_armed: bool = true
 
 @onready var sprite: AnimatedSprite2D = $RotationNode/AnimatedSprite2D
 @onready var rotation_node: Node2D = $RotationNode
@@ -59,6 +61,7 @@ var _sprite_thrust_frame: int = -1
 var _wall_contact_normal: Vector2 = Vector2.ZERO
 
 signal died
+signal weapons_armed_changed(armed: bool)
 
 
 func _ready() -> void:
@@ -265,7 +268,46 @@ func _toward_aim(delta: float) -> void:
 	rotation_node.rotation += clamp(delta_angle, -max_step, max_step)
 
 
+func set_weapons_armed(armed: bool) -> void:
+	if weapons_armed == armed:
+		return
+	weapons_armed = armed
+	if not weapons_armed:
+		for slot in weapon_slots:
+			if is_instance_valid(slot) and is_instance_valid(slot.weapon) and slot.weapon is LaserWeapon:
+				(slot.weapon as LaserWeapon).stop_casting()
+	elif use_player_pilot and PlayerInputService != null:
+		# 收起武器期间按下的开火键不得在展开瞬间积压补发。
+		PlayerInputService.discard_pending_presses(self)
+	weapons_armed_changed.emit(weapons_armed)
+
+
+func toggle_weapons_armed() -> bool:
+	set_weapons_armed(not weapons_armed)
+	return weapons_armed
+
+
+func export_weapon_ammo() -> Array[int]:
+	var saved: Array[int] = [-1, -1, -1, -1]
+	for i in mini(4, weapon_slots.size()):
+		var slot := weapon_slots[i]
+		if is_instance_valid(slot) and is_instance_valid(slot.weapon):
+			saved[i] = slot.weapon.ammo
+	return saved
+
+
+func apply_weapon_ammo(saved: Array[int]) -> void:
+	for i in mini(mini(4, weapon_slots.size()), saved.size()):
+		if saved[i] < 0:
+			continue
+		var slot := weapon_slots[i]
+		if is_instance_valid(slot) and is_instance_valid(slot.weapon):
+			slot.weapon.restore_ammo(saved[i])
+
+
 func _try_fire(cmd: ShipCommand) -> void:
+	if not weapons_armed:
+		return
 	if bool(get_meta(&"bench_block_fire", false)):
 		return
 	var direction := facing_direction()

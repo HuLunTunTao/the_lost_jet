@@ -10,6 +10,7 @@ signal closed
 signal refit_changed(message: String)
 
 var _state: UniverseState
+var _embedded: bool = false
 var _selected_slot: int = 0
 
 var _header_status: Label
@@ -20,37 +21,48 @@ var _repair_btn: Button
 var _feedback_label: Label
 
 
-func setup(state: UniverseState) -> void:
+func setup(state: UniverseState, embedded: bool = false) -> void:
 	_state = state
+	_embedded = embedded
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var host: Control
+	if _embedded:
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		size_flags_vertical = Control.SIZE_EXPAND_FILL
+		host = self
+	else:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var dim := ColorRect.new()
+		dim.color = Color(0.01, 0.02, 0.05, 0.74)
+		add_child(dim)
+		dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.02, 0.05, 0.74)
-	add_child(dim)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var center := CenterContainer.new()
+		add_child(center)
+		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	var frame := PanelContainer.new()
-	frame.custom_minimum_size = Vector2(1140.0, 720.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.07, 0.13, 0.97)
-	style.border_color = Color(1.0, 0.76, 0.35, 0.9)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(20)
-	frame.add_theme_stylebox_override("panel", style)
-	center.add_child(frame)
+		var frame := PanelContainer.new()
+		frame.custom_minimum_size = Vector2(1140.0, 720.0)
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.04, 0.07, 0.13, 0.97)
+		style.border_color = Color(1.0, 0.76, 0.35, 0.9)
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(10)
+		style.set_content_margin_all(20)
+		frame.add_theme_stylebox_override("panel", style)
+		center.add_child(frame)
+		host = frame
 
 	var root := VBoxContainer.new()
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_theme_constant_override("separation", 12)
-	frame.add_child(root)
+	host.add_child(root)
+	if _embedded:
+		root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var header := HBoxContainer.new()
 	root.add_child(header)
@@ -69,12 +81,13 @@ func _ready() -> void:
 	_repair_btn.pressed.connect(_on_repair_pressed)
 	header.add_child(_repair_btn)
 
-	var close_btn := Button.new()
-	close_btn.text = "关闭 [Esc]"
-	close_btn.add_theme_font_override("font", UI_FONT)
-	close_btn.add_theme_font_size_override("font_size", 18)
-	close_btn.pressed.connect(func() -> void: closed.emit())
-	header.add_child(close_btn)
+	if not _embedded:
+		var close_btn := Button.new()
+		close_btn.text = "关闭 %s" % InputPrompt.bracket(&"cancel")
+		close_btn.add_theme_font_override("font", UI_FONT)
+		close_btn.add_theme_font_size_override("font_size", 18)
+		close_btn.pressed.connect(func() -> void: closed.emit())
+		header.add_child(close_btn)
 
 	_header_status = Label.new()
 	_header_status.add_theme_font_override("font", UI_FONT)
@@ -143,14 +156,17 @@ func refresh() -> void:
 	_repair_btn.text = "舰体完好" if cost <= 0 else "维修船体 (%d 信用点)" % cost
 
 	for child in _slot_box.get_children():
+		_slot_box.remove_child(child)
 		child.queue_free()
 	for i in 4:
 		var w: WeaponLoadout = loadout.weapons[i] if loadout != null and i < loadout.weapons.size() else null
+		var key_text := InputPrompt.slot_label(i)
+		var slot_title := "%s 槽 (%d)" % [key_text, i]
 		var w_label := "空槽" if w == null else "%s\n[%s·%s]" % [w.display_name, RpgCatalog.size_label(w.size), RpgCatalog.kind_label(w.kind)]
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0.0, 68.0)
-		btn.text = ("%s%s\n%s" % [">> " if i == _selected_slot else "", SLOT_KEYS[i], w_label])
+		btn.text = ("%s%s\n%s" % [">> " if i == _selected_slot else "", slot_title, w_label])
 		btn.add_theme_font_override("font", UI_FONT)
 		btn.add_theme_font_size_override("font_size", 16)
 		btn.pressed.connect(func() -> void:
@@ -160,6 +176,7 @@ func refresh() -> void:
 		_slot_box.add_child(btn)
 
 	for child in _weapon_shop_box.get_children():
+		_weapon_shop_box.remove_child(child)
 		child.queue_free()
 	var shop_title := Label.new()
 	shop_title.text = "【武器货架（点击直接装入 %s）】" % SLOT_KEYS[_selected_slot]
@@ -218,6 +235,7 @@ func refresh() -> void:
 			srow.add_child(eq_btn)
 
 	for child in _ship_hangar_box.get_children():
+		_ship_hangar_box.remove_child(child)
 		child.queue_free()
 	var hangar_title := Label.new()
 	hangar_title.text = "【舰体机库（买新舰保留旧舰）】"

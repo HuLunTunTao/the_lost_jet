@@ -24,7 +24,7 @@ func setup(state: UniverseState, station_id: StringName, embedded: bool = false)
 
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	var host: Control
 	if _embedded:
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -58,6 +58,8 @@ func _ready() -> void:
 	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_theme_constant_override("separation", 12)
 	host.add_child(vbox)
+	if _embedded:
+		vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var header := HBoxContainer.new()
 	vbox.add_child(header)
@@ -124,6 +126,7 @@ func refresh() -> void:
 		String(market.company_id),
 	]
 	for child in _rows_box.get_children():
+		_rows_box.remove_child(child)
 		child.queue_free()
 
 	for cid in [&"red_iron_ore", &"fusion_cell", &"compute_chip", &"synth_milk_tea"]:

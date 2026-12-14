@@ -12,6 +12,7 @@ enum InputMode {
 }
 
 signal mode_changed(old_mode: InputMode, new_mode: InputMode)
+signal input_device_changed(device: InputPrompt.Device, joy_style: InputPrompt.JoyStyle)
 
 const STICK_DEADZONE: float = 0.22
 const MOUSE_SWITCH_DISTANCE_SQUARED: float = 0.25
@@ -50,12 +51,67 @@ var _latched_space_fire: bool = false
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_space_context()
 	_build_station_context()
 	_last_mouse_position = _actions[&"aim_mouse"].value_axis_2d
 	_has_mouse_position = true
 	_refresh_selected_joy_index()
 	_apply_context_for_mode(_effective_mode)
+
+
+func _input(event: InputEvent) -> void:
+	if InputPrompt.note(event):
+		input_device_changed.emit(InputPrompt.last_device, InputPrompt.last_joy_style)
+
+
+func set_prompt_device(device: InputPrompt.Device, joy_style: InputPrompt.JoyStyle = InputPrompt.JoyStyle.GENERIC) -> void:
+	if InputPrompt.force_device(device, joy_style):
+		input_device_changed.emit(InputPrompt.last_device, InputPrompt.last_joy_style)
+
+
+func is_event_action(event: InputEvent, action_id: StringName) -> bool:
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		if not key.pressed or key.echo:
+			return false
+		match action_id:
+			&"interact", &"space_interact":
+				return key.keycode == KEY_F
+			&"toggle_weapons":
+				return key.keycode == KEY_X
+			&"tablet":
+				return key.keycode == KEY_TAB
+			&"starmap":
+				return key.keycode == KEY_M
+			&"cancel":
+				return key.keycode == KEY_ESCAPE
+			&"tab_prev":
+				return key.keycode == KEY_Q
+			&"tab_next":
+				return key.keycode == KEY_E
+	elif event is InputEventJoypadButton:
+		var jb := event as InputEventJoypadButton
+		if not jb.pressed:
+			return false
+		match action_id:
+			&"interact":
+				return jb.button_index == JOY_BUTTON_A
+			&"space_interact":
+				return jb.button_index == JOY_BUTTON_RIGHT_SHOULDER
+			&"toggle_weapons":
+				return jb.button_index == JOY_BUTTON_DPAD_UP
+			&"tablet":
+				return jb.button_index == JOY_BUTTON_START
+			&"starmap":
+				return jb.button_index == JOY_BUTTON_DPAD_RIGHT
+			&"cancel":
+				return jb.button_index == JOY_BUTTON_B
+			&"tab_prev":
+				return jb.button_index == JOY_BUTTON_LEFT_SHOULDER
+			&"tab_next":
+				return jb.button_index == JOY_BUTTON_RIGHT_SHOULDER
+	return false
 
 
 func _process(_delta: float) -> void:
