@@ -35,6 +35,14 @@ var _preset_selector: OptionButton
 var _pending_preset: int = -1
 var _original: Array[Dictionary] = []
 var _original_background: Color
+var _region_list_button: Button
+var _region_popup: PanelContainer
+var _region_overlay: Control
+var _region_search: LineEdit
+var _region_summary: Label
+var _region_list: ItemList
+var _region_detail: Label
+var _region_confirm: Button
 
 
 func setup(owner_ground: Node2D, player: Ship, view: Camera2D, session: UniverseState) -> void:
@@ -50,7 +58,7 @@ func _ready() -> void:
 	_snapshot_background()
 	_build_ui()
 	_panel.hide()
-	get_viewport().size_changed.connect(_clamp_panel)
+	get_viewport().size_changed.connect(_on_viewport_resized)
 
 
 func _exit_tree() -> void:
@@ -67,7 +75,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _open:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		if _click_action != &"":
+		if _region_popup != null and _region_popup.visible:
+			_close_region_popup()
+		elif _click_action != &"":
 			_click_action = &""
 			_set_status("已取消点选")
 		else:
@@ -97,6 +107,7 @@ func _set_open(value: bool) -> void:
 		_refresh_bodies()
 		_set_status("工具已打开 · 飞船输入已暂停")
 	else:
+		_close_region_popup()
 		free_camera = false
 		_free_toggle.set_pressed_no_signal(false)
 		PlayerInputService.pop_modal(&"developer_tools")
@@ -154,6 +165,8 @@ func _build_ui() -> void:
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(tabs)
 	var navigation := _tab(tabs, "导航")
+	_section(navigation, "区域传送", "打开区域列表查询后直接跃迁；切换前同步当前舰船状态。")
+	_region_list_button = _button(navigation, _region_button_text(), _open_region_popup)
 	_section(navigation, "位置与视角", "在太空画面中点选目标，按 Esc 取消。")
 	_button(navigation, "点击传送飞船", func() -> void:
 		_click_action = &"teleport"
@@ -203,6 +216,211 @@ func _build_ui() -> void:
 	_output.editable = false
 	_output.placeholder_text = "导出后显示 Godot 节点参数，并复制到剪贴板。"
 	background.add_child(_output)
+	_build_region_popup()
+
+
+func _build_region_popup() -> void:
+	_region_overlay = Control.new()
+	_region_overlay.name = "RegionPopupOverlay"
+	_region_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_region_overlay.visible = false
+	_region_overlay.gui_input.connect(_on_region_overlay_input)
+	add_child(_region_overlay)
+	_region_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_region_popup = PanelContainer.new()
+	_region_popup.name = "RegionPopup"
+	_region_popup.theme = _panel.theme
+	_region_popup.add_theme_stylebox_override("panel", _box(Color("#0a141cf5"), Color("#42606b"), 18, 2))
+	_region_popup.custom_minimum_size = Vector2(540.0, 520.0)
+	_region_popup.visible = false
+	add_child(_region_popup)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	_region_popup.add_child(column)
+	var title := Label.new()
+	title.text = "区域列表"
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color("#f4e8cc"))
+	column.add_child(title)
+	var hint := Label.new()
+	hint.text = "可按区域名、定位、站点或 ID 查询；双击列表项可直接跃迁。"
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_font_size_override("font_size", 15)
+	hint.add_theme_color_override("font_color", Color("#9eb8b4"))
+	column.add_child(hint)
+	_region_search = LineEdit.new()
+	_region_search.placeholder_text = "搜索区域"
+	_region_search.clear_button_enabled = true
+	_region_search.gui_input.connect(_on_region_search_input)
+	_region_search.text_changed.connect(func(_text: String) -> void: _refresh_region_list())
+	_region_search.text_submitted.connect(func(_text: String) -> void: _confirm_region_teleport())
+	column.add_child(_region_search)
+	_region_summary = Label.new()
+	_region_summary.add_theme_font_size_override("font_size", 15)
+	_region_summary.add_theme_color_override("font_color", Color("#9eb8b4"))
+	column.add_child(_region_summary)
+	_region_list = ItemList.new()
+	_region_list.custom_minimum_size = Vector2(0.0, 260.0)
+	_region_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_region_list.allow_reselect = true
+	_region_list.item_selected.connect(func(_index: int) -> void: _update_region_detail())
+	_region_list.item_activated.connect(_on_region_activated)
+	column.add_child(_region_list)
+	_region_detail = Label.new()
+	_region_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_region_detail.add_theme_font_size_override("font_size", 16)
+	_region_detail.add_theme_color_override("font_color", Color("#b4d2ce"))
+	column.add_child(_region_detail)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 10)
+	column.add_child(actions)
+	_region_confirm = _button(actions, "跃迁到所选区域", _confirm_region_teleport)
+	_region_confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_button(actions, "关闭", _close_region_popup)
+
+
+func _region_button_text() -> String:
+	var current := state.current_well()
+	return "选择区域…" if current == null else "选择区域…（当前：%s）" % current.display_name
+
+
+func _open_region_popup() -> void:
+	if not _open or _region_popup == null:
+		return
+	_click_action = &""
+	if _region_list_button != null:
+		_region_list_button.text = _region_button_text()
+	_region_overlay.show()
+	_region_popup.show()
+	_region_popup.size = Vector2(540.0, 520.0)
+	_region_search.text = ""
+	_refresh_region_list()
+	_position_region_popup()
+	_region_search.grab_focus()
+	_set_status("区域列表 · 输入关键词查询，双击或回车跃迁")
+
+
+func _close_region_popup() -> void:
+	if _region_popup != null:
+		_region_popup.hide()
+	if _region_overlay != null:
+		_region_overlay.hide()
+	if _region_search != null and _region_search.has_focus():
+		_region_search.release_focus()
+
+
+func _on_region_overlay_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		_close_region_popup()
+		get_viewport().set_input_as_handled()
+
+
+func _on_region_search_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		_close_region_popup()
+		get_viewport().set_input_as_handled()
+
+
+func _position_region_popup() -> void:
+	if _region_popup == null or not _region_popup.visible or _region_list_button == null:
+		return
+	var viewport_size := get_viewport().get_visible_rect().size
+	var anchor := _region_list_button.get_global_rect()
+	var popup_size := _region_popup.size
+	var x := anchor.position.x
+	var y := anchor.end.y + 6.0
+	if x + popup_size.x > viewport_size.x:
+		x = maxf(0.0, viewport_size.x - popup_size.x)
+	if y + popup_size.y > viewport_size.y:
+		y = maxf(0.0, anchor.position.y - popup_size.y - 6.0)
+	_region_popup.position = Vector2(x, y)
+
+
+func _refresh_region_list() -> void:
+	if _region_list == null or _region_search == null:
+		return
+	var query := _region_search.text.strip_edges().to_lower()
+	_region_list.clear()
+	var matched := 0
+	var selected_index := -1
+	for well in state.wells.values():
+		var definition := well as GravityWellDef
+		if definition == null or not _region_matches(definition, query):
+			continue
+		var caption := "%s · %s" % [definition.display_name, definition.subtitle]
+		if definition.well_id == state.current_well_id:
+			caption = "（当前）" + caption
+		_region_list.add_item(caption)
+		var index := _region_list.item_count - 1
+		_region_list.set_item_metadata(index, definition.well_id)
+		_region_list.set_item_tooltip(index, "%s · %s" % [String(definition.well_id), definition.station_name])
+		matched += 1
+		if definition.well_id == state.current_well_id and selected_index < 0:
+			selected_index = index
+	if selected_index < 0 and matched > 0:
+		selected_index = 0
+	if selected_index >= 0:
+		_region_list.select(selected_index)
+	_region_summary.text = "共 %d 个区域，匹配 %d 个" % [state.wells.size(), matched]
+	_update_region_detail()
+
+
+func _region_matches(definition: GravityWellDef, query: String) -> bool:
+	if query.is_empty():
+		return true
+	var fields: Array[String] = [
+		definition.display_name,
+		definition.subtitle,
+		definition.station_name,
+		String(definition.well_id),
+		String(definition.station_id),
+	]
+	for field in fields:
+		if field.to_lower().contains(query):
+			return true
+	return false
+
+
+func _update_region_detail() -> void:
+	if _region_list == null or _region_detail == null or _region_confirm == null:
+		return
+	var selected := _region_list.get_selected_items()
+	if selected.is_empty():
+		_region_detail.text = "没有匹配的区域，请调整关键词。" if _region_list.item_count == 0 else "请选择一个区域。"
+		_region_confirm.disabled = true
+		return
+	var well_id := StringName(_region_list.get_item_metadata(selected[0]))
+	var definition := state.wells.get(well_id) as GravityWellDef
+	if definition == null:
+		_region_detail.text = ""
+		_region_confirm.disabled = true
+		return
+	var current := definition.well_id == state.current_well_id
+	_region_detail.text = "站点：%s · 危险等级 %d%s" % [
+		definition.station_name,
+		definition.danger_level,
+		"\n当前所在区域" if current else "",
+	]
+	_region_confirm.disabled = current
+
+
+func _on_region_activated(index: int) -> void:
+	_region_list.select(index)
+	_update_region_detail()
+	_confirm_region_teleport()
+
+
+func _confirm_region_teleport() -> void:
+	if _region_list == null:
+		return
+	var selected := _region_list.get_selected_items()
+	if selected.is_empty():
+		return
+	var well_id := StringName(_region_list.get_item_metadata(selected[0]))
+	_close_region_popup()
+	_teleport_to_well(well_id)
 
 
 func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
@@ -274,12 +492,13 @@ func _label(parent: Node, caption: String) -> void:
 	parent.add_child(label)
 
 
-func _button(parent: Node, caption: String, action: Callable) -> void:
+func _button(parent: Node, caption: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.custom_minimum_size.y = 40
 	parent.add_child(button)
 	button.pressed.connect(action)
+	return button
 
 
 func _spin(parent: Node, minimum: float, maximum: float, step: float, value: float) -> SpinBox:
@@ -319,6 +538,12 @@ func _clamp_panel() -> void:
 	)
 
 
+func _on_viewport_resized() -> void:
+	_clamp_panel()
+	if _region_popup != null and _region_popup.visible:
+		_position_region_popup()
+
+
 func _handle_world_click(screen: Vector2) -> void:
 	if _click_action == &"teleport":
 		var target := ground.get_global_transform_with_canvas().affine_inverse() * screen
@@ -338,6 +563,24 @@ func _handle_world_click(screen: Vector2) -> void:
 		_refresh_bodies()
 		_set_status("已添加天体；位置使用视差层坐标")
 	_click_action = &""
+
+
+func _teleport_to_well(well_id: StringName) -> void:
+	if well_id == state.current_well_id or not state.wells.has(well_id):
+		return
+	_close_region_popup()
+	_sync_ship_state()
+	if RpgSession.enter_gravity_well(well_id, &"jump_gate"):
+		_set_open(false)
+	else:
+		_set_status("无法传送到区域：%s" % String(well_id))
+
+
+func _sync_ship_state() -> void:
+	if is_instance_valid(ship) and not ship.is_dead:
+		state.active_ship_hp = clampi(ship.hp, 1, ship.hp_max)
+		state.weapons_armed = ship.weapons_armed
+		state.active_ship_weapon_ammo = ship.export_weapon_ammo()
 
 
 func _begin_add() -> void:
