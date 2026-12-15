@@ -11,6 +11,7 @@ func check(ok: bool, message: String) -> void:
 		push_error(message)
 
 func _run() -> void:
+	_ship_switch_check()
 	_delivery_check()
 	var s := UniverseState.create_new(9)
 	var graph := s.equity
@@ -91,3 +92,31 @@ func _delivery_check() -> void:
 	fleet.arrive(s, c, journey)
 	check(qty > 0 and dest.stock_of(cid) == stock + qty and result > 0, "进港补货或盈利错误")
 	check(result == s.equity.companies.stlg.operating_result and c.quantity == 0, "重复售货")
+
+
+func _ship_switch_check() -> void:
+	var s := UniverseState.create_new()
+	var fighter := s.active_ship_id
+	var cruiser := &"battlecruiser"
+	var price := int(s.ship_catalog[cruiser].price)
+	s.active_ship_hp = 100
+	s.active_ship_weapon_ammo = [0, 3, -1, 7]
+	var original := s.active_ship_weapon_ammo
+	var initial_cash := s.credits
+	check(not s.buy_or_switch_ship(cruiser).ok and s.credits == initial_cash and not s.owned_ships.has(cruiser), "余额不足仍购入")
+	check(s.buy_or_switch_ship(fighter).ok and s.active_ship_hp == 100 and s.active_ship_weapon_ammo == [0, 3, -1, 7], "重复选择当前舰重置状态")
+	s.credits = price + 500
+	check(s.buy_or_switch_ship(cruiser).ok and s.credits == 500, "首次购舰扣款错误")
+	check(s.active_ship_hp == s.active_loadout().hp_max and s.active_ship_weapon_ammo == [-1, -1, -1, -1], "新舰初始状态错误")
+	original[0] = 9
+	s.active_ship_hp = 200
+	s.active_ship_weapon_ammo[1] = 0
+	s.cargo[&"fusion_cell"] = 21
+	check(not s.buy_or_switch_ship(fighter).ok and s.active_ship_id == cruiser and s.active_ship_hp == 200 and s.active_ship_weapon_ammo[1] == 0, "超载切舰改变当前舰状态")
+	s.cargo.clear()
+	check(s.buy_or_switch_ship(fighter).ok and s.credits == 500, "切回自有舰重复收费")
+	check(s.active_ship_hp == 100 and s.active_ship_weapon_ammo == [0, 3, -1, 7], "未恢复停放舰的独立状态")
+	var cost := s.repair_cost()
+	check(s.repair_active_ship().ok and s.credits == 500 - cost, "显式维修未正确收费")
+	check(s.buy_or_switch_ship(cruiser).ok and s.active_ship_hp == 200 and s.active_ship_weapon_ammo == [-1, 0, -1, -1], "维修影响其他舰")
+	check(s.buy_or_switch_ship(fighter).ok and s.active_ship_hp == s.active_loadout().hp_max and s.active_ship_weapon_ammo == [-1, -1, -1, -1], "维修结果未保留")
