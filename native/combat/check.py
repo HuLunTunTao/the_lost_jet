@@ -18,7 +18,7 @@ FORMAT_VERSION = "22.1.7"
 GODOT_TESTS = [
     "projectile_collision_contract_check", "candidate_native_safety_check",
     "combat_roster_check",
-    "npc_native_lifetime_check", "npc_target_lock_check",
+    "npc_native_lifetime_check", "npc_target_lock_check", "npc_avoidance_check",
     "runtime_cleanup_check", "kinetic_projectile_check", "npc_pilot_check", "combat_roster_lifecycle_check",
     "projectile_pool_check", "batched_multimesh_aabb_check", "combat_smoke_check", "space_showcase_check",
 ]
@@ -189,6 +189,7 @@ if "godot" in args.checks or "window" in args.checks:
                 command = [args.godot, "--headless", "--path", str(PROJECT)]
                 if seed is not None:
                     env["NPC_CHECK_SEED"] = str(seed)
+                if seed is not None or script == "npc_avoidance_check":
                     command += ["--fixed-fps", "60"]
                 command += ["-s", "res://scripts/test/deferred_check_runner.gd"]
                 run(script + ("_" + str(seed) if seed else ""), command, env=env, marker=script.replace("_deterministic", "") + ": OK", clean_exit=True)

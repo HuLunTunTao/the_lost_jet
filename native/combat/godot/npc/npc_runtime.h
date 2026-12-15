@@ -2,6 +2,7 @@
 #include "godot/npc/npc_controller.h"
 #include "godot/shared/combat_support.h"
 #include <array>
+#include <godot_cpp/classes/kinematic_collision2d.hpp>
 #include <godot_cpp/classes/resource.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <limits>
@@ -117,6 +118,12 @@ struct NpcController::Impl {
 	double _orbit_sign = 0;
 	double _noise_rad = 0;
 	double _avoid_sign = 1;
+	godot::Ref<godot::KinematicCollision2D> _sweep;
+	uint64_t _obstacle = 0;
+	uint64_t _motion_sweeps = 0;
+	double _pass_side = 1;
+	Vector2 _detour;
+	Vector2 avoid_motion(Object *ship, Vector2 desired);
 	static Mode parse(const godot::String &name);
 	static godot::String name(Mode mode);
 	void transition(Mode next);

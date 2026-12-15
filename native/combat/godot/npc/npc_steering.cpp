@@ -2,6 +2,7 @@
 #include "godot/shared/interface_names.h"
 #include <algorithm>
 #include <cmath>
+#include <godot_cpp/classes/character_body2d.hpp>
 #include <godot_cpp/core/math.hpp>
 using namespace godot;
 using namespace npc;
@@ -112,6 +113,58 @@ static Vector2 orbit_velocity(Vector2 from, Vector2 center, Vector2 slot, double
 	}
 	return limit_ff(v, ff, speed);
 }
+Vector2 NpcController::avoid_motion(Object *ship, Vector2 desired) {
+	if (!kind(ship, symbols().type_ship) || !desired.is_finite() || !std::isfinite(desired.length_squared()))
+		return {};
+	return _impl->avoid_motion(ship, desired);
+}
+
+// 网格不包含临时挡路的船。用本船真实碰撞形状、掩码和例外扫掠，不移动实体。
+Vector2 Impl::avoid_motion(Object *ship, Vector2 desired) {
+	const uint64_t previous = _obstacle;
+	_obstacle = 0;
+	auto *body = Object::cast_to<CharacterBody2D>(ship);
+	if (!body || !body->is_inside_tree() || body->is_queued_for_deletion() || desired.length_squared() < 16)
+		return desired;
+	// 护航圈由相对速度控制，邻船本就密集。只在接近停滞时介入，避免离开护航槽。
+	if (_intent._mode == Mode::GUARD && _intent._radius > 1 && body->get_velocity().length_squared() > 400)
+		return desired;
+	const Vector2 forward = desired.normalized();
+	const Transform2D from = body->get_global_transform();
+	const double speed = std::max(0.0, double(body->get_velocity().dot(forward)));
+	const double acceleration = std::max(1.0, number(ship, symbols().propulsion_acceleration));
+	// 留出转向与制动距离，限制远处编队成员对当前航向的影响。
+	const double reach = clamp(64 + speed * .35 + speed * speed / (2 * acceleration), 64, 220);
+	if (_sweep.is_null())
+		_sweep.instantiate();
+	++_motion_sweeps;
+	if (!body->test_move(from, forward * to_real(reach), _sweep))
+		return desired;
+	const uint64_t obstacle = _sweep->get_collider_id();
+	auto *other = Object::cast_to<CharacterBody2D>(resolve(obstacle));
+	if (other && other->get_velocity().dot(forward) >= std::max(speed, double(desired.length())))
+		return desired;
+
+	// 斜遇取近侧，迎面相遇双方均向自身右侧让行。同一障碍前固定绕行侧，避免来回摆动。
+	_obstacle = obstacle;
+	const Vector2 normal = _sweep->get_normal();
+	if (previous != obstacle)
+		_pass_side = forward.cross(normal) < -.05 ? -1 : 1;
+	// 以预测接触点为起点沿切线让行。越贴近障碍，前进分量越小。
+	// 少量外推避免贴面时再次命中原障碍；每侧最多做一次实际船体校验。
+	const Vector2 tangent(normal.y, -normal.x);
+	const Vector2 approach = _sweep->get_travel() + normal * to_real(8);
+	for (int side = 0; side < 2; ++side) {
+		const Vector2 course = (approach + tangent * to_real(_pass_side * reach * .55)).normalized();
+		++_motion_sweeps;
+		if (!body->test_move(from, course * to_real(reach)))
+			return course * desired.length();
+		_pass_side = -_pass_side;
+	}
+	// 两侧都被封住时先退出接触面，下一次决策再找出口。
+	return normal * to_real(std::min(60.0, double(desired.length())));
+}
+
 Vector2 Impl::avoid(Object *ship, Vector2 v, Object *grid) {
 	if (v.length_squared() < 16 || !grid)
 		return v;
@@ -323,6 +376,12 @@ void Impl::steer(Object *ship, double delta, bool full, double decision_dt) {
 	Vector2 face = facing(ship), raw;
 	if (full) {
 		Vector2 desired = desired_velocity(ship, _profile._max_speed);
+		const Vector2 course = avoid_motion(ship, _intent._thrust ? desired : Vector2());
+		// 护航绕行仍须经过后续的相对限速与防穿心制动。
+		const bool guarding = _intent._mode == Mode::GUARD && _intent._radius > 1;
+		if (guarding && _obstacle != 0)
+			desired = course;
+		_detour = !guarding && _obstacle != 0 ? course : Vector2();
 		_v_smooth = _v_smooth.length_squared() < .0001
 						? desired
 						: _v_smooth.lerp(desired, to_real(1 - std::exp(-decision_dt / .16)));
@@ -455,6 +514,14 @@ void Impl::steer(Object *ship, double delta, bool full, double decision_dt) {
 		_want_speed = _intent._thrust && correction.length() > 6;
 		raw = correction.length_squared() > .0001 ? correction.normalized() : face;
 	}
+	// 只在完整决策时扫掠，间帧按实时速度抵消惯性。贴住障碍时优先脱困。
+	const bool detouring = _detour.length_squared() > .0001;
+	if (detouring) {
+		_commit_aim = false;
+		Vector2 correction = _detour - velocity(ship);
+		_want_speed = correction.length_squared() > 36;
+		raw = _want_speed ? correction.normalized() : _detour.normalized();
+	}
 	if (raw.length_squared() >= .0001) {
 		raw = raw.normalized();
 		if (_heading.length_squared() < .0001)
@@ -465,7 +532,7 @@ void Impl::steer(Object *ship, double delta, bool full, double decision_dt) {
 				to_real(_heading.angle() + clamp(wrap(double(raw.angle()) - double(_heading.angle())), -step, step)));
 		}
 	}
-	if (!full || follow_velocity)
+	if (!full || follow_velocity || detouring)
 		_thrusting = _want_speed && thrust_aligned(face, _heading);
 	if (_intent._mode != Mode::TRAVEL && !_commit_aim) {
 		if (_rng.is_null() || _profile._noise <= .001)

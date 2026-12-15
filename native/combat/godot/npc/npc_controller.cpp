@@ -485,6 +485,7 @@ Dictionary Impl::inspect() const {
 	d["aim"] = _aim;
 	d["thrusting"] = _thrusting;
 	d["full_poll_count"] = _full_polls;
+	d["motion_sweeps"] = _motion_sweeps;
 	d["desired_range"] = _desired_range;
 	d["max_range"] = _max_range;
 	d["aim_point"] = _aim_point;
@@ -507,6 +508,7 @@ NpcController::~NpcController() = default;
 void NpcController::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("setup", "profile", "rng", "initial"), &NpcController::setup);
 	ClassDB::bind_method(D_METHOD("poll", "ship", "context", "command", "delta", "block_beams"), &NpcController::poll);
+	ClassDB::bind_method(D_METHOD("avoid_motion", "ship", "desired"), &NpcController::avoid_motion);
 	ClassDB::bind_method(D_METHOD("notify_hit"), &NpcController::notify_hit);
 	ClassDB::bind_method(D_METHOD("transition", "state"), &NpcController::transition);
 	ClassDB::bind_method(D_METHOD("inspect"), &NpcController::inspect);

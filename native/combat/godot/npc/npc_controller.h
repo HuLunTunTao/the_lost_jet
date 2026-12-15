@@ -28,6 +28,8 @@ public:
 	~NpcController();
 	bool setup(godot::Object *profile, godot::Object *rng, const godot::String &initial);
 	bool poll(godot::Object *ship, godot::Object *context, godot::Object *command, double delta, bool block_beams);
+	// 商船只需局部导航，无需初始化战斗状态机。
+	godot::Vector2 avoid_motion(godot::Object *ship, godot::Vector2 desired);
 	void notify_hit();
 	bool transition(const godot::String &state);
 	godot::Dictionary inspect() const;
