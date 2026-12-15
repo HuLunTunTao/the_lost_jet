@@ -18,6 +18,8 @@ var cargo: Dictionary = {}
 var owned_weapons: Array[WeaponLoadout] = []
 ## ship_id -> ShipLoadout 可写副本
 var owned_ships: Dictionary = {}
+## 只缓存停放舰。当前舰仍由 active_ship_hp 和 active_ship_weapon_ammo 持有权威状态。
+var _parked_ship_state: Dictionary = {}
 var active_ship_id: StringName = &"starter_fighter"
 var active_ship_hp: int = 800
 ## RPG 探索模式下默认关闭武器保险，进入高危空域或按快捷键再展开；跨重力井持久化。
@@ -353,10 +355,20 @@ func buy_or_switch_ship(ship_id: StringName) -> Dictionary:
 		credits -= price
 		owned_ships[ship_id] = RpgCatalog.make_initial_loadout(ship_id)
 		push_news("星舰消费", "启明港机库成交一艘全新 %s" % String(info["name"]), "星网热评：全款提舰？这年头不按揭的都是狠人。")
-	active_ship_id = ship_id
-	var active := active_loadout()
-	active_ship_hp = active.hp_max
-	active_ship_weapon_ammo = [-1, -1, -1, -1]
+	if ship_id != active_ship_id:
+		_parked_ship_state[active_ship_id] = {
+			"hp": active_ship_hp,
+			"ammo": active_ship_weapon_ammo.duplicate(),
+		}
+		active_ship_id = ship_id
+		if _parked_ship_state.has(ship_id):
+			var parked: Dictionary = _parked_ship_state[ship_id]
+			active_ship_hp = parked.hp
+			active_ship_weapon_ammo = parked.ammo
+			_parked_ship_state.erase(ship_id)
+		else:
+			active_ship_hp = active_loadout().hp_max
+			active_ship_weapon_ammo = [-1, -1, -1, -1]
 	return {"ok": true, "ship_name": String(info["name"])}
 
 
