@@ -1,6 +1,8 @@
 extends CanvasLayer
 
 ## 仅用于调试构建的 RPG 运行时工具；背景改动保留到离开当前重力井。
+const EntityMap := preload("res://scripts/debug/rpg_entity_map.gd")
+const EntityMarker := preload("res://scripts/debug/rpg_entity_marker.gd")
 ## 预设外观由对应场景负责；新增预设时在此登记，确保导出时也包含场景。
 const CELESTIAL_PRESETS: Array[Dictionary] = [
 	{"name": "蓝绿行星", "scene": preload("res://scene/vfx/celestial_presets/blue_world.tscn")},
@@ -43,6 +45,14 @@ var _region_summary: Label
 var _region_list: ItemList
 var _region_detail: Label
 var _region_confirm: Button
+var _entity_page: VBoxContainer
+var _entity_map
+var _entity_marker
+var _entity_list: ItemList
+var _entity_detail: Label
+var _entity_selected_id: int = 0
+var _entity_ids: Array[int] = []
+var _entity_refresh_left: float = 0.0
 
 
 func setup(owner_ground: Node2D, player: Ship, view: Camera2D, session: UniverseState) -> void:
@@ -56,6 +66,10 @@ func _ready() -> void:
 	layer = 80
 	_separate_celestial_layers()
 	_snapshot_background()
+	_entity_marker = EntityMarker.new()
+	add_child(_entity_marker)
+	_entity_marker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_entity_marker.hide()
 	_build_ui()
 	_panel.hide()
 	get_viewport().size_changed.connect(_on_viewport_resized)
@@ -89,7 +103,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not _open or not free_camera or get_viewport().gui_get_focus_owner() is LineEdit:
+	if not _open:
+		return
+	_entity_marker.visible = _entity_page != null and _entity_page.is_visible_in_tree()
+	if _entity_page != null and _entity_page.is_visible_in_tree():
+		_entity_refresh_left -= delta
+		if _entity_refresh_left <= 0.0:
+			_entity_refresh_left = 0.5
+			_refresh_entities()
+	if not free_camera or get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 	var movement := Vector2(float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)), float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
 	if movement != Vector2.ZERO:
@@ -99,6 +121,7 @@ func _process(delta: float) -> void:
 func _set_open(value: bool) -> void:
 	_open = value
 	_panel.visible = value
+	_entity_marker.visible = value
 	_click_action = &""
 	_dragging = false
 	if value:
@@ -182,6 +205,8 @@ func _build_ui() -> void:
 	zoom.value_changed.connect(func(value: float) -> void: camera.zoom = Vector2(value, value))
 	_button(navigation, "视角回到飞船", func() -> void: camera.global_position = ship.global_position)
 	_ship_editor = _tab(tabs, "飞船")
+	_entity_page = _tab(tabs, "实体")
+	_build_entity_page()
 	var background := _tab(tabs, "背景")
 	_section(background, "星空与天体", "修改仅对当前区域生效，可随时还原。")
 	_label(background, "星空底色（整片背景）")
@@ -217,6 +242,212 @@ func _build_ui() -> void:
 	_output.placeholder_text = "导出后显示 Godot 节点参数，并复制到剪贴板。"
 	background.add_child(_output)
 	_build_region_popup()
+
+
+func _build_entity_page() -> void:
+	_section(_entity_page, "区域实体", "可点选战场、示意图或列表；详情每 0.5 秒更新。")
+	_button(_entity_page, "在战场上点选飞船", func() -> void:
+		_click_action = &"inspect_ship"
+		_set_status("点击画面上的飞船查看；按 Esc 取消")
+	)
+	_entity_map = EntityMap.new()
+	_entity_page.add_child(_entity_map)
+	_entity_map.entity_selected.connect(_select_entity)
+	_label(_entity_page, "青色：友方  红色：敌方  金色：设施")
+	_entity_list = ItemList.new()
+	_entity_list.custom_minimum_size.y = 130
+	_entity_page.add_child(_entity_list)
+	_entity_list.item_selected.connect(func(index: int) -> void:
+		_select_entity(int(_entity_list.get_item_metadata(index)))
+	)
+	_button(_entity_page, "视角定位到所选实体", func() -> void:
+		if _entity_selected_id == 0:
+			_set_status("请先选择实体")
+			return
+		var entity := instance_from_id(_entity_selected_id) as Node2D
+		if is_instance_valid(entity) and not entity.is_queued_for_deletion():
+			free_camera = true
+			_free_toggle.set_pressed_no_signal(true)
+			camera.global_position = entity.global_position
+			_set_status("已定位实体；自由视角已开启")
+	)
+	_section(_entity_page, "实时详情", "NPC 意图来自原生决策快照。")
+	_entity_detail = Label.new()
+	_entity_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_entity_detail.add_theme_constant_override("line_spacing", 5)
+	_entity_detail.text = "选择实体以查看详情。"
+	_entity_page.add_child(_entity_detail)
+
+
+func _collect_entities(node: Node, result: Array[Node2D]) -> void:
+	if node.is_queued_for_deletion():
+		return
+	if node is Combatant or node is JumpGate:
+		result.append(node as Node2D)
+	# 船体子树中的武器、特效不是独立地图实体。
+	if node is Ship:
+		return
+	for child in node.get_children():
+		_collect_entities(child, result)
+
+
+func _refresh_entities() -> void:
+	var entities: Array[Node2D] = []
+	for path in ["Ships", "WorldObjects"]:
+		var root := ground.get_node_or_null(path)
+		if root != null:
+			_collect_entities(root, entities)
+	var ids: Array[int] = []
+	var map_entries: Array[Dictionary] = []
+	for entity in entities:
+		var id := entity.get_instance_id()
+		ids.append(id)
+		var color := Color("#e8bf72")
+		if entity is Ship:
+			color = Color("#ef7671") if (entity as Ship).team_id != 0 else Color("#80cfc9")
+		map_entries.append({"id": id, "position": ground.to_local(entity.global_position), "color": color,
+			"kind": "ship" if entity is Ship else "facility"})
+	if ids != _entity_ids:
+		_entity_ids = ids
+		_entity_list.clear()
+		for entity in entities:
+			var index := _entity_list.item_count
+			_entity_list.add_item(_entity_name(entity))
+			_entity_list.set_item_metadata(index, entity.get_instance_id())
+			if entity.get_instance_id() == _entity_selected_id:
+				_entity_list.select(index)
+	_entity_map.set_entities(map_entries, _entity_selected_id)
+	if _entity_selected_id == 0:
+		_entity_detail.text = "选择实体以查看详情。"
+	elif not ids.has(_entity_selected_id):
+		_entity_detail.text = "所选实体已离开场景或被销毁。"
+	else:
+		var entity := instance_from_id(_entity_selected_id) as Node2D
+		_entity_detail.text = _describe_entity(entity) if is_instance_valid(entity) else "所选实体已失效。"
+
+
+func _select_entity(id: int) -> void:
+	_entity_selected_id = id
+	_entity_marker.selected_id = id
+	_entity_marker.queue_redraw()
+	for index in _entity_list.item_count:
+		if int(_entity_list.get_item_metadata(index)) == id:
+			_entity_list.select(index)
+			_entity_list.ensure_current_is_visible()
+			break
+	_refresh_entities()
+
+
+func _entity_name(entity: Node2D) -> String:
+	if entity is Ship:
+		var vessel := entity as Ship
+		return "%s · %s" % ["玩家" if vessel.use_player_pilot else ("友方舰" if vessel.team_id == 0 else "敌方舰"), _ship_name(vessel)]
+	if entity is SpaceStation:
+		return "空间站 · %s" % entity.name
+	if entity is StationTurret:
+		return "炮台 · %s" % entity.name
+	if entity is JumpGate:
+		return "跃迁门 · %s" % entity.name
+	return "实体 · %s" % entity.name
+
+
+func _ship_name(vessel: Ship) -> String:
+	if vessel.use_player_pilot:
+		return String(state.active_ship_info().get("name", vessel.name))
+	var node_name := String(vessel.name)
+	if node_name.begins_with("Wingmate_"):
+		var pilot_id := StringName(node_name.trim_prefix("Wingmate_"))
+		var pilot_info: Dictionary = state.wingmate_catalog.get(pilot_id, {})
+		if pilot_info.has("name"):
+			return "%s的飞船" % String(pilot_info["name"])
+	for info in state.ship_catalog.values():
+		if String(info.get("scene_path", "")) == vessel.scene_file_path and not vessel.scene_file_path.is_empty():
+			return "%s（%s）" % [String(info.get("name", vessel.name)), vessel.name]
+	return node_name
+
+
+func _describe_entity(entity: Node2D) -> String:
+	var lines := PackedStringArray([_entity_name(entity), "位置：%s" % str(ground.to_local(entity.global_position).round())])
+	if entity is Combatant:
+		var combatant := entity as Combatant
+		lines.append("阵营：%d　状态：%s%s" % [combatant.team_id, "已死亡" if combatant.is_combat_dead() else "存活", " · 无敌" if combatant.invincible else ""])
+	if entity is Ship:
+		var vessel := entity as Ship
+		lines.append("舰船名称：%s" % _ship_name(vessel))
+		lines.append("场景节点：%s　实例 ID：%d" % [vessel.name, vessel.get_instance_id()])
+		lines.append("船体：%d / %d　护盾：%.0f / %.0f" % [vessel.hp, vessel.hp_max, vessel.shield, vessel.shield_max])
+		lines.append("燃料：%.1f / %.1f%s" % [vessel.fuel_amount, vessel.fuel_amount_max, "（无限）" if vessel.infinite_fuel else ""])
+		lines.append("速度：%.1f　推进：%s" % [vessel.velocity.length(), "是" if vessel.is_thrusting else "否"])
+		lines.append("速度向量：%s　朝向：%s" % [str(vessel.velocity.round()), str(vessel.facing_direction().snapped(Vector2(0.01, 0.01)))])
+		lines.append("推进加速度：%.1f　转向速度：%.1f" % [vessel.propulsion_acceleration, vessel.rotation_speed])
+		lines.append("燃料消耗：%.1f / 秒　恢复：%.1f / 秒" % [vessel.fuel_usage_rate, vessel.fuel_regen_rate])
+		lines.append("护盾恢复：%.1f / 秒　延迟：%.1f 秒" % [vessel.shield_regen_per_sec, vessel.shield_regen_delay])
+		if vessel.loadout != null:
+			lines.append("装甲减免　动能 %.0f%%  能量 %.0f%%  爆炸 %.0f%%" % [vessel.loadout.kinetic_resist * 100.0, vessel.loadout.energy_resist * 100.0, vessel.loadout.explosive_resist * 100.0])
+		for index in vessel.weapon_slots.size():
+			var slot := vessel.weapon_slots[index]
+			if is_instance_valid(slot.weapon):
+				lines.append("%s：%s  弹药 %d / %d%s" % ["QWER"[index], slot.weapon.get("display_name"), slot.weapon.ammo, slot.weapon.max_ammo, "（无限）" if vessel.infinite_ammo else ""])
+				if vessel.loadout != null and index < vessel.loadout.weapons.size() and vessel.loadout.weapons[index] != null:
+					var definition := vessel.loadout.weapons[index]
+					lines.append("　伤害 %d　冷却 %.2f 秒　每发 %d" % [definition.damage, definition.cooldown, definition.ammo_cost])
+					lines.append("　弹药恢复 %.1f / 秒　射程 %.0f" % [definition.ammo_regen_per_sec, definition.max_range])
+		var pilot := vessel.get_node_or_null("Pilot")
+		if pilot is NpcPilot:
+			_append_npc_details(lines, pilot as NpcPilot)
+		elif vessel.use_player_pilot:
+			lines.append("驾驶员：玩家")
+	elif entity is Building:
+		var building := entity as Building
+		lines.append("耐久：%d / %d" % [building.hp, building.hp_max])
+	elif entity is StationTurret:
+		var turret := entity as StationTurret
+		lines.append("耐久：%d / %d" % [turret.hp, turret.hp_max])
+	elif entity is JumpGate:
+		lines.append("跃迁门半径：%.0f" % (entity as JumpGate).gate_radius)
+	return "\n".join(lines)
+
+
+func _append_npc_details(lines: PackedStringArray, pilot: NpcPilot) -> void:
+	lines.append("")
+	lines.append("NPC 决策 · %s" % pilot.active_decision_backend())
+	if pilot.active_decision_backend() != "native":
+		lines.append("决策快照不可用：%s" % pilot.native_last_error)
+		return
+	var snapshot := pilot.native_inspect()
+	var state_names := {"Idle": "待机", "Attack": "攻击", "Flee": "撤退", "Guard": "守卫", "Return": "返回", "Travel": "航行"}
+	var mode := String(snapshot.get("state", ""))
+	lines.append("状态：%s（%s）" % [state_names.get(mode, "未知"), mode])
+	var target_id := int(snapshot.get("target_id", 0))
+	var target: Object = instance_from_id(target_id) if target_id != 0 else null
+	if is_instance_valid(target) and target is Node2D and not (target as Node).is_queued_for_deletion():
+		lines.append("当前目标：%s" % _entity_name(target as Node2D))
+	else:
+		lines.append("当前目标：无")
+	lines.append("移动目标：%s" % str(snapshot.get("move_goal", Vector2.ZERO)))
+	lines.append("瞄准点：%s　主武器槽：%s" % [str(snapshot.get("aim_point", Vector2.ZERO)), str(snapshot.get("primary_slot", -1))])
+	var nearest := float(snapshot.get("nearest", INF))
+	lines.append("最近威胁距离：%s" % ("%.0f" % nearest if is_finite(nearest) else "无"))
+	if bool(snapshot.get("last_seen_valid", false)):
+		lines.append("最近发现位置：%s" % str(snapshot.get("last_seen_pos", Vector2.ZERO)))
+	lines.append("期望交战距离：%.0f　最大射程：%.0f" % [float(snapshot.get("desired_range", 0.0)), float(snapshot.get("max_range", 0.0))])
+	lines.append("允许推进：%s　允许开火：%s" % ["是" if snapshot.get("allow_thrust", false) else "否", "是" if snapshot.get("allow_fire", false) else "否"])
+	lines.append("低燃料：%s　决策次数：%d" % ["是" if pilot.low_fuel else "否", int(snapshot.get("full_poll_count", 0))])
+	if pilot.profile != null:
+		var personalities := ["普通", "激进", "防御", "胆怯"]
+		var personality := int(pilot.profile.personality)
+		lines.append("性格：%s　职责：%s" % [personalities[personality] if personality >= 0 and personality < personalities.size() else "未知", "守卫" if pilot.profile.duty == NpcProfile.Duty.GUARD else "自由"])
+		lines.append("追击半径：%.0f　警戒半径：%.0f" % [pilot.profile.effective_engage_radius(), pilot.profile.leash_radius])
+		lines.append("撤退阈值：%.0f%%　决策频率：%.1f Hz" % [pilot.profile.flee_hp_ratio * 100.0, pilot.profile.decision_hz])
+	if pilot.command != null:
+		var firing := PackedStringArray()
+		for index in mini(4, pilot.command.fire_slots.size()):
+			if pilot.command.fire_slots[index] or (index < pilot.command.fire_held.size() and pilot.command.fire_held[index]):
+				firing.append("QWER"[index])
+		lines.append("当前指令：%s　制动：%.2f" % ["推进" if pilot.command.thrusting else "不推进", pilot.command.brake_strength])
+		lines.append("瞄准方向：%s　开火槽：%s" % [str(pilot.command.aim_direction.snapped(Vector2(0.01, 0.01))), "、".join(firing) if not firing.is_empty() else "无"])
+	if is_instance_valid(pilot.guard_target):
+		lines.append("守卫对象：%s" % _entity_name(pilot.guard_target))
 
 
 func _build_region_popup() -> void:
@@ -552,6 +783,13 @@ func _handle_world_click(screen: Vector2) -> void:
 		ship.global_position = ground.to_global(target)
 		ship.velocity = Vector2.ZERO
 		_set_status("已传送至 %s" % str(target.round()))
+	elif _click_action == &"inspect_ship":
+		var selected := _ship_at_screen_point(screen)
+		if selected == null:
+			_set_status("没有点中飞船，请重试；按 Esc 取消")
+			return
+		_select_entity(selected.get_instance_id())
+		_set_status("已选中 %s" % _ship_name(selected))
 	elif _click_action == &"add_body" and _pending_preset >= 0 and _pending_preset < CELESTIAL_PRESETS.size():
 		var scene := CELESTIAL_PRESETS[_pending_preset].scene as PackedScene
 		var body := scene.instantiate() as Node2D
@@ -563,6 +801,31 @@ func _handle_world_click(screen: Vector2) -> void:
 		_refresh_bodies()
 		_set_status("已添加天体；位置使用视差层坐标")
 	_click_action = &""
+
+
+func _ship_at_screen_point(screen: Vector2) -> Ship:
+	var entities: Array[Node2D] = []
+	for path in ["Ships", "WorldObjects"]:
+		var root := ground.get_node_or_null(path)
+		if root != null:
+			_collect_entities(root, entities)
+	var closest: Ship = null
+	var closest_score: float = INF
+	for entity in entities:
+		if not (entity is Ship):
+			continue
+		var vessel := entity as Ship
+		if vessel.is_dead or not vessel.is_visible_in_tree():
+			continue
+		var transform := vessel.get_global_transform_with_canvas()
+		var center := transform * Vector2.ZERO
+		var screen_scale := transform.get_scale().abs()
+		var radius := maxf(16.0, vessel.hull_radius() * maxf(screen_scale.x, screen_scale.y))
+		var distance := screen.distance_to(center)
+		if distance <= radius and distance / radius < closest_score:
+			closest = vessel
+			closest_score = distance / radius
+	return closest
 
 
 func _teleport_to_well(well_id: StringName) -> void:
