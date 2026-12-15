@@ -382,6 +382,7 @@ func _spawn_wingmates() -> void:
 	var escort_members: Array[NodePath] = []
 	_escort = NpcEscort.new()
 	_escort.name = "PlayerWingEscort"
+	_escort.station = _station
 	_escort.engage_radius = 980.0
 	_world_objects.add_child(_escort)
 
@@ -401,7 +402,12 @@ func _spawn_wingmates() -> void:
 		w_loadout.shield_max = 160.0
 		ship.loadout = w_loadout
 		var offset := Vector2(-110.0, 95.0 * (1.0 if i % 2 == 0 else -1.0))
-		ship.position = _player.position + offset
+		var spawn := _player.global_position + offset
+		var outward := spawn - _station.global_position
+		var safe := _station.guard_spawn_point(outward, ship.hull_radius() + 90.0)
+		if outward.length_squared() < safe.distance_squared_to(_station.global_position):
+			spawn = safe
+		ship.position = _ships_root.to_local(spawn)
 		_ships_root.add_child(ship)
 		_wingmates.append(ship)
 		escort_members.append(_escort.get_path_to(ship))
@@ -423,7 +429,6 @@ func _spawn_ambient_fleets() -> void:
 			patrol.team_id = 0
 			patrol.use_player_pilot = false
 			patrol.npc_profile = patrol_prof
-			patrol.guard_target_path = patrol.get_path_to(_station) if patrol.is_inside_tree() else NodePath("")
 			patrol.infinite_fuel = true
 			patrol.infinite_ammo = true
 			patrol.hull_tint = Color(0.62, 0.86, 1.0, 1.0)
@@ -431,7 +436,8 @@ func _spawn_ambient_fleets() -> void:
 			p_loadout.hp_max = 420
 			patrol.loadout = p_loadout
 			var ang := TAU * float(i) / float(maxi(1, _well.patrol_count)) + 0.6
-			patrol.position = STATION_POSITION + Vector2.from_angle(ang) * 460.0
+			var clearance := patrol.hull_radius() + patrol_prof.guard_offset
+			patrol.position = _ships_root.to_local(_station.guard_spawn_point(Vector2.from_angle(ang), clearance))
 			_ships_root.add_child(patrol)
 			var pilot := patrol.get_node_or_null("Pilot")
 			if pilot != null and pilot.has_method("set_guard_target"):

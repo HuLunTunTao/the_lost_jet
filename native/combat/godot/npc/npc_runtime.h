@@ -52,6 +52,11 @@ struct NpcController::Impl {
 		bool _fire = false;
 		bool _thrust = false;
 		bool _contour = false;
+		bool _port = false;
+		Vector2 _port_velocity;
+		double _port_clearance = 0;
+		double _port_acceleration = 0;
+		double _patrol_speed = 0;
 	} _intent;
 	godot::Ref<godot::RandomNumberGenerator> _rng;
 	Mode _state = Mode::IDLE;
@@ -119,6 +124,12 @@ struct NpcController::Impl {
 	double _orbit_sign = 0;
 	double _noise_rad = 0;
 	double _avoid_sign = 1;
+	uint64_t _patrol_station = 0;
+	double _patrol_offset = 0;
+	double _escape_left = 0;
+	Vector2 _escape_direction;
+	double _pass_direction = 0;
+	void route_station(Object *ship, Object *station, bool patrol);
 	godot::Ref<godot::KinematicCollision2D> _sweep;
 	uint64_t _obstacle = 0;
 	uint64_t _motion_sweeps = 0;

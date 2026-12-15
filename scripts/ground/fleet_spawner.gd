@@ -216,8 +216,12 @@ func _spawn_team_fleet(team: int) -> void:
 		var pos: Vector2
 		var guard_path := NodePath()
 		if guard:
-			var along := Vector2.UP.rotated(float(i) * 0.7)
-			pos = station.position + along * 340.0
+			var count := ceili(float(mini(guards_per_team, initial_fighters) - i % stations.size()) / stations.size())
+			var along := Vector2.UP.rotated(TAU * floorf(float(i) / stations.size()) / maxi(count, 1))
+			var clearance := profile.guard_offset if profile else 90.0
+			var world := station.guard_spawn_point(along, clearance + 32.0)
+			var parent := station.get_parent() as Node2D
+			pos = parent.to_local(world) if parent else world
 			guard_path = station.get_path()
 		else:
 			var lane := (float(i) - float(initial_fighters - 1) * 0.5)

@@ -18,6 +18,8 @@ const _Roster := preload("res://scripts/ground/combat_roster.gd")
 @export var arc_blend_per_sec: float = 1.6
 @export var hull_packing: float = 1.35
 
+# 驻留重力井的港区，由战场注入；离港后仍沿用原有环形编队。
+var station: SpaceStation
 var protectee: Node2D
 var protectee_velocity: Vector2 = Vector2.ZERO
 var ring_radius_px: float = 90.0

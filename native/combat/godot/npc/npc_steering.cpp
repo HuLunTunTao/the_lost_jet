@@ -202,6 +202,140 @@ Vector2 Impl::avoid(Object *ship, Vector2 v, Object *grid) {
 	}
 	return best;
 }
+namespace {
+// 凸包按正面积排列。记录沿边界的弧长，以便在隔港相望时选择绕行侧。
+struct PortPoint {
+	Vector2 normal;
+	double distance = 0;
+	double arc = 0;
+	double perimeter = 0;
+};
+
+PortPoint locate_port(const PackedVector2Array &hull, Vector2 pos) {
+	PortPoint point;
+	double best = std::numeric_limits<double>::infinity();
+	bool inside = true;
+	Vector2 delta;
+	for (int64_t i = 0; i < hull.size(); ++i) {
+		const Vector2 edge = hull[(i + 1) % hull.size()] - hull[i];
+		const double length = edge.length();
+		if (length < .001)
+			continue;
+		const Vector2 axis = edge / to_real(length);
+		const Vector2 offset = pos - hull[i];
+		const Vector2 outward(axis.y, -axis.x);
+		inside = inside && offset.dot(outward) <= 0;
+		const double along = clamp(offset.dot(axis), 0, length);
+		const Vector2 d = offset - axis * to_real(along);
+		if (d.length_squared() < best) {
+			best = d.length_squared();
+			delta = d;
+			point.normal = outward;
+			point.arc = point.perimeter + along;
+		}
+		point.perimeter += length;
+	}
+	point.distance = std::sqrt(best) * (inside ? -1 : 1);
+	if (!inside && best > .0001)
+		point.normal = delta.normalized();
+	return point;
+}
+} // namespace
+
+void Impl::route_station(Object *ship, Object *station, bool patrol) {
+	const uint64_t station_id = id(station);
+	const uint64_t ship_id = id(ship);
+	const PackedVector2Array hull = station->get(symbols().guard_outline);
+	if (hull.size() < 3 || !resolve(ship_id))
+		return;
+	const Vector2 pos = position(resolve(ship_id));
+	const PortPoint here = locate_port(hull, pos);
+	if (!std::isfinite(here.distance) || here.perimeter < 1)
+		return;
+	const double radius = double(ship->call(symbols().hull_radius));
+	auto *body = Object::cast_to<CharacterBody2D>(resolve(ship_id));
+	if (!body || !resolve(station_id) || !std::isfinite(radius) || radius <= 0)
+		return;
+	const double margin = radius + (patrol ? std::max(_profile._guard, 65.0) : 55.0);
+	const double gap = here.distance - margin;
+	const Vector2 n = here.normal, tangent(-n.y, n.x);
+	const double acceleration = std::max(1.0, number(ship, symbols().propulsion_acceleration));
+	const double cruise = std::min(_profile._max_speed, std::sqrt(acceleration * margin) * .72);
+	const Vector2 current = body->get_velocity();
+	const double closing = std::max(0.0, -double(current.dot(n)));
+	const double stopping = closing * closing / (2 * acceleration) + closing * .35;
+	Vector2 course;
+	if (patrol) {
+		// 以各自出生弧长为槽位，统一顺行。转角或脱困造成的落后逐步追回。
+		if (_patrol_station != station_id) {
+			_patrol_station = station_id;
+			_patrol_offset = here.arc;
+		}
+		_patrol_offset = Math::fposmod(_patrol_offset, here.perimeter);
+		// 以外扩轮廓周长换算原始凸包弧长，拐角处不累加虚假的追赶距离。
+		_intent._patrol_speed = cruise * .75 * here.perimeter / (here.perimeter + NPC_TAU * margin);
+		const double lag = Math::wrapf(_patrol_offset - here.arc, -.5 * here.perimeter, .5 * here.perimeter);
+		const double along = clamp(cruise * .75 + lag * .5, cruise * .4, cruise);
+		course = tangent * to_real(along) - n * to_real(clamp(gap * 1.4, -cruise, cruise));
+		_intent._goal = pos - n * to_real(gap) + tangent * to_real(along);
+	} else {
+		// 僚机只在原槽位或抵达路线受港区阻挡时改道，离港即恢复玩家的移动编队。
+		const PortPoint slot = locate_port(hull, _intent._goal);
+		if (slot.distance < margin) {
+			_intent._goal += slot.normal * to_real(margin - slot.distance);
+			// 投影后仍为保护对象留出空间，避免在港壁与玩家之间来回挤压。
+			const Vector2 side(-slot.normal.y, slot.normal.x);
+			const Vector2 relative = _intent._goal - _intent._center;
+			const double separation = std::max(_intent._radius * .75, radius * 2.5);
+			if (relative.length_squared() < separation * separation) {
+				const double along = relative.dot(side);
+				_intent._goal += side * to_real((along < 0 ? -separation : separation) - along);
+			}
+		}
+		const Vector2 to = _intent._goal - pos;
+		const double approach = to.dot(n);
+		// 两点同处当前边的外半平面时可以直达；否则沿轮廓行进到能直达为止。
+		const bool across = approach < -gap - 4;
+		if (gap > stopping + 32 && !across && slot.distance >= margin) {
+			_pass_direction = 0;
+			return;
+		}
+		if (across) {
+			if (_pass_direction == 0) {
+				const double arc = Math::wrapf(slot.arc - here.arc, -.5 * here.perimeter, .5 * here.perimeter);
+				_pass_direction = arc < 0 ? -1 : 1;
+			}
+			course = tangent * to_real(_pass_direction * cruise) - n * to_real(clamp(gap, -cruise, cruise));
+		} else {
+			_pass_direction = 0;
+			course = (to * to_real(1.4)).limit_length(to_real(std::max(cruise, double(_intent._ff.length()))));
+		}
+	}
+	// 碰撞或深入安全带时，脱离优先于归位，避免下一次完整决策又压向原炮台。
+	if (gap < -20 && body->get_slide_collision_count() > 0 && _escape_left <= 0) {
+		const Ref<KinematicCollision2D> hit = body->get_slide_collision(0);
+		if (hit.is_valid()) {
+			const Vector2 wall = hit->get_normal();
+			// 在站体内侧时，最近的外法线可能穿墙，沿接触面滑向出口。
+			_escape_direction = n;
+			if (wall.dot(n) < 0) {
+				Vector2 slide(wall.y, -wall.x);
+				if (slide.dot(pos - position(resolve(station_id))) < 0)
+					slide = -slide;
+				_escape_direction = (slide + wall * to_real(.25)).normalized();
+			}
+			_escape_left = .8;
+		}
+	}
+	if (gap < -20 || _escape_left > 0)
+		course = (_escape_left > 0 ? _escape_direction : n) * to_real(cruise);
+	_intent._port_acceleration = acceleration;
+	_intent._port = true;
+	_intent._normal = n;
+	_intent._port_clearance = gap;
+	_intent._port_velocity = course.limit_length(to_real(_profile._max_speed));
+}
+
 Vector2 Impl::desired_velocity(Object *ship, double speed) {
 	Vector2 pos = position(ship);
 	ObjectValue grid(resolve(_intent._grid));
@@ -375,7 +509,23 @@ void Impl::steer(Object *ship, double delta, bool full, double decision_dt) {
 	delta = std::max(delta, .0001);
 	_intent._target = id(live(resolve(_intent._target)));
 	Vector2 face = facing(ship), raw;
-	if (full) {
+	_escape_left = std::max(0.0, _escape_left - delta);
+	_patrol_offset += _intent._patrol_speed * delta;
+	if (!_intent._port) {
+		_patrol_station = 0;
+		_escape_left = 0;
+		_pass_direction = 0;
+	}
+	if (_intent._port) {
+		// 港区只跟踪沿边速度，避免普通环绕逻辑再次把船拉向被遮挡的槽位。
+		_detour = Vector2();
+		_obstacle = 0;
+		_v_smooth = _intent._port_velocity;
+		const Vector2 correction = _v_smooth - velocity(ship);
+		_want_speed = _intent._thrust && correction.length_squared() > 64;
+		_commit_aim = !_want_speed && _intent._fire;
+		raw = _commit_aim ? shot_direction(ship, delta) : (_want_speed ? correction.normalized() : face);
+	} else if (full) {
 		Vector2 desired = desired_velocity(ship, _profile._max_speed);
 		const Vector2 course = avoid_motion(ship, _intent._thrust ? desired : Vector2());
 		// 护航绕行仍须经过后续的相对限速与防穿心制动。
@@ -487,7 +637,8 @@ void Impl::steer(Object *ship, double delta, bool full, double decision_dt) {
 			raw = goal.length_squared() > 1 ? goal.normalized() : shot.length_squared() > .0001 ? shot : face;
 		}
 	}
-	const bool follow_velocity = _intent._mode == Mode::GUARD && _intent._radius > 1 && !_intent._fire;
+	const bool follow_velocity =
+		!_intent._port && _intent._mode == Mode::GUARD && _intent._radius > 1 && !_intent._fire;
 	if (follow_velocity) {
 		// 速度目标不是推力方向：必须抵消已有横向惯性，否则围绕移动目标持续漂移。
 		// 转弯及接近速度受真实推进能力约束，不能以配置最高速度冲进小护航圈。
@@ -533,7 +684,7 @@ void Impl::steer(Object *ship, double delta, bool full, double decision_dt) {
 				to_real(_heading.angle() + clamp(wrap(double(raw.angle()) - double(_heading.angle())), -step, step)));
 		}
 	}
-	if (!full || follow_velocity || detouring)
+	if (!full || follow_velocity || detouring || _intent._port)
 		_thrusting = _want_speed && thrust_aligned(face, _heading);
 	if (_intent._mode != Mode::TRAVEL && !_commit_aim) {
 		if (_rng.is_null() || _profile._noise <= .001)
@@ -561,8 +712,12 @@ void Impl::steer(Object *ship, double delta, bool full, double decision_dt) {
 		const double speed = current.length();
 		const double excess = speed - wanted.length();
 		const bool turning = speed > 35 && current.dot(wanted) < 0;
-		// 护航已有相对速度控制，只在向保护对象高速冲入时辅助减速。
-		if (_intent._mode == Mode::GUARD && _intent._radius > 1) {
+		if (_intent._port) {
+			const double closing = -current.dot(_intent._normal);
+			const double stopping = closing * closing / (2 * _intent._port_acceleration) + closing * .35;
+			if (closing > 8 && stopping > _intent._port_clearance && _escape_left <= 0)
+				_brake_strength = 1;
+		} else if (_intent._mode == Mode::GUARD && _intent._radius > 1) {
 			const Vector2 relative = current - _intent._ff;
 			if (relative.length_squared() > 10000 && inward(ship, relative) && current.dot(relative) > 0 &&
 				position(ship).distance_to(_intent._center) < _intent._radius + 28)

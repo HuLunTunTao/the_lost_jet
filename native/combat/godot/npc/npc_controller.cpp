@@ -436,12 +436,30 @@ void Impl::fill_intent(Object *ship, Object *context) {
 			escort->set(symbols().protectee, Variant());
 			g = nullptr;
 		}
+		if (kind(escort, symbols().type_npc_escort)) {
+			ObjectValue station = node_property(escort, symbols().station);
+			const uint64_t guard_id = id(g);
+			if (station && live(station)) {
+				route_station(ship, station, false);
+				if (_intent._port)
+					return;
+				if (!escort) {
+					_intent._thrust = false;
+					return;
+				}
+				g = resolve(guard_id);
+			}
+		}
 		prim = primary(g);
 		inflate = number(escort, symbols().contour_inflate);
 	} else {
 		if (!g) {
 			_intent._goal = pos;
 			_intent._thrust = false;
+			return;
+		}
+		if (kind(g, symbols().type_space_station)) {
+			route_station(ship, g, true);
 			return;
 		}
 		double hold = std::max(_profile._minimum, _profile._guard);
@@ -496,6 +514,8 @@ Dictionary Impl::inspect() const {
 	d["last_seen_pos"] = _last_pos;
 	d["last_seen_valid"] = _last_valid;
 	d["move_goal"] = _intent._goal;
+	d["port_guidance"] = _intent._port;
+	d["port_clearance"] = _intent._port_clearance;
 	d["allow_fire"] = _intent._fire;
 	d["allow_thrust"] = _intent._thrust;
 	d["safe_elapsed"] = _safe_elapsed;

@@ -44,6 +44,57 @@ var _roster = null
 var restore_count: int = 0
 var _restore_acc: float = 0.0
 
+# 共享世界坐标凸包，仅用于导航。保留暂时损毁的炮台位置，避免复活时截断巡逻航线。
+var _guard_hull := PackedVector2Array()
+var _guard_transform: Transform2D
+var guard_outline: PackedVector2Array:
+	get:
+		if _guard_hull.is_empty() or _guard_transform != global_transform:
+			_build_guard_hull()
+		return _guard_hull
+
+
+func _build_guard_hull() -> void:
+	var points := PackedVector2Array()
+	_guard_transform = global_transform
+	# 保留站体顶点，炮台圆形取外接矩形，排除 Portal 等非实体区域。
+	var bodies: Array[Node] = [self]
+	for child in get_children():
+		if child is StationTurret:
+			bodies.append(child)
+	for body in bodies:
+		for child in body.get_children():
+			var col := child as CollisionShape2D
+			if col == null or col.shape == null:
+				continue
+			if col.shape is ConvexPolygonShape2D:
+				for point in (col.shape as ConvexPolygonShape2D).points:
+					points.append(col.to_global(point))
+			else:
+				var rect := col.shape.get_rect()
+				points.append(col.to_global(rect.position))
+				points.append(col.to_global(rect.end))
+				points.append(col.to_global(Vector2(rect.end.x, rect.position.y)))
+				points.append(col.to_global(Vector2(rect.position.x, rect.end.y)))
+	_guard_hull = Geometry2D.convex_hull(points)
+	# 原生首尾取模，去掉重复端点；统一使边的右法线指向外部。
+	if _guard_hull.size() > 1 and _guard_hull[0] == _guard_hull[-1]:
+		_guard_hull.resize(_guard_hull.size() - 1)
+	if Geometry2D.is_polygon_clockwise(_guard_hull):
+		_guard_hull.reverse()
+
+
+func guard_spawn_point(direction: Vector2, clearance: float) -> Vector2:
+	var hull := guard_outline
+	var axis := direction.normalized() if not direction.is_zero_approx() else Vector2.RIGHT
+	var distance := INF
+	for i in hull.size():
+		var normal := (hull[(i + 1) % hull.size()] - hull[i]).orthogonal().normalized()
+		var along := axis.dot(normal)
+		if along > 0.0001:
+			distance = minf(distance, ((hull[i] - global_position).dot(normal) + clearance) / along)
+	return global_position + axis * (distance if is_finite(distance) else clearance)
+
 
 func _ready() -> void:
 	super._ready()
@@ -197,6 +248,7 @@ func _flash() -> void:
 
 func restore() -> void:
 	super.restore()
+	_guard_hull.clear()
 	NpcHull.bump_epoch(self)
 	if _portal:
 		_portal.monitoring = true

@@ -14,6 +14,10 @@ struct Symbols {
 	const godot::StringName type_projectile_weapon{"ProjectileWeapon"};
 	const godot::StringName type_ship{"Ship"};
 	const godot::StringName type_ship_command{"ShipCommand"};
+	const godot::StringName type_space_station{"SpaceStation"};
+	const godot::StringName type_npc_escort{"NpcEscort"};
+	const godot::StringName station{"station"};
+	const godot::StringName guard_outline{"guard_outline"};
 	const godot::StringName type_station_turret{"StationTurret"};
 	const godot::StringName aim_direction{"aim_direction"};
 	const godot::StringName aim_noise_deg{"aim_noise_deg"};
