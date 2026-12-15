@@ -80,6 +80,8 @@ func is_event_action(event: InputEvent, action_id: StringName) -> bool:
 				return key.keycode == KEY_F
 			&"toggle_weapons":
 				return key.keycode == KEY_X
+			&"raid":
+				return key.keycode == KEY_G
 			&"tablet":
 				return key.keycode == KEY_TAB
 			&"starmap":
@@ -101,6 +103,8 @@ func is_event_action(event: InputEvent, action_id: StringName) -> bool:
 				return jb.button_index == JOY_BUTTON_RIGHT_SHOULDER
 			&"toggle_weapons":
 				return jb.button_index == JOY_BUTTON_DPAD_UP
+			&"raid":
+				return jb.button_index == JOY_BUTTON_DPAD_DOWN
 			&"tablet":
 				return jb.button_index == JOY_BUTTON_START
 			&"starmap":

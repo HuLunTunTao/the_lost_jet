@@ -1,0 +1,201 @@
+extends "res://scripts/test/automated_check_tree.gd"
+
+var failures := 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(message)
+
+func _frames(n: int = 5) -> void:
+	for i in n:
+		await process_frame
+
+func _capture(id: String) -> void:
+	if DisplayServer.get_name() != "headless" and OS.get_environment("SPACENET_CAPTURE") == "1":
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		image.resize(1100, 600)
+		image.save_png("res://.godot/net_" + id + ".png")
+
+func _run() -> void:
+	RpgSession.start_new_session()
+	await _frames()
+	var station := current_scene as StationInterior
+	var state := RpgSession.state
+	state.advance_economy(12 * 32)
+	Engine.time_scale = 0.75
+	station.open_tablet(&"finance")
+	await _frames()
+	check(is_equal_approx(Engine.time_scale, 0.2) and not paused, "站内慢放未生效")
+	var panel := (station._active_modal as TabletShell).get_active_app_node() as SpaceNetPanel
+	panel.quantity.value = 2
+	panel._trade(&"buy")
+	check(state.exchange.positions.get("stlg", {}).get("qty",0) == 2, "星网买入数量")
+	for index in 3:
+		panel.select_tab(index)
+		await _frames()
+		check(panel.size.x > 0 and panel.size.y > 0 and panel.page.size.x <= panel.scroller.size.x + 1, "页面溢出 %d" % index)
+		await _capture(str(index))
+		if index == 1:
+			await _navigation(panel)
+		state.advance_economy(12)
+		await _frames()
+	panel._inspect(&"startup")
+	await _frames()
+	var tablet := station._active_modal as TabletShell
+	tablet.select_app(&"social")
+	await _frames()
+	var social := tablet.get_active_app_node() as SocialPanel
+	check(state.last_tablet_app == &"social" and social != null, "社交应用未独立")
+	await _capture("social")
+	social._turn(1)
+	state.push_news("测试", "不打断阅读", "刷新")
+	await _frames()
+	check(social._page_index == 1 and social.page.get_child_count() == 8, "新帖打断历史浏览")
+	social._latest()
+	social._search_box.text = "不打断阅读"
+	await social._filter()
+	check(social._matches.size() == 1, "快讯关键词搜索")
+	# 扩展临时快照，不改变正式会话的 100 条留存限制。
+	for i in 10000:
+		social._posts.append({"tag":"测试","title":"测试动态 %d" % i,"detail":"搜索样本"})
+	social._search_box.text = "动态 1"
+	social._filter()
+	social._search_box.text = "动态 9999"
+	await social._filter()
+	await _frames()
+	print("news search rows=", social._posts.size(), " max_batch_usec=", social._max_batch_usec)
+	check(social._matches.size() == 1, "大列表检索")
+	social._search_box.text = ""
+	social._filter()
+	social._turn(1000)
+	check(social.page.get_child_count() == 8, "分页控件数量无界")
+	social._link(&"red_iron_mining", true)
+	panel = tablet.get_active_app_node() as SpaceNetPanel
+	check(panel.subject == &"red_iron_mining" and state.net_tab == 1, "社交股权跳转错误")
+	tablet.select_app(&"social")
+	(tablet.get_active_app_node() as SocialPanel)._link(&"stlg", false)
+	panel = tablet.get_active_app_node() as SpaceNetPanel
+	check(panel.ticker == &"stlg" and state.net_tab == 0, "社交股票跳转错误")
+	panel.quantity.value = 2
+	panel._trade(&"sell")
+	check(state.exchange.positions.is_empty(), "星网卖出")
+	(station._active_modal as TabletShell).select_app(&"trade")
+	await _frames()
+	var trade := station._active_modal.get_active_app_node() as TradePanel
+	var cash := state.credits
+	state.markets.qiming_station.execute_sell(trade._selected, 5)
+	state.market_changed.emit()
+	trade._ticket._do_trade()
+	check(state.credits == cash, "未确认变价订单")
+	station.close_active_modal()
+	check(is_equal_approx(Engine.time_scale, 0.75), "未恢复先前速度")
+	Engine.time_scale = 1
+	RpgSession.start_new_session(false)
+	await _frames()
+	state = RpgSession.state
+	var ground := current_scene as GravityWellGround
+	state.advance_economy(12)
+	await _frames()
+	var c: ConvoyState = state.economy.fleet.ships.express1
+	check(c.physical, "未物化")
+	var ship: Ship = ground._traffic.live.express1
+	ground.open_tablet(&"finance")
+	await _frames()
+	ground.get_player_ship().hit(1)
+	check(is_equal_approx(Engine.time_scale, 1.0) and ground._active_modal == null, "受击未收起")
+	ship.hit(25)
+	await _frames()
+	var hp := ship.hp
+	RpgSession.enter_gravity_well(&"red_iron_belt")
+	await _frames()
+	check(not c.physical and c.hp == hp and c.airborne(), "离井丢失船体状态")
+	RpgSession.enter_gravity_well(&"qiming_hub")
+	await _frames()
+	ground = current_scene as GravityWellGround
+	ship = ground._traffic.live.express1
+	check(ship.hp == hp and ship.team_id == 0, "回井状态错误")
+	ground.get_player_ship().position = ship.position + Vector2(0, 200)
+	ground._traffic.raid(c.id, ground.get_player_ship())
+	check(c.targeted and ship.team_id == 2, "未选中商船")
+	ship.hit(9999)
+	check(c.phase == ConvoyState.Phase.REBUILD and state.used_cargo() > 0, "劫掠未结算")
+	# 切到独立新局，让无人干扰的真实商船自行驶入星门。
+	RpgSession.start_new_session(false)
+	await _frames()
+	state = RpgSession.state
+	ground = current_scene as GravityWellGround
+	state.advance_economy(12)
+	await _frames()
+	c = state.economy.fleet.ships.express1
+	ground.get_player_ship().position = Vector2(0, 800)
+	await _capture("ship")
+	var deadline := state.economy.seconds + 18
+	while c.physical and state.economy.seconds < deadline:
+		await process_frame
+	check(c.phase == ConvoyState.Phase.JUMPING and not c.physical, "商船未能自行驶入星门")
+	print("space_net_check failures=", failures, " muted=", AudioServer.is_bus_mute(0))
+	finish_check(1 if failures else 0)
+
+
+func _navigation(panel: SpaceNetPanel) -> void:
+	var chart := panel.chart
+	var g := panel.state.equity
+	check(chart.upstream.red_iron_mining == 0.08 and chart.downstream.red_iron_mining == 0.7, "交叉持股方向")
+	check(not g.directory("spv").size() and not g.investments(&"tycoon").has("spv"), "未披露实体泄露")
+	if DisplayServer.get_name() != "headless":
+		chart.zoom = 1.1
+		chart.pan = Vector2(11, 10)
+		chart.queue_redraw()
+		await _frames()
+		var point := Vector2.ZERO
+		for hit in chart.hits:
+			if hit.id == "red_iron_mining":
+				point = chart.size * 0.5 + chart.pan + hit.rect.get_center() * chart.zoom
+		for pressed: bool in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.position = chart.get_global_transform_with_canvas() * point
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = pressed
+			root.push_input(click, true)
+		await _frames()
+		check(panel.subject == &"red_iron_mining", "缩放后点击跳转")
+		panel._go_back()
+		check(panel.subject == &"stlg", "返回上个主体")
+	panel._toggle_mode()
+	check(is_equal_approx(chart.upstream.holding, 0.574), "穿透路径合并")
+	panel._toggle_mode()
+	panel._query.text = "qcom"
+	panel._search_entities()
+	check(panel._matches.size() == 1, "股票代码检索")
+	panel._jump_result(0)
+	check(panel.subject == &"qiming_commerce", "搜索跳转")
+	panel._go_back()
+	var original := panel.state.equity
+	g = EquityGraph.new()
+	panel.state.equity = g
+	for i in 1000:
+		var id := "sample%d" % i
+		g.companies[id] = CompanyState.new(id, "控股样本 %d" % i)
+		g.owners[id] = {"stlg":10000.0}
+	g.owners.sample0 = {"sample1":10000.0}
+	g.owners.sample1 = {"sample2":10000.0}
+	g.owners.sample2 = {"sample0":10000.0}
+	g.invalidate()
+	panel.select_company(&"sample0")
+	check(chart.loops.size() == 3, "三方持股环")
+	panel.select_company(&"stlg")
+	panel._turn(1)
+	check(chart.downstream.size() == 5 and chart.upstream.is_empty(), "关系分页")
+	panel._query.text = "控股样本"
+	panel._search_entities()
+	check(panel._matches.size() == 1000 and panel._results.item_count == 8, "目录分页")
+	await _frames()
+	await _capture("directory")
+	panel.state.equity = original
+	panel._history.clear()
+	panel.select_company(&"stlg")

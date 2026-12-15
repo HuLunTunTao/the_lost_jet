@@ -81,3 +81,11 @@ func emergency_rescue_to_hub() -> int:
 	get_tree().paused = false
 	SceneManager.change_scene("station_interior")
 	return fee
+
+
+func _process(delta: float) -> void:
+	if state == null or get_tree().paused:
+		return
+	var scene := get_tree().current_scene
+	if scene is GravityWellGround or scene is StationInterior:
+		state.advance_economy(delta)

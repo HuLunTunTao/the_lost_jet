@@ -74,7 +74,7 @@ func _run_all() -> void:
 	await process_frame
 	_Assert.keep(PlayerInputService.current_mode() == PlayerInputService.InputMode.UI_MODAL, "news_board should enter UI_MODAL", _failures)
 	var station_tablet := station.get("_active_modal") as TabletShell
-	_Assert.keep(station_tablet != null and station_tablet.active_app_id() == &"finance", "news_board should open TabletShell on finance app", _failures)
+	_Assert.keep(station_tablet != null and station_tablet.active_app_id() == &"social" and station_tablet.get_active_app_node() is SocialPanel, "news_board should open social app", _failures)
 	_Assert.keep(station_tablet != null and station_tablet.can_process(), "TabletShell must be processable (clickable) while unpaused in StationInterior", _failures)
 	if station_tablet != null:
 		station_tablet.select_app(&"profile")
@@ -159,11 +159,11 @@ func _run_all() -> void:
 	var main_station := hub_ground.get_node_or_null("WorldObjects/MainSpaceStation") as SpaceStation
 	_Assert.keep(main_station != null and main_station.has_signal("ship_entered_portal"), "SpaceStation portal signal missing", _failures)
 
-	# 验证星门打开星图本质是打开平板并切至 starmap App：暂停世界、居中、3 节点全在画布内
+	# 验证星门打开星图本质是打开平板并切至 starmap App：慢放世界、居中、3 节点全在画布内
 	hub_ground.open_starmap(true)
 	await process_frame
 	await process_frame
-	_Assert.keep(paused and PlayerInputService.current_mode() == PlayerInputService.InputMode.UI_MODAL and PlayerInputService.top_modal() == &"tablet", "opening starmap should open TabletShell modal and pause tree", _failures)
+	_Assert.keep(not paused and is_equal_approx(Engine.time_scale, 0.2) and PlayerInputService.current_mode() == PlayerInputService.InputMode.UI_MODAL and PlayerInputService.top_modal() == &"tablet", "opening starmap should open TabletShell modal and slow time", _failures)
 	var space_tablet := hub_ground.get("_active_modal") as TabletShell
 	_Assert.keep(space_tablet != null and space_tablet.active_app_id() == &"starmap", "space starmap should be hosted inside TabletShell starmap app", _failures)
 	if space_tablet != null:
@@ -184,7 +184,7 @@ func _run_all() -> void:
 				_Assert.keep(btn != null and canvas_rect.encloses(btn.get_global_rect()), "starmap well button %s overflows map canvas" % String(wid), _failures)
 	hub_ground.close_active_modal()
 	await process_frame
-	_Assert.keep(not paused and PlayerInputService.current_mode() == PlayerInputService.InputMode.SPACE_FLIGHT, "closing tablet should restore SPACE_FLIGHT and unpause tree", _failures)
+	_Assert.keep(not paused and is_equal_approx(Engine.time_scale, 1.0) and PlayerInputService.current_mode() == PlayerInputService.InputMode.SPACE_FLIGHT, "closing tablet should restore SPACE_FLIGHT and unpause tree", _failures)
 
 	# 5. 跃迁到赤铁矿带（先同步剩余弹药，验证跨井弹药不白送回满）-> 买电池（校验库存浮动涨价）-> 返港交付任务
 	hub_ground._sync_ship_state_to_universe()

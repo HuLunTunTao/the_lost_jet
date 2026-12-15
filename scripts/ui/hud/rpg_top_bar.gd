@@ -1,0 +1,155 @@
+extends VBoxContainer
+
+## 空间站与飞行共用顶栏。外层只负责左对齐，空白区域不拦截游戏输入。
+var _nav := HBoxContainer.new()
+var _location_label: Label
+var _ship_label: Label
+var _credits_label: Label
+var _cargo_label: Label
+var _fleet_label: Label
+var _quest_label: Label
+var toast := Label.new()
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_theme_constant_override("separation", 14)
+	var top_bar := PanelContainer.new()
+	top_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	top_bar.theme = preload("res://resource/ui/tablet/orbit.tres")
+	var strip := StyleBoxFlat.new()
+	strip.bg_color = Color("#0a171e")
+	strip.border_color = Color("#ef4027")
+	strip.border_width_left = 5
+	strip.content_margin_left = 24
+	strip.content_margin_right = 12
+	strip.content_margin_top = 14
+	strip.content_margin_bottom = 14
+	top_bar.add_theme_stylebox_override("panel", strip)
+	add_child(top_bar)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 22)
+	top_bar.add_child(row)
+
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 12)
+	row.add_child(info)
+	var location := HBoxContainer.new()
+	location.add_theme_constant_override("separation", 24)
+	info.add_child(location)
+	_location_label = _bar_label(location, "", Color("#ffe9bb"))
+	_ship_label = _stat(location, "座驾")
+
+	var stats := HBoxContainer.new()
+	stats.add_theme_constant_override("separation", 24)
+	info.add_child(stats)
+	_credits_label = _stat(stats, "信用点")
+	_cargo_label = _stat(stats, "货舱")
+	_fleet_label = _stat(stats, "编队")
+
+	_divider(row)
+	var quest := VBoxContainer.new()
+	quest.custom_minimum_size.x = 400
+	quest.add_theme_constant_override("separation", 12)
+	row.add_child(quest)
+	_bar_label(quest, "当前任务", Color("#efbb69"))
+	_quest_label = _bar_label(quest, "", Color("#d0dfda"))
+	_quest_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+	_divider(row)
+	_nav.add_theme_constant_override("separation", 4)
+	row.add_child(_nav)
+
+	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast.theme = top_bar.theme
+	toast.add_theme_font_size_override("font_size", 20)
+	toast.add_theme_color_override("font_color", Color(0.55, 0.98, 0.84, 1.0))
+	toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var toast_style := StyleBoxFlat.new()
+	toast_style.bg_color = Color("#070d10f5")
+	toast_style.content_margin_left = 18
+	toast_style.content_margin_right = 18
+	toast.add_theme_stylebox_override("normal", toast_style)
+	toast.visible = false
+	toast.custom_minimum_size.y = 42
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	add_child(toast)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	offset_left = 16
+	offset_top = 16
+	offset_right = -16
+
+
+func refresh(state: UniverseState, location: String) -> void:
+	_location_label.text = location
+	_ship_label.text = String(state.active_ship_info().get("name", "战机"))
+	_credits_label.text = str(state.credits)
+	_cargo_label.text = "%d / %d" % [state.used_cargo(), state.cargo_capacity()]
+	_fleet_label.text = str(state.recruited_wingmates.size())
+	_quest_label.text = state.active_quest_summary()
+	_quest_label.tooltip_text = _quest_label.text
+
+
+func add_travel_heading() -> void:
+	_bar_label(_nav, "瞬移", Color("#92cbb0"))
+
+
+func add_divider() -> void:
+	_divider(_nav)
+
+
+func _divider(parent: HBoxContainer) -> void:
+	var line := ColorRect.new()
+	line.color = Color("#34535a")
+	line.custom_minimum_size = Vector2(1, 40)
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(line)
+
+
+func _bar_label(parent: BoxContainer, value: String, ink: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 20)
+	label.add_theme_color_override("font_color", ink)
+	parent.add_child(label)
+	return label
+
+
+func _stat(parent: HBoxContainer, title: String) -> Label:
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override("separation", 10)
+	parent.add_child(pair)
+	_bar_label(pair, title, Color("#92cbb0"))
+	return _bar_label(pair, "", Color("#ffe9bb"))
+
+
+func add_action(label: String, cb: Callable) -> Button:
+	var btn := Button.new()
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.text = label
+	btn.custom_minimum_size = Vector2(78, 48)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color.TRANSPARENT
+	normal.content_margin_left = 16
+	normal.content_margin_right = 16
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#173540")
+	hover.content_margin_bottom = 0
+	hover.border_width_bottom = 2
+	hover.border_color = Color("#78b897")
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color("#efbb69")
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn.add_theme_font_size_override("font_size", 20)
+	btn.pressed.connect(cb)
+	_nav.add_child(btn)
+	return btn

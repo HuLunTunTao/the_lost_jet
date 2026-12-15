@@ -37,6 +37,8 @@ var _after_label: Label
 var _next_label: Label
 var _formula_toggle: Button
 var _formula_label: Label
+var _last_quote: Array = []
+var _requote := false
 var _confirm_btn: Button
 var _feedback_label: Label
 
@@ -61,6 +63,7 @@ func selected_commodity() -> StringName:
 func select_commodity(commodity_id: StringName) -> void:
 	if _selected == commodity_id:
 		return
+	_requote = false
 	_selected = commodity_id
 	_quantity = 1
 	_clear_feedback()
@@ -83,6 +86,7 @@ func refresh() -> void:
 		_show_empty()
 		return
 
+	_last_quote = _signature(quote)
 	var max_qty := int(quote.get("max", 0))
 	var actual_qty := int(quote.get("quantity", 0))
 	if max_qty > 0:
@@ -250,7 +254,22 @@ func _digits_only(text: String) -> String:
 	return filtered.substr(0, 5)
 
 
+func _signature(quote: Dictionary) -> Array:
+	return [quote.get("total"), quote.get("quantity"), quote.get("max")]
+
+
+func check_requote() -> void:
+	if _selected != &"" and _last_quote != _signature(_preview()):
+		_requote = true
+
+
 func _do_trade() -> void:
+	check_requote()
+	if _requote:
+		_requote = false
+		refresh()
+		_set_feedback("行情已更新，请核对新报价并再次确认", AMBER)
+		return
 	if _state == null or _selected == &"":
 		return
 	var def := _state.commodities.get(_selected) as CommodityDef

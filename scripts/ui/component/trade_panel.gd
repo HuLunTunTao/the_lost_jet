@@ -9,11 +9,6 @@ const MUTED := Color("#a2b9b8")
 const MINT := Color("#92cbb0")
 const AMBER := Color("#efbb69")
 const DANGER := Color("#ff8867")
-const COMPANIES := {
-	&"qiming_commerce": "启明商贸",
-	&"red_iron_mining": "赤铁矿业",
-	&"shattered_freeport": "碎星黑市",
-}
 const ORBIT := preload("res://resource/ui/tablet/orbit.tres")
 const TRADE_COMMODITIES := [&"red_iron_ore", &"fusion_cell", &"compute_chip", &"synth_milk_tea"]
 const COLUMNS := [
@@ -51,6 +46,7 @@ func setup(state: UniverseState, station_id: StringName, embedded: bool = false)
 
 
 func _ready() -> void:
+	_state.market_changed.connect(_on_market_changed)
 	theme = ORBIT
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var host: Control
@@ -168,7 +164,7 @@ func refresh() -> void:
 		_state.credits,
 		_state.used_cargo(),
 		_state.cargo_capacity(),
-		COMPANIES.get(market.company_id, String(market.company_id)),
+		EquityGraph.NAMES.get(market.company_id, String(market.company_id)),
 	]
 	var sorted_ids := _sorted_commodity_ids(market)
 	if sorted_ids.is_empty():
@@ -180,6 +176,12 @@ func refresh() -> void:
 	if _ticket != null:
 		_ticket.select_commodity(_selected)
 		_ticket.refresh()
+
+
+func _on_market_changed() -> void:
+	if _ticket != null and not is_queued_for_deletion():
+		_ticket.check_requote()
+		refresh()
 
 
 func _on_trade_completed(message: String) -> void:

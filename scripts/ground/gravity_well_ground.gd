@@ -8,6 +8,7 @@ const JUMP_GATE_SCENE: PackedScene = preload("res://scene/entity/world/jump_gate
 const ENEMY_SHIP_SCENE: PackedScene = preload("res://scene/entity/ship/ship.tscn")
 const GUARD_PROFILE: NpcProfile = preload("res://resource/ship/npc/guard.tres")
 const AGGRESSIVE_PROFILE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres")
+const RpgTopBar := preload("res://scripts/ui/hud/rpg_top_bar.gd")
 const UI_FONT: Font = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
 const DeveloperTools := preload("res://scripts/debug/rpg_developer_tools.gd")
 
@@ -37,8 +38,7 @@ var _in_gate_zone: bool = false
 var _active_modal: Control = null
 var _active_modal_id: StringName = &""
 
-var _hud_info_label: Label
-var _hud_quest_label: Label
+var _top_bar: RpgTopBar
 var _weapon_btn: Button
 var _tablet_btn: Button
 var _prompt_panel: PanelContainer
@@ -50,6 +50,9 @@ var _modal_root: Control
 var _rescue_panel: PanelContainer
 var _rng := RandomNumberGenerator.new()
 var _developer_tools: Node
+var _traffic := ConvoyTraffic.new()
+var _raid_btn: Button
+var _raid_target: StringName
 
 
 func _ready() -> void:
@@ -71,6 +74,14 @@ func _ready() -> void:
 		add_child(_developer_tools)
 	_spawn_wingmates()
 	_spawn_ambient_fleets()
+	_traffic.state = _state
+	_traffic.well = _well.well_id
+	_traffic.root = _ships_root
+	_traffic.port = STATION_POSITION
+	_traffic.gate = JUMP_GATE_POSITION
+	_traffic.notice.connect(_show_toast)
+	add_child(_traffic)
+	_state.market_changed.connect(_refresh_overlay_text)
 	_build_overlay_ui()
 	if PlayerInputService != null and not PlayerInputService.input_device_changed.is_connected(_on_input_device_changed):
 		PlayerInputService.input_device_changed.connect(_on_input_device_changed)
@@ -103,6 +114,14 @@ func _process(delta: float) -> void:
 		_toast_time = maxf(0.0, _toast_time - delta)
 		if _toast_label != null:
 			_toast_label.visible = _toast_time > 0.0
+	if is_instance_valid(_player):
+		_raid_target = _traffic.nearest(_player)
+		_raid_btn.visible = _raid_target != &"" and not PlayerInputService.has_open_modal()
+		if _raid_btn.visible:
+			_raid_btn.text = "劫掠 %s %s" % [_state.economy.fleet.ships[_raid_target].title, InputPrompt.bracket(&"raid")]
+		if _active_modal is TabletShell and _state.docked_station_id != &"" and not _can_dock_now():
+			close_active_modal()
+			_show_toast("已离开接驳范围")
 	_update_prompt_banner()
 	if _guide_layer != null:
 		_guide_layer.queue_redraw()
@@ -150,6 +169,10 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if PlayerInputService.current_mode() != PlayerInputService.InputMode.SPACE_FLIGHT:
 		return
+	if PlayerInputService.is_event_action(event, &"raid") and _raid_btn.visible:
+		_mark_input_handled()
+		_raid()
+		return
 	if PlayerInputService.is_event_action(event, &"toggle_weapons"):
 		_mark_input_handled()
 		toggle_player_weapons()
@@ -161,6 +184,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _can_jump_now():
 			_mark_input_handled()
 			open_starmap(true)
+
+
+func _raid() -> void:
+	if _raid_btn.visible and not PlayerInputService.has_open_modal():
+		_traffic.raid(_raid_target, _player)
 
 
 func _mark_input_handled() -> void:
@@ -223,6 +251,8 @@ func open_tablet(initial_app: StringName = &"profile", can_jump: bool = false, e
 
 func close_active_modal() -> void:
 	if _active_modal != null and is_instance_valid(_active_modal):
+		if _active_modal is TabletShell:
+			_active_modal.restore_time()
 		_active_modal.queue_free()
 	_active_modal = null
 	var closing_id := _active_modal_id
@@ -330,6 +360,7 @@ func _spawn_player_ship() -> void:
 	else:
 		_player.position = STATION_POSITION + Vector2(430.0, 0.0)
 	_player.died.connect(_on_player_died)
+	_player.took_hit.connect(_on_player_hit)
 	_ships_root.add_child(_player)
 	if _state.active_ship_hp > 0:
 		_player.hp = clampi(_state.active_ship_hp, 1, _player.hp_max)
@@ -449,65 +480,24 @@ func _build_overlay_ui() -> void:
 	_overlay_layer.add_child(_guide_layer)
 	_guide_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var top_bar := PanelContainer.new()
-	top_bar.name = "TopBar"
-	top_bar.position = Vector2(24.0, 20.0)
-	top_bar.custom_minimum_size = Vector2(960.0, 0.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.03, 0.06, 0.12, 0.84)
-	style.border_color = Color(0.28, 0.72, 0.94, 0.7)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(12)
-	top_bar.add_theme_stylebox_override("panel", style)
-	_overlay_layer.add_child(top_bar)
-
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 18)
-	top_bar.add_child(hbox)
-
-	var left_col := VBoxContainer.new()
-	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_col.add_theme_constant_override("separation", 4)
-	hbox.add_child(left_col)
-
-	_hud_info_label = Label.new()
-	_hud_info_label.add_theme_font_override("font", UI_FONT)
-	_hud_info_label.add_theme_font_size_override("font_size", 22)
-	_hud_info_label.add_theme_color_override("font_color", Color(0.86, 0.95, 1.0, 1.0))
-	left_col.add_child(_hud_info_label)
-
-	_hud_quest_label = Label.new()
-	_hud_quest_label.add_theme_font_override("font", UI_FONT)
-	_hud_quest_label.add_theme_font_size_override("font_size", 18)
-	_hud_quest_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45, 1.0))
-	left_col.add_child(_hud_quest_label)
-
-	_weapon_btn = Button.new()
-	_weapon_btn.focus_mode = Control.FOCUS_NONE
-	_weapon_btn.add_theme_font_override("font", UI_FONT)
-	_weapon_btn.add_theme_font_size_override("font_size", 19)
-	_weapon_btn.pressed.connect(func() -> void: toggle_player_weapons())
-	hbox.add_child(_weapon_btn)
-
-	_tablet_btn = Button.new()
-	_tablet_btn.focus_mode = Control.FOCUS_NONE
-	_tablet_btn.add_theme_font_override("font", UI_FONT)
-	_tablet_btn.add_theme_font_size_override("font_size", 19)
-	_tablet_btn.pressed.connect(func() -> void: open_tablet(_state.last_tablet_app, _can_jump_now()))
-	hbox.add_child(_tablet_btn)
-
-	var home_btn := Button.new()
-	home_btn.focus_mode = Control.FOCUS_NONE
-	home_btn.text = "返回标题"
-	home_btn.add_theme_font_override("font", UI_FONT)
-	home_btn.add_theme_font_size_override("font_size", 19)
-	home_btn.pressed.connect(_on_return_home_pressed)
-	hbox.add_child(home_btn)
+	_top_bar = RpgTopBar.new()
+	_top_bar.name = "TopBar"
+	_overlay_layer.add_child(_top_bar)
+	_toast_label = _top_bar.toast
+	_weapon_btn = _top_bar.add_action("", func() -> void: toggle_player_weapons())
+	_tablet_btn = _top_bar.add_action("", func() -> void: open_tablet(_state.last_tablet_app, _can_jump_now()))
+	_tablet_btn.add_theme_color_override("font_color", Color("#efbb69"))
+	_raid_btn = _top_bar.add_action("", _raid)
+	_raid_btn.visible = false
+	_raid_btn.add_theme_color_override("font_color", Color.SALMON)
+	_top_bar.add_action("返回标题", _on_return_home_pressed)
 
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.name = "PromptBanner"
-	var pstyle := style.duplicate() as StyleBoxFlat
+	var pstyle := StyleBoxFlat.new()
+	pstyle.bg_color = Color("#0a171e")
+	pstyle.set_border_width_all(2)
+	pstyle.set_content_margin_all(12)
 	pstyle.border_color = Color(1.0, 0.78, 0.28, 0.95)
 	_prompt_panel.add_theme_stylebox_override("panel", pstyle)
 	_prompt_panel.visible = false
@@ -529,20 +519,6 @@ func _build_overlay_ui() -> void:
 	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72, 1.0))
 	_prompt_panel.add_child(_prompt_label)
 
-	_toast_label = Label.new()
-	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.add_theme_font_override("font", UI_FONT)
-	_toast_label.add_theme_font_size_override("font_size", 22)
-	_toast_label.add_theme_color_override("font_color", Color(0.55, 0.98, 0.82, 1.0))
-	_toast_label.visible = false
-	_overlay_layer.add_child(_toast_label)
-	_toast_label.anchor_left = 0.5
-	_toast_label.anchor_right = 0.5
-	_toast_label.offset_left = -420.0
-	_toast_label.offset_right = 420.0
-	_toast_label.offset_top = 128.0
-	_toast_label.offset_bottom = 166.0
-
 	_modal_root = Control.new()
 	_modal_root.name = "ModalRoot"
 	_modal_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -551,20 +527,13 @@ func _build_overlay_ui() -> void:
 
 
 func _refresh_overlay_text() -> void:
-	if _hud_info_label == null or _state == null or _well == null:
+	if _top_bar == null or _state == null or _well == null:
 		return
-	_hud_info_label.text = "%s  |  信用点: %d  |  货舱: %d/%d  |  编队僚机: %d" % [
-		_well.display_name,
-		_state.credits,
-		_state.used_cargo(),
-		_state.cargo_capacity(),
-		_state.recruited_wingmates.size(),
-	]
-	_hud_quest_label.text = "追踪任务: %s" % _state.active_quest_summary()
+	_top_bar.refresh(_state, _well.display_name)
 	if _weapon_btn != null:
 		var armed := _player.weapons_armed if is_instance_valid(_player) else _state.weapons_armed
-		_weapon_btn.text = "武器:%s %s" % ["已展开" if armed else "已收起", InputPrompt.bracket(&"toggle_weapons")]
-		_weapon_btn.modulate = Color(1.0, 0.72, 0.45, 1.0) if armed else Color(0.68, 0.88, 1.0, 1.0)
+		_weapon_btn.text = "武器%s %s" % ["已展开" if armed else "已收起", InputPrompt.bracket(&"toggle_weapons")]
+		_weapon_btn.add_theme_color_override("font_color", Color("#ff9772") if armed else Color("#92cbb0"))
 	if _tablet_btn != null:
 		_tablet_btn.text = "平板 %s" % InputPrompt.bracket(&"tablet")
 
@@ -620,6 +589,8 @@ func _on_input_device_changed(_device: InputPrompt.Device, _style: InputPrompt.J
 func _open_modal(panel: Control, modal_id: StringName) -> void:
 	var prev_id := _active_modal_id
 	if _active_modal != null and is_instance_valid(_active_modal):
+		if _active_modal is TabletShell:
+			_active_modal.restore_time()
 		_active_modal.queue_free()
 	_active_modal = panel
 	_active_modal_id = modal_id
@@ -629,7 +600,7 @@ func _open_modal(panel: Control, modal_id: StringName) -> void:
 		PlayerInputService.pop_modal(prev_id)
 	_modal_root.add_child(_active_modal)
 	_active_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	get_tree().paused = true
+	get_tree().paused = not (panel is TabletShell)
 
 
 func _sync_ship_state_to_universe() -> void:
@@ -684,6 +655,10 @@ func _on_gate_exited(ship: Ship) -> void:
 
 
 func _on_starmap_jump_requested(target_well_id: StringName) -> void:
+	if not _can_jump_now() or not _well.connected_wells.has(target_well_id):
+		close_active_modal()
+		_show_toast("请回到星门范围并选择相邻重力井")
+		return
 	_sync_ship_state_to_universe()
 	close_active_modal()
 	RpgSession.enter_gravity_well(target_well_id, &"jump_gate")
@@ -693,7 +668,16 @@ func _on_pirate_died(_pirate: Ship) -> void:
 	_state.credits += PIRATE_SALVAGE_CREDITS
 	_state.record_pirate_kill(_well.well_id)
 	_refresh_overlay_text()
+	if _well.well_id == &"shattered_rim" and not _state.equity.revealed:
+		_show_toast("回收海盗黑匣子 · " + _state.reveal_intel(0))
+		return
 	_show_toast("击毁海盗！回收残骸 +%d 信用点" % PIRATE_SALVAGE_CREDITS)
+
+
+func _on_player_hit() -> void:
+	if _active_modal is TabletShell:
+		close_active_modal()
+		_show_toast("警告 · 舰体遭到攻击，平板已收起")
 
 
 func _on_player_died() -> void:

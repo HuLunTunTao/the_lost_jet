@@ -49,6 +49,8 @@ var thrust_strength: float = 1.0
 var has_shut_sound_played: bool = true
 
 var weapon_slots: Array[WeaponSlot] = []
+## 由生成方在入树前配置，驾驶员随后由船体节点持有。
+var assigned_pilot: Pilot
 var _pilot: Pilot
 
 var is_in_black_hole: bool = false
@@ -194,6 +196,9 @@ func _exit_tree() -> void:
 func _setup_pilot() -> void:
 	if use_player_pilot:
 		_pilot = PlayerMousePilot.new()
+	elif assigned_pilot != null:
+		_pilot = assigned_pilot
+		assigned_pilot = null
 	elif npc_profile != null:
 		var npc := NpcPilot.new()
 		npc.profile = npc_profile

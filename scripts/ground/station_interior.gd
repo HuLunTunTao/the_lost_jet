@@ -4,6 +4,7 @@ extends Node2D
 ## 启明港 2D 俯视角空间站：三分区连通布局（机库停机坪 / 商业中庭与咖啡孵化器 / 酒馆佣兵吧台）。
 
 const AVATAR_SCENE: PackedScene = preload("res://scene/entity/rpg/station_avatar.tscn")
+const RpgTopBar := preload("res://scripts/ui/hud/rpg_top_bar.gd")
 const UI_FONT: Font = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
 
 const MAP_WIDTH: float = 1920.0
@@ -25,8 +26,7 @@ var _interactables: Dictionary = {}
 var _active_modal: Control = null
 var _active_modal_id: StringName = &""
 var _modal_root: Control
-var _status_label: Label
-var _quest_label: Label
+var _top_bar: RpgTopBar
 var _tablet_btn: Button
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
@@ -37,6 +37,7 @@ var _toast_time: float = 0.0
 func _ready() -> void:
 	PlayerInputService.set_base_mode(PlayerInputService.InputMode.STATION_WALK)
 	_state = RpgSession.ensure_state()
+	_state.market_changed.connect(_refresh_hud)
 	_state.current_well_id = &"qiming_hub"
 	_state.docked_station_id = &"qiming_station"
 	_build_station_geometry()
@@ -134,6 +135,8 @@ func trigger_interactable(interact_id: StringName) -> void:
 
 func close_active_modal() -> void:
 	if _active_modal != null and is_instance_valid(_active_modal):
+		if _active_modal is TabletShell:
+			_active_modal.restore_time()
 		_active_modal.queue_free()
 	_active_modal = null
 	var closing_id := _active_modal_id
@@ -340,54 +343,25 @@ func _build_hud() -> void:
 	_ui_layer.layer = 20
 	_ui_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 
-	var top_bar := PanelContainer.new()
-	top_bar.name = "StationTopBar"
-	top_bar.position = Vector2(20.0, 18.0)
-	top_bar.custom_minimum_size = Vector2(1420.0, 0.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.03, 0.06, 0.12, 0.88)
-	style.border_color = Color(0.32, 0.78, 0.96, 0.75)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(12)
-	top_bar.add_theme_stylebox_override("panel", style)
-	_ui_layer.add_child(top_bar)
-
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 12)
-	top_bar.add_child(hbox)
-
-	var info_col := VBoxContainer.new()
-	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_col.add_theme_constant_override("separation", 4)
-	hbox.add_child(info_col)
-
-	_status_label = Label.new()
-	_status_label.add_theme_font_override("font", UI_FONT)
-	_status_label.add_theme_font_size_override("font_size", 21)
-	_status_label.add_theme_color_override("font_color", Color(0.88, 0.96, 1.0, 1.0))
-	info_col.add_child(_status_label)
-
-	_quest_label = Label.new()
-	_quest_label.add_theme_font_override("font", UI_FONT)
-	_quest_label.add_theme_font_size_override("font_size", 17)
-	_quest_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.48, 1.0))
-	info_col.add_child(_quest_label)
-
-	_tablet_btn = Button.new()
-	_tablet_btn.focus_mode = Control.FOCUS_NONE
-	_tablet_btn.add_theme_font_override("font", UI_FONT)
-	_tablet_btn.add_theme_font_size_override("font_size", 18)
-	_tablet_btn.pressed.connect(func() -> void: open_tablet(_state.last_tablet_app))
-	hbox.add_child(_tablet_btn)
-	_add_nav_button(hbox, "瞬移:机库", func() -> void: _avatar.teleport_to(HANGAR_SPAWN))
-	_add_nav_button(hbox, "瞬移:中庭", func() -> void: _avatar.teleport_to(ATRIUM_SPAWN))
-	_add_nav_button(hbox, "瞬移:酒馆", func() -> void: _avatar.teleport_to(LOUNGE_SPAWN))
-	_add_nav_button(hbox, "登舰出港", func() -> void: RpgSession.undock_to_well())
-	_add_nav_button(hbox, "返回标题", func() -> void: SceneManager.change_scene("start_page"))
+	_top_bar = RpgTopBar.new()
+	_top_bar.name = "StationTopBar"
+	_ui_layer.add_child(_top_bar)
+	_toast_label = _top_bar.toast
+	_top_bar.add_travel_heading()
+	_top_bar.add_action("机库", func() -> void: _avatar.teleport_to(HANGAR_SPAWN))
+	_top_bar.add_action("中庭", func() -> void: _avatar.teleport_to(ATRIUM_SPAWN))
+	_top_bar.add_action("酒馆", func() -> void: _avatar.teleport_to(LOUNGE_SPAWN))
+	_top_bar.add_divider()
+	_tablet_btn = _top_bar.add_action("", func() -> void: open_tablet(_state.last_tablet_app))
+	_tablet_btn.add_theme_color_override("font_color", Color("#efbb69"))
+	_top_bar.add_action("登舰出港", func() -> void: RpgSession.undock_to_well())
+	_top_bar.add_action("返回标题", func() -> void: SceneManager.change_scene("start_page"))
 
 	_prompt_panel = PanelContainer.new()
-	var pstyle := style.duplicate() as StyleBoxFlat
+	var pstyle := StyleBoxFlat.new()
+	pstyle.bg_color = Color(0.03, 0.06, 0.12, 0.88)
+	pstyle.set_border_width_all(2)
+	pstyle.set_content_margin_all(12)
 	pstyle.border_color = Color(1.0, 0.78, 0.3, 0.95)
 	_prompt_panel.add_theme_stylebox_override("panel", pstyle)
 	_prompt_panel.visible = false
@@ -409,35 +383,11 @@ func _build_hud() -> void:
 	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72, 1.0))
 	_prompt_panel.add_child(_prompt_label)
 
-	_toast_label = Label.new()
-	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.add_theme_font_override("font", UI_FONT)
-	_toast_label.add_theme_font_size_override("font_size", 20)
-	_toast_label.add_theme_color_override("font_color", Color(0.55, 0.98, 0.84, 1.0))
-	_toast_label.visible = false
-	_ui_layer.add_child(_toast_label)
-	_toast_label.anchor_left = 0.5
-	_toast_label.anchor_right = 0.5
-	_toast_label.offset_left = -460.0
-	_toast_label.offset_right = 460.0
-	_toast_label.offset_top = 122.0
-	_toast_label.offset_bottom = 160.0
-
 	_modal_root = Control.new()
 	_modal_root.name = "StationModalRoot"
 	_modal_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui_layer.add_child(_modal_root)
 	_modal_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-
-func _add_nav_button(parent: HBoxContainer, label: String, cb: Callable) -> void:
-	var btn := Button.new()
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.text = label
-	btn.add_theme_font_override("font", UI_FONT)
-	btn.add_theme_font_size_override("font_size", 18)
-	btn.pressed.connect(cb)
-	parent.add_child(btn)
 
 
 func _refresh_ship_pad_preview() -> void:
@@ -449,17 +399,9 @@ func _refresh_ship_pad_preview() -> void:
 
 
 func _refresh_hud() -> void:
-	if _status_label == null or _state == null:
+	if _top_bar == null or _state == null:
 		return
-	var ship_name := String(_state.active_ship_info().get("name", "战机"))
-	_status_label.text = "启明综合空间站  |  座驾: %s  |  信用点: %d  |  货舱: %d/%d  |  编队: %d" % [
-		ship_name,
-		_state.credits,
-		_state.used_cargo(),
-		_state.cargo_capacity(),
-		_state.recruited_wingmates.size(),
-	]
-	_quest_label.text = "当前任务: %s" % _state.active_quest_summary()
+	_top_bar.refresh(_state, "启明综合空间站")
 	if _tablet_btn != null:
 		_tablet_btn.text = "平板 %s" % InputPrompt.bracket(&"tablet")
 
@@ -483,6 +425,8 @@ func _on_input_device_changed(_device: InputPrompt.Device, _style: InputPrompt.J
 func _open_modal(panel: Control, modal_id: StringName) -> void:
 	var prev_id := _active_modal_id
 	if _active_modal != null and is_instance_valid(_active_modal):
+		if _active_modal is TabletShell:
+			_active_modal.restore_time()
 		_active_modal.queue_free()
 	_active_modal = panel
 	_active_modal_id = modal_id
@@ -532,7 +476,7 @@ func _open_refit_panel() -> void:
 
 
 func _open_news_board() -> void:
-	open_tablet(&"finance")
+	open_tablet(&"social")
 
 
 func _open_lingyin_dialogue() -> void:
@@ -627,6 +571,8 @@ func _open_ajiu_dialogue() -> void:
 		})
 	else:
 		body = "碎星边缘刚清完一轮，现在正好适合买一船合成奶茶原浆倒去黑市赚差价。"
+	if not _state.equity.revealed:
+		choices.append({"text":"购买离岸代持档案 · 150 Cr", "callback":_buy_intel})
 	choices.append({"text": "先去喝一杯", "callback": Callable(self, "close_active_modal")})
 	var dlg := DialoguePanel.new()
 	dlg.setup(
@@ -639,6 +585,12 @@ func _open_ajiu_dialogue() -> void:
 		choices
 	)
 	_open_modal(dlg, &"dialogue")
+
+
+func _buy_intel() -> void:
+	var result := _state.reveal_intel(150)
+	close_active_modal()
+	_show_toast(result)
 
 
 func _on_accept_pirate_quest() -> void:

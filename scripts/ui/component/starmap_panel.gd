@@ -3,8 +3,8 @@ extends Control
 
 ## 3 重力井星图与跃迁面板：全屏居中弹窗，节点按画布比例自适应排布，防止偏离或截断。
 
-const UI_FONT: Font = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
-const WELL_BTN_SIZE: Vector2 = Vector2(204.0, 74.0)
+const ORBIT := preload("res://resource/ui/tablet/orbit.tres")
+const WELL_BTN_SIZE: Vector2 = Vector2(204.0, 86.0)
 
 signal jump_requested(target_well_id: StringName)
 signal closed
@@ -28,6 +28,8 @@ func setup(state: UniverseState, can_jump: bool, embedded: bool = false) -> void
 
 
 func _ready() -> void:
+	if not _embedded:
+		theme = ORBIT
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var host: Control
 	if _embedded:
@@ -71,26 +73,21 @@ func _ready() -> void:
 	root_box.add_child(header)
 
 	var title := Label.new()
-	title.text = "星域跃迁星图 · 3 重力井航道"
+	title.text = "星域航道"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_override("font", UI_FONT)
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0, 1.0))
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color("#ffe9bb"))
 	header.add_child(title)
 
 	var mode_tag := Label.new()
 	mode_tag.text = "[星门跃迁链路就绪]" if _can_jump else "[预览模式 · 靠拢星门即可跃迁]"
-	mode_tag.add_theme_font_override("font", UI_FONT)
-	mode_tag.add_theme_font_size_override("font_size", 19)
-	mode_tag.add_theme_color_override("font_color", Color(0.45, 0.98, 0.72, 1.0) if _can_jump else Color(1.0, 0.8, 0.36, 1.0))
+	mode_tag.add_theme_color_override("font_color", Color("#92cbb0") if _can_jump else Color("#efbb69"))
 	header.add_child(mode_tag)
 
 	if not _embedded:
 		var close_btn := Button.new()
 		close_btn.text = "关闭 %s" % InputPrompt.bracket(&"cancel")
 		close_btn.custom_minimum_size = Vector2(150.0, 42.0)
-		close_btn.add_theme_font_override("font", UI_FONT)
-		close_btn.add_theme_font_size_override("font_size", 18)
 		close_btn.pressed.connect(func() -> void: closed.emit())
 		header.add_child(close_btn)
 
@@ -105,8 +102,8 @@ func _ready() -> void:
 	map_panel.custom_minimum_size = Vector2(620.0, 460.0)
 	map_panel.clip_contents = true
 	var mstyle := StyleBoxFlat.new()
-	mstyle.bg_color = Color(0.015, 0.03, 0.075, 1.0)
-	mstyle.border_color = Color(0.24, 0.52, 0.78, 0.8)
+	mstyle.bg_color = Color("#070d10")
+	mstyle.border_color = Color("#28414a")
 	mstyle.set_border_width_all(2)
 	mstyle.set_corner_radius_all(8)
 	map_panel.add_theme_stylebox_override("panel", mstyle)
@@ -126,22 +123,20 @@ func _ready() -> void:
 		btn.text = def.display_name + ("\n(当前位置)" if wid == _state.current_well_id else "\n(点击选中)")
 		btn.custom_minimum_size = WELL_BTN_SIZE
 		btn.size = WELL_BTN_SIZE
-		btn.add_theme_font_override("font", UI_FONT)
-		btn.add_theme_font_size_override("font_size", 18)
 		btn.pressed.connect(_select_well.bind(wid))
 		_map_canvas.add_child(btn)
 		_well_buttons[wid] = btn
 
 	var side := VBoxContainer.new()
-	side.custom_minimum_size = Vector2(360.0, 0.0)
+	side.custom_minimum_size = Vector2(420.0, 0.0)
 	side.add_theme_constant_override("separation", 16)
 	body.add_child(side)
 
 	var detail_card := PanelContainer.new()
 	detail_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var dstyle := StyleBoxFlat.new()
-	dstyle.bg_color = Color(0.05, 0.09, 0.17, 0.92)
-	dstyle.border_color = Color(0.24, 0.48, 0.72, 0.7)
+	dstyle.bg_color = Color("#0e202a")
+	dstyle.border_color = Color("#28414a")
 	dstyle.set_border_width_all(1)
 	dstyle.set_corner_radius_all(8)
 	dstyle.set_content_margin_all(16)
@@ -151,14 +146,11 @@ func _ready() -> void:
 	_detail_label = Label.new()
 	_detail_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_label.add_theme_font_override("font", UI_FONT)
-	_detail_label.add_theme_font_size_override("font_size", 19)
-	_detail_label.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0, 1.0))
+	_detail_label.add_theme_color_override("font_color", Color("#f3e7cc"))
 	detail_card.add_child(_detail_label)
 
 	_jump_btn = Button.new()
 	_jump_btn.custom_minimum_size = Vector2(0.0, 62.0)
-	_jump_btn.add_theme_font_override("font", UI_FONT)
 	_jump_btn.add_theme_font_size_override("font_size", 22)
 	_jump_btn.pressed.connect(_on_jump_pressed)
 	side.add_child(_jump_btn)
@@ -217,10 +209,13 @@ func _refresh_selection() -> void:
 	var current := _state.current_well()
 	if target == null or current == null:
 		return
+	for wid in _well_buttons:
+		var button := _well_buttons[wid] as Button
+		button.theme_type_variation = &"Active" if wid == _selected_well_id else &""
 	var danger_labels: Array[String] = ["安全（巡逻覆盖）", "中危（零星海盗）", "高危（海盗盘踞）"]
 	var danger_text: String = danger_labels[clampi(target.danger_level, 0, 2)]
-	var station_mode := "可步行 2D 空间站" if target.has_walkable_interior else "港口接驳终端"
-	_detail_label.text = "【%s】\n%s\n\n主站点：%s\n站点形态：%s\n危险等级：%s\n\n%s" % [
+	var station_mode := "可步行空间站" if target.has_walkable_interior else "港口接驳终端"
+	_detail_label.text = "%s\n%s\n\n主站点：%s\n站点形态：%s\n危险等级：%s\n\n%s" % [
 		target.display_name,
 		target.subtitle,
 		target.station_name,
@@ -259,7 +254,14 @@ class _StarmapCanvas:
 	func _draw() -> void:
 		if _owner_panel == null or _owner_panel._state == null:
 			return
-		var grid_color := Color(0.22, 0.42, 0.68, 0.14)
+		# 选中节点会触发重绘，固定星位以免星空随点击跳动。
+		var stars := RandomNumberGenerator.new()
+		stars.seed = 4702
+		for i in 330:
+			var point := Vector2(stars.randf(), stars.randf()) * size
+			var radius := 2.6 if i % 17 == 0 else 1.2
+			draw_circle(point, radius, Color(1.0, 0.91, 0.73, stars.randf_range(0.2, 0.8)))
+		var grid_color := Color("#19506a42")
 		for x in range(0, int(size.x) + 1, 60):
 			draw_line(Vector2(float(x), 0.0), Vector2(float(x), size.y), grid_color, 1.0)
 		for y in range(0, int(size.y) + 1, 60):
@@ -278,9 +280,9 @@ class _StarmapCanvas:
 					continue
 				drawn[key] = true
 				var pos_b := _owner_panel.well_screen_center(nid)
-				draw_line(pos_a, pos_b, Color(0.35, 0.78, 1.0, 0.6), 3.0, true)
+				draw_line(pos_a, pos_b, Color("#26716c"), 3.0, true)
 
 		var current_pos := _owner_panel.well_screen_center(_owner_panel._state.current_well_id)
-		draw_arc(current_pos, 118.0, 0.0, TAU, 48, Color(0.32, 0.92, 1.0, 0.6), 2.5, true)
+		draw_arc(current_pos, 118.0, 0.0, TAU, 48, Color("#78b897"), 2.5, true)
 		var selected_pos := _owner_panel.well_screen_center(_owner_panel._selected_well_id)
-		draw_arc(selected_pos, 128.0, 0.0, TAU, 48, Color(1.0, 0.82, 0.28, 0.92), 3.5, true)
+		draw_arc(selected_pos, 128.0, 0.0, TAU, 48, Color("#ff912e"), 3.5, true)

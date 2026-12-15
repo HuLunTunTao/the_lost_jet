@@ -144,6 +144,8 @@ static func action_label(action_id: StringName) -> String:
 		match action_id:
 			&"interact", &"space_interact":
 				return "F"
+			&"raid":
+				return "G"
 			&"toggle_weapons":
 				return "X"
 			&"tablet":
@@ -170,6 +172,8 @@ static func action_label(action_id: StringName) -> String:
 					return "×"
 				&"space_interact":
 					return "R1"
+				&"raid":
+					return "方向键下"
 				&"toggle_weapons":
 					return "方向键上"
 				&"tablet":
@@ -192,6 +196,8 @@ static func action_label(action_id: StringName) -> String:
 					return "B"
 				&"space_interact":
 					return "R"
+				&"raid":
+					return "方向键下"
 				&"toggle_weapons":
 					return "方向键上"
 				&"tablet":
@@ -214,6 +220,8 @@ static func action_label(action_id: StringName) -> String:
 					return "A"
 				&"space_interact":
 					return "RB"
+				&"raid":
+					return "方向键下"
 				&"toggle_weapons":
 					return "方向键上"
 				&"tablet":

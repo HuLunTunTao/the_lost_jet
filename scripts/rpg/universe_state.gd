@@ -42,7 +42,43 @@ var story_flags: Dictionary = {}
 var news_feed: Array[Dictionary] = []
 
 
-static func create_new() -> UniverseState:
+signal market_changed
+signal news_changed
+
+var economy := EconomySimulation.new()
+var equity := EquityGraph.new()
+var exchange := StockExchange.new()
+var venture := VentureSimulation.new()
+var feed := SpaceNetFeed.new()
+var net_tab := 0
+
+func advance_economy(delta: float) -> void:
+	economy.advance(self, delta)
+
+func record_event(event: EconomyEvent) -> void:
+	var affected := equity.settle(event.company, event.amount)
+	exchange.impact(self, event, affected)
+	if event.company == &"startup" and event.kind in [&"delivery", &"loss"]:
+		venture.settle(self, event.amount)
+	feed.post(self, event)
+	market_changed.emit()
+
+func salvage(cid: StringName, qty: int) -> void:
+	if qty > 0:
+		cargo[cid] = cargo_qty(cid) + qty
+		_sync_cargo_quests()
+
+func reveal_intel(price: int) -> String:
+	if equity.revealed:
+		return "该档案已经解密"
+	if price < 0 or credits < price:
+		return "信用点不足"
+	credits -= price
+	equity.revealed = true
+	feed.post(self, EconomyEvent.new(&"intel", &"shattered_freeport", 0, "黑匣子揭露碎星离岸 SPV 的代持关系"))
+	return "星查查已解锁碎星离岸 SPV"
+
+static func create_new(seed_value: int = 47) -> UniverseState:
 	var state := UniverseState.new()
 	state.commodities = RpgCatalog.build_commodities()
 	state.wells = RpgCatalog.build_gravity_wells()
@@ -74,6 +110,7 @@ static func create_new() -> UniverseState:
 			"detail": "建议在启明港酒馆拉一位靠谱僚机再去碰瓷。",
 		},
 	]
+	state.economy.setup(state, seed_value)
 	return state
 
 
@@ -408,6 +445,7 @@ func turn_in_quest(quest_id: StringName) -> Dictionary:
 		else:
 			cargo[&"fusion_cell"] = left
 		story_flags["xingjian_angel_voucher"] = true
+		venture.start(self)
 		push_news("创投八卦", "「星见动力」拿到首批廉价聚变电池，宣布原型机进入 PPT 2.0 阶段", "神秘天使投资人获赠原始股凭证一份。")
 	elif quest_id == &"quest_rim_pirates":
 		story_flags["rim_pirates_cleared"] = true
@@ -425,14 +463,15 @@ func active_quest_summary() -> String:
 	return "暂无进行中任务（去启明港中庭或酒馆聊聊）"
 
 
-func push_news(tag: String, title: String, detail: String) -> void:
+func push_news(tag: String, title: String, detail: String, extra: Dictionary = {}) -> void:
 	news_feed.push_front({
 		"tag": tag,
 		"title": title,
 		"detail": detail,
-	})
-	if news_feed.size() > 8:
-		news_feed.resize(8)
+	}.merged(extra))
+	if news_feed.size() > 100:
+		news_feed.resize(100)
+	news_changed.emit()
 
 
 func _sync_cargo_quests() -> void:
