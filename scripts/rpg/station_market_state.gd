@@ -70,7 +70,7 @@ func buy_price_at_stock(commodity_id: StringName, stock: int) -> int:
 
 
 func sell_price_at_stock(commodity_id: StringName, stock: int) -> int:
-	var buy := buy_price_at_stock(commodity_id, stock)
+	var buy := buy_price_at_stock(commodity_id, stock + 1)
 	if buy <= 0:
 		return 0
 	return maxi(1, int(floor(float(buy) * SELL_SPREAD)))
@@ -136,26 +136,15 @@ func preview_trade(commodity_id: StringName, quantity: int, is_buy: bool) -> Dic
 
 
 func execute_buy(commodity_id: StringName, quantity: int) -> int:
-	if quantity <= 0 or not entries.has(commodity_id):
-		return 0
-	var row: Dictionary = entries[commodity_id]
-	var available := int(row["stock"])
-	var taken := mini(available, quantity)
-	if taken <= 0:
-		return 0
-	var total_cost := 0
-	for _i in taken:
-		total_cost += buy_price(commodity_id)
-		row["stock"] = int(row["stock"]) - 1
-	return total_cost
+	return _execute_trade(commodity_id, quantity, true)
 
 
 func execute_sell(commodity_id: StringName, quantity: int) -> int:
-	if quantity <= 0 or not entries.has(commodity_id):
-		return 0
-	var row: Dictionary = entries[commodity_id]
-	var total_gain := 0
-	for _i in quantity:
-		total_gain += sell_price(commodity_id)
-		row["stock"] = int(row["stock"]) + 1
-	return total_gain
+	return _execute_trade(commodity_id, quantity, false)
+
+
+func _execute_trade(commodity_id: StringName, quantity: int, is_buy: bool) -> int:
+	var quote := preview_trade(commodity_id, quantity, is_buy)
+	if quote.quantity > 0:
+		entries[commodity_id].stock = quote.stock_after
+	return quote.total

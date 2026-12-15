@@ -29,7 +29,7 @@ func mark(s: UniverseState, id: StringName, price: int, event: String = "") -> v
 		bar.event = event
 	var pos: Dictionary = positions.get(id, {})
 	if pos.get("short", false) and (pos.margin + pnl(id)) * 4 <= p * pos.qty:
-		order(s, id, &"cover", pos.qty)
+		_execute_order(s, id, &"cover", pos.qty, true)
 		s.feed.post(s, EconomyEvent.new(&"margin", id, 0, "%s 空仓触发强平" % SYMBOL[id]))
 
 func impact(s: UniverseState, event: EconomyEvent, affected: Dictionary) -> void:
@@ -64,46 +64,84 @@ func pnl(id: StringName) -> int:
 static func fee(value: int) -> int:
 	return maxi(1, ceili(value * 0.005))
 
-func order(s: UniverseState, id: StringName, action: StringName, qty: int) -> String:
-	if not prices.has(id) or qty < 1 or qty > 10000 or action not in [&"buy",&"sell",&"short",&"cover"]:
-		return "订单无效"
+## 不修改持仓与余额；实际成交使用同一结算结果。
+func preview_order(s: UniverseState, id: StringName, action: StringName, qty: int) -> Dictionary:
+	if not prices.has(id) or qty < 1 or qty > 10000 or action not in [&"buy", &"sell", &"short", &"cover"]:
+		return {"error": "订单无效"}
 	var short_side := action in [&"short", &"cover"]
 	var opening := action in [&"buy", &"short"]
-	var pos: Dictionary = positions.get(id, {"qty":0,"cost":0,"margin":0,"short":short_side})
+	var pos: Dictionary = positions.get(id, {"qty": 0, "cost": 0, "margin": 0, "short": short_side})
 	if pos.short != short_side or (not opening and qty > pos.qty):
-		return "持仓方向或数量不符"
-	var value: int = prices[id] * qty
-	var charge := fee(value)
+		return {"error": "持仓方向或数量不符"}
+	var price: int = prices[id]
+	var value := price * qty
+	var nominal_fee := fee(value)
+	var locked := 0
+	var released := 0
+	var basis := 0
+	var realized := 0
+	var shortfall := 0
+	var paid_fee := nominal_fee
 	var cash := 0
 	if opening:
 		if pos.qty + qty > 10000:
-			return "超过仓位上限"
-		var locked := ceili(value * 0.5) if short_side else 0
-		cash = -(locked if short_side else value) - charge
+			return {"error": "超过仓位上限"}
+		locked = ceili(value * 0.5) if short_side else 0
+		cash = -(locked if short_side else value) - paid_fee
 		if s.credits + cash < 0:
-			return "可用信用点不足"
+			return {"error": "可用信用点不足"}
+		if not short_side and s.equity.owners.get(id, {}).get("float", 0.0) < qty:
+			return {"error": "流通股不足"}
+	else:
+		# 按数量分摊整笔成本和保证金，尾差在最后一笔结清。
+		basis = roundi(float(pos.cost) * qty / pos.qty)
+		released = roundi(float(pos.margin) * qty / pos.qty)
+		realized = basis - value if short_side else value - basis
+		if short_side:
+			var equity := released + realized
+			shortfall = maxi(0, -equity)
+			paid_fee = mini(nominal_fee, maxi(0, equity))
+			cash = maxi(0, equity) - paid_fee
+		else:
+			if s.equity.owners.get(id, {}).get("player", 0.0) < qty:
+				return {"error": "股权不足"}
+			cash = value - paid_fee
+	return {"id": id, "action": action, "price": price, "qty": qty, "value": value,
+		"cash": cash, "fee": paid_fee, "nominal_fee": nominal_fee, "locked": locked,
+		"released": released, "basis": basis, "realized": realized, "shortfall": shortfall}
+
+
+func order(s: UniverseState, id: StringName, action: StringName, qty: int) -> String:
+	return _execute_order(s, id, action, qty, false)
+
+
+func _execute_order(s: UniverseState, id: StringName, action: StringName, qty: int, liquidation: bool) -> String:
+	var quote := preview_order(s, id, action, qty)
+	if quote.has("error"):
+		return quote.error
+	var short_side := action in [&"short", &"cover"]
+	var opening := action in [&"buy", &"short"]
+	var pos: Dictionary = positions.get(id, {"qty": 0, "cost": 0, "margin": 0, "short": short_side})
+	if opening:
 		if not short_side and not s.equity.transfer(id, "float", "player", qty):
 			return "流通股不足"
 		pos.qty += qty
-		pos.cost += value
-		pos.margin += locked
+		pos.cost += quote.value
+		pos.margin += quote.locked
 		positions[id] = pos
-		if short_side:
-			s.feed.post(s, EconomyEvent.new(&"short", id, 0, "自由舰长做空 %s × %d" % [SYMBOL[id], qty]))
 	else:
 		if not short_side and not s.equity.transfer(id, "player", "float", qty):
 			return "股权不足"
-		# 按数量分摊整笔成本和保证金，尾差在最后一笔结清。
-		var basis := roundi(float(pos.cost) * qty / pos.qty)
-		var released := roundi(float(pos.margin) * qty / pos.qty)
-		cash = maxi(0, released + basis - value - charge) if short_side else value - charge
 		pos.qty -= qty
-		pos.cost -= basis
-		pos.margin -= released
+		pos.cost -= quote.basis
+		pos.margin -= quote.released
 		if pos.qty == 0:
 			positions.erase(id)
-	s.credits += cash
-	trades.push_front({"id":id,"action":action,"price":prices[id],"qty":qty,"cash":cash,"fee":charge})
+	s.credits += quote.cash
+	quote["liquidation"] = liquidation
+	trades.push_front(quote)
 	if trades.size() > 120:
 		trades.pop_back()
-	return "成交 %d 股 · 现金 %+d Cr · 手续费 %d" % [qty, cash, charge]
+	if action == &"short":
+		s.feed.post(s, EconomyEvent.new(&"short", id, 0, "自由舰长做空 %s × %d" % [SYMBOL[id], qty]))
+	return "%s %d 股 · 现金 %+d Cr · 实收手续费 %d" % ["强平" if liquidation else "成交", qty, quote.cash, quote.fee]

@@ -65,8 +65,28 @@ func _sync_chart() -> void:
 		chart.update_last(current)
 
 func _estimate(_value: float = 0) -> void:
-	var total := int(quantity.value) * int(state.exchange.prices[ticker])
-	estimate.text = "市值 %d · 冻结保证金 %d · 费用 %d" % [total, ceili(total * 0.5), StockExchange.fee(total)]
+	var rows := PackedStringArray()
+	for action in ORDERS:
+		var quote := state.exchange.preview_order(state, ticker, action, int(quantity.value))
+		rows.append("%s：%s" % [ORDERS[action], str(quote.error) if quote.has("error") else _settlement_text(quote)])
+	estimate.text = "\n".join(rows)
+
+
+func _settlement_text(quote: Dictionary) -> String:
+	var text := "现金 %+d Cr · 手续费 %d" % [quote.cash, quote.fee]
+	if quote.fee != quote.nominal_fee:
+		text += "/%d（实收/名义）" % quote.nominal_fee
+	match quote.action:
+		&"short":
+			text += " · 冻结 %d" % quote.locked
+		&"sell":
+			text += " · 已实现盈亏（未扣费）%+d" % quote.realized
+		&"cover":
+			text += " · 解冻 %d · 已实现盈亏（未扣费）%+d" % [quote.released, quote.realized]
+			if quote.shortfall > 0:
+				text += " · 不追缴 %d" % quote.shortfall
+	return text
+
 
 func _trade(action: StringName) -> void:
 	if quantity.get_line_edit().has_focus():
@@ -111,5 +131,6 @@ func refresh() -> void:
 			float(state.equity.owners.startup.get("player",0))/100, v.trials, trial.title, trial.route(state)]
 	var rows := PackedStringArray()
 	for t in ex.trades.slice(0, 12):
-		rows.append("%s   %s %d 股  ×  %d Cr     %+d Cr" % [StockExchange.SYMBOL[t.id], ORDERS[t.action], t.qty, t.price, t.cash])
+		var label: String = "强平" if t.liquidation else ORDERS[t.action]
+		rows.append("%s   %s %d 股 × %d Cr · %s" % [StockExchange.SYMBOL[t.id], label, t.qty, t.price, _settlement_text(t)])
 	ledger.text = "\n".join(rows) if rows.size() else "暂无成交"
