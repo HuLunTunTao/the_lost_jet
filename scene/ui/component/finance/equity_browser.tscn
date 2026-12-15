@@ -1,0 +1,167 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/finance/equity_browser.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scene/ui/component/charts/ownership_chart.tscn" id="2"]
+
+[node name="EquityBrowser" type="VBoxContainer"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+script = ExtResource("1")
+
+[node name="Navigation" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Back" type="Button" parent="Navigation"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "← 返回"
+
+[node name="Query" type="LineEdit" parent="Navigation"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(270, 0)
+size_flags_horizontal = 3
+placeholder_text = "搜索公司、人物或股票代码"
+clear_button_enabled = true
+
+[node name="Debounce" type="Timer" parent="."]
+unique_name_in_owner = true
+wait_time = 0.18
+one_shot = true
+ignore_time_scale = true
+
+[node name="Browse" type="Button" parent="Navigation"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "实体目录"
+
+[node name="Mode" type="Button" parent="Navigation"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "切换穿透股东"
+
+[node name="Prev" type="Button" parent="Navigation"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "上一页"
+
+[node name="Index" type="Label" parent="Navigation"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.573, 0.796, 0.69, 1)
+theme_override_font_sizes/font_size = 19
+text = "1 / 1"
+
+[node name="Next" type="Button" parent="Navigation"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "下一页"
+
+[node name="Directory" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+visible = false
+
+[node name="Controls" type="HBoxContainer" parent="Directory"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DirLabel" type="Label" parent="Directory/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.573, 0.796, 0.69, 1)
+theme_override_font_sizes/font_size = 19
+text = ""
+
+[node name="DirPrev" type="Button" parent="Directory/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "上一批"
+
+[node name="DirNext" type="Button" parent="Directory/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "下一批"
+
+[node name="Results" type="ItemList" parent="Directory"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 100)
+max_columns = 4
+fixed_column_width = 290
+
+[node name="StarEye" type="PanelContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1
+
+[node name="Body" type="VBoxContainer" parent="StarEye"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="StarEyeHeading" type="Label" parent="StarEye/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.937, 0.733, 0.412, 1)
+theme_override_font_sizes/font_size = 22
+text = "StarEye   /   点击节点查看档案   ·   红色表示循环持股   ·   滚轮缩放，拖动平移，双击空白复位"
+
+[node name="Graph" parent="StarEye/Body" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Details" type="Label" parent="StarEye/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(1, 0.914, 0.733, 1)
+theme_override_font_sizes/font_size = 21
+text = ""
+
+[node name="Warning" type="Label" parent="StarEye/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.573, 0.796, 0.69, 1)
+theme_override_font_sizes/font_size = 19
+text = ""
+
+[node name="AssetTools" type="HBoxContainer" parent="StarEye/Body"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Assets" type="Label" parent="StarEye/Body/AssetTools"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.635, 0.725, 0.722, 1)
+theme_override_font_sizes/font_size = 19
+text = ""
+
+[node name="AssetPrev" type="Button" parent="StarEye/Body/AssetTools"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "上一组"
+
+[node name="AssetNext" type="Button" parent="StarEye/Body/AssetTools"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "下一组"

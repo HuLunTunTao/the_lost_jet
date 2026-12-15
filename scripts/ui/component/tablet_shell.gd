@@ -398,7 +398,7 @@ func _create_app_view(app_id: StringName) -> Control:
 		&"profile":
 			return _build_profile_app()
 		&"social":
-			var social := SocialPanel.new()
+			var social := preload("res://scene/ui/component/social_panel.tscn").instantiate() as SocialPanel
 			social.state = _state
 			social.finance_requested.connect(_on_finance_requested)
 			return social
@@ -546,7 +546,7 @@ func _on_finance_requested(company: StringName, show_graph: bool) -> void:
 
 
 func _build_finance_app() -> Control:
-	var panel := SpaceNetPanel.new()
+	var panel := preload("res://scene/ui/component/space_net_panel.tscn").instantiate() as SpaceNetPanel
 	panel.state = _state
 	panel.changed.connect(func(msg: String) -> void:
 		_refresh_chrome()

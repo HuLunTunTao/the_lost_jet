@@ -1,0 +1,77 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/charts/candlestick_chart.gd" id="1"]
+
+[node name="CandlestickChart" type="VBoxContainer"]
+custom_minimum_size = Vector2(440, 320)
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+script = ExtResource("1")
+
+[node name="Toolbar" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ZoomOut" type="Button" parent="Toolbar"]
+layout_mode = 2
+tooltip_text = "缩小"
+text = "−"
+
+[node name="ZoomIn" type="Button" parent="Toolbar"]
+layout_mode = 2
+tooltip_text = "放大"
+text = "+"
+
+[node name="Fit" type="Button" parent="Toolbar"]
+layout_mode = 2
+text = "全览"
+
+[node name="Latest" type="Button" parent="Toolbar"]
+layout_mode = 2
+text = "最新"
+
+[node name="Range" type="Label" parent="Toolbar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+clip_text = true
+horizontal_alignment = 1
+
+[node name="Previous" type="Button" parent="Toolbar"]
+layout_mode = 2
+text = "上一事件"
+
+[node name="Next" type="Button" parent="Toolbar"]
+layout_mode = 2
+text = "下一事件"
+
+[node name="Readout" type="Label" parent="."]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+clip_text = true
+text = "等待行情"
+
+[node name="Plot" type="Control" parent="."]
+custom_minimum_size = Vector2(0, 204)
+layout_mode = 2
+size_flags_vertical = 3
+clip_contents = true
+focus_mode = 2
+mouse_force_pass_scroll_events = false
+mouse_default_cursor_shape = 3
+
+[node name="Cursor" type="Control" parent="Plot"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Hint" type="Label" parent="."]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+clip_text = true
+text = "滚轮缩放 · 拖动平移 · 点击锁定 · 双击复位"

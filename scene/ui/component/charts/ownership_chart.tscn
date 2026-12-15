@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/charts/ownership_chart.gd" id="1"]
+
+[node name="OwnershipChart" type="Control"]
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(960, 410)
+clip_contents = true
+mouse_force_pass_scroll_events = false
+script = ExtResource("1")

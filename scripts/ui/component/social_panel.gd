@@ -7,32 +7,29 @@ const PAGE_SIZE := 8
 const SEARCH_BUDGET_USEC := 1500
 var _posts: Array[Dictionary] = []
 var _generation := 0
-var _searching := false
 var _max_batch_usec := 0
 var _matches: Array[Dictionary] = []
 var _page_index := 0
-var _search_box: LineEdit
-var _previous: Button
-var _next: Button
-var _count: Label
+const NEWS_CARD := preload("res://scene/ui/component/news_card.tscn")
+const NEWS_ACTION := preload("res://scene/ui/component/news_action.tscn")
 var _first_news: Dictionary = {}
-var _update: Button
+@onready var _search_box: LineEdit = %Query
+@onready var _previous: Button = %Previous
+@onready var _next: Button = %Next
+@onready var _count: Label = %Count
+@onready var _update: Button = %Update
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 14)
-	var heading := _row(self)
-	_label(heading, "星际社交圈   /   实时热搜", GOLD, 28)
-	_search_box = _search(heading, "搜标题、评论、公司或代码", _filter)
 	_search_box.text_changed.connect(_cancel_search)
-	_previous = _button(heading, "上一页", _turn.bind(-1))
-	_count = _label(heading, "", MINT, 18)
-	_count.size_flags_horizontal = SIZE_SHRINK_CENTER
-	_count.custom_minimum_size.x = 170
-	_count.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_next = _button(heading, "下一页", _turn.bind(1))
-	_update = _button(heading, "回到最新", _latest)
+	_search_box.text_submitted.connect(func(_text: String) -> void:
+		%Debounce.stop()
+		_filter()
+	)
+	%Debounce.timeout.connect(_filter)
+	_previous.pressed.connect(_turn.bind(-1))
+	_next.pressed.connect(_turn.bind(1))
+	_update.pressed.connect(_latest)
 	_update.grab_focus()
-	_build_scroller()
 	state.news_changed.connect(_on_news, CONNECT_DEFERRED)
 	_latest()
 
@@ -53,7 +50,7 @@ func _latest() -> void:
 
 func _cancel_search(_text: String) -> void:
 	_generation += 1
-	_searching = false
+	%Debounce.start()
 	_count.text = "等待搜索…"
 	_previous.disabled = true
 	_next.disabled = true
@@ -66,7 +63,6 @@ func _filter() -> void:
 	if query.is_empty():
 		_matches = _posts
 	else:
-		_searching = true
 		_count.text = "搜索中…"
 		_previous.disabled = true
 		_next.disabled = true
@@ -88,7 +84,6 @@ func _filter() -> void:
 				started = Time.get_ticks_usec()
 		_max_batch_usec = maxi(_max_batch_usec, Time.get_ticks_usec() - started)
 		_matches = found
-	_searching = false
 	_page_index = 0
 	_turn(0)
 
@@ -100,20 +95,28 @@ func _turn(step: int) -> void:
 	_count.text = "%d / %d  ·  %d 条" % [_page_index + 1, pages, _matches.size()]
 	_clear()
 	scroller.scroll_vertical = 0
-	if _matches.is_empty():
-		_label(page, "没有匹配的动态，试试公司名称或股票代码。", MUTED)
+	%Empty.visible = _matches.is_empty()
 	var start := _page_index * PAGE_SIZE
 	for post in _matches.slice(start, start + PAGE_SIZE):
-		var card := _card(page, "%s   /   %s" % [post.tag, post.title])
-		_label(card, post.detail)
-		if post.has("comment"):
-			_label(card, post.comment, MINT, 19)
-		if post.has("company") and state.equity.visible(post.company):
-			var links := _row(card)
-			_button(links, "查看 " + state.equity.title(post.company), _link.bind(post.company, true))
+		var card := NEWS_CARD.instantiate()
+		page.add_child(card)
+		card.get_node("%Headline").text = "%s   /   %s" % [post.tag, post.title]
+		card.get_node("%Content").text = post.detail
+		card.get_node("%Reply").visible = post.has("comment")
+		card.get_node("%Reply").text = post.get("comment", "")
+		var links := card.get_node("%Links") as HBoxContainer
+		links.visible = post.has("company") and state.equity.visible(post.company)
+		if links.visible:
+			_action(links, "查看 " + state.equity.title(post.company), post.company, true)
 			for id in StockExchange.BASE:
 				if post.company == id or state.equity.exposure(post.company).weights.has(id):
-					_button(links, StockExchange.SYMBOL[id] + " 行情 →", _link.bind(id, false))
+					_action(links, StockExchange.SYMBOL[id] + " 行情 →", id, false)
+
+func _action(links: Container, title: String, id: StringName, show_graph: bool) -> void:
+	var button := NEWS_ACTION.instantiate() as Button
+	button.text = title
+	button.pressed.connect(_link.bind(id, show_graph))
+	links.add_child(button)
 
 func _link(id: StringName, show_graph: bool) -> void:
 	finance_requested.emit(id, show_graph)

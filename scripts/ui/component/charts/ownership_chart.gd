@@ -1,4 +1,4 @@
-class_name SpaceNetChart
+class_name OwnershipChart
 extends Control
 
 const INK := Color("#ffe9bb")
@@ -6,12 +6,12 @@ const MINT := Color("#92cbb0")
 const RED := Color("#ff806a")
 const GOLD := Color("#efbb69")
 const GRID := Color("#25424a")
-var state: UniverseState
+var titles: Dictionary = {}
+var disabled: Dictionary = {}
+var subtitle := "当前主体"
 var company: StringName
-var graph := false
 var zoom := 1.0
 var pan := Vector2.ZERO
-var events: Dictionary = {}
 
 signal selected(id: StringName)
 const PER_SIDE := 5
@@ -23,6 +23,24 @@ var side_totals := Vector2i.ZERO
 var hits: Array[Dictionary] = []
 var _pressed := Vector2.INF
 var _dragged := false
+
+## 单页数据，左右字典均为主体 ID → 持股比例（0 到 1）。
+func set_relations(focus_id: StringName, holders: Dictionary, investments: Dictionary,
+		names: Dictionary, blocked: Dictionary = {}, cyclic: Dictionary = {},
+		totals: Vector2i = Vector2i.ZERO, caption: String = "当前主体") -> bool:
+	if holders.size() > PER_SIDE or investments.size() > PER_SIDE:
+		return false
+	company = focus_id
+	subtitle = caption
+	titles = names.duplicate()
+	upstream = holders.duplicate()
+	downstream = investments.duplicate()
+	disabled = blocked.duplicate()
+	loops = cyclic
+	side_totals = Vector2i(maxi(totals.x, holders.size()), maxi(totals.y, investments.size()))
+	hits.clear()
+	reset_view()
+	return true
 
 func reset_view() -> void:
 	zoom = 1
@@ -37,22 +55,11 @@ func entity_at(point: Vector2) -> StringName:
 	return &""
 
 
-func _ready() -> void:
-	clip_contents = true
-	custom_minimum_size.y = 410 if graph else 245
-
 func _gui_input(event: InputEvent) -> void:
-	if not graph:
-		if event is InputEventMouseMotion:
-			tooltip_text = ""
-			for x in events:
-				if absf(event.position.x - float(x)) < 8:
-					tooltip_text = events[x]
-		return
 	if event is InputEventMouseMotion:
 		var id := entity_at(event.position)
-		mouse_default_cursor_shape = CURSOR_POINTING_HAND if state.equity.visible(id) else CURSOR_ARROW
-		tooltip_text = state.equity.title(id) if id != &"" else ""
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND if (id != &"" and not disabled.has(id)) else CURSOR_ARROW
+		tooltip_text = String(titles.get(id, id)) if id != &"" else ""
 		if not _pressed.is_finite() or not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 			return
 		_dragged = _dragged or event.position.distance_to(_pressed) > 5
@@ -67,7 +74,7 @@ func _gui_input(event: InputEvent) -> void:
 					reset_view()
 			else:
 				var id := entity_at(event.position)
-				if not _dragged and _pressed.is_finite() and id == entity_at(_pressed) and state.equity.visible(id):
+				if not _dragged and _pressed.is_finite() and id == entity_at(_pressed) and (id != &"" and not disabled.has(id)):
 					selected.emit(id)
 				_pressed = Vector2.INF
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -87,45 +94,6 @@ func _text(point: Vector2, value: String, ink: Color, width: float = 152) -> voi
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#08181e"))
-	if graph:
-		_draw_graph()
-	else:
-		_draw_bars()
-
-func _draw_bars() -> void:
-	events.clear()
-	var bars: Array = state.exchange.history[company].duplicate()
-	bars.append(state.exchange.current[company])
-	var high := 0
-	var low := 10001
-	for bar in bars:
-		high = maxi(high, bar.high)
-		low = mini(low, bar.low)
-	high += 2
-	low -= 2
-	var h := size.y - 44.0
-	var step := (size.x - 76.0) / maxi(24, bars.size())
-	var scale_y := h / (high - low)
-	for i in 5:
-		var y := 22.0 + h * i / 4
-		draw_line(Vector2(58, y), Vector2(size.x, y), GRID)
-		_text(Vector2(28, y), "%.1f" % (high - h * i / 4 / scale_y), MINT, 56)
-	for i in bars.size():
-		var bar: Dictionary = bars[i]
-		var x := 62.0 + step * (i + 0.5)
-		var color := MINT if bar.close >= bar.open else RED
-		var top := 22.0 + (high - int(bar.high)) * scale_y
-		var bottom := 22.0 + (high - int(bar.low)) * scale_y
-		var body := 22.0 + (high - maxi(bar.open, bar.close)) * scale_y
-		draw_line(Vector2(x, top), Vector2(x, bottom), color, 1.5)
-		var width := minf(16, step * 0.7)
-		draw_rect(Rect2(x - width / 2, body, width, maxf(2.0, absf(bar.open - bar.close) * scale_y)), color)
-		if bar.event != "":
-			draw_circle(Vector2(x, top - 10), 4, GOLD)
-			events[x] = bar.event
-
-# 仅绘制当前页的两列关系；坐标始终以焦点实体为原点。
-func _draw_graph() -> void:
 	hits.clear()
 	draw_set_transform(size * 0.5 + pan, 0.0, Vector2.ONE * zoom)
 	_draw_side(upstream, -1, "穿透股东" if indirect else "直接股东")
@@ -133,11 +101,11 @@ func _draw_graph() -> void:
 	var box := Rect2(-126, -38, 252, 76)
 	draw_rect(box, Color("#25302c"))
 	draw_rect(box, GOLD, false, 2)
-	_text(Vector2(0, -12), state.equity.title(company), GOLD, 240)
-	_text(Vector2(0, 14), StockExchange.SYMBOL.get(company, "当前主体"), MINT)
+	_text(Vector2(0, -12), String(titles.get(company, company)), GOLD, 240)
+	_text(Vector2(0, 14), subtitle, MINT)
 
 func _draw_side(rows: Dictionary, side: int, heading: String) -> void:
-	var x := side * minf(530, size.x * 0.5 - 154)
+	var x := side * clampf(size.x * 0.5 - 154, 325, 530)
 	var total := side_totals.x if side < 0 else side_totals.y
 	_text(Vector2(x, -177), "%s  ·  %d" % [heading, total], MINT, 260)
 	var count := rows.size()
@@ -162,6 +130,6 @@ func _draw_side(rows: Dictionary, side: int, heading: String) -> void:
 			draw_line(tip, tip - dir.rotated(angle) * 12, link_color, 2)
 		draw_rect(rect, Color("#122d35"))
 		draw_rect(rect, RED if loops.has(id) else GRID, false, 2)
-		_text(pos - Vector2(0,10), state.equity.title(id), INK, 270)
+		_text(pos - Vector2(0,10), String(titles.get(id, id)), INK, 270)
 		var hint := "  ·  环内" if loops.has(id) else ""
 		_text(pos + Vector2(0,11), "%.2f%%%s" % [rows[id]*100, hint], link_color, 250)

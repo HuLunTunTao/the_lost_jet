@@ -1,0 +1,239 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/finance/exchange_page.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scene/ui/component/charts/candlestick_chart.tscn" id="2"]
+
+[node name="ExchangePage" type="VBoxContainer"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+script = ExtResource("1")
+
+[node name="Selection" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Stocks" type="OptionButton" parent="Selection"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(260, 0)
+
+[node name="Inspect" type="Button" parent="Selection"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "查看股权 →"
+
+[node name="Expand" type="Button" parent="Selection"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "展开行情"
+
+[node name="Columns" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Quotes" type="PanelContainer" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.62
+
+[node name="Body" type="VBoxContainer" parent="Columns/Quotes"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="QuotesHeading" type="Label" parent="Columns/Quotes/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.937, 0.733, 0.412, 1)
+theme_override_font_sizes/font_size = 22
+text = "行情   /   每周期一根 K 线 · 金点标记重大事件"
+
+[node name="Price" type="Label" parent="Columns/Quotes/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.573, 0.796, 0.69, 1)
+theme_override_font_sizes/font_size = 28
+text = "—"
+
+[node name="Candles" parent="Columns/Quotes/Body" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+decimals = 0
+
+[node name="Order" type="PanelContainer" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1
+
+[node name="Body" type="VBoxContainer" parent="Columns/Order"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="OrderHeading" type="Label" parent="Columns/Order/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.937, 0.733, 0.412, 1)
+theme_override_font_sizes/font_size = 22
+text = "现价委托  /  Cr"
+
+[node name="Account" type="Label" parent="Columns/Order/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(1, 0.914, 0.733, 1)
+theme_override_font_sizes/font_size = 21
+text = "可用余额"
+
+[node name="Quantity" type="SpinBox" parent="Columns/Order/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 10000.0
+value = 1.0
+suffix = "股"
+
+[node name="Estimate" type="Label" parent="Columns/Order/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.635, 0.725, 0.722, 1)
+theme_override_font_sizes/font_size = 18
+text = ""
+
+[node name="Actions" type="HBoxContainer" parent="Columns/Order/Body"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Buy" type="Button" parent="Columns/Order/Body/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "买入"
+
+[node name="Sell" type="Button" parent="Columns/Order/Body/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "卖出"
+
+[node name="Short" type="Button" parent="Columns/Order/Body/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "做空"
+
+[node name="Cover" type="Button" parent="Columns/Order/Body/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "平空"
+
+[node name="Limits" type="Label" parent="Columns/Order/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.635, 0.725, 0.722, 1)
+theme_override_font_sizes/font_size = 17
+text = "开仓保证金 50% · 维持率 25% · 手续费 0.5%（最低 1 Cr）"
+
+[node name="Status" type="Label" parent="Columns/Order/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.937, 0.733, 0.412, 1)
+theme_override_font_sizes/font_size = 19
+text = "做空卖款冻结，低于维持率将自动平仓。"
+
+[node name="Startup" type="PanelContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1
+
+[node name="Body" type="VBoxContainer" parent="Startup"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="StartupHeading" type="Label" parent="Startup/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.937, 0.733, 0.412, 1)
+theme_override_font_sizes/font_size = 22
+text = "创投  /  星见动力"
+
+[node name="Venture" type="Label" parent="Startup/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(1, 0.914, 0.733, 1)
+theme_override_font_sizes/font_size = 21
+text = ""
+
+[node name="VentureActions" type="HBoxContainer" parent="Startup/Body"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Invest" type="Button" parent="Startup/Body/VentureActions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "追加 500 Cr"
+
+[node name="Half" type="Button" parent="Startup/Body/VentureActions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "转让一半"
+
+[node name="Exit" type="Button" parent="Startup/Body/VentureActions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "全部转让"
+
+[node name="Register" type="Button" parent="Startup/Body/VentureActions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "股东名册 →"
+
+[node name="History" type="PanelContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1
+
+[node name="Body" type="VBoxContainer" parent="History"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HistoryHeading" type="Label" parent="History/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.937, 0.733, 0.412, 1)
+theme_override_font_sizes/font_size = 22
+text = "最近成交  /  现金变动含手续费"
+
+[node name="Ledger" type="Label" parent="History/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.635, 0.725, 0.722, 1)
+theme_override_font_sizes/font_size = 19
+text = "暂无成交"

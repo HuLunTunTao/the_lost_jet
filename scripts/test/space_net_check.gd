@@ -32,16 +32,29 @@ func _run() -> void:
 	await _frames()
 	check(is_equal_approx(Engine.time_scale, 0.2) and not paused, "站内慢放未生效")
 	var panel := (station._active_modal as TabletShell).get_active_app_node() as SpaceNetPanel
-	panel.quantity.value = 2
-	panel._trade(&"buy")
+	panel.exchange.quantity.value = 2
+	panel.exchange._trade(&"buy")
 	check(state.exchange.positions.get("stlg", {}).get("qty",0) == 2, "星网买入数量")
 	for index in 3:
 		panel.select_tab(index)
 		await _frames()
 		check(panel.size.x > 0 and panel.size.y > 0 and panel.page.size.x <= panel.scroller.size.x + 1, "页面溢出 %d" % index)
 		await _capture(str(index))
+		if index == 0:
+			var candles := panel.exchange.chart
+			candles.jump_event(-1)
+			await _frames()
+			check(candles.selected >= 0, "K 线事件跳转")
+			await _capture("cursor")
+			var before := candles.selected
+			panel.exchange.get_node("%Expand").button_pressed = true
+			await _frames()
+			check(candles.size.y >= 550 and candles.selected == before, "展开行情状态丢失")
+			await _capture("expanded")
+			panel.exchange.get_node("%Expand").button_pressed = false
 		if index == 1:
-			await _navigation(panel)
+			check(panel.eye.chart.company == panel.eye.subject, "中心实体未绑定")
+			await _navigation(panel.eye)
 		state.advance_economy(12)
 		await _frames()
 	panel._inspect(&"startup")
@@ -76,13 +89,13 @@ func _run() -> void:
 	check(social.page.get_child_count() == 8, "分页控件数量无界")
 	social._link(&"red_iron_mining", true)
 	panel = tablet.get_active_app_node() as SpaceNetPanel
-	check(panel.subject == &"red_iron_mining" and state.net_tab == 1, "社交股权跳转错误")
+	check(panel.eye.subject == &"red_iron_mining" and state.net_tab == 1, "社交股权跳转错误")
 	tablet.select_app(&"social")
 	(tablet.get_active_app_node() as SocialPanel)._link(&"stlg", false)
 	panel = tablet.get_active_app_node() as SpaceNetPanel
-	check(panel.ticker == &"stlg" and state.net_tab == 0, "社交股票跳转错误")
-	panel.quantity.value = 2
-	panel._trade(&"sell")
+	check(panel.exchange.ticker == &"stlg" and state.net_tab == 0, "社交股票跳转错误")
+	panel.exchange.quantity.value = 2
+	panel.exchange._trade(&"sell")
 	check(state.exchange.positions.is_empty(), "星网卖出")
 	(station._active_modal as TabletShell).select_app(&"trade")
 	await _frames()
@@ -142,7 +155,7 @@ func _run() -> void:
 	finish_check(1 if failures else 0)
 
 
-func _navigation(panel: SpaceNetPanel) -> void:
+func _navigation(panel: EquityBrowser) -> void:
 	var chart := panel.chart
 	var g := panel.state.equity
 	check(chart.upstream.red_iron_mining == 0.08 and chart.downstream.red_iron_mining == 0.7, "交叉持股方向")
