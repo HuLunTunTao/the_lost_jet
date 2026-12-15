@@ -24,6 +24,7 @@ func _ready() -> void:
 
 
 func poll_command(node: Node2D) -> ShipCommand:
+	command.brake_strength = 0.0
 	if _navigation == null:
 		command.thrusting = false
 		return command
@@ -44,6 +45,13 @@ func poll_command(node: Node2D) -> ShipCommand:
 	_touching = touching
 	var desired := direct if _detour == Vector2.ZERO else _detour
 	var correction := desired - ship.velocity
+	# 只有惯性明显妨碍转向或超速时才刹车。低速松开，避免绕障时误入倒车。
+	var speed := ship.velocity.length()
+	if speed > CRUISE_SPEED + 8.0 or (speed > 40.0 and ship.velocity.dot(desired) < speed * CRUISE_SPEED * 0.4):
+		command.brake_strength = clampf((speed - CRUISE_SPEED) / 40.0, 0.25, 1.0) if _detour == Vector2.ZERO else 1.0
+		command.thrusting = false
+		command.aim_direction = desired.normalized()
+		return command
 	command.thrusting = correction.length_squared() > 16.0
 	command.aim_direction = correction.normalized() if command.thrusting else desired.normalized()
 	return command

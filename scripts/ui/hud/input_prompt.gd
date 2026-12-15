@@ -162,6 +162,8 @@ static func action_label(action_id: StringName) -> String:
 				return "WASD"
 			&"thrust":
 				return "鼠标左键"
+			&"brake":
+				return "鼠标右键"
 			_:
 				return String(action_id)
 
@@ -189,6 +191,8 @@ static func action_label(action_id: StringName) -> String:
 				&"move":
 					return "左摇杆"
 				&"thrust":
+					return "R2"
+				&"brake":
 					return "L2"
 		JoyStyle.SWITCH:
 			match action_id:
@@ -213,6 +217,8 @@ static func action_label(action_id: StringName) -> String:
 				&"move":
 					return "左摇杆"
 				&"thrust":
+					return "ZR"
+				&"brake":
 					return "ZL"
 		_:
 			match action_id:
@@ -237,6 +243,8 @@ static func action_label(action_id: StringName) -> String:
 				&"move":
 					return "左摇杆"
 				&"thrust":
+					return "RT"
+				&"brake":
 					return "LT"
 	return String(action_id)
 

@@ -108,6 +108,7 @@ struct NpcController::Impl {
 	Vector2 _v_smooth;
 	Vector2 _smooth_aim;
 	uint64_t _aim_target = 0;
+	double _brake_strength = 0;
 	bool _thrusting = false;
 	bool _was_thrusting = false;
 	bool _want_speed = false;

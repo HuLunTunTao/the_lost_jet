@@ -484,6 +484,7 @@ Dictionary Impl::inspect() const {
 	d["primary_target_id"] = _target;
 	d["aim"] = _aim;
 	d["thrusting"] = _thrusting;
+	d["brake_strength"] = _brake_strength;
 	d["full_poll_count"] = _full_polls;
 	d["motion_sweeps"] = _motion_sweeps;
 	d["desired_range"] = _desired_range;
@@ -637,6 +638,7 @@ bool NpcController::poll(Object *ship, Object *context, Object *command, double 
 	}
 	command->set(symbols().aim_direction, direction);
 	command->set(symbols().thrusting, thrust);
+	command->set(symbols().brake_strength, s._brake_strength);
 	for (int i = 0; i < 4; ++i) {
 		fire[i] = desired_fire[i];
 		held[i] = desired_held[i];

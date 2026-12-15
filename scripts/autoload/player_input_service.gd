@@ -197,6 +197,7 @@ func station_move_vector() -> Vector2:
 func write_command(ship: Node2D, command: ShipCommand, allow_space_fire: bool = false) -> ShipCommand:
 	command.thrusting = false
 	command.thrust_strength = 0.0
+	command.brake_strength = 0.0
 	command.fire_slots.resize(4)
 	command.fire_held.resize(4)
 	command.fire_slots.fill(false)
@@ -208,7 +209,8 @@ func write_command(ship: Node2D, command: ShipCommand, allow_space_fire: bool = 
 
 	_update_release_latches()
 	command.aim_direction = _current_aim_direction(ship)
-	command.thrust_strength = throttle_strength()
+	command.brake_strength = _pedal_strength(&"brake_mouse", &"brake_joy")
+	command.thrust_strength = throttle_strength() if command.brake_strength == 0.0 else 0.0
 	command.thrusting = command.thrust_strength > 0.0
 	for i in FIRE_ACTIONS.size():
 		var action := FIRE_ACTIONS[i]
@@ -237,11 +239,15 @@ func is_throttle_active() -> bool:
 
 
 func throttle_strength() -> float:
+	return _pedal_strength(&"throttle_mouse", &"throttle_joy")
+
+
+func _pedal_strength(mouse: StringName, trigger: StringName) -> float:
 	if _effective_mode != InputMode.SPACE_FLIGHT:
 		return 0.0
-	if _actions[&"throttle_mouse"].is_triggered():
+	if _actions[mouse].is_triggered():
 		return 1.0
-	var raw_strength := clampf(absf(_actions[&"throttle_joy"].value_axis_1d), 0.0, 1.0)
+	var raw_strength := clampf(absf(_actions[trigger].value_axis_1d), 0.0, 1.0)
 	if raw_strength <= THROTTLE_DEADZONE:
 		return 0.0
 	return (raw_strength - THROTTLE_DEADZONE) / (1.0 - THROTTLE_DEADZONE)
@@ -367,7 +373,9 @@ func _build_space_context() -> void:
 	_add_action(_space_context, &"aim_mouse", GUIDEAction.GUIDEActionValueType.AXIS_2D, [_mouse_position_input()])
 	_add_action(_space_context, &"aim_stick", GUIDEAction.GUIDEActionValueType.AXIS_2D, [_left_stick_input()])
 	_add_action(_space_context, &"throttle_mouse", GUIDEAction.GUIDEActionValueType.BOOL, [_mouse_button_input(MOUSE_BUTTON_LEFT)])
-	_add_action(_space_context, &"throttle_joy", GUIDEAction.GUIDEActionValueType.AXIS_1D, [_left_trigger_input()])
+	_add_action(_space_context, &"throttle_joy", GUIDEAction.GUIDEActionValueType.AXIS_1D, [_trigger_input(JOY_AXIS_TRIGGER_RIGHT)])
+	_add_action(_space_context, &"brake_mouse", GUIDEAction.GUIDEActionValueType.BOOL, [_mouse_button_input(MOUSE_BUTTON_RIGHT)])
+	_add_action(_space_context, &"brake_joy", GUIDEAction.GUIDEActionValueType.AXIS_1D, [_trigger_input(JOY_AXIS_TRIGGER_LEFT)])
 
 	var keyboard_keys: Array[Key] = [KEY_Q, KEY_W, KEY_E, KEY_R]
 	var joy_buttons: Array[JoyButton] = [JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_A, JOY_BUTTON_B]
@@ -538,9 +546,9 @@ func _left_stick_input() -> GUIDEInputJoyAxis2D:
 	return input
 
 
-func _left_trigger_input() -> GUIDEInputJoyAxis1D:
+func _trigger_input(axis: JoyAxis) -> GUIDEInputJoyAxis1D:
 	var input := GUIDEInputJoyAxis1D.new()
-	input.axis = JOY_AXIS_TRIGGER_LEFT
+	input.axis = axis
 	_joy_inputs.append(input)
 	return input
 

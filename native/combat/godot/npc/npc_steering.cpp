@@ -124,7 +124,8 @@ Vector2 Impl::avoid_motion(Object *ship, Vector2 desired) {
 	const uint64_t previous = _obstacle;
 	_obstacle = 0;
 	auto *body = Object::cast_to<CharacterBody2D>(ship);
-	if (!body || !body->is_inside_tree() || body->is_queued_for_deletion() || desired.length_squared() < 16)
+	if (!body || !body->is_inside_tree() || !body->can_process() || body->is_queued_for_deletion() ||
+		desired.length_squared() < 16)
 		return desired;
 	// 护航圈由相对速度控制，邻船本就密集。只在接近停滞时介入，避免离开护航槽。
 	if (_intent._mode == Mode::GUARD && _intent._radius > 1 && body->get_velocity().length_squared() > 400)
@@ -550,5 +551,42 @@ void Impl::steer(Object *ship, double delta, bool full, double decision_dt) {
 		_noise_rad = 0;
 	_aim = _heading.rotated(to_real(_noise_rad));
 	_aim = _aim.length_squared() < .0001 ? face : _aim.normalized();
+	// 制动不占用瞄准方向。按帧复核实际速度，不能把一次决策的刹车一直保持到倒车。
+	const bool was_braking = _brake_strength > 0;
+	_brake_strength = 0;
+	auto *body = Object::cast_to<CharacterBody2D>(ship);
+	if (body && _intent._thrust && (!_low_fuel || _intent._mode == Mode::FLEE)) {
+		const Vector2 current = body->get_velocity();
+		const Vector2 wanted = detouring ? _detour : _v_smooth;
+		const double speed = current.length();
+		const double excess = speed - wanted.length();
+		const bool turning = speed > 35 && current.dot(wanted) < 0;
+		// 护航已有相对速度控制，只在向保护对象高速冲入时辅助减速。
+		if (_intent._mode == Mode::GUARD && _intent._radius > 1) {
+			const Vector2 relative = current - _intent._ff;
+			if (relative.length_squared() > 10000 && inward(ship, relative) && current.dot(relative) > 0 &&
+				position(ship).distance_to(_intent._center) < _intent._radius + 28)
+				_brake_strength = 1;
+		} else if (_intent._mode == Mode::TRAVEL && _intent._ff.length_squared() > 36) {
+			// 随移动锚点编队时保留共同巡航速度，横向修正仍由编队控制。
+			const Vector2 axis = _intent._ff.normalized();
+			const double along = current.dot(axis);
+			const double overrun = along - std::max(double(_intent._ff.length()), double(wanted.dot(axis)));
+			if (along < 0 && speed > 15)
+				_brake_strength = 1;
+			else if (overrun > (was_braking ? 10 : 25))
+				_brake_strength = clamp(overrun / 60, .25, 1);
+		} else if (turning || (detouring && speed > 45 && current.dot(wanted) < speed * wanted.length() * .45)) {
+			_brake_strength = 1;
+		} else if (excess > (was_braking ? 8 : 20)) {
+			_brake_strength = clamp(excess / 60, .25, 1);
+		} else if (_intent._mode == Mode::ATTACK && _commit_aim && _intent._fire && !detouring &&
+				   wanted.dot(face) < -30 && speed < (was_braking ? 45 : 8)) {
+			// 保持朝向、低速后退，留出距离后立即交还常规转向。
+			_brake_strength = 1;
+		}
+	}
+	if (_brake_strength > 0)
+		_thrusting = false;
 	_was_thrusting = _thrusting;
 }

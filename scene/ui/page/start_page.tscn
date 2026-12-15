@@ -92,7 +92,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.52, 0.63, 0.73, 1)
 theme_override_fonts/font = ExtResource("3_font")
 theme_override_font_sizes/font_size = 25
-text = "鼠标瞄准  ·  左键推进  ·  Q W E 开火  ·  R / B 激光"
+text = "鼠标瞄准  ·  左键推进  ·  右键刹车 / 倒车  ·  Q W E 开火  ·  R / B 激光"
 horizontal_alignment = 1
 
 [connection signal="pressed" from="Content/ChallengeButton" to="." method="_on_challenge_pressed"]

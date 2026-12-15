@@ -85,6 +85,7 @@ struct Symbols {
 	const godot::StringName ships_by_team{"ships_by_team"};
 	const godot::StringName slot_position{"slot_position"};
 	const godot::StringName team_id{"team_id"};
+	const godot::StringName brake_strength{"brake_strength"};
 	const godot::StringName thrusting{"thrusting"};
 	const godot::StringName weapon{"weapon"};
 	const godot::StringName weapon_slots{"weapon_slots"};

@@ -46,6 +46,9 @@ var is_dead: bool = false
 var toward_direction: Vector2 = Vector2.RIGHT
 var is_thrusting: bool = false
 var thrust_strength: float = 1.0
+var brake_strength: float = 0.0
+var _reversing: bool = false
+var _jet_direction: Vector2 = Vector2.ZERO
 var has_shut_sound_played: bool = true
 
 var weapon_slots: Array[WeaponSlot] = []
@@ -250,9 +253,7 @@ func _tick_combat(delta: float) -> void:
 		cmd = ShipCommand.new()
 	if _Replay.mode == _Replay.Mode.RECORD:
 		_Replay.record(name, cmd)
-	toward_direction = cmd.aim_direction
-	is_thrusting = cmd.thrusting
-	thrust_strength = cmd.thrust_strength
+	_apply_drive_command(cmd)
 	_toward_aim(delta)
 	_try_fire(cmd)
 	var move_started := _Probe.begin()
@@ -262,6 +263,13 @@ func _tick_combat(delta: float) -> void:
 	_tick_shield(delta)
 	_tick_flash(delta)
 	_Probe.end(&"Ship.process", started)
+
+
+func _apply_drive_command(cmd: ShipCommand) -> void:
+	toward_direction = cmd.aim_direction
+	brake_strength = clampf(cmd.brake_strength, 0.0, 1.0) if is_finite(cmd.brake_strength) else 0.0
+	is_thrusting = cmd.thrusting and brake_strength == 0.0
+	thrust_strength = cmd.thrust_strength
 
 
 func _toward_aim(delta: float) -> void:
@@ -334,15 +342,35 @@ func _tick_fuel(delta: float, thrust_amount: float) -> void:
 func _move(delta: float) -> void:
 	var had_fuel := infinite_fuel or fuel_amount > 0.0
 	var thrust_amount := clampf(thrust_strength, 0.0, 1.0) if is_thrusting else 0.0
+	_jet_direction = toward_direction
+	var acceleration := propulsion_acceleration
+	if brake_strength > 0.0:
+		thrust_amount = brake_strength
+		# 一次按住只切换一次阶段，避免倒车产生的速度被下一帧当成待消除的惯性。
+		_reversing = _reversing or velocity.is_zero_approx()
+		if _reversing:
+			_jet_direction = -facing_direction()
+			acceleration *= loadout.reverse_multiplier
+		else:
+			var ratio := minf(velocity.length() / maxf(loadout.full_brake_speed, 1.0), 1.0)
+			acceleration *= loadout.brake_multiplier * lerpf(0.5, 1.0, ratio)
+			_jet_direction = -velocity.normalized()
+	else:
+		_reversing = false
 	_tick_fuel(delta, thrust_amount)
 	if thrust_amount > 0.0 and had_fuel and _wall_contact_normal.length_squared() > 0.0001:
 		# 贴墙时禁止朝墙体内喷气，避免顶墙卡死。
-		if toward_direction.dot(_wall_contact_normal) < -0.1:
+		if _jet_direction.dot(_wall_contact_normal) < -0.1:
 			is_thrusting = false
 			thrust_amount = 0.0
 	if thrust_amount > 0.0 and had_fuel:
-		_set_thrust_frame(1)
-		velocity += toward_direction * propulsion_acceleration * thrust_amount * delta
+		# 原有尾焰仅表示主推进，制动不改变瞄准方向。
+		_set_thrust_frame(0 if brake_strength > 0.0 else 1)
+		var impulse := acceleration * thrust_amount * delta
+		if brake_strength > 0.0 and not _reversing:
+			velocity = velocity.move_toward(Vector2.ZERO, impulse)
+		else:
+			velocity += _jet_direction * impulse
 		has_shut_sound_played = false
 		_JetAudio.sync_thrust(self, true)
 		if use_player_pilot and _JetAudio.is_shut_down_playing():
@@ -370,7 +398,7 @@ func _apply_wall_slide_relief(delta: float) -> void:
 	_wall_contact_normal = _wall_contact_normal.normalized()
 	if velocity.length_squared() >= 1225.0:
 		return
-	if is_thrusting and toward_direction.dot(_wall_contact_normal) < -0.1:
+	if (is_thrusting or brake_strength > 0.0) and _jet_direction.dot(_wall_contact_normal) < -0.1:
 		is_thrusting = false
 		_JetAudio.sync_thrust(self, false)
 		_set_thrust_frame(0)
@@ -385,10 +413,8 @@ func _set_thrust_frame(frame: int) -> void:
 
 
 func _damp(delta: float) -> void:
-	var spd_sq := velocity.length_squared()
-	if spd_sq <= 0.0001:
-		return
-	velocity -= velocity * (zeta * delta / sqrt(spd_sq))
+	# 低速阻尼不能越过零点，否则无法稳定进入倒车。
+	velocity = velocity.move_toward(Vector2.ZERO, zeta * delta)
 
 
 func is_combat_dead() -> bool:

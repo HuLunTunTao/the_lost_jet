@@ -39,6 +39,9 @@ properties/10/replication_mode = 2
 properties/11/path = NodePath(".:thrust_strength")
 properties/11/spawn = true
 properties/11/replication_mode = 2
+properties/12/path = NodePath(".:brake_strength")
+properties/12/spawn = true
+properties/12/replication_mode = 2
 
 [node name="PlayerInputMultiplayerSynchronizer" type="MultiplayerSynchronizer"]
 root_path = NodePath(".")

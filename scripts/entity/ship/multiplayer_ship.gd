@@ -40,9 +40,7 @@ func _process(delta: float) -> void:
 	var cmd := ShipCommand.new()
 	if input_sync and input_sync.has_method("to_command"):
 		cmd = input_sync.to_command()
-	toward_direction = cmd.aim_direction
-	is_thrusting = cmd.thrusting
-	thrust_strength = cmd.thrust_strength
+	_apply_drive_command(cmd)
 	_toward_aim(delta)
 	_try_fire(cmd)
 	_move(delta)

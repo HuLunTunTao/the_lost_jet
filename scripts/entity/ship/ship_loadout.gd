@@ -11,6 +11,12 @@ extends Resource
 ## 战斗中也回；必须小于 fuel_usage_rate，喷气时净消耗。
 @export var fuel_regen_rate: float = 0.4
 @export var propulsion_acceleration: float = 100.0
+## 制动加速度相对主推进的倍率，随航速从此值的 50% 增至 100%。
+@export_range(1.0, 8.0, 0.1) var brake_multiplier: float = 3.0
+## 达到最大制动力的速度（像素/秒）。
+@export_range(1.0, 1000.0, 1.0) var full_brake_speed: float = 200.0
+## 停稳后持续按住反向喷气时的推进倍率。
+@export_range(0.0, 1.0, 0.05) var reverse_multiplier: float = 0.65
 @export var rotation_speed: float = 10.0
 @export var zeta: float = 25.0
 ## 0..1。默认全 0，手感与无装甲时一致；测试里再单独赋值。
