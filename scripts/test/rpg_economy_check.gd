@@ -13,6 +13,8 @@ func check(ok: bool, message: String) -> void:
 func _run() -> void:
 	_ship_switch_check()
 	_delivery_check()
+	_round_trip_check()
+	_order_quote_check()
 	var s := UniverseState.create_new(9)
 	var graph := s.equity
 	var exposure := graph.exposure(&"red_iron_mining")
@@ -120,3 +122,37 @@ func _ship_switch_check() -> void:
 	check(s.repair_active_ship().ok and s.credits == 500 - cost, "显式维修未正确收费")
 	check(s.buy_or_switch_ship(cruiser).ok and s.active_ship_hp == 200 and s.active_ship_weapon_ammo == [-1, 0, -1, -1], "维修影响其他舰")
 	check(s.buy_or_switch_ship(fighter).ok and s.active_ship_hp == s.active_loadout().hp_max and s.active_ship_weapon_ammo == [-1, -1, -1, -1], "维修结果未保留")
+
+
+func _round_trip_check() -> void:
+	var s := UniverseState.create_new()
+	var station := &"qiming_station"
+	var cid := &"compute_chip"
+	var market := s.market_for(station)
+	market.entries[cid].stock = 5
+	var before := s.credits
+	var buy := s.buy_commodity(station, cid, 2)
+	var quote := s.preview_sell(station, cid, 2)
+	check(market.sell_price(cid) == quote.rows[0].unit_price, "单件卖价与报价不符")
+	var sell := s.sell_commodity(station, cid, 2)
+	check(buy.ok and sell.ok and sell.gain == quote.total and s.credits < before, "同站反向交易盈利或报价不符")
+	check(market.stock_of(cid) == 5 and s.cargo_qty(cid) == 0, "同站往返未复原库存")
+
+
+func _order_quote_check() -> void:
+	var s := UniverseState.create_new()
+	var exchange := s.exchange
+	var id := &"stlg"
+	for action in [&"buy", &"sell", &"short", &"cover"]:
+		var before := s.credits
+		var quote := exchange.preview_order(s, id, action, 2)
+		check(not quote.has("error") and s.credits == before, "订单预览失败或改变余额")
+		exchange.order(s, id, action, 2)
+		check(s.credits - before == quote.cash and exchange.trades[0].fee == quote.fee, "订单预览和实际结算不符")
+		check(not exchange.trades[0].liquidation, "普通成交标为强平")
+	exchange.order(s, id, &"short", 2)
+	var before := s.credits
+	exchange.mark(s, id, 400)
+	var trade: Dictionary = exchange.trades[0]
+	check(trade.liquidation and trade.released == 100 and trade.realized == -600, "强平流水缺少保证金或盈亏")
+	check(trade.fee == 0 and trade.nominal_fee == 4 and trade.shortfall == 500 and trade.cash == 0 and s.credits == before, "强平亏损封顶或手续费错误")
