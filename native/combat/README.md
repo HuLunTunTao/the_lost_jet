@@ -2,6 +2,8 @@
 
 三平台的统一入口、工具链和验收经验见 [构建与测试指南](TESTING.md)。设备配置和单次运行日志不放在公开文档中。
 
+项目使用 Godot 4.8 运行和验收。扩展仍按 `dependency.json` 锁定的 4.7 API 构建，`combat.gdextension` 中的 4.7 表示扩展最低兼容版本。
+
 本模块注册三个原生接口。所有平台都只走这些类；类不存在就是失败，没有脚本兜底。iOS arm64 与 Intel Mac（x86_64）的 debug/release 库按 `combat.gdextension` 放在 `bin/`。没有做签名、真机或加载验收。
 
 | 接口 | 职责 | 接入方式 |

@@ -4,9 +4,9 @@
 
 **场景（当前正式协议）**：`space_showcase_test.tscn`，**150 舰**（48 战机 + 2 巡洋 × 3 队）/ 6 站 / **72 炮塔**；舰船与炮台无限弹药/燃料；太空站与炮台无敌；REPLACE 在 fleet home 同槽补员。
 
-**macOS 正式环境**：M1 Pro，Godot 4.7.2，GL Compatibility，2200×1200 前台窗口，CoreAudio，`probe=0`，`window_run_valid=true`。
+**历史 macOS 测试环境**：M1 Pro，Godot 4.7.2，GL Compatibility，2200×1200 前台窗口，CoreAudio，`probe=0`，`window_run_valid=true`。
 
-跨机数字不可直接比。个人机器的原始基线不在本仓库。
+当前项目已迁移到 Godot 4.8。复测应单独记录引擎版本，旧成绩仅对应当时的环境。跨机数字不可直接比。个人机器的原始基线不在本仓库。
 
 ---
 

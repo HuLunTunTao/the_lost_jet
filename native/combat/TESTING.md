@@ -1,6 +1,6 @@
 # 三平台构建与测试
 
-本文维护可复用流程，不保存设备地址、用户路径、账号或单次成绩。命令从项目根执行；`python` 指选定环境的解释器，`<godot>` 指实际 Godot 可执行文件，`<label>` 是本地记录标签。需要 Godot **4.7.2**、Python **3.9+**、Git、SCons **4+**；静态检查工具固定 clang-format/clang-tidy **22.1.7**。依赖/API 以 dependency.json 为准。
+本文维护可复用流程，不保存设备地址、用户路径、账号或单次成绩。命令从项目根执行；`python` 指选定环境的解释器，`<godot>` 指实际 Godot 可执行文件，`<label>` 是本地记录标签。需要 Godot **4.8**、Python **3.9+**、Git、SCons **4+**；静态检查工具固定 clang-format/clang-tidy **22.1.7**。依赖/API 以 dependency.json 为准。
 
 ## 工具链与产物
 
@@ -29,7 +29,7 @@ python native/combat/platform_workflow.py --stages window --godot <godot> --devi
 
 Windows 在 VS Developer PowerShell/命令提示符执行相同 Python 入口，含空格的路径用引号。macOS Intel 可显式 --arch x86_64；Linux/Windows 当前加载清单只支持 x86_64。--compiler 可指定核心测试编译器；扩展构建工具链由 SCons/当前开发者环境决定。
 
-入口要求引擎版本为 4.7.2，并在导入日志出现 SCRIPT ERROR/ERROR 时拒绝继续。自动运行只静音 Master（AUTOMATED_TEST_MUTE_AUDIO=1），保留真实驱动；不改系统音量，用户编辑器/F6 不受影响。四个已迁移后端显式 native，不依赖 auto。新增实验后端应另行明确开关及覆盖范围，不能随环境变量意外扩大测试结论。
+入口接受 Godot 4.8 系列（包括 4.8.stable 和 4.8.x 补丁版本），并在导入日志出现 SCRIPT ERROR/ERROR 时拒绝继续。自动运行只静音 Master（AUTOMATED_TEST_MUTE_AUDIO=1），保留真实驱动；不改系统音量，用户编辑器/F6 不受影响。四个已迁移后端显式 native，不依赖 auto。新增实验后端应另行明确开关及覆盖范围，不能随环境变量意外扩大测试结论。
 
 底层入口仍可独立使用：
 

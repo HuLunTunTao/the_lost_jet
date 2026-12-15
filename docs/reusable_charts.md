@@ -1,4 +1,4 @@
-# Godot 4.7 可复用图表
+# Godot 4.8 可复用图表
 
 把 `scene/ui/component/charts/` 和 `scripts/ui/component/charts/` 连同脚本 UID 复制到另一个项目的相同位置，等待编辑器完成导入。控件使用父级主题或 Godot 默认字体。界面文案为中文，目标项目需要可显示中文的字体。调整目录时请通过 Godot 文件系统面板移动资源。
 

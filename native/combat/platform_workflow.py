@@ -90,7 +90,8 @@ def main():
         except OSError as exc:
             code, log = 1, str(exc)
         (output / (stage + ".log")).write_text(log, encoding="utf-8")
-        if stage == "version" and not log.strip().startswith("4.7.2."):
+        if stage == "version" and not log.strip().startswith("4.8."):
+            print("需要 Godot 4.8.x，请检查 --godot 路径。", file=sys.stderr)
             code = 1
         if stage == "import" and any(marker in log for marker in ["SCRIPT ERROR:", "ERROR:"]):
             code = 1

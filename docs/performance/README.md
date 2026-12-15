@@ -121,13 +121,13 @@ scripts/test/run_space_showcase_bench.sh --case=baseline --span=short --runs=1 -
 
 ### 前置
 
-- Godot **4.7.2** win64 official，GL Compatibility；项目 `project.godot` 视口 2200×1200。
+- Godot **4.8** win64 official，GL Compatibility；项目 `project.godot` 视口 2200×1200。
 - 需要 **Git Bash**（或 WSL bash）+ PowerShell 5.1+。
 - 设置环境变量（示例路径按本机改）：
 
 ```bash
-export GODOT='C:/path/to/Godot.exe'
-export GODOT_PROC_NAME='Godot_v4.7.2-stable_win64'   # 可选，默认即此名
+export GODOT='C:/path/to/Godot_v4.8-stable_win64.exe'
+# 默认从 GODOT 文件名推导进程名。仅在进程名不一致时设置 GODOT_PROC_NAME。
 ```
 
 ### 为什么不用 PowerShell 直启 Godot

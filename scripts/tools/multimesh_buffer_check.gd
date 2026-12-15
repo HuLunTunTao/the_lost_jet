@@ -1,6 +1,6 @@
 extends SceneTree
 
-## 核对 Godot 4.7 TRANSFORM_2D + color 的 MultiMesh buffer 布局（12 float / 实例）。
+## 核对 Godot 4.8 TRANSFORM_2D + color 的 MultiMesh buffer 布局（12 float / 实例）。
 ## MultiMesh RID 要挂到树里的 MultiMeshInstance2D 才会真正分配。
 
 func _initialize() -> void:

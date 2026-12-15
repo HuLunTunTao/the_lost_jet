@@ -3,9 +3,9 @@
 #
 # Usage:  bash scripts/test/win/run_case.sh <headless|window> <case> <span>
 #
-# Env (required on first use):
-#   GODOT          path to Godot_v4.7.2-stable_win64.exe
-#   GODOT_PROC_NAME  process name without .exe (default: Godot_v4.7.2-stable_win64)
+# Env:
+#   GODOT          path to Godot_v4.8-stable_win64.exe
+#   GODOT_PROC_NAME  optional process name without .exe (defaults to GODOT basename)
 #
 # Output: <project>/.godot/perf_runs_win/<mode>_<case>_<span>_<stamp>/
 
@@ -18,8 +18,9 @@ SPAN="${3:?span}"
 export AUTOMATED_TEST_MUTE_AUDIO="${AUTOMATED_TEST_MUTE_AUDIO:-1}"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-GODOT="${GODOT:?set GODOT to your Godot_v4.7.2-stable_win64.exe path}"
-PROC_NAME="${GODOT_PROC_NAME:-Godot_v4.7.2-stable_win64}"
+GODOT="${GODOT:?set GODOT to your Godot_v4.8-stable_win64.exe path}"
+GODOT_FILE="${GODOT##*[\\/]}"
+PROC_NAME="${GODOT_PROC_NAME:-${GODOT_FILE%.[Ee][Xx][Ee]}}"
 OUTROOT="$ROOT/.godot/perf_runs_win"
 STAMP=$(date +%Y%m%d_%H%M%S)
 RUN="$OUTROOT/${MODE}_${CASE}_${SPAN}_${STAMP}"
