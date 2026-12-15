@@ -376,11 +376,11 @@ func _describe_entity(entity: Node2D) -> String:
 		lines.append("舰船名称：%s" % _ship_name(vessel))
 		lines.append("场景节点：%s　实例 ID：%d" % [vessel.name, vessel.get_instance_id()])
 		lines.append("船体：%d / %d　护盾：%.0f / %.0f" % [vessel.hp, vessel.hp_max, vessel.shield, vessel.shield_max])
-		lines.append("燃料：%.1f / %.1f%s" % [vessel.fuel_amount, vessel.fuel_amount_max, "（无限）" if vessel.infinite_fuel else ""])
+		lines.append("散热余量：%.1f / %.1f%s" % [vessel.fuel_amount, vessel.fuel_amount_max, "（无限）" if vessel.infinite_fuel else ""])
 		lines.append("速度：%.1f　推进：%s" % [vessel.velocity.length(), "是" if vessel.is_thrusting else "否"])
 		lines.append("速度向量：%s　朝向：%s" % [str(vessel.velocity.round()), str(vessel.facing_direction().snapped(Vector2(0.01, 0.01)))])
 		lines.append("推进加速度：%.1f　转向速度：%.1f" % [vessel.propulsion_acceleration, vessel.rotation_speed])
-		lines.append("燃料消耗：%.1f / 秒　恢复：%.1f / 秒" % [vessel.fuel_usage_rate, vessel.fuel_regen_rate])
+		lines.append("升温：%.1f / 秒　散热：%.1f / 秒" % [vessel.loadout.heat_per_second, vessel.loadout.cooling_per_second])
 		lines.append("护盾恢复：%.1f / 秒　延迟：%.1f 秒" % [vessel.shield_regen_per_sec, vessel.shield_regen_delay])
 		if vessel.loadout != null:
 			lines.append("装甲减免　动能 %.0f%%  能量 %.0f%%  爆炸 %.0f%%" % [vessel.loadout.kinetic_resist * 100.0, vessel.loadout.energy_resist * 100.0, vessel.loadout.explosive_resist * 100.0])
@@ -432,7 +432,7 @@ func _append_npc_details(lines: PackedStringArray, pilot: NpcPilot) -> void:
 		lines.append("最近发现位置：%s" % str(snapshot.get("last_seen_pos", Vector2.ZERO)))
 	lines.append("期望交战距离：%.0f　最大射程：%.0f" % [float(snapshot.get("desired_range", 0.0)), float(snapshot.get("max_range", 0.0))])
 	lines.append("允许推进：%s　允许开火：%s" % ["是" if snapshot.get("allow_thrust", false) else "否", "是" if snapshot.get("allow_fire", false) else "否"])
-	lines.append("低燃料：%s　决策次数：%d" % ["是" if pilot.low_fuel else "否", int(snapshot.get("full_poll_count", 0))])
+	lines.append("散热余量低：%s　决策次数：%d" % ["是" if pilot.low_fuel else "否", int(snapshot.get("full_poll_count", 0))])
 	if pilot.profile != null:
 		var personalities := ["普通", "激进", "防御", "胆怯"]
 		var personality := int(pilot.profile.personality)
@@ -1057,13 +1057,13 @@ func _refresh_ship() -> void:
 	_section(_ship_editor, "飞船状态", "数值即时生效；配装保留在当前会话。")
 	var fuel_row := HBoxContainer.new()
 	_ship_editor.add_child(fuel_row)
-	_label(fuel_row, "燃料")
+	_label(fuel_row, "散热余量")
 	var fuel := _spin(fuel_row, 0.0, ship.fuel_amount_max, 1.0, ship.fuel_amount)
 	fuel.allow_greater = false
 	fuel.value_changed.connect(func(value: float) -> void: ship.fuel_amount = value)
 	var fuel_max_row := HBoxContainer.new()
 	_ship_editor.add_child(fuel_max_row)
-	_label(fuel_max_row, "燃料上限")
+	_label(fuel_max_row, "热容量")
 	var fuel_max := _spin(fuel_max_row, 1.0, 100000.0, 1.0, ship.fuel_amount_max)
 	fuel_max.value_changed.connect(func(value: float) -> void:
 		ship.fuel_amount_max = value
@@ -1074,7 +1074,7 @@ func _refresh_ship() -> void:
 		fuel.set_value_no_signal(ship.fuel_amount)
 	)
 	var unlimited_fuel := CheckButton.new()
-	unlimited_fuel.text = "无限燃料（当前场景）"
+	unlimited_fuel.text = "禁用过热（当前场景）"
 	unlimited_fuel.button_pressed = ship.infinite_fuel
 	_ship_editor.add_child(unlimited_fuel)
 	unlimited_fuel.toggled.connect(func(value: bool) -> void: ship.infinite_fuel = value)

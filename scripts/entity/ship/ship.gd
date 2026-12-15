@@ -6,7 +6,7 @@ const _Replay := preload("res://scripts/debug/combat_replay.gd")
 const _JetAudio := preload("res://scripts/audio/jet_audio.gd")
 
 ## 舰体：读 Pilot 的 ShipCommand，负责转向、推进、开火、受击。
-## 飞行手感沿用原来的旋转速度、推进、燃油和阻尼。
+## 原生 NPC 和联机仍读取 fuel_amount，表示剩余散热余量。
 
 @export var loadout: ShipLoadout
 @export var explosion: PackedScene
@@ -16,7 +16,7 @@ const _JetAudio := preload("res://scripts/audio/jet_audio.gd")
 @export var player_frames: SpriteFrames
 @export var npc_frames: SpriteFrames
 @export var hull_tint: Color = Color.WHITE
-## 无限燃料：喷气不消耗，并保持满燃料。
+## 禁用推进器升温，供无限续航场景使用。
 @export var infinite_fuel: bool = false
 ## 无限弹药：开火不扣弹，冷却仍生效。
 @export var infinite_ammo: bool = false
@@ -30,8 +30,10 @@ var rotation_speed: float = 10.0
 var propulsion_acceleration: float = 100.0
 var fuel_amount_max: float = 100.0
 var fuel_amount: float = 100.0
-var fuel_usage_rate: float = 2.0
-var fuel_regen_rate: float = 0.4
+var overheated: bool = false
+var heat_ratio: float:
+	get:
+		return clampf(1.0 - fuel_amount / fuel_amount_max, 0.0, 1.0) if fuel_amount_max > 0.0 else 0.0
 var zeta: float = 25.0
 var hp_max: int = 150
 ## 运行时 HP。改血量上限请改 loadout.hp_max（或换一份 ShipLoadout），不要改节点上的 hp。
@@ -155,8 +157,7 @@ func _apply_loadout() -> void:
 	_since_last_hit = 999.0
 	fuel_amount_max = loadout.fuel_amount_max
 	fuel_amount = loadout.fuel_amount_max
-	fuel_usage_rate = loadout.fuel_usage_rate
-	fuel_regen_rate = loadout.fuel_regen_rate
+	overheated = false
 	propulsion_acceleration = loadout.propulsion_acceleration
 	rotation_speed = loadout.rotation_speed
 	zeta = loadout.zeta
@@ -329,18 +330,23 @@ func _try_fire(cmd: ShipCommand) -> void:
 			weapon_slots[i].try_fire(direction, team_id)
 
 
-func _tick_fuel(delta: float, thrust_amount: float) -> void:
-	if infinite_fuel:
+func _tick_heat(delta: float, thrust_amount: float) -> void:
+	if infinite_fuel or fuel_amount_max <= 0.0:
 		fuel_amount = fuel_amount_max
+		overheated = false
 		return
-	fuel_amount += fuel_regen_rate * delta
-	if thrust_amount > 0.0 and fuel_amount > 0.0:
-		fuel_amount -= fuel_usage_rate * delta * thrust_amount
-	fuel_amount = clampf(fuel_amount, 0.0, fuel_amount_max)
+	# 满热后必须先散热到一半，避免持续按住时在临界值反复切换。
+	if thrust_amount > 0.0:
+		fuel_amount = maxf(0.0, fuel_amount - loadout.heat_per_second * thrust_amount * delta)
+	else:
+		fuel_amount = minf(fuel_amount_max, fuel_amount + loadout.cooling_per_second * delta)
+	if fuel_amount <= 0.0:
+		overheated = true
+	elif fuel_amount >= fuel_amount_max * 0.5:
+		overheated = false
 
 
 func _move(delta: float) -> void:
-	var had_fuel := infinite_fuel or fuel_amount > 0.0
 	var thrust_amount := clampf(thrust_strength, 0.0, 1.0) if is_thrusting else 0.0
 	_jet_direction = toward_direction
 	var acceleration := propulsion_acceleration
@@ -357,13 +363,16 @@ func _move(delta: float) -> void:
 			_jet_direction = -velocity.normalized()
 	else:
 		_reversing = false
-	_tick_fuel(delta, thrust_amount)
-	if thrust_amount > 0.0 and had_fuel and _wall_contact_normal.length_squared() > 0.0001:
+	if thrust_amount > 0.0 and _wall_contact_normal.length_squared() > 0.0001:
 		# 贴墙时禁止朝墙体内喷气，避免顶墙卡死。
 		if _jet_direction.dot(_wall_contact_normal) < -0.1:
 			is_thrusting = false
 			thrust_amount = 0.0
-	if thrust_amount > 0.0 and had_fuel:
+	_tick_heat(delta, thrust_amount)
+	if thrust_amount > 0.0:
+		# 紧急制动始终保留全部制动力，停稳后的倒车才受限。
+		if overheated and (brake_strength <= 0.0 or _reversing):
+			acceleration *= loadout.overheated_thrust_ratio
 		# 原有尾焰仅表示主推进，制动不改变瞄准方向。
 		_set_thrust_frame(0 if brake_strength > 0.0 else 1)
 		var impulse := acceleration * thrust_amount * delta

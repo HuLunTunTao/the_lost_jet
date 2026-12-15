@@ -44,8 +44,8 @@ func _run_check() -> void:
 	_Assert.keep(player is BattlecruiserShip, "player is not the battlecruiser", _failures)
 	_Assert.keep(not (player.hp_max != 1500 or player.hp != 1500), "player HP loadout not applied", _failures)
 	_Assert.keep(is_equal_approx(player.shield_max, 90.0), "player shield %s, expected 90" % player.shield_max, _failures)
-	_Assert.keep(is_equal_approx(player.fuel_usage_rate, 1.4), "player fuel use %s, expected 1.4" % player.fuel_usage_rate, _failures)
-	_Assert.keep(is_equal_approx(player.fuel_regen_rate, 1.0), "player fuel regen %s, expected 1.0" % player.fuel_regen_rate, _failures)
+	_Assert.keep(is_equal_approx(player.loadout.heat_per_second, 14.0), "player heat rate %s, expected 14.0" % player.loadout.heat_per_second, _failures)
+	_Assert.keep(is_equal_approx(player.loadout.cooling_per_second, 50.0), "player cooling %s, expected 50.0" % player.loadout.cooling_per_second, _failures)
 	var q := player.weapon_slots[0].weapon
 	var e := player.weapon_slots[2].weapon
 	_Assert.keep(q != null and q.get("damage") == 58 and is_equal_approx(q.cooldown, 0.3) and q.max_ammo == 72 and is_equal_approx(q.ammo_regen_per_sec, 4.0), "Q loadout was not applied once from the tres", _failures)

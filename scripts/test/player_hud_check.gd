@@ -1,6 +1,6 @@
-extends SceneTree
+extends "res://scripts/test/automated_check_tree.gd"
 
-## Headless：弹药/燃料条、武器名、槽位提示、CD/空仓两种不可用。
+## Headless：弹药/热量条、武器名、槽位提示、CD/空仓两种不可用。
 
 const _Assert := preload("res://scripts/test/check_assert.gd")
 
@@ -75,11 +75,11 @@ func _after_ready() -> void:
 func _finish() -> void:
 	if _failures.is_empty():
 		print("player_hud_check: OK")
-		quit(0)
+		finish_check(0)
 	else:
 		for line in _failures:
 			push_error("player_hud_check: " + line)
-		quit(1)
+		finish_check(1)
 
 
 func _check_hud_states() -> PackedStringArray:
@@ -114,12 +114,18 @@ func _check_hud_states() -> PackedStringArray:
 	_Assert.keep(not (row0.state != WeaponSlotHud.State.DRY), "empty Q should be DRY", failures)
 	_Assert.keep(not (row0.shots != 0), "empty Q shots should be 0", failures)
 	_Assert.keep(not (absf(row0.get_combined_minimum_size().y - ready_h) > 0.5), "dry changed slot height %s -> %s" % [ready_h, row0.get_combined_minimum_size().y], failures)
-	_ship.fuel_amount = 50.0
+	_ship.fuel_amount = 75.0
 	_hud.refresh()
 	if _hud.fuel_row == null:
 		failures.append("missing fuel_row")
-	elif absf(_hud.fuel_row.ratio - 0.5) > 0.01:
-		failures.append("fuel ratio %s, expected 0.5" % _hud.fuel_row.ratio)
+	elif absf(_hud.fuel_row.ratio - 0.25) > 0.01:
+		failures.append("heat ratio %s, expected 0.25" % _hud.fuel_row.ratio)
+	_ship._tick_heat(12.0, 1.0)
+	_hud.refresh()
+	_Assert.keep(_hud.fuel_row.get_node("Top/Name").text.contains("过热"), "未显示过热提示", failures)
+	_ship._tick_heat(5.0, 0.0)
+	_hud.refresh()
+	_Assert.keep(_hud.fuel_row.get_node("Top/Name").text == "推进器热量", "冷却后提示未清除", failures)
 	if _hud.vitality == null:
 		failures.append("missing vitality HUD")
 	else:

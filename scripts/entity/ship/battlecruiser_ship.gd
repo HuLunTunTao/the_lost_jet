@@ -22,7 +22,7 @@ func _move(delta: float) -> void:
 	super._move(delta)
 	if sprite:
 		sprite.frame = 0
-	_update_engine_visual(is_thrusting and fuel_amount > 0.0, delta)
+	_update_engine_visual(is_thrusting and brake_strength <= 0.0, delta)
 
 
 func _flash() -> void:

@@ -2,7 +2,7 @@ class_name MultiplayerShip
 extends Ship
 
 ## 联机舰：本机 Pilot 写命令 → 同步器复制到服务器 → 服务器做物理/开火。
-## 非权威端不跑完整物理，只接收位置 / 血 / 油 / 弹药。
+## 非权威端不跑完整物理，只接收位置 / 血 / 热量与过热状态 / 弹药。
 
 @onready var player_input_multiplayer_synchronizer: MultiplayerSynchronizer = $PlayerInputMultiplayerSynchronizer
 

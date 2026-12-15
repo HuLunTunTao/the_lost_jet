@@ -25,7 +25,7 @@ func _run() -> void:
 	var fuel := ship.fuel_amount
 	ship._move(0.1)
 	Assert.keep(ship.velocity.is_equal_approx(Vector2(0, 170)), "横向制动或双键优先级错误", failures)
-	Assert.keep(ship.fuel_amount < fuel, "制动未耗油", failures)
+	Assert.keep(ship.fuel_amount < fuel, "制动未升温", failures)
 	ship.velocity = Vector2(0, 1)
 	ship._move(0.1)
 	ship._damp(0.1)
@@ -42,10 +42,24 @@ func _run() -> void:
 	ship._move(0.1)
 	Assert.keep(ship.velocity.x > -13 and ship.velocity.x < 0, "再次按下未制动", failures)
 	ship.fuel_amount = 0.0
-	var before := ship.velocity
+	ship.velocity = Vector2(0, 200)
 	ship._move(0.1)
-	Assert.keep(ship.velocity == before, "无燃料仍能制动", failures)
+	Assert.keep(ship.overheated and ship.velocity.is_equal_approx(Vector2(0, 185)), "过热影响制动", failures)
 	_check_serialization(cmd)
+	ship.velocity = Vector2.ZERO
+	ship._move(0.1)
+	Assert.keep(is_equal_approx(ship.velocity.x, -1.95), "过热倒车倍率错误", failures)
+	cmd.brake_strength = 0.0
+	cmd.thrusting = true
+	ship._apply_drive_command(cmd)
+	ship.toward_direction = Vector2.RIGHT
+	ship.velocity = Vector2.ZERO
+	ship._move(0.1)
+	ship._move(0.1)
+	Assert.keep(is_equal_approx(ship.velocity.x, 12.0), "过热时应持续保留六成推力", failures)
+	ship._tick_heat(2.5, 0.0)
+	ship._move(0.1)
+	Assert.keep(is_equal_approx(ship.velocity.x, 22.0), "散热后未恢复全推力", failures)
 	_check_pilots(ship)
 	ship.queue_free()
 	if failures.is_empty():
@@ -54,6 +68,14 @@ func _run() -> void:
 
 
 func _check_serialization(cmd: ShipCommand) -> void:
+	var replica := preload("res://scene/entity/ship/multiplayer_ship.tscn").instantiate()
+	var state_sync := replica.get_node("MultiplayerSynchronizer") as MultiplayerSynchronizer
+	var config := state_sync.replication_config
+	for path in [^".:fuel_amount", ^".:overheated"]:
+		Assert.keep(config.has_property(path) and config.property_get_spawn(path)
+			and config.property_get_replication_mode(path) == SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE,
+			"联机推进器状态同步配置缺失 %s" % path, failures)
+	replica.free()
 	var sync := SYNC.instantiate()
 	sync.write_command(cmd)
 	var received: ShipCommand = sync.to_command()

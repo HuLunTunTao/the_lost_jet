@@ -65,9 +65,9 @@ func refresh() -> void:
 	fuel_row.visible = is_ship
 	if is_ship:
 		var live_ship := live as Ship
-		fuel_row.refresh(live_ship.fuel_amount, live_ship.fuel_amount_max)
+		fuel_row.refresh(live_ship.heat_ratio, live_ship.overheated)
 	else:
-		fuel_row.refresh(0.0, 1.0)
+		fuel_row.refresh(0.0, false)
 
 
 func _live_subject() -> Node:

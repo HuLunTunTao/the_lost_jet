@@ -184,11 +184,11 @@ func _boosted_loadout(is_cruiser: bool) -> ShipLoadout:
 	if is_cruiser:
 		loadout.hp_max = CRUISER_HP
 		loadout.fuel_amount_max = 480.0
-		loadout.fuel_usage_rate = 0.7
+		loadout.heat_per_second = 7.0
 	else:
 		loadout.hp_max = FIGHTER_HP
 		loadout.fuel_amount_max = 420.0
-		loadout.fuel_usage_rate = 0.5
+		loadout.heat_per_second = 5.0
 	return loadout
 
 

@@ -53,7 +53,7 @@ signal unit_died(uid: String, team: int, kind: String, pos: Vector2, recipe: Dic
 @export var wave_team_stagger: float = 5.0
 ## REPLACE 模式：舰毁爆炸后延迟多少秒在舰队 home 补员。
 @export var replace_delay_sec: float = 0.5
-## 生成舰启用无限燃料（综合测试用，喷气不消耗）。
+## 生成舰禁用推进器升温（综合测试用）。
 @export var spawn_infinite_fuel: bool = false
 ## 生成舰启用无限弹药（综合测试用，开火不扣弹，冷却仍生效）。
 @export var spawn_infinite_ammo: bool = false

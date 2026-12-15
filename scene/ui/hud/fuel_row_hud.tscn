@@ -29,7 +29,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_fonts/font = ExtResource("2_font")
 theme_override_font_sizes/font_size = 22
-text = "燃料"
+text = "推进器热量"
 
 [node name="FuelBar" type="ProgressBar" parent="."]
 custom_minimum_size = Vector2(0, 14)
@@ -37,5 +37,5 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_styles/background = SubResource("Style_bar_bg")
 theme_override_styles/fill = SubResource("Style_fuel_fill")
-value = 100.0
+step = 0.1
 show_percentage = false

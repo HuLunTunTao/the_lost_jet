@@ -105,7 +105,7 @@ func _check_spawn_supply_flags() -> void:
 	_Assert.keep(ship.infinite_ammo, "spawn_infinite_ammo should apply to spawned ship", _failures)
 	ship.fuel_amount = 1.0
 	ship.is_thrusting = true
-	ship._tick_fuel(1.0, 1.0)
+	ship._tick_heat(1.0, 1.0)
 	_Assert.keep(not (absf(ship.fuel_amount - ship.fuel_amount_max) > 0.001), "infinite fuel ship should stay at max after thrust", _failures)
 	var weapon: Weapon = ship.weapon_slots[0].weapon if not ship.weapon_slots.is_empty() else null
 	if weapon:
