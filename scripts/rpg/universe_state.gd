@@ -11,7 +11,21 @@ var docked_station_id: StringName = &"qiming_station"
 ## 进井出生方式：&"undock"（空间站外）或 &"jump_gate"（跃迁门旁）。
 var last_well_entry_mode: StringName = &"undock"
 
-var credits: int = INITIAL_CREDITS
+var ledger := AccountLedger.new()
+var people := {}
+var enterprise := EnterpriseService.new()
+var pins: Array[StringName] = [&"starmap", &"contacts", &"finance", &"social"]
+var credits: int:
+	get:
+		return ledger.cash("player")
+	set(value):
+		if value >= 0:
+			ledger.external("player", value - credits, "调试调整")
+
+func _init() -> void:
+	ledger.open("player")
+	ledger.external("player", INITIAL_CREDITS, "新局初始资金")
+
 ## commodity_id -> int
 var cargo: Dictionary = {}
 ## 仓库/机库中未安装的备选武器（WeaponLoadout）。
@@ -27,7 +41,7 @@ var weapons_armed: bool = false
 ## 四槽武器剩余弹药缓存（-1 表示满弹），用于跃迁/停靠时保持真实弹药状态。
 var active_ship_weapon_ammo: Array[int] = [-1, -1, -1, -1]
 ## 平板上次打开的应用 ID。
-var last_tablet_app: StringName = &"profile"
+var last_tablet_app: StringName = &"home"
 
 ## 已招募的跟随僚机 ID 列表。
 var recruited_wingmates: Array[StringName] = []
@@ -61,8 +75,17 @@ func record_event(event: EconomyEvent) -> void:
 	var affected := equity.settle(event.company, event.amount)
 	exchange.impact(self, event, affected)
 	if event.company == &"startup" and event.kind in [&"delivery", &"loss"]:
-		venture.settle(self, event.amount)
-	feed.post(self, event)
+		var trial: ConvoyState = economy.fleet.ships.get(event.asset)
+		if trial == null or trial.history.is_empty() or trial.history[0].qty > 0:
+			venture.settle(self, event.amount)
+	if event.kind == &"delivery" and event.asset != &"trial":
+		var vessel: ConvoyState = economy.fleet.ships.get(event.asset)
+		if vessel != null and not vessel.history.is_empty():
+			feed.record_delivery(event, vessel.history.front())
+		else:
+			feed.post(self, event)
+	else:
+		feed.post(self, event)
 	market_changed.emit()
 
 func salvage(cid: StringName, qty: int) -> void:
@@ -75,7 +98,7 @@ func reveal_intel(price: int) -> String:
 		return "该档案已经解密"
 	if price < 0 or credits < price:
 		return "信用点不足"
-	credits -= price
+	ledger.external("player", -price, "情报")
 	equity.revealed = true
 	feed.post(self, EconomyEvent.new(&"intel", &"shattered_freeport", 0, "黑匣子揭露碎星离岸 SPV 的代持关系"))
 	return "星查查已解锁碎星离岸 SPV"
@@ -113,6 +136,7 @@ static func create_new(seed_value: int = 47) -> UniverseState:
 		},
 	]
 	state.economy.setup(state, seed_value)
+	state.enterprise.setup(state)
 	return state
 
 
@@ -202,7 +226,7 @@ func buy_commodity(station_id: StringName, commodity_id: StringName, quantity: i
 	if preview_cost > credits:
 		return {"ok": false, "reason": "信用点不足（需要 %d）" % preview_cost}
 	var spent := market.execute_buy(commodity_id, quantity)
-	credits -= spent
+	ledger.external("player", -spent, "商品采购")
 	cargo[commodity_id] = cargo_qty(commodity_id) + quantity
 	_sync_cargo_quests()
 	return {"ok": true, "spent": spent, "quantity": quantity}
@@ -218,7 +242,7 @@ func sell_commodity(station_id: StringName, commodity_id: StringName, quantity: 
 	if owned < quantity:
 		return {"ok": false, "reason": "货舱内数量不足"}
 	var gain := market.execute_sell(commodity_id, quantity)
-	credits += gain
+	ledger.external("player", gain, "商品出售")
 	var left := owned - quantity
 	if left <= 0:
 		cargo.erase(commodity_id)
@@ -303,7 +327,7 @@ func buy_and_equip_weapon(shop_weapon_id: StringName, slot_index: int) -> Dictio
 	var price := int(entry["price"])
 	if credits < price:
 		return {"ok": false, "reason": "信用点不足（需要 %d）" % price}
-	credits -= price
+	ledger.external("player", -price, "换装")
 	var loadout := active_loadout()
 	while loadout.weapons.size() < 4:
 		loadout.weapons.append(null)
@@ -313,7 +337,7 @@ func buy_and_equip_weapon(shop_weapon_id: StringName, slot_index: int) -> Dictio
 	loadout.weapons[slot_index] = template.duplicate(true) as WeaponLoadout
 	if slot_index < active_ship_weapon_ammo.size():
 		active_ship_weapon_ammo[slot_index] = -1
-	push_news("机库改装", "自由舰长在启明港完成 %s 换装" % template.display_name, "铃音点评：至少这次没用胶带绑炮管。")
+	push_news("机库改装", "自由舰长在启明港完成 %s 换装" % template.display_name, "小红点评：至少这次没用胶带绑炮管。")
 	return {"ok": true, "spent": price, "weapon_name": template.display_name}
 
 
@@ -352,7 +376,7 @@ func buy_or_switch_ship(ship_id: StringName) -> Dictionary:
 		var price := int(info["price"])
 		if credits < price:
 			return {"ok": false, "reason": "信用点不足（需要 %d）" % price}
-		credits -= price
+		ledger.external("player", -price, "个人购舰")
 		owned_ships[ship_id] = RpgCatalog.make_initial_loadout(ship_id)
 		push_news("星舰消费", "启明港机库成交一艘全新 %s" % String(info["name"]), "星网热评：全款提舰？这年头不按揭的都是狠人。")
 	if ship_id != active_ship_id:
@@ -391,7 +415,7 @@ func repair_active_ship() -> Dictionary:
 		return {"ok": false, "reason": "舰体状态完好，无需维修"}
 	if credits < cost:
 		return {"ok": false, "reason": "信用点不足（需要 %d）" % cost}
-	credits -= cost
+	ledger.external("player", -cost, "维修")
 	active_ship_hp = loadout.hp_max
 	active_ship_weapon_ammo = [-1, -1, -1, -1]
 	return {"ok": true, "spent": cost}
@@ -402,6 +426,8 @@ func is_wingmate_recruited(wingmate_id: StringName) -> bool:
 
 
 func recruit_wingmate(wingmate_id: StringName) -> Dictionary:
+	if wingmate_id == &"bailu" and not people.bailu.employer.is_empty():
+		return {"ok":false, "reason":"小蓝已受聘为经理"}
 	if is_wingmate_recruited(wingmate_id):
 		return {"ok": false, "reason": "该僚机已在编队中"}
 	if not wingmate_catalog.has(wingmate_id):
@@ -410,9 +436,12 @@ func recruit_wingmate(wingmate_id: StringName) -> Dictionary:
 	var cost := int(info.get("hire_cost", 0))
 	if credits < cost:
 		return {"ok": false, "reason": "签约金不足（需要 %d 信用点）" % cost}
-	credits -= cost
+	ledger.external("player", -cost, "招募")
 	recruited_wingmates.append(wingmate_id)
-	push_news("佣兵动态", "前大厂机师 %s 正式签约加入自由编队" % String(info["name"]), "白露表示：只要按时打款，护航绝不摸鱼。")
+	if people.has(wingmate_id):
+		people[wingmate_id].known = true
+		people[wingmate_id].job = "随队"
+	push_news("佣兵动态", "前大厂机师 %s 正式签约加入自由编队" % String(info["name"]), "小蓝表示：只要按时打款，护航绝不摸鱼。")
 	return {"ok": true, "spent": cost, "name": String(info["name"])}
 
 
@@ -461,8 +490,8 @@ func turn_in_quest(quest_id: StringName) -> Dictionary:
 		push_news("创投八卦", "「星见动力」拿到首批廉价聚变电池，宣布原型机进入 PPT 2.0 阶段", "神秘天使投资人获赠原始股凭证一份。")
 	elif quest_id == &"quest_rim_pirates":
 		story_flags["rim_pirates_cleared"] = true
-		push_news("赏金结算", "碎星边缘清剿悬赏已由阿九结清", "海盗频道吐槽：现在连自由舰长都带护航编队了？")
-	credits += q.reward_credits
+		push_news("赏金结算", "碎星边缘清剿悬赏已由小方结清", "海盗频道吐槽：现在连自由舰长都带护航编队了？")
+	ledger.external("player", q.reward_credits, "任务奖励")
 	q.status = RpgQuestState.Status.COMPLETED
 	return {"ok": true, "reward": q.reward_credits, "note": q.reward_note}
 

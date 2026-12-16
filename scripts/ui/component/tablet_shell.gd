@@ -25,6 +25,9 @@ var _allow_trade: bool = false
 var _allow_refit: bool = false
 var _allow_repair: bool = false
 
+var _subject := ""
+var _ship_subject := ""
+var _trip_subject := -1
 var _active_app: StringName = &""
 var _slot_keys: Array[Label] = []
 var _app_order: Array[StringName] = []
@@ -39,6 +42,7 @@ var _repair_btn: Button
 var _close_btn: Button
 var _dock_box: VBoxContainer
 var _content_host: VBoxContainer
+var _shortcuts := HBoxContainer.new()
 var _footer_hint: Label
 
 
@@ -56,6 +60,7 @@ func _ready() -> void:
 	_previous_scale = Engine.time_scale
 	Engine.time_scale = 0.2
 	_state.market_changed.connect(_refresh_chrome)
+	_state.market_changed.connect(_sync_apps, CONNECT_DEFERRED)
 	theme = ORBIT
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -159,7 +164,7 @@ func select_app(app_id: StringName) -> void:
 		return
 	_slot_keys.clear()
 	_active_app = app_id
-	if _state != null and app_id in [&"starmap", &"profile", &"finance", &"social"]:
+	if _state != null and app_id in [&"home", &"contacts", &"enterprise", &"starmap", &"profile", &"finance", &"social"]:
 		_state.last_tablet_app = app_id
 	for child in _content_host.get_children():
 		_content_host.remove_child(child)
@@ -273,7 +278,7 @@ func _build_main_workspace(parent: VBoxContainer) -> void:
 	poster.texture = HORIZON
 	poster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	poster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	poster.custom_minimum_size.y = 248
+	poster.custom_minimum_size.y = 142
 	poster.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rail.add_child(poster)
 
@@ -310,7 +315,24 @@ func _build_bottom_bar(parent: VBoxContainer) -> void:
 	_footer_hint = Label.new()
 	_footer_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_footer_hint.add_theme_color_override("font_color", MUTED)
-	footer.add_child(_footer_hint)
+	var strip := HBoxContainer.new()
+	footer.add_child(strip)
+	strip.add_child(_shortcuts)
+	_footer_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	strip.add_child(_footer_hint)
+
+func _update_shortcuts() -> void:
+	for child in _shortcuts.get_children():
+		_shortcuts.remove_child(child)
+		child.queue_free()
+	for id in _state.pins:
+		if not _dock_buttons.has(id):
+			continue
+		var btn := Button.new()
+		btn.text = _dock_buttons[id].text
+		btn.add_theme_font_size_override("font_size", 18)
+		btn.pressed.connect(select_app.bind(id))
+		_shortcuts.add_child(btn)
 
 
 func _build_dock_apps() -> void:
@@ -320,6 +342,12 @@ func _build_dock_apps() -> void:
 		child.queue_free()
 
 	_add_dock_section("随身应用")
+	_add_dock_app(&"home", "主页", "全部应用与快捷入口")
+	_add_dock_app(&"contacts", "联系人", "私信与合伙")
+	if _state.enterprise.can_manage(_state):
+		_add_dock_app(&"enterprise", "企业中心", "运营与人事")
+	else:
+		_state.pins.erase(&"enterprise")
 	_add_dock_app(&"starmap", "星图跃迁" if _can_jump else "星域星图", "导航与重力井")
 	_add_dock_app(&"profile", "个人状态", "座驾 · 货舱 · 任务")
 	_add_dock_app(&"finance", "金融行情", "股交所 · 星查查 · 大宗行情通")
@@ -334,6 +362,8 @@ func _build_dock_apps() -> void:
 			_add_dock_app(&"refit", "机库改装台", "四槽武器与换舰")
 
 
+	_update_shortcuts()
+
 func _add_dock_section(title: String) -> void:
 	_dock_box.add_child(_label(title, MINT, 20))
 
@@ -345,7 +375,7 @@ func _add_dock_app(app_id: StringName, title: String, subtitle: String) -> void:
 	btn.text = title
 	btn.tooltip_text = subtitle
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.custom_minimum_size.y = 72
+	btn.custom_minimum_size.y = 54
 	btn.add_theme_font_size_override("font_size", 26)
 	btn.pressed.connect(select_app.bind(app_id))
 	_dock_box.add_child(btn)
@@ -388,8 +418,51 @@ func _refresh_chrome() -> void:
 	]
 
 
+func _sync_apps() -> void:
+	if not is_inside_tree():
+		return
+	if _app_order.has(&"enterprise") != _state.enterprise.can_manage(_state):
+		_build_dock_apps()
+		if not _app_order.has(_active_app):
+			select_app(&"home")
+		_refresh_dock_styles()
+
+func _go(app: StringName, subject: String = "", asset: String = "", trip: int = -1) -> void:
+	_sync_apps()
+	if app == &"eye":
+		_on_finance_requested(subject, true)
+		return
+	_subject = subject
+	_ship_subject = asset
+	_trip_subject = trip
+	select_app(app)
+	_subject = ""
+	_ship_subject = ""
+	_trip_subject = -1
+
+func _enterprise_panel(app: StringName) -> Control:
+	var scene := preload("res://scene/ui/component/enterprise_panel.tscn")
+	if app == &"home":
+		scene = preload("res://scene/ui/component/tablet_home.tscn")
+	elif app == &"register":
+		scene = preload("res://scene/ui/component/enterprise_register.tscn")
+	var panel = scene.instantiate()
+	panel.state = _state
+	panel.mode = str(app)
+	panel.selected = _subject
+	if app == &"enterprise" and not _ship_subject.is_empty():
+		panel.section = 1
+		panel.asset = _ship_subject
+		panel.trip_target = _trip_subject
+	panel.navigate.connect(_go)
+	panel.pins_changed.connect(_update_shortcuts)
+	panel.notice.connect(func(msg: String): data_changed.emit(msg))
+	return panel
+
 func _create_app_view(app_id: StringName) -> Control:
 	match app_id:
+		&"contacts", &"home", &"enterprise":
+			return _enterprise_panel(app_id)
 		&"starmap":
 			var starmap := StarmapPanel.new()
 			starmap.setup(_state, _can_jump, true)
@@ -494,7 +567,7 @@ func _build_profile_app() -> Control:
 	_row(ship, String(_state.active_ship_info().get("name", "未知")), "武器已展开" if _state.weapons_armed else "安全巡航")
 	_row(ship, "舰体耐久", "%d / %d" % [_state.active_ship_hp, loadout.hp_max if loadout else 0])
 	_row(ship, "护盾上限", "%.0f" % (loadout.shield_max if loadout else 0.0))
-	_row(ship, "编队僚机", "白露 · 护航中" if _state.is_wingmate_recruited(&"bailu") else "暂无 · 可在启明港酒馆招募")
+	_row(ship, "编队僚机", "小蓝 · 护航中" if _state.is_wingmate_recruited(&"bailu") else "暂无 · 可在启明港酒馆招募")
 	ship.add_child(HSeparator.new())
 	ship.add_child(_label("武器装配", AMBER, 30))
 	for i in 4:
@@ -548,6 +621,12 @@ func _on_finance_requested(company: StringName, show_graph: bool) -> void:
 func _build_finance_app() -> Control:
 	var panel := preload("res://scene/ui/component/space_net_panel.tscn").instantiate() as SpaceNetPanel
 	panel.state = _state
+	var portal := Button.new()
+	portal.name = "Companies"
+	portal.text = "注册企业 · 非上市权益"
+	portal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	portal.pressed.connect(_open_registration)
+	panel.get_node("Tabs").add_child(portal)
 	panel.changed.connect(func(msg: String) -> void:
 		_refresh_chrome()
 		data_changed.emit(msg)
@@ -582,3 +661,10 @@ func _mark_handled() -> void:
 	var vp := get_viewport()
 	if vp != null:
 		vp.set_input_as_handled()
+
+func _open_registration() -> void:
+	for child in _content_host.get_children():
+		_content_host.remove_child(child)
+		child.queue_free()
+	_active_app_node = _enterprise_panel(&"register")
+	_content_host.add_child(_active_app_node)

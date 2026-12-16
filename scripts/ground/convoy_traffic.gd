@@ -36,7 +36,7 @@ func _exit_tree() -> void:
 	live.clear()
 
 func _spawn(c: ConvoyState) -> void:
-	var lane := Vector2(0, (state.economy.fleet.ships.keys().find(c.id) - 2) * 105.0)
+	var lane := Vector2(0, (state.economy.fleet.ships.keys().find(c.id) % 7 - 2) * 105.0)
 	var start := port + Vector2(520, 0) + lane
 	var end := gate + lane
 	var outbound := c.phase == ConvoyState.Phase.OUTBOUND
@@ -74,11 +74,11 @@ func _spawn(c: ConvoyState) -> void:
 	tag.add_theme_constant_override("outline_size", 5)
 	tag.add_theme_color_override("font_outline_color", Color("#071820"))
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.text = "%s · %s\n%s" % [EquityGraph.NAMES[c.company], c.title, c.route(state)]
+	tag.text = "%s · %s\n%s" % [state.equity.title(c.company), c.title, c.route(state)]
 	tag.modulate = Color.SALMON if c.targeted else Color("#ffe2a8")
 	ship.add_child(tag)
 	ship.took_hit.connect(_attack.bind(c))
-	ship.died.connect(_destroy.bind(c, c.trip))
+	ship.died.connect(_destroy.bind(c, c.trip, c.phase, ship))
 
 func _attack(c: ConvoyState) -> void:
 	c.hp = live[c.id].hp
@@ -86,9 +86,11 @@ func _attack(c: ConvoyState) -> void:
 		c.attacked = true
 		state.feed.post(state, EconomyEvent.new(&"attack", c.company, 0, c.title + " 遭遇袭击", c.id))
 
-func _destroy(c: ConvoyState, trip: int) -> void:
+func _destroy(c: ConvoyState, trip: int, phase: int, vessel: Ship) -> void:
+	if live.get(c.id) != vessel or c.trip != trip or c.phase != phase:
+		return
 	live.erase(c.id)
-	var loot := state.economy.fleet.destroy(state, c, trip)
+	var loot := state.economy.fleet.destroy(state, c, trip, phase)
 	notice.emit("%s 被毁 · 回收 %d 件货物" % [c.title, loot])
 
 func nearest(player: Ship) -> StringName:

@@ -1,0 +1,33 @@
+class_name PersonState
+extends RefCounted
+
+var id: String
+var title: String
+var ambition := 40
+var risk := 50
+var social := 50
+var health_of_relation := 0
+var known := false
+var willing := false
+var job := "待聘"
+var employer := ""
+var vessel := ""
+var next_review := 0
+var decisions: Array[String] = []
+
+func _init(key: String, name_text: String, preference: int) -> void:
+	id = key
+	title = name_text
+	risk = preference
+
+func note(reason: String) -> void:
+	decisions.push_front(reason)
+	if decisions.size() > 10:
+		decisions.pop_back()
+
+func location(s: UniverseState) -> String:
+	if not vessel.is_empty():
+		return s.economy.fleet.ships[vessel].route(s)
+	if job == "随队":
+		return s.current_well().display_name
+	return "启明港" if employer.is_empty() else "星网 · " + s.equity.title(employer)

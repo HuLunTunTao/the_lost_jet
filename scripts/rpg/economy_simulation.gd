@@ -35,7 +35,10 @@ func advance(s: UniverseState, delta: float) -> void:
 			_tick(s)
 
 func _tick(s: UniverseState) -> void:
+	# 先结清过去 12 秒的简报；交易、利润和试航剧情仍按单趟即时结算。
+	s.feed.publish_deliveries(s, cycle)
 	cycle += 1
+	s.ledger.cycle = cycle
 	s.venture.start(s)
 	for station in INDUSTRY:
 		var market := s.market_for(station)
@@ -62,4 +65,5 @@ func _tick(s: UniverseState) -> void:
 				shortages.erase(key)
 				s.record_event(EconomyEvent.new(&"recovery", market.company_id, 100, label + " 恢复供应", station))
 	s.exchange.close_cycle(s, rng)
+	s.enterprise.review(s)
 	s.market_changed.emit()

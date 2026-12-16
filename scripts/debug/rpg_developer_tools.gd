@@ -209,6 +209,10 @@ func _build_ui() -> void:
 	var zoom := _spin(navigation, 0.2, 3.0, 0.05, camera.zoom.x)
 	zoom.value_changed.connect(func(value: float) -> void: camera.zoom = Vector2(value, value))
 	_button(navigation, "视角回到飞船", func() -> void: camera.global_position = ship.global_position)
+	var accounts := _tab(tabs, "ICB")
+	var ledger_view := RpgAccountLedgerView.new()
+	ledger_view.original = state
+	accounts.add_child(ledger_view)
 	_ship_editor = _tab(tabs, "飞船")
 	_entity_page = _tab(tabs, "实体")
 	_build_entity_page()

@@ -33,3 +33,12 @@ func route(s: UniverseState) -> String:
 		return "%s · 待装货" % s.wells[well].display_name
 	var freight := "空载调度" if quantity == 0 else "%s ×%d" % [s.commodities[commodity].display_name, quantity]
 	return "%s → %s · %s" % [s.wells[well].display_name if phase != Phase.INBOUND else "进港", s.wells[destination].display_name, freight]
+
+var captain := ""
+var trip_captain := ""
+var origin: StringName
+var fee := 0
+var waiting_repair := false
+var history: Array[Dictionary] = []
+var status := ""
+var ready_cycle := 0

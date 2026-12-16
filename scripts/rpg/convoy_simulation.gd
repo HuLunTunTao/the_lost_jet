@@ -15,40 +15,44 @@ func add(s: UniverseState, id: StringName, title: String, company: StringName, h
 	s.equity.invalidate()
 
 func dispatch(s: UniverseState, c: ConvoyState) -> void:
-	if c.phase != ConvoyState.Phase.DOCKED:
+	if c.phase != ConvoyState.Phase.DOCKED or c.ready_cycle > s.economy.cycle:
 		return
-	var origin: GravityWellDef = s.wells[c.well]
-	var market := s.market_for(origin.station_id)
-	var best := 0
-	var reposition: StringName = &""
-	var surplus := 0
-	for dest in origin.connected_wells:
-		var well: GravityWellDef = s.wells[dest]
-		var target := s.market_for(well.station_id)
-		for cid in s.commodities:
-			var excess := target.stock_of(cid) - target.target_stock_of(cid)
-			if excess > surplus:
-				surplus = excess
-				reposition = dest
-			# 给星见任务预留赤铁矿区的四组电池。
-			var reserve := 4 if cid == &"fusion_cell" and c.well == &"red_iron_belt" else 0
-			var available := mini(c.capacity, market.stock_of(cid) - reserve)
-			for qty in range(6, available + 1):
-				var cost: int = market.preview_trade(cid, qty, true).total
-				var sale: int = target.preview_trade(cid, qty, false).total
-				var score := sale - cost - 30 - well.danger_level * 20
-				if score > best:
-					best = score
-					c.destination = dest
-					c.commodity = cid
-					c.quantity = qty
-	if best == 0:
-		# 消费型站点可能没有返程货源，允许空载回到有剩余库存的产地。
-		if reposition == &"":
+	var co: CompanyState = s.equity.companies[c.company]
+	if co.managed and co.manager.is_empty():
+		c.status = "经理缺位"
+		return
+	var cash := s.ledger.cash(c.company)
+	var risk := int(EnterpriseService.RISKS[co.policy])
+	var route := FreightRoutes.best(s, c.well, c.capacity, cash, risk)
+	if route.is_empty():
+		var high := EnterpriseService.FARE
+		for dest in s.wells[c.well].connected_wells:
+			var onward := FreightRoutes.best(s, dest, c.capacity, cash - EnterpriseService.FARE, risk)
+			if not onward.is_empty() and onward.score > high:
+				high = onward.score
+				route = {"dest":dest, "qty":0, "cost":0, "cid":&""}
+	if route.is_empty():
+		c.status = "缺周转金" if cash < EnterpriseService.FARE or not FreightRoutes.best(s, c.well, c.capacity, AccountLedger.LIMIT, risk).is_empty() else "无盈利航线"
+		return
+	var ref := "%s/%d" % [c.id, c.trip + 1]
+	var market := s.market_for(s.wells[c.well].station_id)
+	var rows := [[c.company, "escrow", EnterpriseService.FARE, "航费托管", ref]]
+	if route.qty > 0:
+		if market.preview_trade(route.cid, route.qty, true).total != route.cost:
 			return
-		c.destination = reposition
-	else:
-		c.cost = market.execute_buy(c.commodity, c.quantity)
+		rows.append([c.company, "sys:" + str(market.station_id), route.cost, "采购", ref])
+	if not s.ledger.batch(rows):
+		c.status = "扣款失败"
+		return
+	c.destination = route.dest
+	c.commodity = route.cid
+	c.quantity = route.qty
+	c.cost = market.execute_buy(c.commodity, c.quantity) if c.quantity else 0
+	c.origin = c.well
+	c.fee = EnterpriseService.FARE
+	c.trip_captain = c.captain
+	c.status = "航行中"
+	co.status = "运输"
 	c.phase = ConvoyState.Phase.OUTBOUND
 	c.remaining = ConvoyState.LEG
 	c.trip += 1
@@ -67,8 +71,12 @@ func step(s: UniverseState, rng: RandomNumberGenerator) -> void:
 			c.velocity = Vector2.ZERO
 		c.remaining -= 1.0
 		if c.phase == ConvoyState.Phase.REBUILD:
+			if c.waiting_repair:
+				_repair(s, c)
+				continue
 			if c.remaining <= 0:
 				c.hp = ConvoyState.HP
+				c.status = "缺周转金" if s.ledger.cash(c.company) < EnterpriseService.FARE else "待派单"
 				c.phase = ConvoyState.Phase.DOCKED
 		elif c.phase == ConvoyState.Phase.JUMPING:
 			if c.remaining <= 0:
@@ -87,38 +95,104 @@ func _release(c: ConvoyState) -> void:
 	c.location = Vector2.INF
 	c.velocity = Vector2.ZERO
 
-func arrive(s: UniverseState, c: ConvoyState, trip: int) -> void:
-	if trip != c.trip or not c.airborne():
-		return
+func _repair(s: UniverseState, c: ConvoyState) -> bool:
+	var co: CompanyState = s.equity.companies[c.company]
+	if (co.managed and co.manager.is_empty()) or not s.ledger.external(c.company, -EnterpriseService.REPAIR, "重建", "%s/%d" % [c.id,c.trip]):
+		c.waiting_repair = true
+		c.status = "待修 · 需 400 Cr 或任命经理"
+		c.remaining = 0.0
+		return false
+	c.waiting_repair = false
+	c.remaining = 60.0
+	c.status = "重建中"
+	co.realized -= EnterpriseService.REPAIR
+	if not c.history.is_empty() and c.history.front().trip == c.trip and c.history.front().loss:
+		c.history.front().repair = EnterpriseService.REPAIR
+		c.history.front().net -= EnterpriseService.REPAIR
+	return true
+
+func _settle(s: UniverseState, c: ConvoyState, lost: bool) -> bool:
+	var co: CompanyState = s.equity.companies[c.company]
+	var market := s.market_for(s.wells[c.well].station_id)
+	var ref := "%s/%d" % [c.id, c.trip]
+	var sale := 0
+	var wage := 0
+	var rows := []
+	if not lost and c.quantity > 0:
+		sale = market.preview_trade(c.commodity, c.quantity, false).total
+		rows.append(["sys:" + str(market.station_id), c.company, sale, "售货", ref])
+		if not c.trip_captain.is_empty() and c.fee > 0:
+			wage = EnterpriseService.WAGE
+			rows.append(["escrow", c.trip_captain, wage, "船长工资", ref])
+	if c.fee > wage:
+		rows.append(["escrow", "sys:运营", c.fee - wage, "运营费", ref])
+	if not s.ledger.batch(rows):
+		c.status = "结算失败"
+		return false
 	_release(c)
+	var result := sale - c.cost - c.fee
+	co.realized += result
+	co.stats.wages += wage
+	var repair := 0
+	if lost:
+		c.phase = ConvoyState.Phase.REBUILD
+		c.hp = 0
+		co.stats.loss += 1
+		if _repair(s, c):
+			repair = EnterpriseService.REPAIR
+	else:
+		c.phase = ConvoyState.Phase.DOCKED
+		c.hp = ConvoyState.HP
+		c.status = "待派单"
+		if sale > 0:
+			market.execute_sell(c.commodity, c.quantity)
+			co.stats.sales += c.quantity
+			co.stats.last_sale = s.economy.cycle
+		else:
+			co.stats.empty += 1
+	if c.quantity > 0:
+		co.completed.push_front(result - repair)
+		co.completed.resize(mini(3, co.completed.size()))
+	c.history.push_front({"trip":c.trip,"from":c.origin,"to":c.destination,"item":c.commodity,
+		"qty":c.quantity,"cost":c.cost,"fee":c.fee,"sale":sale,"loss":lost,"net":result-repair,
+		"repair":repair,"wage":wage,"captain":c.trip_captain})
+	if c.history.size() > 20:
+		c.history.pop_back()
+	c.quantity = 0
+	c.cost = 0
+	c.fee = 0
+	c.trip_captain = ""
+	return true
+
+func arrive(s: UniverseState, c: ConvoyState, trip: int, phase: int = -1) -> void:
+	if trip != c.trip or not c.airborne() or (phase != -1 and phase != c.phase):
+		return
 	if c.phase == ConvoyState.Phase.OUTBOUND:
+		_release(c)
 		c.phase = ConvoyState.Phase.JUMPING
 		c.remaining = 6.0
 		return
-	c.phase = ConvoyState.Phase.DOCKED
-	c.hp = ConvoyState.HP
-	if c.quantity > 0:
-		var market := s.market_for(s.wells[c.well].station_id)
-		var profit := market.execute_sell(c.commodity, c.quantity) - c.cost
-		s.record_event(EconomyEvent.new(&"delivery", c.company, profit, "%s 抵达%s · 损益 %+d Cr" % [c.title, market.station_name, profit], c.id))
-	c.quantity = 0
-	c.cost = 0
+	if not _settle(s, c, false):
+		return
+	var row: Dictionary = c.history.front()
+	if row.qty > 0:
+		s.record_event(EconomyEvent.new(&"delivery", c.company, row.net, "%s 抵达%s · 损益 %+d Cr" % [c.title, s.wells[c.well].display_name, row.net], c.id))
+	if c.captain == "xiaohu":
+		s.enterprise.consider(s)
 	s.market_changed.emit()
 
-func destroy(s: UniverseState, c: ConvoyState, trip: int) -> int:
-	if trip != c.trip or not c.airborne():
+func destroy(s: UniverseState, c: ConvoyState, trip: int, phase: int = -1) -> int:
+	if trip != c.trip or not c.airborne() or (phase != -1 and phase != c.phase):
 		return 0
 	var loot := 0
 	if c.targeted and c.physical and c.quantity > 0:
 		var volume: int = s.commodities[c.commodity].cargo_volume
 		loot = mini(c.quantity / 2, s.free_cargo() / maxi(1, volume))
+	if not _settle(s, c, true):
+		return 0
+	if loot > 0:
 		s.salvage(c.commodity, loot)
-	_release(c)
-	c.phase = ConvoyState.Phase.REBUILD
-	c.remaining = 60.0
-	c.hp = 0
-	var loss := c.cost + 400
-	c.cost = 0
-	c.quantity = 0
-	s.record_event(EconomyEvent.new(&"loss", c.company, -loss, "%s 在%s被毁 · 货损及重建 %d Cr" % [c.title, s.wells[c.well].display_name, loss], c.id))
+	var row: Dictionary = c.history.front()
+	var event := EconomyEvent.new(&"loss", c.company, row.net, "%s 在%s被毁 · 本次损失 %d Cr" % [c.title, s.wells[c.well].display_name, -row.net], c.id)
+	s.record_event(event)
 	return loot
