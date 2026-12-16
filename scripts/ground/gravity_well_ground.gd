@@ -27,6 +27,7 @@ const PIRATE_SALVAGE_CREDITS: int = 65
 var _state: UniverseState
 var _well: GravityWellDef
 var _player: Ship
+var _previous_player_position: Vector2
 var _station: SpaceStation
 var _jump_gate: JumpGate
 var _escort: NpcEscort
@@ -89,6 +90,7 @@ func _ready() -> void:
 		_camera.make_current()
 		if is_instance_valid(_player):
 			_camera.global_position = _player.global_position
+			_previous_player_position = _player.global_position
 	_refresh_overlay_text()
 	_show_toast("已进入 %s（%s）· %s 开关武器 · %s 打开平板" % [
 		_well.display_name,
@@ -107,7 +109,8 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	if is_instance_valid(_player) and _camera != null and (not is_instance_valid(_developer_tools) or not _developer_tools.free_camera):
-		_camera.global_position = _camera.global_position.lerp(_player.global_position, minf(1.0, delta * 8.0))
+		var target := _previous_player_position.lerp(_player.global_position, Engine.get_physics_interpolation_fraction())
+		_camera.global_position = _camera.global_position.lerp(target, minf(1.0, delta * 8.0))
 	if _background != null and _camera != null and _background.material is ShaderMaterial:
 		(_background.material as ShaderMaterial).set_shader_parameter("offset", _camera.global_position)
 	if _toast_time > 0.0:
@@ -130,6 +133,9 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	_contain_in_well(_player)
+	# 父节点先于子船执行，记录本次移动前的位置，供相机在两个物理帧之间插值。
+	if is_instance_valid(_player):
+		_previous_player_position = _player.global_position
 	for wing in _wingmates:
 		_contain_in_well(wing)
 	for pirate in _pirates:

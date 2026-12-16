@@ -12,53 +12,66 @@ uniform float bigStarAmount = 0.02;
 
 uniform float bake_scale = 1.0;
 
-float rand(vec2 st) {
-	return fract(sin(dot(st.xy, vec2(12.9898, 78.233))) * 43758.5453123);
+// 对固定格子做整数混合，避免浮点正弦在远处产生重复条带。各层使用独立种子。
+vec3 star_random(vec2 cell, uint seed) {
+	uvec3 v = uvec3(uvec2(ivec2(cell)), seed);
+	v = v * 1664525u + 1013904223u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	v ^= v >> 16u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	return vec3(v >> 8u) / 16777216.0;
 }
 
-float star_cross(vec2 norm_coord, vec2 center, float size, float t) {
-	vec2 d = abs(norm_coord - center);
-	float radial = 1.0 - distance(norm_coord, center) / (0.5 * size);
-	radial = max(radial, 0.0);
-	// 原式在 d.x/d.y→0 时会拉出整屏横竖亮线；加下限保持十字星形但不爆亮。
-	float cross = t / max(d.y, 0.75) * t / max(d.x, 0.75);
-	return radial * cross;
+float cross_layer(vec2 coord, float size, float amount, uint seed) {
+	vec2 cell = floor(coord / size);
+	vec3 sample_data = star_random(cell, seed);
+	if (sample_data.z >= amount) {
+		return 0.0;
+	}
+	vec2 local = coord - cell * size;
+	vec2 center = size * (0.2 + 0.6 * sample_data.xy);
+	vec2 d = abs(local - center);
+	float radial = max(1.0 - length(d) / (0.5 * size), 0.0);
+	// 偏心星芒在格子边缘前渐隐，避免移动时出现硬切口。
+	vec2 edge = min(local, vec2(size) - local);
+	radial *= smoothstep(0.0, size * 0.15, min(edge.x, edge.y));
+	float t = 0.9 + 0.2 * sin(TIME * 8.0 + sample_data.z / amount * 45.0);
+	// 平滑星芒中心，避免硬阈值使峰值在相邻像素之间跳变。
+	vec2 profile = inversesqrt(d * d + 0.81);
+	return radial * t * t * profile.x * profile.y;
+}
+
+// 三次 B 样条覆盖四个像素，保持总亮度和重心连续，减小缩放后峰值的跳动。
+vec2 star_weight(vec2 d) {
+	vec2 outer = max(vec2(2.0) - d, vec2(0.0));
+	vec2 inner = 4.0 + d * d * (3.0 * d - 6.0);
+	return mix(inner, outer * outer * outer, step(vec2(1.0), d)) / 6.0;
+}
+
+float small_layer(vec2 coord) {
+	const float size = 10.0;
+	vec2 cell = floor(coord / size);
+	vec3 sample_data = star_random(cell, 3u);
+	// smallStarAmount 表示每设计像素的星数，按格子面积折算。
+	float chance = min(smallStarAmount * size * size, 1.0);
+	if (sample_data.z >= chance) {
+		return 0.0;
+	}
+	vec2 center = cell * size + 2.0 + (size - 4.0) * sample_data.xy;
+	vec2 weight = star_weight(abs(coord - center));
+	float r = sample_data.z / chance;
+	float light = (0.2 + 0.8 * r) * (0.95 + 0.15 * sin(TIME * (1.0 + r) + 720.0 * r));
+	return 1.2 * light * weight.x * weight.y;
 }
 
 void fragment() {
 	vec2 frag = FRAGCOORD.xy * bake_scale;
-	// 用连续 offset 做视差；floor(offset) 会在相机平移时让网格整列/整行跳变。
-	vec2 norm_coord_big = frag + offset / bigStarSlow;
-	vec2 norm_coord_medium = frag + offset / mediumStarSlow;
-	vec2 norm_coord_small = frag + offset / smallStarSlow;
-
-	float color = 0.0;
-
-	float size = 20.0;
-	float prob = 1.0 - mediumStarAmount;
-	vec2 pos = floor(norm_coord_medium / size);
-	float star_value = rand(pos);
-
-	if (star_value > prob) {
-		vec2 center = size * pos + vec2(size, size) * 0.5;
-		float t = 0.9 + 0.2 * sin(TIME * 8.0 + (star_value - prob) / (1.0 - prob) * 45.0);
-		color = star_cross(norm_coord_medium, center, size, t);
-	}
-
-	size = 100.0;
-	prob = 1.0 - bigStarAmount;
-	pos = floor(norm_coord_big / size);
-	star_value = rand(pos);
-
-	if (star_value > prob) {
-		vec2 center = size * pos + vec2(size, size) * 0.5;
-		float t = 0.9 + 0.2 * sin(TIME * 8.0 + (star_value - prob) / (1.0 - prob) * 45.0);
-		color = star_cross(norm_coord_big, center, size, t);
-	}
-
-	if (rand(norm_coord_small / 20.0) > 1.0 - smallStarAmount) {
-		float r = rand(norm_coord_small);
-		color = r * (0.85 * sin(TIME * (r * 5.0) + 720.0 * r) + 0.95);
-	}
+	float color = cross_layer(frag + offset / mediumStarSlow, 20.0, mediumStarAmount, 1u);
+	color += cross_layer(frag + offset / bigStarSlow, 100.0, bigStarAmount, 2u);
+	color += small_layer(frag + offset / smallStarSlow);
 	COLOR = vec4(vec3(color), color) + bg_color;
 }
