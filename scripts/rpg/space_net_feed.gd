@@ -6,7 +6,7 @@ const COMMENTS := {
 	"delivery":["公司发布本航次结算简报。","@星际打工人：准时送到居然也能上热搜。"],
 	"shortage":["港务局呼吁理性采购。","@仓管：货架上的灰倒是不限购。"],
 	"recovery":["补货已抵达，缺货预警解除。","@倒爷：我的库存突然不香了。"],
-	"venture":["星见更新了路演材料。","@投资人：这次 PPT 终于有实物了。"],
+	"venture":["小明更新了路演材料。","@投资人：这次 PPT 终于有实物了。"],
 	"short":["交易所披露新增空仓。","@散户：舰长是不是知道什么？"],
 	"margin":["交易所完成保证金清算。","@风控：别把救生舱也抵押了。"],
 	"intel":["星查查更新了代持档案。","@匿名用户：原来大家都是一家人。"],
@@ -34,3 +34,28 @@ func post(s: UniverseState, event: EconomyEvent) -> void:
 	s.push_news("周期 %d" % tick, event.title, copy[0], {
 		"company":event.company, "comment":replies[index], "kind":event.kind, "amount":event.amount
 	})
+
+var _deliveries := {}
+
+func record_delivery(event: EconomyEvent, freight: Dictionary) -> void:
+	var company := String(event.company)
+	var batch: Dictionary = _deliveries.get(company, {"trips":0, "quantity":0, "sale":0, "net":0})
+	batch.trips += 1
+	batch.quantity += int(freight.qty)
+	batch.sale += int(freight.sale)
+	batch.net += event.amount
+	_deliveries[company] = batch
+
+func publish_deliveries(s: UniverseState, cycle: int) -> void:
+	# 交换临时桶，再发消息，确保观察者不会读到部分简报或重复发布。
+	var pending := _deliveries
+	_deliveries = {}
+	var ids := pending.keys()
+	ids.sort()
+	for id in ids:
+		var row: Dictionary = pending[id]
+		s.push_news("周期 %d" % cycle, s.equity.title(id) + " · 交付简报",
+			"共完成 %d 趟载货交付，合计 %d 件；卖款 %d Cr，净损益 %+d Cr。" % [
+				row.trips, row.quantity, row.sale, row.net],
+			{"company":id, "kind":&"delivery", "amount":row.net,
+			 "voyages":row.trips, "quantity":row.quantity, "sales":row.sale, "cycle":cycle})

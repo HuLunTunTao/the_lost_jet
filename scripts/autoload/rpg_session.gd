@@ -71,7 +71,7 @@ func undock_to_well() -> void:
 func emergency_rescue_to_hub() -> int:
 	var s := ensure_state()
 	var fee := mini(s.credits, int(floor(float(s.credits) * 0.1)))
-	s.credits -= fee
+	s.ledger.external("player", -fee, "紧急救援")
 	var active := s.active_loadout()
 	if active != null:
 		s.active_ship_hp = active.hp_max

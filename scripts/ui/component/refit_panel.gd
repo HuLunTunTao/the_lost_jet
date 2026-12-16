@@ -70,7 +70,7 @@ func _ready() -> void:
 	root.add_child(header)
 
 	var title := Label.new()
-	title.text = "铃音的机库改装台 · 武器装配与舰体切换"
+	title.text = "小红的机库改装台 · 武器装配与舰体切换"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", Color("#ffe9bb"))

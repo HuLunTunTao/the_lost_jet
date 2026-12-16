@@ -337,7 +337,7 @@ static func build_wingmate_catalog() -> Dictionary:
 	return {
 		&"bailu": {
 			"id": &"bailu",
-			"name": "白露",
+			"name": "小蓝",
 			"title": "前大厂测试机师 · 负债僚机",
 			"hire_cost": 300,
 			"tint": Color(0.62, 0.88, 1.0, 1.0),
@@ -351,8 +351,8 @@ static func build_quests() -> Dictionary:
 
 	var q_cells := RpgQuestState.new()
 	q_cells.quest_id = &"quest_startup_cells"
-	q_cells.title = "星见的种子轮电池"
-	q_cells.description = "从赤铁矿带采购 4 组「廉价聚变电池」带回启明港交给创业少女星见。"
+	q_cells.title = "小明的种子轮电池"
+	q_cells.description = "从赤铁矿带采购 4 组「廉价聚变电池」带回启明港交给创业少女小明。"
 	q_cells.giver_npc_id = &"npc_xingjian"
 	q_cells.target = 4
 	q_cells.reward_credits = 950
@@ -362,7 +362,7 @@ static func build_quests() -> Dictionary:
 	var q_pirates := RpgQuestState.new()
 	q_pirates.quest_id = &"quest_rim_pirates"
 	q_pirates.title = "清理碎星边缘劫掠者"
-	q_pirates.description = "前往碎星边缘击毁 3 艘海盗舰，回启明港酒馆向阿九交付赏金。"
+	q_pirates.description = "前往碎星边缘击毁 3 艘海盗舰，回启明港酒馆向小方交付赏金。"
 	q_pirates.giver_npc_id = &"npc_ajiu"
 	q_pirates.target = 3
 	q_pirates.reward_credits = 1400

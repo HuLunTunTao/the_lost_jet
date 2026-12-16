@@ -4,7 +4,7 @@ extends RefCounted
 ## 按被投资方索引股东。流通股用一万股为总股本，未上市股权保留小数。
 const TOTAL := 10000.0
 const NAMES := {
-	"player":"自由舰长", "tycoon":"天穹财阀", "xingjian":"星见", "fund":"星云 VC",
+	"player":"自由舰长", "tycoon":"天穹财阀", "xingjian":"小明", "xiaohu":"小胡", "bailu":"小蓝", "lingyin":"小红", "ajiu":"小方", "fund":"星云 VC",
 	"holding":"天穹控股", "spv":"碎星离岸 SPV", "float":"流通股池",
 	"stlg":"星穹物流", "qiming_commerce":"启明商业", "red_iron_mining":"赤铁矿业",
 	"shattered_freeport":"碎星自由港", "startup":"星见动力"

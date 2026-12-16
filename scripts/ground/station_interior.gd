@@ -116,6 +116,9 @@ func get_interactable(interact_id: StringName) -> StationInteractable:
 
 
 func trigger_interactable(interact_id: StringName) -> void:
+	var person := String(interact_id).trim_prefix("npc_")
+	if _state.people.has(person):
+		_state.people[person].known = true
 	match interact_id:
 		&"ship_pad":
 			RpgSession.undock_to_well()
@@ -235,7 +238,7 @@ func _spawn_interactables() -> void:
 	)
 	_create_interactable(
 		&"npc_lingyin",
-		"改装娘 · 铃音",
+		"改装娘 · 小红",
 		"对话 / 飞船改装",
 		StationInteractable.Kind.NPC,
 		Vector2(470.0, 290.0),
@@ -256,7 +259,7 @@ func _spawn_interactables() -> void:
 	)
 	_create_interactable(
 		&"npc_xingjian",
-		"创业少女 · 星见",
+		"创业少女 · 小明",
 		"聊 BP / 接供货单",
 		StationInteractable.Kind.NPC,
 		Vector2(1090.0, 320.0),
@@ -277,7 +280,7 @@ func _spawn_interactables() -> void:
 	)
 	_create_interactable(
 		&"npc_ajiu",
-		"酒馆情报贩 · 阿九",
+		"酒馆情报贩 · 小方",
 		"接赏金清剿单",
 		StationInteractable.Kind.NPC,
 		Vector2(1470.0, 280.0),
@@ -287,7 +290,7 @@ func _spawn_interactables() -> void:
 	)
 	_create_interactable(
 		&"npc_bailu",
-		"王牌僚机 · 白露",
+		"王牌僚机 · 小蓝",
 		"招募编队跟随",
 		StationInteractable.Kind.NPC,
 		Vector2(1700.0, 340.0),
@@ -482,7 +485,7 @@ func _open_news_board() -> void:
 func _open_lingyin_dialogue() -> void:
 	var dlg := DialoguePanel.new()
 	dlg.setup(
-		"铃音",
+		"小红",
 		"启明港机库 · 首席改装娘",
 		"得意 · 满手油污",
 		Color(1.0, 0.76, 0.35, 1.0),
@@ -490,6 +493,7 @@ func _open_lingyin_dialogue() -> void:
 		"拿大厂 N+1 赔偿金买二手苍隼？眼光还挺务实嘛。要给四槽赋能升级、还是全款提一艘星穹巡洋舰，我都包拆包装——前提是别拿重型轨道炮往战机轻型槽里硬塞。",
 		[
 			{"text": "打开机库改装与维修面板", "callback": Callable(self, "_open_refit_panel")},
+			{"text": "请介绍小胡（免费）", "callback": Callable(self, "_introduce_hu")},
 			{"text": "聊聊硬点规格规则", "callback": Callable(self, "_on_lingyin_tip")},
 			{"text": "先逛逛再说", "callback": Callable(self, "close_active_modal")},
 		]
@@ -498,7 +502,7 @@ func _open_lingyin_dialogue() -> void:
 
 
 func _on_lingyin_tip() -> void:
-	_show_toast("铃音：战机吃轻/中型，巡洋舰吃中/重型，不匹配硬点会直接拒装！")
+	_show_toast("小红：战机吃轻/中型，巡洋舰吃中/重型，不匹配硬点会直接拒装！")
 	close_active_modal()
 
 
@@ -525,7 +529,7 @@ func _open_xingjian_dialogue() -> void:
 	choices.append({"text": "回头再聊", "callback": Callable(self, "close_active_modal")})
 	var dlg := DialoguePanel.new()
 	dlg.setup(
-		"星见",
+		"小明",
 		"星见动力 · 种子轮创始人",
 		"熬夜赶 PPT 中",
 		Color(0.68, 0.84, 1.0, 1.0),
@@ -538,7 +542,7 @@ func _open_xingjian_dialogue() -> void:
 
 func _on_accept_cells_quest() -> void:
 	_state.accept_quest(&"quest_startup_cells")
-	_show_toast("已接取任务：星见的种子轮电池（需 4 组聚变电池）")
+	_show_toast("已接取任务：小明的种子轮电池（需 4 组聚变电池）")
 	close_active_modal()
 
 
@@ -556,7 +560,7 @@ func _open_ajiu_dialogue() -> void:
 	var body := ""
 	var choices: Array[Dictionary] = []
 	if q.status == RpgQuestState.Status.AVAILABLE:
-		body = "最近【碎星边缘】那帮海盗嚣张得很，连我进货的合成奶茶原浆都敢截。替港务局和酒馆去碎星边缘清掉 3 艘海盗舰，回来我给你结 1,400 信用点——顺便建议拉上旁边白露一起飞。"
+		body = "最近【碎星边缘】那帮海盗嚣张得很，连我进货的合成奶茶原浆都敢截。替港务局和酒馆去碎星边缘清掉 3 艘海盗舰，回来我给你结 1,400 信用点——顺便建议拉上旁边小蓝一起飞。"
 		choices.append({
 			"text": "接下赏金单：前往碎星边缘击毁 3 艘海盗",
 			"callback": Callable(self, "_on_accept_pirate_quest"),
@@ -576,7 +580,7 @@ func _open_ajiu_dialogue() -> void:
 	choices.append({"text": "先去喝一杯", "callback": Callable(self, "close_active_modal")})
 	var dlg := DialoguePanel.new()
 	dlg.setup(
-		"阿九",
+		"小方",
 		"霓虹酒馆 · 悬赏与情报贩子",
 		"微笑算账",
 		Color(1.0, 0.54, 0.62, 1.0),
@@ -613,7 +617,7 @@ func _open_bailu_dialogue() -> void:
 	if not recruited:
 		body = "前星际大厂首席试飞员，上个月被「结构性毕业」了。现在还背着 28 年船贷……只要 300 信用点签约金，我就开自己的战机给你当护航僚机，出港全程编队跟你进退，绝不划水。"
 		choices.append({
-			"text": "支付 300 信用点，招募白露加入编队",
+			"text": "支付 300 信用点，招募小蓝加入编队",
 			"callback": Callable(self, "_on_recruit_bailu"),
 		})
 	else:
@@ -621,7 +625,7 @@ func _open_bailu_dialogue() -> void:
 	choices.append({"text": "待会儿出港见", "callback": Callable(self, "close_active_modal")})
 	var dlg := DialoguePanel.new()
 	dlg.setup(
-		"白露",
+		"小蓝",
 		"前大厂王牌试飞员 · 负债僚机",
 		"职业假笑",
 		Color(0.55, 0.92, 1.0, 1.0),
@@ -635,7 +639,11 @@ func _open_bailu_dialogue() -> void:
 func _on_recruit_bailu() -> void:
 	var res := _state.recruit_wingmate(&"bailu")
 	if bool(res.get("ok", false)):
-		_show_toast("白露已加入编队！出港后将以 AI 护航跟随你作战")
+		_show_toast("小蓝已加入编队！出港后将以 AI 护航跟随你作战")
 	else:
 		_show_toast(String(res.get("reason", "招募失败")))
 	close_active_modal()
+
+func _introduce_hu() -> void:
+	_state.enterprise.introduce(_state)
+	open_tablet(&"contacts")

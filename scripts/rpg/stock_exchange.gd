@@ -137,7 +137,7 @@ func _execute_order(s: UniverseState, id: StringName, action: StringName, qty: i
 		pos.margin -= quote.released
 		if pos.qty == 0:
 			positions.erase(id)
-	s.credits += quote.cash
+	s.ledger.external("player", quote.cash, "证券清算", "%s/%s" % [id, action])
 	quote["liquidation"] = liquidation
 	trades.push_front(quote)
 	if trades.size() > 120:
