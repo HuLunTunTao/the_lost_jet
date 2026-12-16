@@ -3,8 +3,8 @@ shader_type canvas_item;
 uniform vec4 bg_color: source_color;
 uniform vec2 offset;
 uniform float bigStarSlow = 2.0;
-uniform float mediumStarSlow = 6.0;
-uniform float smallStarSlow = 8.0;
+uniform float mediumStarSlow = 16.666667; // 视差 0.06
+uniform float smallStarSlow = 40.0; // 视差 0.025
 
 uniform float smallStarAmount = 0.002;
 uniform float mediumStarAmount = 0.01;
@@ -18,9 +18,9 @@ uniform vec4 nebula_tint : source_color = vec4(1.0);
 uniform float nebula_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float nebula_scale : hint_range(0.5, 2.0) = 1.0;
 
-vec3 nebula(vec2 frag) {
-	// 共享无缝 fBm 纹理，云层比远星移动得更慢。错开方向和周期以隐藏平铺。
-	vec2 p = (frag + offset * 0.045) / (3100.0 * nebula_scale);
+vec4 nebula(vec2 frag) {
+	// 星云位于中星与行星之间。共享无缝 fBm 纹理，错开方向和周期以隐藏平铺。
+	vec2 p = (frag + offset * 0.10) / (3100.0 * nebula_scale);
 	vec2 warp = vec2(texture(nebula_noise, p + 0.23).r, texture(nebula_noise, p.yx + 0.64).r);
 	vec2 q = p + 0.16 * (warp - 0.5);
 	float veil = texture(nebula_noise, q).r;
@@ -28,7 +28,9 @@ vec3 nebula(vec2 frag) {
 	float cloud = smoothstep(0.40, 0.79, veil * 0.72 + dust * 0.28);
 	float ridge = smoothstep(0.55, 0.83, dust) * cloud;
 	vec3 glow = mix(nebula_tint.rgb, vec3(1.0), 0.38 * ridge);
-	return glow * nebula_strength * (0.58 * cloud + 0.42 * ridge);
+	// 用同一份密度计算发光和遮蔽，避免重复采样或让深色星云失去遮蔽效果。
+	float density = nebula_strength * (0.58 * cloud + 0.42 * ridge);
+	return vec4(glow * density, 0.4 * density);
 }
 
 // 对固定格子做整数混合，避免浮点正弦在远处产生重复条带。各层使用独立种子。
@@ -89,11 +91,14 @@ float small_layer(vec2 coord) {
 
 void fragment() {
 	vec2 frag = FRAGCOORD.xy * bake_scale;
-	float color = cross_layer(frag + offset / mediumStarSlow, 20.0, mediumStarAmount, 1u);
-	color += cross_layer(frag + offset / bigStarSlow, 100.0, bigStarAmount, 2u);
-	color += small_layer(frag + offset / smallStarSlow);
-	COLOR = vec4(vec3(color), color) + bg_color;
+	float distant = small_layer(frag + offset / smallStarSlow);
+	distant += cross_layer(frag + offset / mediumStarSlow, 20.0, mediumStarAmount, 1u);
+	vec3 sky = bg_color.rgb;
 	if (nebula_strength > 0.0) {
-		COLOR.rgb += nebula(frag);
+		vec4 cloud = nebula(frag);
+		distant *= 1.0 - cloud.a;
+		sky += cloud.rgb;
 	}
+	float stars = distant + cross_layer(frag + offset / bigStarSlow, 100.0, bigStarAmount, 2u);
+	COLOR = vec4(sky + stars, bg_color.a + stars);
 }
