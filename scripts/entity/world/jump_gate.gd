@@ -36,7 +36,10 @@ func _ready() -> void:
 		_label.name = "GateLabel"
 		_label.text = "星图跃迁门"
 		_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_label.position = Vector2(-90.0, -gate_radius - 36.0)
+		# 标签避开门环顶部的机械天线，交互半径仍只覆盖中心通道。
+		var frame := get_node_or_null("Frame") as Sprite2D
+		var top := frame.get_rect().position.y * frame.scale.y if frame else -gate_radius
+		_label.position = Vector2(-90.0, top - 36.0)
 		_label.size = Vector2(180.0, 28.0)
 		_label.add_theme_color_override("font_color", ring_color)
 		var font := load("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf") as Font

@@ -1,11 +1,56 @@
-# 素材来源
+# 素材索引
 
-记录仓库里非自绘、非引擎内置的图像 / 音频来源。新增外部素材时补一行，不要只把文件丢进 `resource/`。
+路径相对 [resource/](../resource/)。用途随场景调整。仅有提交号的旧素材可追溯到入库记录，原作者与许可未记录。
 
-| 文件 | 来源 | 许可 / 备注 | 录入 |
-|------|------|-------------|------|
-| `resource/sprite/station/space_station.png` | ChatGPT 图像生成（用户提供更清晰版，2026-09-05） | 生成图；商用前需再核许可。已裁切并缩到 520×393，与调整后站体显示尺寸一致 | 2026-09-05 |
-| `resource/sprite/station/station_turret.png` | ChatGPT 图像生成（用户提供，2026-09-05） | 生成图；商用前需再核许可 | 2026-09-05 |
-| `scene/vfx/laser_beam/` 视觉 | [GDQuest Harvester](https://github.com/gdquest-demos/godot-2d-space-game) | 脚本 MIT；`glowing_circle.png` 为 CC-BY-NC-SA 4.0 | 已有 |
-| `resource/ui/tablet/{horizon,footer}.png` | 用户提供的 `orbit-poster-kit.zip` 中的 `art/` 定稿 | 平板侧栏与页底，使用原始静态图 | 2026-12-15 |
-| `resource/shader/space/space_background.gdshader` 星云部分 | flytrap 的 [2d Nebula Shader](https://godotshaders.com/shader/2d-nebula-shader/) | 代码 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)，噪声由引擎生成，详见 [THIRDPARTY.md](../THIRDPARTY.md) | 2026-12-17 |
+## 星门与空间站
+
+三款星门均为 320×320 透明机械框架，按门心对齐，显示倍率 2×。2026-12-17 由 OpenAI ChatGPT（imagegen）参考 `space_station.png` 生成，原图记录的模型为 `gpt-image`，具体版本未记录。
+
+| 文件 | 描述 | 当前或备选用途 | 来源 |
+|---|---|---|---|
+| [gate_tripod.png](../resource/sprite/jump_gate/gate_tripod.png) | 三节点双轨环 | 在用 · 重力井跃迁门 | 上述星门组 |
+| [gate_ring.png](../resource/sprite/jump_gate/gate_ring.png) | 四向对称装甲环 | 备选 · 民用星门 | 上述星门组 |
+| [gate_twin.png](../resource/sprite/jump_gate/gate_twin.png) | 双塔机械环 | 备选 · 工业星门 | 上述星门组 |
+| `sprite/station/space_station.png` | 双塔站体，裁缩至 520×393 | 空间站主体 | 用户提供高清版，OpenAI ChatGPT，模型未记录，2026-09-05 |
+| `sprite/station/station_turret.png` | 独立炮塔 | 站体挂点 | 用户提供，OpenAI ChatGPT，模型未记录，2026-09-05 |
+
+空间站两图商用前需复核许可。
+
+## 角色、舰船与特效
+
+| 文件 | 描述与用途 | 来源 |
+|---|---|---|
+| `sprite/rpg/station_girl_sheet.png` | 4×4 行走图，站内角色与对话头像 | `0c21254` |
+| `sprite/plane/{blue_plane,red_plane}.png` | 蓝红两队战机 | `8b546a1` |
+| `sprite/plane/Spaceship_Asset.png` | 飞船图集，旧版备选 | `94b3c29` |
+| `sprite/ship/klaed/battlecruiser_{base,engine}.png` | 巡洋舰船体与引擎动画 | `501c918` |
+| `sprite/weapon/klaed_torpedo.png` | 鱼雷弹体贴图，备选 | `e7746a5` |
+| `sprite/vfx/explosion/256/explosion_v01…03.png` | 三组爆炸序列帧 | [项目粒子烘焙](../scripts/tools/explosion_sprite_bake.gd)，`b294ae9` |
+| [laser_beam/](../scene/vfx/laser_beam/) | 激光束与光斑 | [GDQuest Harvester](https://github.com/gdquest-demos/godot-2d-space-game)，脚本 MIT，`glowing_circle.png` CC BY-NC-SA 4.0，见[许可](../THIRDPARTY.md) |
+
+## 界面与声音
+
+| 文件 | 描述与用途 | 来源 |
+|---|---|---|
+| `ui/tablet/{horizon,footer}.png` | 平板侧栏与页底 | 用户提供 `orbit-poster-kit.zip/art/`，2026-12-15 |
+| `font/fusion-pixel-10px-monospaced-zh_hans.ttf` | 简中等宽像素字，HUD 与界面 | Fusion Pixel，`df83d68` |
+| `icon/enemy_arrow.png` | 敌人方向指示 | `508b8f8` |
+| `icon/{icon_heart,Missile}.png` | 恢复与攻击强化拾取物 | `fd73f19` |
+| `icon/{Honeycomb_Blue,icon_brush}.png` | 蜂巢与画笔图标，备选 | `fd73f19` |
+| `sound/jet.ogg`、`sound/shut_down.mp3` | 喷气与停机音效 | `b0ed46a`、`df83d68` |
+
+## 通用与旧版贴图（img/）
+
+| 文件 | 描述与用途 | 来源 |
+|---|---|---|
+| `plane.png`、`blocks.png`、`star_bg_8x8.png` | 战机帧、方块与星空瓦片 | `df83d68` |
+| `puff.png`、`puff_smooth.png`、`sparkle.png` | 烟雾、尾迹与火花粒子 | `df83d68` |
+| `blue bullet sprite sheet .png`、`blue_bullet_frame0.png` | 蓝色弹体帧表与单帧 | `1863989`、`408736d` |
+| `fuel.jpg`、`new_fuel.png` | 旧版与现用燃料道具 | `396c0fa`、`c25f7cf` |
+| `rock_big.png`、`button_empty.png` | 岩石障碍与空白按钮 | `dafbf9c` |
+
+## 外部着色器改编
+
+- `shader/space/space_background.gdshader` 星云部分源自 flytrap 的 [2d Nebula Shader](https://godotshaders.com/shader/2d-nebula-shader/)，代码 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)，噪声由引擎生成，见 [THIRDPARTY.md](../THIRDPARTY.md)，2026-12-17。
+- `shader/space/` 的 [planet.gdshader](https://godotshaders.com/shader/animated-pixel-art-planet/) 绘制行星，[star.gdshader](https://godotshaders.com/shader/lava-shader-animated/) 绘制恒星。链接为源码标注的原作。
+- `shader/fx/electric_area.gdshader` 电场折射改自 [2D Water Reflection and Distortion](https://godotshaders.com/shader/2dwater-reflection-and-distortion-simulation-shader/)。
