@@ -88,6 +88,10 @@ static func build_gravity_wells() -> Dictionary:
 	red_iron.pirate_count = 1
 	red_iron.patrol_count = 1
 	red_iron.ambient_tint = Color(0.075, 0.022, 0.010, 1.0)
+	red_iron.nebula.enabled = true
+	red_iron.nebula.tint = Color("#ff884a")
+	red_iron.nebula.strength = 0.42
+	red_iron.nebula.cloud_scale = 1.15
 	red_iron.planet_offset = Vector2(1150.0, 700.0)
 	red_iron.planet_diameter = 1900.0
 	red_iron.planet_abyss = Color(0.12, 0.035, 0.025)
@@ -124,6 +128,10 @@ static func build_gravity_wells() -> Dictionary:
 	shattered.pirate_count = 3
 	shattered.patrol_count = 0
 	shattered.ambient_tint = Color(0.045, 0.012, 0.075, 1.0)
+	shattered.nebula.enabled = true
+	shattered.nebula.tint = Color("#9674ff")
+	shattered.nebula.strength = 0.58
+	shattered.nebula.cloud_scale = 0.8
 	shattered.planet_offset = Vector2(200.0, -1200.0)
 	shattered.planet_diameter = 3300.0
 	shattered.planet_abyss = Color(0.035, 0.025, 0.10)

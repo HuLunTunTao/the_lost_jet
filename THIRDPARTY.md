@@ -20,3 +20,12 @@ Damage-over-time numbers come from `project/ships/guns/laser_gun/laser_gun.tscn`
 
 Copyright (c) 2020-present GDQuest.
 See `scene/vfx/laser_beam/GDQUEST_LICENSE.txt`.
+
+## 2d Nebula Shader
+
+The cloud shading in `resource/shader/space/space_background.gdshader` is
+adapted from [2d Nebula Shader](https://godotshaders.com/shader/2d-nebula-shader/)
+by flytrap (2022), published under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+The adaptation uses Godot's FastNoiseLite for cached fBm, camera parallax
+and map-specific colors. It retains this project's star renderer.
+No upstream images, videos or demo assets are included.

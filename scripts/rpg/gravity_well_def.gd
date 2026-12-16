@@ -27,6 +27,8 @@ extends Resource
 @export var patrol_count: int = 0
 ## 太空背景环境色调。
 @export var ambient_tint: Color = Color(0.012, 0.022, 0.058, 1.0)
+## 区域星云参数，默认关闭。
+@export var nebula: NebulaSettings = NebulaSettings.new()
 ## 行星相对于视差层的偏移和直径。
 @export var planet_offset: Vector2 = Vector2(-1050.0, 760.0)
 ## 背景行星直径（像素）。

@@ -37,6 +37,11 @@ var _preset_selector: OptionButton
 var _pending_preset: int = -1
 var _original: Array[Dictionary] = []
 var _original_background: Color
+var _original_nebula: NebulaSettings
+var _nebula_toggle: CheckButton
+var _nebula_color: ColorPickerButton
+var _nebula_strength: SpinBox
+var _nebula_scale: SpinBox
 var _region_list_button: Button
 var _region_popup: PanelContainer
 var _region_overlay: Control
@@ -215,6 +220,7 @@ func _build_ui() -> void:
 	sky.custom_minimum_size.y = 36
 	background.add_child(sky)
 	sky.color_changed.connect(func(color: Color) -> void: _set_background_color(color))
+	_build_nebula_editor(background)
 	_label(background, "天体：位置为各自视差层的局部坐标")
 	_body_list = ItemList.new()
 	_body_list.custom_minimum_size.y = 110
@@ -907,6 +913,51 @@ func _properties(body: Node2D) -> Array[String]:
 	return result
 
 
+func _build_nebula_editor(parent: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	_nebula_toggle = CheckButton.new()
+	_nebula_toggle.text = "启用星云"
+	row.add_child(_nebula_toggle)
+	_nebula_color = ColorPickerButton.new()
+	_nebula_color.edit_alpha = false
+	_nebula_color.custom_minimum_size = Vector2(120, 36)
+	row.add_child(_nebula_color)
+	var strength_row := HBoxContainer.new()
+	parent.add_child(strength_row)
+	_label(strength_row, "星云强度")
+	_nebula_strength = _spin(strength_row, 0.0, 1.0, 0.01, 0.0)
+	_nebula_strength.allow_greater = false
+	var scale_row := HBoxContainer.new()
+	parent.add_child(scale_row)
+	_label(scale_row, "云团大小")
+	_nebula_scale = _spin(scale_row, 0.5, 2.0, 0.05, 1.0)
+	_nebula_scale.allow_greater = false
+	_reset_nebula()
+	_nebula_toggle.toggled.connect(_update_nebula)
+	_nebula_color.color_changed.connect(_update_nebula)
+	_nebula_strength.value_changed.connect(_update_nebula)
+	_nebula_scale.value_changed.connect(_update_nebula)
+
+
+func _reset_nebula() -> void:
+	_nebula_toggle.set_pressed_no_signal(_original_nebula.enabled)
+	_nebula_color.color = _original_nebula.tint
+	_nebula_strength.set_value_no_signal(_original_nebula.strength)
+	_nebula_scale.set_value_no_signal(_original_nebula.cloud_scale)
+
+
+func _update_nebula(_value: Variant = null) -> void:
+	var settings := (ground as Ground).nebula
+	settings.enabled = _nebula_toggle.button_pressed
+	settings.tint = _nebula_color.color
+	settings.strength = _nebula_strength.value
+	settings.cloud_scale = _nebula_scale.value
+	var bg := ground.get_node("BackgroundLayer/SpaceBackground") as SpaceBackground
+	settings.apply_to(bg.shader_material())
+	bg.request_bake()
+
+
 func _background_color() -> Color:
 	var bg := ground.get_node("BackgroundLayer/SpaceBackground") as SpaceBackground
 	return bg.shader_material().get_shader_parameter("bg_color") as Color
@@ -920,6 +971,7 @@ func _set_background_color(color: Color) -> void:
 
 func _snapshot_background() -> void:
 	_original_background = _background_color()
+	_original_nebula = (ground as Ground).nebula.duplicate() as NebulaSettings
 	for body in _bodies():
 		var properties := {}
 		for property in _properties(body):
@@ -954,6 +1006,8 @@ func _restore_background() -> void:
 		for property in entry.properties:
 			body.set(property, entry.properties[property])
 	_set_background_color(_original_background)
+	_reset_nebula()
+	_update_nebula()
 	_selected = null
 	_refresh_bodies()
 	_set_status("已恢复进入重力井时的背景")
@@ -1026,8 +1080,11 @@ func _refresh_body_editor() -> void:
 	)
 
 
-func _export_background() -> void:
+func _background_parameters() -> String:
 	var lines := PackedStringArray(["# 重力井：%s；每个天体各自使用一个 Parallax2D。" % state.current_well_id, "# 星空 BackgroundLayer/SpaceBackground：", "bg_color = %s" % var_to_str(_background_color())])
+	var settings := (ground as Ground).nebula
+	for key in [&"enabled", &"tint", &"strength", &"cloud_scale"]:
+		lines.append("nebula.%s = %s" % [key, var_to_str(settings.get(key))])
 	for body in _bodies():
 		var parent := body.get_parent() as Parallax2D
 		var source := body.scene_file_path
@@ -1044,9 +1101,13 @@ func _export_background() -> void:
 			properties = _properties(body)
 		for property in properties:
 			lines.append("%s = %s" % [property, var_to_str(body.get(property))])
-	_output.text = "\n".join(lines)
+	return "\n".join(lines)
+
+
+func _export_background() -> void:
+	_output.text = _background_parameters()
 	DisplayServer.clipboard_set(_output.text)
-	_set_status("已复制当前天体参数")
+	_set_status("已复制当前背景参数")
 
 
 func _refresh_ship() -> void:

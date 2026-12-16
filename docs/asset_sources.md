@@ -8,3 +8,4 @@
 | `resource/sprite/station/station_turret.png` | ChatGPT 图像生成（用户提供，2026-09-05） | 生成图；商用前需再核许可 | 2026-09-05 |
 | `scene/vfx/laser_beam/` 视觉 | [GDQuest Harvester](https://github.com/gdquest-demos/godot-2d-space-game) | 脚本 MIT；`glowing_circle.png` 为 CC-BY-NC-SA 4.0 | 已有 |
 | `resource/ui/tablet/{horizon,footer}.png` | 用户提供的 `orbit-poster-kit.zip` 中的 `art/` 定稿 | 平板侧栏与页底，使用原始静态图 | 2026-12-15 |
+| `resource/shader/space/space_background.gdshader` 星云部分 | flytrap 的 [2d Nebula Shader](https://godotshaders.com/shader/2d-nebula-shader/) | 代码 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)，噪声由引擎生成，详见 [THIRDPARTY.md](../THIRDPARTY.md) | 2026-12-17 |

@@ -14,6 +14,9 @@ const BAKE_PERIOD := 1.0 / 30.0
 
 
 func _ready() -> void:
+	# 同一场景可承载不同地图，隔离底色、星云和相机偏移，烘焙模式也使用该实例。
+	if material is ShaderMaterial:
+		material = material.duplicate()
 	if _uses_direct_shader():
 		_apply_direct_shader()
 		return

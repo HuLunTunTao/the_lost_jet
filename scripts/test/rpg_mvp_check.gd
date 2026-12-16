@@ -121,6 +121,7 @@ func _run_all() -> void:
 	await process_frame
 	_Assert.keep(PlayerInputService.current_mode() == PlayerInputService.InputMode.SPACE_FLIGHT, "GravityWellGround should set InputMode.SPACE_FLIGHT", _failures)
 	var hub_player := hub_ground.get_player_ship() as Ship
+	_check_nebula(hub_ground, state.current_well())
 	var hub_hud := hub_ground.player_hud as ShipAmmoHud
 	_Assert.keep(hub_player != null and hub_hud != null, "GravityWellGround did not spawn player or bind HUD", _failures)
 	var overlay_layer := hub_ground.get_node_or_null("OverlayLayer")
@@ -193,6 +194,7 @@ func _run_all() -> void:
 	_Assert.keep(belt_ground != null and state.current_well_id == &"red_iron_belt", "failed to jump to red_iron_belt", _failures)
 	await process_frame
 	var belt_player := belt_ground.get_player_ship() as Ship
+	_check_nebula(belt_ground, state.current_well())
 	_Assert.keep(belt_player != null and belt_player.weapon_slots[0].ammo <= ammo0_after + 1, "jumping gravity well should preserve weapon ammo instead of free refill", _failures)
 	var iron_market := state.market_for(&"red_iron_station")
 	var cell_price_before := iron_market.buy_price(&"fusion_cell")
@@ -210,6 +212,7 @@ func _run_all() -> void:
 	var hub_return := await _wait_for_scene("GravityWellGround") as GravityWellGround
 	_Assert.keep(hub_return != null, "failed to return to qiming_hub", _failures)
 	await process_frame
+	_check_nebula(hub_return, state.current_well())
 	hub_return.request_dock()
 	var station_again := await _wait_for_scene("StationInterior") as StationInterior
 	_Assert.keep(station_again != null, "failed to dock back into StationInterior", _failures)
@@ -254,6 +257,7 @@ func _run_all() -> void:
 	await process_frame
 	await process_frame
 	var rim_player := rim_ground.get_player_ship() as Ship
+	_check_nebula(rim_ground, state.current_well())
 	_Assert.keep(rim_player is BattlecruiserShip, "player did not spawn as BattlecruiserShip after buying it", _failures)
 	_Assert.keep(rim_ground.get_wingmates().size() == 1, "wingmate did not follow to shattered_rim", _failures)
 	_Assert.keep(rim_ground.get_pirates().size() == 3, "expected 3 pirates in shattered_rim, got %d" % rim_ground.get_pirates().size(), _failures)
@@ -279,6 +283,21 @@ func _wait_for_scene(expected_class_name: String) -> Node:
 			if script_obj is Script and (script_obj as Script).get_global_name() == StringName(expected_class_name):
 				return current_scene
 	return null
+
+
+func _check_nebula(world: GravityWellGround, well: GravityWellDef) -> void:
+	var sky := world.get_node("BackgroundLayer/SpaceBackground") as SpaceBackground
+	var mat := sky.shader_material()
+	var config := well.nebula
+	var strength := config.strength if config != null and config.enabled else 0.0
+	_Assert.keep(world.nebula != config, "nebula edits would mutate the catalog", _failures)
+	_Assert.keep(is_equal_approx(mat.get_shader_parameter("nebula_strength"), strength), "wrong nebula strength in %s" % well.well_id, _failures)
+	if strength > 0.0:
+		_Assert.keep(mat.get_shader_parameter("nebula_noise") is NoiseTexture2D, "missing nebula noise", _failures)
+		_Assert.keep(mat.get_shader_parameter("nebula_tint") == config.tint, "wrong nebula tint", _failures)
+		_Assert.keep(is_equal_approx(mat.get_shader_parameter("nebula_scale"), config.cloud_scale), "wrong nebula scale", _failures)
+	else:
+		_Assert.keep(mat.get_shader_parameter("nebula_noise") == null, "unexpected nebula texture", _failures)
 
 
 func _finish() -> void:

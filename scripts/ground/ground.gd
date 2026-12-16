@@ -10,6 +10,8 @@ const _Replay := preload("res://scripts/debug/combat_replay.gd")
 
 @export var player_path: NodePath
 @export var player_hud_scene: PackedScene = PLAYER_HUD_SCENE
+## 地图星云，留空沿用纯星空。重力井由区域定义提供。
+@export var nebula: NebulaSettings
 
 var player_hud: Node
 var combat_roster = _Roster.new()
@@ -20,6 +22,8 @@ var nav_grid: NpcNavGrid
 
 
 func _ready() -> void:
+	if nebula != null:
+		_apply_nebula()
 	add_to_group(_Roster.GROUND_GROUP)
 	if PlayerInputService != null:
 		PlayerInputService.set_base_mode(PlayerInputService.InputMode.SPACE_FLIGHT)
@@ -33,6 +37,19 @@ func _ready() -> void:
 		laser_vfx_batch.name = "LaserVfxBatch"
 		add_child(laser_vfx_batch)
 	bind_player_hud()
+
+
+func _apply_nebula() -> void:
+	var sky := get_node_or_null("BackgroundLayer/SpaceBackground") as ColorRect
+	if sky == null:
+		sky = get_node_or_null("SpaceBackground") as ColorRect
+	if sky is SpaceBackground:
+		nebula.apply_to(sky.shader_material())
+		sky.request_bake()
+	elif sky != null and sky.material is ShaderMaterial:
+		# 部分战场直接使用 ColorRect，同样需要独立的材质参数。
+		sky.material = sky.material.duplicate()
+		nebula.apply_to(sky.material as ShaderMaterial)
 
 
 func _process(delta: float) -> void:

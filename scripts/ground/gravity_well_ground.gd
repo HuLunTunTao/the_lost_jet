@@ -57,14 +57,16 @@ var _raid_target: StringName
 
 
 func _ready() -> void:
-	super._ready()
 	_rng.randomize()
 	_state = RpgSession.ensure_state()
 	_well = _state.current_well()
 	if _well == null:
 		_state.current_well_id = &"qiming_hub"
 		_well = _state.current_well()
-	_apply_well_tint()
+	# 调试面板只修改本次进入的副本，避免将临时配色写回区域目录。
+	nebula = _well.nebula.duplicate() as NebulaSettings if _well.nebula != null else NebulaSettings.new()
+	super._ready()
+	_background.shader_material().set_shader_parameter("bg_color", _well.ambient_tint)
 	_apply_well_planet()
 	_apply_well_star()
 	_spawn_station_and_gate()
@@ -111,8 +113,8 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_player) and _camera != null and (not is_instance_valid(_developer_tools) or not _developer_tools.free_camera):
 		var target := _previous_player_position.lerp(_player.global_position, Engine.get_physics_interpolation_fraction())
 		_camera.global_position = _camera.global_position.lerp(target, minf(1.0, delta * 8.0))
-	if _background != null and _camera != null and _background.material is ShaderMaterial:
-		(_background.material as ShaderMaterial).set_shader_parameter("offset", _camera.global_position)
+	if _background != null and _camera != null:
+		_background.shader_material().set_shader_parameter("offset", _camera.global_position)
 	if _toast_time > 0.0:
 		_toast_time = maxf(0.0, _toast_time - delta)
 		if _toast_label != null:
@@ -278,13 +280,6 @@ func get_wingmates() -> Array[Ship]:
 
 func get_pirates() -> Array[Ship]:
 	return _pirates
-
-
-func _apply_well_tint() -> void:
-	if _background != null and _background.material is ShaderMaterial:
-		var mat := (_background.material as ShaderMaterial).duplicate() as ShaderMaterial
-		mat.set_shader_parameter("bg_color", _well.ambient_tint)
-		_background.material = mat
 
 
 func _apply_well_planet() -> void:

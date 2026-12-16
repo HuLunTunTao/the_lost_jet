@@ -12,6 +12,25 @@ uniform float bigStarAmount = 0.02;
 
 uniform float bake_scale = 1.0;
 
+// flytrap「2d Nebula Shader」云层改编，CC0 1.0，来源见 THIRDPARTY.md。
+uniform sampler2D nebula_noise : repeat_enable, filter_linear, hint_default_black;
+uniform vec4 nebula_tint : source_color = vec4(1.0);
+uniform float nebula_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float nebula_scale : hint_range(0.5, 2.0) = 1.0;
+
+vec3 nebula(vec2 frag) {
+	// 共享无缝 fBm 纹理，云层比远星移动得更慢。错开方向和周期以隐藏平铺。
+	vec2 p = (frag + offset * 0.045) / (3100.0 * nebula_scale);
+	vec2 warp = vec2(texture(nebula_noise, p + 0.23).r, texture(nebula_noise, p.yx + 0.64).r);
+	vec2 q = p + 0.16 * (warp - 0.5);
+	float veil = texture(nebula_noise, q).r;
+	float dust = texture(nebula_noise, mat2(vec2(1.6, 1.2), vec2(-1.2, 1.6)) * q + 0.37).r;
+	float cloud = smoothstep(0.40, 0.79, veil * 0.72 + dust * 0.28);
+	float ridge = smoothstep(0.55, 0.83, dust) * cloud;
+	vec3 glow = mix(nebula_tint.rgb, vec3(1.0), 0.38 * ridge);
+	return glow * nebula_strength * (0.58 * cloud + 0.42 * ridge);
+}
+
 // 对固定格子做整数混合，避免浮点正弦在远处产生重复条带。各层使用独立种子。
 vec3 star_random(vec2 cell, uint seed) {
 	uvec3 v = uvec3(uvec2(ivec2(cell)), seed);
@@ -74,4 +93,7 @@ void fragment() {
 	color += cross_layer(frag + offset / bigStarSlow, 100.0, bigStarAmount, 2u);
 	color += small_layer(frag + offset / smallStarSlow);
 	COLOR = vec4(vec3(color), color) + bg_color;
+	if (nebula_strength > 0.0) {
+		COLOR.rgb += nebula(frag);
+	}
 }
