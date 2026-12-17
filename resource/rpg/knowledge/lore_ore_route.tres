@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="KnowledgeArticle" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_article.gd" id="A"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="N"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_section.gd" id="S"]
+
+[sub_resource type="Resource" id="one"]
+script = ExtResource("S")
+anchor = &"one"
+title = "出厂"
+body = "在[[well/red_iron_belt|赤铁矿带]]，平台把粗炼和装卸排进同一班次。"
+
+[sub_resource type="Resource" id="two"]
+script = ExtResource("S")
+anchor = &"two"
+title = "到港"
+body = "[[commodity/red_iron_ore|矿锭]]靠船抵达下一站；报价随库存变化，上一趟的收益不是这一次的保证。"
+
+[sub_resource type="Resource" id="notes"]
+script = ExtResource("N")
+summary = "粗炼矿锭从矿区转向船厂，账面利润却不会随箱封好。"
+references = PackedStringArray("station/red_iron_station", "commodity/red_iron_ore")
+sections = Array[ExtResource("S")]([SubResource("one"), SubResource("two")])
+
+[resource]
+script = ExtResource("A")
+key = "lore/ore_route"
+title = "一箱矿锭的旅程"
+notes = SubResource("notes")

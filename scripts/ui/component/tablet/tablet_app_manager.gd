@@ -1,6 +1,8 @@
 class_name TabletAppManager
 extends Node
 
+signal back_requested
+signal forward_requested
 signal navigate(request: TabletOpenRequest)
 signal notice(text: String)
 signal jump_requested(target: StringName)
@@ -12,10 +14,12 @@ var views: Dictionary = {}
 var previews: Dictionary = {}
 var active: StringName = &"home"
 var state: UniverseState
+var _shared_visuals: WellVisualService
 var session: TabletSessionState
 var host: PanelContainer
 var options: Dictionary
 var history: Array[TabletOpenRequest] = []
+var forward_history: Array[TabletOpenRequest] = []
 
 
 func setup(s: UniverseState, parent: PanelContainer, opts: Dictionary) -> void:
@@ -57,7 +61,7 @@ func snapshot(capture: bool = false) -> void:
 		return
 	var view: Control = views[active]
 	session.pages[active] = TabletApp.snapshot(active, view)
-	if capture and DisplayServer.get_name() != "headless" and view.is_visible_in_tree():
+	if capture and active != &"codex" and DisplayServer.get_name() != "headless" and view.is_visible_in_tree():
 		var frame := get_viewport().get_texture().get_image()
 		if frame != null and not frame.is_empty():
 			var region := Rect2i(host.get_global_rect()).intersection(Rect2i(Vector2i.ZERO, frame.get_size()))
@@ -84,7 +88,7 @@ func open(req: TabletOpenRequest) -> void:
 		state.last_tablet_app = id
 	if not req.previous.is_empty():
 		session.pages[id] = req.previous
-		if views.has(id):
+		if views.has(id) and id != &"codex" and not (req.source == &"link" and id in [&"starmap",&"trade",&"refit"]):
 			var replaced: Control = views[id]
 			host.remove_child(replaced)
 			replaced.queue_free()
@@ -94,14 +98,19 @@ func open(req: TabletOpenRequest) -> void:
 	if fresh:
 		var new_view := _create(id)
 		for key in TabletApp.FIELDS.get(id, []):
-			if data.has(key) and not (id == &"starmap" and options.get("can_jump", false)):
+			if data.has(key) and not (id == &"starmap" and options.get("can_jump", false) and req.source != &"link"):
 				new_view.set(key, data[key])
 		views[id] = new_view
 		host.add_child(new_view)
 	var view: Control = views[id]
 	if id == &"starmap":
 		view.set_jump_range(state.active_jump_range())
+	if id == &"codex" and not req.previous.is_empty():
+		for field in TabletApp.FIELDS.codex:
+			if data.has(field): view.set(field,data[field])
 	TabletApp.resume(id, view, data, fresh)
+	if id == &"codex" and (not req.subject.is_empty() or req.page != &""):
+		view.apply_request(req)
 	if not req.subject.is_empty():
 		match id:
 			&"enterprise", &"contacts":
@@ -125,11 +134,27 @@ func open(req: TabletOpenRequest) -> void:
 				view._select_commodity(req.subject)
 
 
+func _visual_service() -> WellVisualService:
+	if RpgSession.state == state: return RpgSession.visual_service()
+	if not _shared_visuals:
+		_shared_visuals = WellVisualService.new()
+		add_child(_shared_visuals)
+		_shared_visuals.bind(state)
+	return _shared_visuals
+
+
 func _create(id: StringName) -> Control:
 	var view: Control = definitions[id].scene.instantiate()
+	if view.has_signal("knowledge_requested"):
+		view.knowledge_requested.connect(_codex_link)
 	match id:
+		&"codex":
+			view.setup(state,_visual_service())
+			view.navigate.connect(navigate.emit)
+			view.back_requested.connect(back_requested.emit)
+			view.forward_requested.connect(forward_requested.emit)
 		&"starmap":
-			view.setup(state, options.get("can_jump", false), true, state.active_jump_range())
+			view.setup(state, options.get("can_jump", false), true, state.active_jump_range(), _visual_service())
 			view.jump_requested.connect(jump_requested.emit)
 		&"trade":
 			view.setup(state, options.station_id, true)
@@ -151,6 +176,14 @@ func _create(id: StringName) -> Control:
 			view.state = state
 			view.finance_requested.connect(_finance)
 	return view
+
+
+func _codex_link(key: String,filter: String) -> void:
+	if not state.knowledge().can_open(key): return
+	var req := TabletOpenRequest.new(&"codex",&"link",key)
+	req.page = &"entry"
+	req.filter_id = StringName(filter)
+	navigate.emit(req)
 
 
 func _trade(text: String) -> void:

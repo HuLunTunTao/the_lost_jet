@@ -67,6 +67,8 @@ func _ready() -> void:
 	_previous_scale = Engine.time_scale
 	Engine.time_scale = 0.2
 	manager.setup(_state, content.get_node("AppHost"), _options)
+	manager.back_requested.connect(_back)
+	manager.forward_requested.connect(_forward)
 	manager.navigate.connect(_navigate)
 	manager.notice.connect(_notice)
 	manager.jump_requested.connect(jump_requested.emit)
@@ -76,7 +78,8 @@ func _ready() -> void:
 	status.get_node("Messages").pressed.connect(_toggle.bind("Messages"))
 	dock.get_node("home").pressed.connect(select_app.bind(&"home"))
 	dock.get_node("tasks").pressed.connect(_toggle.bind("Tasks"))
-	tasks.get_node("Clear").pressed.connect(_close_all)
+	tasks.get_node("Actions/Clear").pressed.connect(_close_all)
+	tasks.get_node("Actions/Return").pressed.connect(_dismiss)
 	desktop.get_node("Page/Edit").pressed.connect(_menu.bind(&""))
 	desktop.get_node("Page/Prev").pressed.connect(_turn.bind(-1))
 	desktop.get_node("Page/Next").pressed.connect(_turn.bind(1))
@@ -147,10 +150,15 @@ func select_app(id: StringName) -> void:
 		return
 	_direct = false
 	manager.history.clear()
+	manager.forward_history.clear()
 	_show(TabletOpenRequest.new(id))
 
 
 func _accepts(request: TabletOpenRequest) -> bool:
+	if request.app == &"codex" and not request.subject.is_empty() and request.page not in [&"search",&"group",&"saved"] and not _state.knowledge().can_open(request.subject):
+		return false
+	if request.app == &"codex" and request.previous.get("mode","") == "entry" and not _state.knowledge().can_open(request.previous.get("subject","")):
+		return false
 	if not manager.available(request.app):
 		return false
 	return request.station_id.is_empty() or request.station_id == _state.docked_station_id
@@ -160,13 +168,54 @@ func _navigate(request: TabletOpenRequest) -> void:
 	if not _accepts(request):
 		_notice("原站点已断开")
 		return
-	var origin := TabletOpenRequest.new(manager.active, request.source)
-	if manager.active == request.app and manager.active != &"home":
-		manager.snapshot()
-		origin.previous = _session.pages[manager.active]
-	manager.history.append(origin)
+	if manager.active == &"codex" and request.app == &"codex" and request.page == &"entry":
+		var current := manager.views.codex as CodexPage
+		if current.subject == request.subject and current.filter_id == String(request.filter_id): return
+	manager.forward_history.clear()
+	var origin := _history_entry(request.source,manager.active == request.app or manager.active == &"codex")
+	_remember(manager.history,origin)
 	_show(request)
 
+
+func _history_entry(source: StringName = &"link", with_snapshot := true) -> TabletOpenRequest:
+	var current := TabletOpenRequest.new(manager.active,source)
+	if with_snapshot and manager.active != &"home":
+		manager.snapshot()
+		current.previous = _session.pages[manager.active].duplicate(true)
+	if manager.definitions.has(manager.active) and manager.definitions[manager.active].service:
+		current.station_id = _options.get("station_id",&"")
+	return current
+
+
+func _remember(stack: Array[TabletOpenRequest], entry: TabletOpenRequest) -> void:
+	stack.append(entry)
+	if stack.size() > 50: stack.pop_front()
+
+
+func _travel(from: Array[TabletOpenRequest], to: Array[TabletOpenRequest], backward: bool) -> bool:
+	while not from.is_empty():
+		var next: TabletOpenRequest = from.pop_back()
+		if not _accepts(next): continue
+		var previous := _history_entry()
+		if _accepts(previous): _remember(to,previous)
+		_show(next)
+		if backward and next.source == &"message": _toggle("Messages")
+		return true
+	_update_forward_button()
+	return false
+
+
+func _update_forward_button() -> void:
+	var codex := get_active_app_node() as CodexPage
+	if codex:
+		if not codex.service.changed.is_connected(_update_forward_button):
+			codex.service.changed.connect(_update_forward_button)
+		codex.set_forward_available(manager.forward_history.any(_accepts))
+
+
+func _forward() -> void:
+	if not overlay.visible:
+		_travel(manager.forward_history,manager.history,false)
 
 func _show(request: TabletOpenRequest) -> void:
 	if not _accepts(request):
@@ -184,6 +233,7 @@ func _show(request: TabletOpenRequest) -> void:
 		screen.get_node(layer).visible = home.visible
 	var changed := manager.active != request.app
 	manager.open(request)
+	_update_forward_button()
 	if changed and _ready_for_input:
 		_animate_page()
 	_rebuild()
@@ -465,6 +515,7 @@ func _restore_focus(saved: WeakRef) -> void:
 
 
 func _show_tasks() -> void:
+	(tasks.get_node("Actions/Return") as Button).text = "返回桌面" if manager.active == &"home" else "返回当前应用"
 	var cards := tasks.get_node("Cards")
 	_clear(cards)
 	for id in _session.recent:
@@ -486,6 +537,7 @@ func _close(id: StringName) -> void:
 	var was_active := manager.active == id
 	manager.close(id)
 	manager.history.clear()
+	manager.forward_history.clear()
 	if manager.active == &"home":
 		home.show()
 		if was_active:
@@ -635,14 +687,8 @@ func _back() -> void:
 	elif focus and dock.is_ancestor_of(focus):
 		_restore_focus(_dock_focus)
 	elif not manager.history.is_empty():
-		var previous: TabletOpenRequest = manager.history.back()
-		if not _accepts(previous):
-			_notice("原站点已断开")
-			return
-		manager.history.pop_back()
-		_show(previous)
-		if previous.source == &"message":
-			_toggle("Messages")
+		if not _travel(manager.history,manager.forward_history,true):
+			_show(TabletOpenRequest.new(&"home"))
 	elif get_active_app_node().get("pending") == true:
 		get_active_app_node().cancel_pending()
 	elif _direct or manager.active == &"home":
@@ -744,6 +790,19 @@ func _paginate(step: int) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not _ready_for_input or is_queued_for_deletion():
+		return
+	# Only the shell consumes X1/X2. Forward is also available on the
+	# app the reader has just returned to (for example, Starmap).
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_XBUTTON1,MOUSE_BUTTON_XBUTTON2]:
+		if not overlay.visible and (manager.active == &"codex" or manager.forward_history.any(
+				func(item: TabletOpenRequest) -> bool: return item.app == &"codex")):
+			get_viewport().set_input_as_handled()
+			if event.pressed:
+				PlayerInputService.note_input(event)
+				if event.button_index == MOUSE_BUTTON_XBUTTON1:
+					if not manager.history.is_empty() and not _travel(manager.history,manager.forward_history,true):
+						_show(TabletOpenRequest.new(&"home"))
+				else: _forward()
 		return
 	PlayerInputService.note_input(event)
 	if event is InputEventJoypadMotion:

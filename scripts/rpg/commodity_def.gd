@@ -1,6 +1,9 @@
 class_name CommodityDef
 extends Resource
 
+## 编辑器中的专属知识库说明。
+@export var codex_notes: KnowledgeNotes
+
 ## 商品唯一标识。
 @export var id: StringName = &""
 ## 商品展示名称。

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="KnowledgeArticle" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_article.gd" id="A"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="N"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_section.gd" id="S"]
+
+[sub_resource type="Resource" id="one"]
+script = ExtResource("S")
+anchor = &"one"
+title = "示例"
+body = "在星图比较[[well/qiming_hub|启明港]]与边境的风险，再决定是否装满货舱。"
+
+[sub_resource type="Resource" id="two"]
+script = ExtResource("S")
+anchor = &"two"
+title = "边界"
+body = "安全、中危、高危是等级，不是战斗胜负或赔付承诺。"
+
+[sub_resource type="Resource" id="notes"]
+script = ExtResource("N")
+summary = "危险度概括空域风险，不预测单场遭遇。"
+references = PackedStringArray("well/qiming_hub", "well/shattered_rim")
+sections = Array[ExtResource("S")]([SubResource("one"), SubResource("two")])
+
+[resource]
+script = ExtResource("A")
+key = "mechanic/danger"
+title = "空域危险度"
+notes = SubResource("notes")

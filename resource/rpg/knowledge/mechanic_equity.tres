@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="KnowledgeArticle" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_article.gd" id="A"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="N"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_section.gd" id="S"]
+
+[sub_resource type="Resource" id="one"]
+script = ExtResource("S")
+anchor = &"one"
+title = "示例"
+body = "从公开的[[station/red_iron_station|矿业平台]]查看当前运营方，再在金融页查已披露股权。"
+
+[sub_resource type="Resource" id="two"]
+script = ExtResource("S")
+anchor = &"two"
+title = "边界"
+body = "运营方并非当然的政治控制者；未披露关系不能从公开界面反推。"
+
+[sub_resource type="Resource" id="notes"]
+script = ExtResource("N")
+summary = "经营设施、持有公司股份与政治控制是三种关系。"
+references = PackedStringArray("station/red_iron_station", "mechanic/trade")
+sections = Array[ExtResource("S")]([SubResource("one"), SubResource("two")])
+
+[resource]
+script = ExtResource("A")
+key = "mechanic/equity"
+title = "股权与披露"
+notes = SubResource("notes")

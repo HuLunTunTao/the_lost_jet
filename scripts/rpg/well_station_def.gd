@@ -1,6 +1,9 @@
 class_name WellStationDef
 extends Resource
 
+## 编辑器中的专属知识库说明。
+@export var codex_notes: KnowledgeNotes
+
 ## 全宇宙唯一站点 ID。
 @export var station_id: StringName
 ## 站点名称。
@@ -10,7 +13,12 @@ extends Resource
 ## 实体场景；留空使用标准站。
 @export var scene: PackedScene
 ## 不含交互组件的站点图像。
-@export var artwork: Texture2D = preload("res://resource/sprite/station/space_station.png")
+@export_file("*.png", "*.webp") var artwork_path := "res://resource/sprite/station/space_station.png"
+@export var artwork: Texture2D:
+	get:
+		if artwork == null and not artwork_path.is_empty():
+			artwork = load(artwork_path) as Texture2D
+		return artwork
 ## 初始运营公司。
 @export var company_id: StringName
 ## 是否开放接驳。

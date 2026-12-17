@@ -14,54 +14,17 @@ const STATION_GIRL_SHEET_PATH := "res://resource/sprite/rpg/station_girl_sheet.p
 
 
 static func build_commodities() -> Dictionary:
-	var items: Dictionary = {}
-	var list: Array[CommodityDef] = [
-		CommodityDef.make(
-			&"red_iron_ore",
-			"赤铁矿锭",
-			"赤铁矿带大批量粗炼的工业原料，启明港船厂常年缺货。",
-			95,
-			1,
-			&"mineral"
-		),
-		CommodityDef.make(
-			&"fusion_cell",
-			"廉价聚变电池",
-			"标称寿命十年的清仓电池，创业团队最爱的降本增效神器。",
-			140,
-			1,
-			&"energy"
-		),
-		CommodityDef.make(
-			&"compute_chip",
-			"星网算力芯片",
-			"启明港科技园过剩的 AI 加速卡，矿区自动化钻机抢着要。",
-			230,
-			1,
-			&"tech"
-		),
-		CommodityDef.make(
-			&"synth_milk_tea",
-			"合规合成奶茶原浆",
-			"空间站社畜续命硬通货，在碎星边缘黑市能卖出离谱高价。",
-			175,
-			1,
-			&"luxury"
-		),
-	]
-	for item in list:
+	var items := {}
+	for path: String in ["res://resource/rpg/commodities/red_iron_ore.tres", "res://resource/rpg/commodities/fusion_cell.tres", "res://resource/rpg/commodities/compute_chip.tres", "res://resource/rpg/commodities/synth_milk_tea.tres"]:
+		var item := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as CommodityDef
 		items[item.id] = item
 	return items
 
 
 static func build_gravity_wells() -> Dictionary:
 	var wells := {}
-	for template: GravityWellDef in [
-		preload("res://resource/rpg/wells/qiming_hub.tres"),
-		preload("res://resource/rpg/wells/red_iron_belt.tres"),
-		preload("res://resource/rpg/wells/shattered_rim.tres"),
-	]:
-		var well := template.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL) as GravityWellDef
+	for path: String in WorldCatalogPaths.WELLS:
+		var well := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GravityWellDef
 		wells[well.well_id] = well
 	return wells
 

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="KnowledgeArticle" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_article.gd" id="A"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="N"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_section.gd" id="S"]
+
+[sub_resource type="Resource" id="one"]
+script = ExtResource("S")
+anchor = &"one"
+title = "示例"
+body = "去[[well/red_iron_belt|矿区]]观察运货商队，抵达一站和完成交割是不同的阶段。"
+
+[sub_resource type="Resource" id="two"]
+script = ExtResource("S")
+anchor = &"two"
+title = "边界"
+body = "商队按路线推进；玩家的直达跃迁不代表货船能跳过路线或立刻送达。"
+
+[sub_resource type="Resource" id="notes"]
+script = ExtResource("N")
+summary = "货物离开仓库后，还要经过出港、航行和接驳。"
+references = PackedStringArray("well/red_iron_belt", "mechanic/jump")
+sections = Array[ExtResource("S")]([SubResource("one"), SubResource("two")])
+
+[resource]
+script = ExtResource("A")
+key = "mechanic/convoys"
+title = "商队如何运货"
+notes = SubResource("notes")

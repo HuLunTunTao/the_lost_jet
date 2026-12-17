@@ -1,0 +1,101 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/codex/codex.gd" id="1"]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/codex/field_diagram.gd" id="Diagram"]
+
+[node name="Codex" type="VBoxContainer"]
+script = ExtResource("1")
+theme_override_constants/separation = 12
+
+[node name="Toolbar" type="HBoxContainer" parent="."]
+
+[node name="Back" type="Button" parent="Toolbar"]
+unique_name_in_owner = true
+text = "‹ 返回"
+
+[node name="Forward" type="Button" parent="Toolbar"]
+unique_name_in_owner = true
+text = "前进 ›"
+disabled = true
+
+[node name="Catalog" type="Button" parent="Toolbar"]
+unique_name_in_owner = true
+text = "目录"
+
+[node name="Saved" type="Button" parent="Toolbar"]
+unique_name_in_owner = true
+text = "收藏夹"
+toggle_mode = true
+
+[node name="Search" type="LineEdit" parent="Toolbar"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+placeholder_text = "搜索公开资料…"
+clear_button_enabled = true
+
+[node name="Star" type="Button" parent="Toolbar"]
+unique_name_in_owner = true
+text = "加入收藏"
+
+[node name="Panes" type="HBoxContainer" parent="."]
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="Directory" type="ScrollContainer" parent="Panes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240,0)
+horizontal_scroll_mode = 0
+
+[node name="Sidebar" type="VBoxContainer" parent="Panes/Directory"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="Scroll" type="ScrollContainer" parent="Panes"]
+unique_name_in_owner = true
+horizontal_scroll_mode = 0
+follow_focus = true
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Columns" type="VBoxContainer" parent="Panes/Scroll"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="Heading" type="VBoxContainer" parent="Panes/Scroll/Columns"]
+unique_name_in_owner = true
+
+[node name="Body" type="VBoxContainer" parent="Panes/Scroll/Columns"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="Aside" type="ScrollContainer" parent="Panes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(350,0)
+horizontal_scroll_mode = 0
+
+[node name="Info" type="VBoxContainer" parent="Panes/Aside"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="Media" type="Control" parent="Panes/Aside/Info"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0,240)
+size_flags_horizontal = 3
+script = ExtResource("Diagram")
+mouse_filter = 2
+
+[node name="FactCard" type="PanelContainer" parent="Panes/Aside/Info"]
+unique_name_in_owner = true
+
+[node name="Facts" type="Label" parent="Panes/Aside/Info/FactCard"]
+unique_name_in_owner = true
+autowrap_mode = 3
+
+[node name="Contents" type="VBoxContainer" parent="Panes/Aside/Info"]
+unique_name_in_owner = true

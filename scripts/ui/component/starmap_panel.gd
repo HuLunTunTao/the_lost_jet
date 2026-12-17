@@ -1,6 +1,8 @@
 class_name StarmapPanel
 extends Control
 
+signal knowledge_requested(key: String, filter: String)
+
 const LayoutSolver := preload("res://scripts/ui/component/starmap_layout.gd")
 const WELL_SCENE := preload("res://scene/ui/component/tablet/app/starmap/well_node.tscn")
 const MARK_SCENE := preload("res://scene/ui/component/tablet/app/starmap/well_mark.tscn")
@@ -31,8 +33,6 @@ var show_motion := true
 var animate_markers := true
 var _hover_id: StringName
 var _active_icons: Array[StringName] = []
-var _live: WellPreviewRenderer
-var _live_target: StringName
 var _motion_time := 0.0
 var _traffic_limit := 12
 var _detail_label: Label
@@ -64,8 +64,10 @@ var zoom_progress: float:
 var _pan := Vector2.ZERO
 
 
-func setup(state: UniverseState, can_jump: bool, _embedded: bool = false, jump_range_hops: int = 1) -> void:
+func setup(state: UniverseState, can_jump: bool, _embedded: bool = false, jump_range_hops: int = 1, shared: WellVisualService = null) -> void:
 	_state = state
+	_visuals = shared
+	_local_visuals = RpgSession.state != state
 	_can_jump = can_jump
 	_selected_well_id = state.current_well_id
 	set_jump_range(jump_range_hops)
@@ -136,16 +138,17 @@ func _ready() -> void:
 	$Layout/Chart/Header/Home.pressed.connect(_center_here)
 	$Layout/Chart/Header/Fit.pressed.connect(_fit_map)
 	_detail_label = %Summary
-	if RpgSession.state == _state:
-		_visuals = RpgSession.visual_service()
-	else:
-		_visuals = WellVisualService.new()
-		_local_visuals = true
-		add_child(_visuals)
-		_visuals.bind(_state)
+	if not _visuals:
+		if RpgSession.state == _state:
+			_visuals = RpgSession.visual_service()
+		else:
+			_visuals = WellVisualService.new()
+			add_child(_visuals)
+			_visuals.bind(_state)
 	_visuals.attach_consumer(self)
 	_visuals.ready_texture.connect(_on_texture)
 	_state.well_changed.connect(_on_well_change)
+	_state.knowledge_changed.connect(refresh,CONNECT_DEFERRED)
 	visibility_changed.connect(_visibility)
 	_jump_btn = $Layout/Side/Jump
 	_jump_btn.pressed.connect(_on_jump_pressed)
@@ -356,7 +359,6 @@ func _on_well_change(id: StringName, flags: int) -> void:
 		_set_icon(id,_visuals.get_icon(id))
 		_visuals.request_icon(id)
 	if id == _selected_well_id:
-		if flags & (UniverseState.Change.OBJECTS | UniverseState.Change.PREVIEW): _stop_live()
 		_refresh_selection()
 
 
@@ -371,35 +373,11 @@ func _set_icon(id: StringName, tex: Texture2D) -> void:
 func _on_texture(gen: int, id: StringName, kind: StringName, _version: int) -> void:
 	if gen != _visuals.generation or not is_visible_in_tree() or not _well_buttons.has(id): return
 	if kind == &"icon": _set_icon(id,_visuals.get_icon(id))
-	elif kind == &"preview" and id == _selected_well_id: _show_portrait(_state.get_well(id))
+
 
 
 func _show_portrait(well: GravityWellDef) -> void:
-	var art := $Layout/Side/Portrait/Artwork as TextureRect
-	_visuals.pin_preview(self,well.well_id)
-	if _live_target == well.well_id and _live: return
-	_stop_live()
-	art.texture = _visuals.get_preview(well.well_id)
-	_visuals.request_preview(well.well_id)
-	if well.visual.custom_portrait or not show_motion or DisplayServer.get_name() == "headless" or not is_visible_in_tree():
-		return
-	_live = WellVisualService.RENDERER.instantiate()
-	add_child(_live)
-	_live_target = well.well_id
-	_live.configure(_visuals.descriptor(well.well_id,&"preview"), Vector2i(512,256), true)
-	var instance := _live
-	await RenderingServer.frame_post_draw
-	if is_instance_valid(instance) and _live == instance and is_visible_in_tree():
-		art.texture = instance.get_texture()
-
-
-func _stop_live() -> void:
-	if is_instance_valid(_live):
-		_live.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		_live.queue_free()
-	_live = null
-	_live_target = &""
-
+	($Layout/Side/Portrait as FieldDiagram).configure(_state,KnowledgeRef.key("well",well.well_id),_visuals)
 
 func _hover(id: StringName) -> void:
 	var old := _hover_id
@@ -415,7 +393,6 @@ func _visibility() -> void:
 		_visuals.attach_consumer(self)
 		refresh()
 	else:
-		_stop_live()
 		_visuals.detach_consumer(self)
 
 
@@ -460,7 +437,7 @@ func _refresh_selection() -> void:
 	_show_portrait(target)
 	%Destination.text = target.display_name
 	var hop_label := %Status.get_node("Value") as Label
-	var reach_label := %Status.get_node("Caption") as Label
+	var reach_label := %Status.get_node("Caption") as KnowledgeLink
 	hop_label.text = hop
 	reach_label.text = reach if not reach.is_empty() else " "
 	hop_label.add_theme_color_override("font_color", status_tint)
@@ -468,17 +445,27 @@ func _refresh_selection() -> void:
 	var faction := _state.get_controlling_faction(target.well_id)
 	var danger := _state.get_well_danger(target.well_id)
 	%Subtitle.text = target.subtitle
-	(%ControlFaction.get_node("Value") as Label).text = faction.display_name if faction else "归属未定"
-	(%StationOperator.get_node("Value") as Label).text = _operator_label(target)
+	(%ControlFaction.get_node("Value") as KnowledgeLink).text = faction.display_name if faction else "归属未定"
+	(%StationOperator.get_node("Value") as KnowledgeLink).text = _operator_label(target)
 	(%ControlFaction.get_node("Artwork") as TextureRect).texture = faction.badge if faction and faction.badge else NEUTRAL_BADGE
 	(%StationOperator.get_node("Artwork") as TextureRect).texture = COMPANY_BADGES.get(_state.get_station_operator(target.primary_station_id), NEUTRAL_BADGE)
 	var danger_label := %DangerBadge.get_node("Value") as Label
 	danger_label.text = ["安全", "中危", "高危"][danger] if danger in [0, 1, 2] else "未知"
 	danger_label.add_theme_color_override("font_color", DANGER_COLORS[danger] if danger in [0, 1, 2] else Color("#8996a3"))
-	(%Bodies.get_node("Stars/Value") as Label).text = str(target.stars.size())
-	(%Bodies.get_node("Planets/Value") as Label).text = str(target.planets.size())
-	(%Bodies.get_node("Facilities/Value") as Label).text = str(target.stations.size())
-	(%MainStation.get_node("Value") as Label).text = target.station_name if target.primary() else "无主站"
+	(%Bodies.get_node("Stars/Value") as KnowledgeLink).text = str(target.stars.size())
+	(%Bodies.get_node("Planets/Value") as KnowledgeLink).text = str(target.planets.size())
+	(%Bodies.get_node("Facilities/Value") as KnowledgeLink).text = str(target.stations.size())
+	(%MainStation.get_node("Value") as KnowledgeLink).text = target.station_name if target.primary() else "无主站"
+	var wk := KnowledgeRef.key("well",target.well_id)
+	var sk := KnowledgeRef.key("station",target.primary_station_id)
+	_bind_knowledge(%Destination,wk)
+	_bind_knowledge(%MainStation.get_node("Value"),sk)
+	_bind_knowledge(%ControlFaction.get_node("Value"),KnowledgeRef.key("faction",faction.id) if faction else "")
+	_bind_knowledge(%StationOperator.get_node("Value"),KnowledgeRef.key("company",_state.get_station_operator(target.primary_station_id)))
+	_bind_knowledge(%Status.get_node("Caption"),"mechanic/jump")
+	_bind_knowledge(%DangerBadge.get_node("Caption"),"mechanic/danger")
+	for row: Array in [["Stars","star",target.stars],["Planets","planet",target.planets],["Facilities","station",target.stations]]:
+		_bind_knowledge(%Bodies.get_node(row[0]+"/Value"),wk if not row[2].is_empty() else "",row[1])
 	_detail_label.text = target.summary if not target.summary.is_empty() else "暂无简述"
 	_choose_motion()
 	var decision := JumpRules.evaluate(_state.wells, _reach, target.well_id, jump_range, _can_jump)
@@ -738,3 +725,8 @@ class _MapBackdrop:
 			draw_multiline(_closed_lanes, Color(0.1, 0.16, 0.18, 1.0), -1.0, false)
 		if not _open_lanes.is_empty():
 			draw_multiline(_open_lanes, Color(0.18, 0.45, 0.48, 1.0), -1.0, false)
+
+
+func _bind_knowledge(link: KnowledgeLink,k: String,filter := "") -> void:
+	var allowed := not knowledge_requested.get_connections().is_empty() and not k.is_empty() and _state.knowledge().can_open(k)
+	link.configure(k,knowledge_requested.emit,allowed,filter)

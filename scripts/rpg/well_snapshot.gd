@@ -10,6 +10,20 @@ static func values_of(resource: Resource) -> Dictionary:
 	return result
 
 
+static func _star_layer(star: WellStarDef) -> Dictionary:
+	var look := values_of(star)
+	for key in ["id", "display_name", "position", "offset", "diameter", "codex_notes"]:
+		look.erase(key)
+	return {"id": star.id, "kind": "star", "position": star.position, "offset": star.offset, "diameter": star.diameter, "look": look}
+
+
+static func single_star(w: GravityWellDef, id: StringName) -> Dictionary:
+	for star in w.stars:
+		if star.id == id:
+			return {"focus": id, "layers": [_star_layer(star)], "kind": &"star", "id": w.well_id}
+	return {}
+
+
 static func resolve(w: GravityWellDef, kind: StringName) -> Dictionary:
 	var items := {}
 	var planets: Array[Dictionary] = []
@@ -20,10 +34,7 @@ static func resolve(w: GravityWellDef, kind: StringName) -> Dictionary:
 		items[p.id] = d
 		planets.append(d)
 	for star in w.stars:
-		var look := values_of(star)
-		for key in ["id", "display_name", "position", "offset", "diameter"]:
-			look.erase(key)
-		var d := {"id": star.id, "kind": "star", "position": star.position, "offset": star.offset, "diameter": star.diameter, "look": look}
+		var d := _star_layer(star)
 		items[star.id] = d
 		stars.append(d)
 	for station in w.stations:
@@ -46,19 +57,15 @@ static func resolve(w: GravityWellDef, kind: StringName) -> Dictionary:
 		if focus.is_empty() and not group.is_empty():
 			focus = group[0]
 	var layers: Array[Dictionary] = []
-	if not focus.is_empty():
-		layers.append(focus)
 	if preview:
-		var others := 0
-		for d in stars + planets:
-			if d != focus and others < 2:
-				layers.append(d)
-				others += 1
-		var facilities := 0
-		for d in stations:
-			if d != focus and facilities < 2:
-				layers.append(d)
-				facilities += 1
+		var seen := {}
+		for d in stars + planets + stations:
+			if seen.has(d.id):
+				continue
+			seen[d.id] = true
+			layers.append(d)
+	elif not focus.is_empty():
+		layers.append(focus)
 	var result := {"focus": focus.get("id", &""), "layers": layers, "kind": kind, "id": w.well_id}
 	if preview:
 		result["composition"] = w.visual.composition.duplicate(true)

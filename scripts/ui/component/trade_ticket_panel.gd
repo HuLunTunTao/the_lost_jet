@@ -4,6 +4,8 @@ extends PanelContainer
 ## 交易单：列表选中商品后，在这里设定买卖方向与数量并查看逐件定价明细。
 ## 行情只通过 UniverseState 的只读预览获取，本组件不自行推算价格或改动市场。
 
+signal knowledge_requested(key: String, filter: String)
+
 signal trade_completed(message: String)
 
 const INK := Color("#ffe9bb")
@@ -21,7 +23,7 @@ var _formula_open: bool = false
 
 var _empty_label: Label
 var _body_scroll: ScrollContainer
-var _name_label: Label
+var _name_label: KnowledgeLink
 var _market_label: Label
 var _buy_mode_btn: Button
 var _sell_mode_btn: Button
@@ -126,6 +128,7 @@ func refresh() -> void:
 	_body_scroll.visible = true
 	_confirm_btn.visible = true
 
+	_name_label.configure(KnowledgeRef.key("commodity",_selected),knowledge_requested.emit,not knowledge_requested.get_connections().is_empty())
 	_name_label.text = def.display_name
 	_market_label.text = "站内库存 %d  ·  目标库存 %d  ·  你持有 %d" % [
 		market.stock_of(_selected),

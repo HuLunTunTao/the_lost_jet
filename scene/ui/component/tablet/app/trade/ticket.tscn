@@ -1,6 +1,8 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/codex/knowledge_link.gd" id="KLink"]
 [ext_resource type="Script" path="res://scripts/ui/component/trade_ticket_panel.gd" id="1"]
+
 
 [node name="Ticket" type="PanelContainer"]
 size_flags_horizontal = 3
@@ -30,7 +32,8 @@ follow_focus = true
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="Name" type="Label" parent="Layout/Scroll/Body"]
+[node name="Name" type="LinkButton" parent="Layout/Scroll/Body"]
+script = ExtResource("KLink")
 text = ""
 theme_override_colors/font_color = Color(0.57,0.8,0.69,1)
 theme_override_font_sizes/font_size = 26

@@ -5,6 +5,8 @@ extends Control
 
 
 signal closed
+signal knowledge_requested(key: String, filter: String)
+
 signal refit_changed(message: String)
 
 var _state: UniverseState
@@ -103,7 +105,12 @@ func refresh() -> void:
 		card.name = wid
 		_weapon_shop_box.add_child(card)
 		var lbl := card.get_node("Body/Detail") as Label
-		lbl.text = "%s (%d 信用点)\n%s · 伤害 %d · 冷却 %.2fs" % [wdef.display_name, price, String(entry["summary"]), wdef.damage, wdef.cooldown]
+		var name_link := KnowledgeLink.new()
+		name_link.text = wdef.display_name
+		name_link.configure(KnowledgeRef.key("weapon",wid),knowledge_requested.emit,not knowledge_requested.get_connections().is_empty())
+		card.get_node("Body").add_child(name_link)
+		card.get_node("Body").move_child(name_link,0)
+		lbl.text = "价格 %d 信用点\n%s · 伤害 %d · 冷却 %.2fs" % [price, String(entry["summary"]), wdef.damage, wdef.cooldown]
 		lbl.add_theme_color_override("font_color", Color("#f3e7cc") if accepted else Color("#ef9477"))
 
 		var buy_btn := card.get_node("Body/Action") as Button
@@ -154,7 +161,12 @@ func refresh() -> void:
 		_ship_hangar_box.add_child(card)
 
 		var sl := card.get_node("Body/Detail") as Label
-		sl.text = "%s\n货舱 %d 格 · %s" % [String(sinfo["name"]), int(sinfo["cargo_capacity"]), String(sinfo["summary"])]
+		var name_link := KnowledgeLink.new()
+		name_link.text = str(sinfo.name)
+		name_link.configure(KnowledgeRef.key("ship",sid),knowledge_requested.emit,not knowledge_requested.get_connections().is_empty())
+		card.get_node("Body").add_child(name_link)
+		card.get_node("Body").move_child(name_link,0)
+		sl.text = "货舱 %d 格 · %s" % [int(sinfo["cargo_capacity"]), String(sinfo["summary"])]
 
 		var sbtn := card.get_node("Body/Action") as Button
 		sbtn.custom_minimum_size = Vector2(0.0, 40.0)

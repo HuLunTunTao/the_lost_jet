@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="KnowledgeArticle" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_article.gd" id="A"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="N"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_section.gd" id="S"]
+
+[sub_resource type="Resource" id="one"]
+script = ExtResource("S")
+anchor = &"one"
+title = "示例"
+body = "在改装页先选槽位，再比较[[weapon/rapid_gun|速射机炮]]与舰体接受的尺寸。"
+
+[sub_resource type="Resource" id="two"]
+script = ExtResource("S")
+anchor = &"two"
+title = "边界"
+body = "尺寸不符不能装配；不要直接比较弹体单发伤害和持续光束的数字。"
+
+[sub_resource type="Resource" id="notes"]
+script = ExtResource("N")
+summary = "发射方式、伤害类型与尺寸分别控制不同规则。"
+references = PackedStringArray("weapon/rapid_gun", "ship/starter_fighter")
+sections = Array[ExtResource("S")]([SubResource("one"), SubResource("two")])
+
+[resource]
+script = ExtResource("A")
+key = "mechanic/loadout"
+title = "槽位与武器规格"
+notes = SubResource("notes")

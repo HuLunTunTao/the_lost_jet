@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="CommodityDef" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/commodity_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"compute_chip"
+display_name = "星网算力芯片"
+description = "启明港科技园过剩的 AI 加速卡，矿区自动化钻机抢着要。"
+base_price = 230
+cargo_volume = 1
+category = &"tech"

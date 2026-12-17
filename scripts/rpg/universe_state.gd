@@ -50,6 +50,25 @@ var recruited_wingmates: Array[StringName] = []
 ## 静态与动态世界数据。
 var commodities: Dictionary = {}
 var wells: Dictionary = {}
+var _retired_station_ids := {}
+var _station_serial := 0
+var _knowledge: KnowledgeService
+signal knowledge_changed
+
+func knowledge() -> KnowledgeService:
+	if not _knowledge:
+		_knowledge = KnowledgeService.new(self)
+	return _knowledge
+
+func allocate_station_id() -> StringName:
+	var candidate: StringName
+	while true:
+		_station_serial += 1
+		candidate = StringName("dynamic_%d" % _station_serial)
+		if not _stations.has(candidate) and not _retired_station_ids.has(candidate):
+			break
+	return candidate
+
 signal well_changed(well_id: StringName, flags: int)
 signal topology_changed
 enum Change { INFO = 1, ICON = 2, PREVIEW = 4, OBJECTS = 8 }
@@ -114,6 +133,7 @@ func reveal_intel(price: int) -> String:
 		return "信用点不足"
 	ledger.external("player", -price, "情报")
 	equity.revealed = true
+	knowledge_changed.emit()
 	feed.post(self, EconomyEvent.new(&"intel", &"shattered_freeport", 0, "黑匣子揭露碎星离岸 SPV 的代持关系"))
 	return "星查查已解锁碎星离岸 SPV"
 
@@ -125,6 +145,8 @@ static func create_new(seed_value: int = 47) -> UniverseState:
 	state.markets = RpgCatalog.build_markets(state.commodities, state.wells)
 	state.ship_catalog = RpgCatalog.build_ship_catalog()
 	state.weapon_shop = RpgCatalog.build_weapon_shop()
+	for row: Dictionary in state.weapon_shop:
+		(row.loadout as WeaponLoadout).catalog_id = row.id
 	state.wingmate_catalog = RpgCatalog.build_wingmate_catalog()
 	state.quests = RpgCatalog.build_quests()
 
@@ -222,7 +244,7 @@ func touch_appearance(wid: StringName, flags := Change.ICON | Change.PREVIEW) ->
 
 func add_station(wid: StringName, station: WellStationDef) -> bool:
 	var well := get_well(wid)
-	if not well or not station: return false
+	if not well or not station or _retired_station_ids.has(station.station_id): return false
 	well.stations.append(station)
 	var errors := reindex_world()
 	if not errors.is_empty():
@@ -241,6 +263,8 @@ func remove_station(id: StringName) -> bool:
 	well.stations.erase(station)
 	if well.primary_station_id == id:
 		well.primary_station_id = &""
+	_retired_station_ids[id] = true
+	markets.erase(id)
 	_stations.erase(id)
 	_station_wells.erase(id)
 	if well.visual.icon_target_id == id:
@@ -282,7 +306,7 @@ func reindex_world() -> PackedStringArray:
 				continue
 			targets[body.id] = true
 		for station in w.stations:
-			if not station or station.station_id == &"" or not station.position.is_finite() or targets.has(station.station_id) or owners.has(station.station_id):
+			if not station or station.station_id == &"" or not station.position.is_finite() or targets.has(station.station_id) or owners.has(station.station_id) or _retired_station_ids.has(station.station_id):
 				errors.append("%s.stations" % key)
 				continue
 			targets[station.station_id] = true
@@ -397,6 +421,7 @@ func buy_commodity(station_id: StringName, commodity_id: StringName, quantity: i
 	ledger.external("player", -spent, "商品采购")
 	cargo[commodity_id] = cargo_qty(commodity_id) + quantity
 	_sync_cargo_quests()
+	market_changed.emit()
 	return {"ok": true, "spent": spent, "quantity": quantity}
 
 
@@ -417,6 +442,7 @@ func sell_commodity(station_id: StringName, commodity_id: StringName, quantity: 
 	else:
 		cargo[commodity_id] = left
 	_sync_cargo_quests()
+	market_changed.emit()
 	return {"ok": true, "gain": gain, "quantity": quantity}
 
 
@@ -561,6 +587,7 @@ func buy_or_switch_ship(ship_id: StringName) -> Dictionary:
 		else:
 			active_ship_hp = active_loadout().hp_max
 			active_ship_weapon_ammo = [-1, -1, -1, -1]
+	knowledge_changed.emit()
 	return {"ok": true, "ship_name": String(info["name"])}
 
 
@@ -608,6 +635,7 @@ func recruit_wingmate(wingmate_id: StringName) -> Dictionary:
 	recruited_wingmates.append(wingmate_id)
 	if people.has(wingmate_id):
 		people[wingmate_id].known = true
+		knowledge_changed.emit()
 		people[wingmate_id].job = "随队"
 	push_news("佣兵动态", "前大厂机师 %s 正式签约加入自由编队" % String(info["name"]), "小蓝表示：只要按时打款，护航绝不摸鱼。")
 	return {"ok": true, "spent": cost, "name": String(info["name"])}
@@ -661,6 +689,7 @@ func turn_in_quest(quest_id: StringName) -> Dictionary:
 		push_news("赏金结算", "碎星边缘清剿悬赏已由小方结清", "海盗频道吐槽：现在连自由舰长都带护航编队了？")
 	ledger.external("player", q.reward_credits, "任务奖励")
 	q.status = RpgQuestState.Status.COMPLETED
+	knowledge_changed.emit()
 	return {"ok": true, "reward": q.reward_credits, "note": q.reward_note}
 
 

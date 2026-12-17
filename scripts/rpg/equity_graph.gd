@@ -20,7 +20,12 @@ var owners: Dictionary = {
 }
 var control: Dictionary = {"startup":"xingjian"}
 var operates: Dictionary = {}
-var revealed := false
+signal disclosure_changed
+var revealed := false:
+	set(value):
+		if revealed == value: return
+		revealed = value
+		disclosure_changed.emit()
 var _cache: Dictionary = {}
 var _investments: Dictionary = {}
 var revision := 0

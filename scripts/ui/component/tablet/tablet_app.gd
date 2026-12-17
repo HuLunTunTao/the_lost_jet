@@ -17,6 +17,7 @@ const FIELDS := {
 		"_shipping_choice"
 	],
 	"contacts": ["selected", "query"],
+	"codex": ["mode","subject","category","query","filter_id","offset","anchor","section_offset","within","tag"],
 	"starmap": ["_selected_well_id"],
 	"trade": ["_selected", "_sort_key", "_sort_ascending"],
 	"refit": ["_selected_slot"],
@@ -24,6 +25,7 @@ const FIELDS := {
 
 
 static func snapshot(id: StringName, view: Control) -> Dictionary:
+	if view is CodexPage: view.capture_position()
 	var data := {"scroll": {}}
 	for key in FIELDS.get(id, []):
 		data[key] = view.get(key)
@@ -32,6 +34,10 @@ static func snapshot(id: StringName, view: Control) -> Dictionary:
 	var focus := view.get_viewport().gui_get_focus_owner()
 	if focus and view.is_ancestor_of(focus):
 		data.focus = view.get_path_to(focus)
+	if view is StarmapPanel:
+		data.map_zoom = view._zoom
+		data.map_pan = view._pan
+		data.map_icons = view._show_icons
 	if view is SpaceNetPanel:
 		data.net_tab = view.state.net_tab
 		data.ticker = view.exchange.ticker
@@ -79,9 +85,18 @@ static func resume(id: StringName, view: Control, data: Dictionary, fresh: bool)
 		elif id == &"enterprise":
 			view.company_name.text = data.draft
 			view.capital.value = data.capital
+	if view is StarmapPanel and data.has("map_zoom"):
+		view._zoom = data.map_zoom
+		view._zoom_target = view._zoom
+		view._pan = data.map_pan
+		view.set_icons_visible(data.map_icons)
+		view._layout_well_buttons()
 	for path in data.get("scroll", {}):
 		if view.has_node(path):
 			view.get_node(path).set_deferred("scroll_vertical", data.scroll[path])
+
+	if view is CodexPage and view.mode == "entry" and data.has("anchor"):
+		view.restore_position.call_deferred(view.subject,data.anchor,data.section_offset)
 
 
 static func suspend(view: Control) -> void:

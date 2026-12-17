@@ -18,5 +18,12 @@ columns = 3
 theme_override_constants/h_separation = 16
 theme_override_constants/v_separation = 16
 
-[node name="Clear" type="Button" parent="Body"]
+[node name="Actions" type="HBoxContainer" parent="Body"]
+alignment = 2
+theme_override_constants/separation = 12
+
+[node name="Return" type="Button" parent="Body/Actions"]
+text = "返回当前应用"
+
+[node name="Clear" type="Button" parent="Body/Actions"]
 text = "全部关闭"

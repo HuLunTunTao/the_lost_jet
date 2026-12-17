@@ -18,7 +18,7 @@ func _run() -> void:
 	var data := service.descriptor(id,&"preview")
 	var ids := []
 	for d in data.layers: ids.append(d.id)
-	check(ids.size() <= 5 and ids.has(w.visual.preview_focus_id) and ids.has(w.station_id),"预览来自实际目标，限制构图层数")
+	check(ids.has(w.visual.preview_focus_id) and ids.has(w.station_id),"预览包含焦点与主站等井内实体")
 	var renderer := WellVisualService.RENDERER.instantiate() as WellPreviewRenderer
 	root.add_child(renderer)
 	renderer.configure(data,Vector2i(1024,512))

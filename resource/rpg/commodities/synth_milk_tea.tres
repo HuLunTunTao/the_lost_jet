@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="CommodityDef" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/commodity_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"synth_milk_tea"
+display_name = "合规合成奶茶原浆"
+description = "空间站社畜续命硬通货，在碎星边缘黑市能卖出离谱高价。"
+base_price = 175
+cargo_volume = 1
+category = &"luxury"

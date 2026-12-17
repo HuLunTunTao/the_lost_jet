@@ -6,10 +6,10 @@ signal ready_texture(generation: int, id: StringName, kind: StringName, version:
 const RENDERER := preload("res://scene/ui/component/starmap/well_preview_renderer.tscn")
 const DIR := "user://well_visuals_v1/"
 const DISK_LIMIT := 256 * 1024 * 1024
-const SIZE := {&"icon": Vector2i(128,128), &"preview": Vector2i(1024,512), &"atlas": Vector2i(128,128)}
+const SIZE := {&"icon": Vector2i(128,128), &"preview": Vector2i(1024,512), &"atlas": Vector2i(128,128), &"star": Vector2i(512,512)}
 const ASSET_DIGEST := preload("res://resource/rpg/well_visuals/asset_digests.gd")
 const PUBLISHED := preload("res://resource/rpg/well_visuals/manifest.tres")
-var limits := {&"icon": 32 << 20, &"preview": 32 << 20, &"atlas": 16 << 20}
+var limits := {&"icon": 32 << 20, &"preview": 32 << 20, &"atlas": 16 << 20, &"star": 16 << 20}
 var stats := {"renders":0, "memory":0, "disk":0, "published":0, "evictions":0, "peak_queue":0, "headless":0}
 var generation := 0
 var state: UniverseState
@@ -28,8 +28,34 @@ var _watches: Array = []
 var cache_root := DIR
 
 
-func pin_preview(consumer: Node, id: StringName) -> void:
-	_pins[consumer.get_instance_id()] = id
+func pin_preview(consumer: Node, id: StringName, panel_size: Vector2 = Vector2.ZERO) -> void:
+	_pins[consumer.get_instance_id()] = {"id": id, "panel": panel_size}
+
+
+func panel_render_dims(panel: Vector2, kind: StringName) -> Vector2i:
+	if panel.x < 16.0 or panel.y < 16.0 or not SIZE.has(kind):
+		return SIZE[kind]
+	var long_edge := 1024 if kind == &"preview" else 512
+	var aspect := panel.x / panel.y
+	if aspect >= 1.0:
+		return Vector2i(long_edge, maxi(64, int(round(float(long_edge) / aspect))))
+	return Vector2i(maxi(64, int(round(float(long_edge) * aspect))), long_edge)
+
+
+func _consumer_render_dims(consumer: Node, kind: StringName) -> Vector2i:
+	if consumer:
+		var pin: Variant = _pins.get(consumer.get_instance_id())
+		if pin is Dictionary:
+			return panel_render_dims(pin.get("panel", Vector2.ZERO), kind)
+	return SIZE[kind]
+
+
+func _pinned_preview_ids() -> Array:
+	var ids: Array = []
+	for pin: Variant in _pins.values():
+		if pin is Dictionary:
+			ids.append(pin.get("id"))
+	return ids
 
 
 func clear_test_cache() -> bool:
@@ -110,7 +136,9 @@ func detach_consumer(consumer: Node) -> void:
 	_pins.erase(consumer.get_instance_id())
 	if _consumers.is_empty():
 		_queue.clear()
-		if is_instance_valid(_renderer): _renderer.clear()
+		# Switching from map to Codex in one frame may reattach to the
+		# same in-flight render. Don't clear it before the readback resolves.
+		if not _busy and is_instance_valid(_renderer): _renderer.clear()
 		set_process(false)
 
 
@@ -123,19 +151,29 @@ func invalidate(id: StringName, flags: int) -> void:
 		if w:
 			for p in w.stations:
 				if p.artwork: _asset_hashes.erase(p.artwork.resource_path)
-	for kind: StringName in SIZE:
-		if not (flags & (UniverseState.Change.PREVIEW if kind == &"preview" else UniverseState.Change.ICON)) and not (flags & UniverseState.Change.OBJECTS):
+	# A scoped star key differs from a well ID; invalidate only its owning well.
+	if flags & (UniverseState.Change.ICON | UniverseState.Change.PREVIEW | UniverseState.Change.OBJECTS):
+		for slot_id: String in _slots.keys():
+			var slot: Dictionary = _slots[slot_id]
+			if slot.kind == &"star" and slot.snap.id == id:
+				_queue.erase(slot.key)
+				_slots.erase(slot_id)
+	for kind: StringName in [&"icon",&"preview",&"atlas",&"star"]:
+		if kind == &"star":
+			if not (flags & (UniverseState.Change.ICON | UniverseState.Change.PREVIEW | UniverseState.Change.OBJECTS)):
+				continue
+		elif not (flags & (UniverseState.Change.PREVIEW if kind == &"preview" else UniverseState.Change.ICON)) and not (flags & UniverseState.Change.OBJECTS):
 			continue
-		var key := _slot_id(id,kind)
-		if _slots.has(key):
-			var old: Dictionary = _slots[key]
-			_queue.erase(old.key)
-			_slots.erase(key)
-			_sequence += 1
+		for slot_id: String in _slots.keys():
+			var old: Dictionary = _slots[slot_id]
+			if old.get("id") == id and old.get("kind") == kind:
+				_queue.erase(old.key)
+				_slots.erase(slot_id)
+		_sequence += 1
 
 
-func _slot_id(id: StringName, kind: StringName) -> String:
-	return str(id) + "/" + str(kind)
+func _slot_id(id: StringName, kind: StringName, dims: Vector2i) -> String:
+	return str(id) + "/" + str(kind) + "@" + str(dims.x) + "x" + str(dims.y)
 
 
 func _asset(path: String) -> String:
@@ -145,24 +183,39 @@ func _asset(path: String) -> String:
 	return _asset_hashes[path]
 
 
-func _slot(id: StringName, kind: StringName) -> Dictionary:
-	var slot_id := _slot_id(id,kind)
+func _slot(id: StringName, kind: StringName, dims: Vector2i = Vector2i.ZERO) -> Dictionary:
+	if not SIZE.has(kind):
+		return {}
+	if dims == Vector2i.ZERO:
+		dims = SIZE[kind]
+	var slot_id := _slot_id(id, kind, dims)
 	if _slots.has(slot_id): return _slots[slot_id]
-	var w := state.get_well(id) if state else null
-	if not w: return {}
-	var snap := WellSnapshot.resolve(w,kind)
+	if not state: return {}
+	var w: GravityWellDef
+	var snap: Dictionary
+	if kind == &"star":
+		var parts := KnowledgeRef.parse(id)
+		if parts.size() != 3 or parts[0] != "star": return {}
+		w = state.get_well(parts[1])
+		if not w: return {}
+		snap = WellSnapshot.single_star(w,parts[2])
+		if snap.is_empty(): return {}
+	else:
+		w = state.get_well(id)
+		if not w: return {}
+		snap = WellSnapshot.resolve(w,kind)
 	var assets := [_pipeline_digest()]
 	for d: Dictionary in snap.layers:
 		if d.has("texture"): assets.append(_asset(d.texture))
-	var canonical := WellSnapshot.canonical([state.universe_key, id, kind, SIZE[kind], Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), snap, assets])
+	var canonical := WellSnapshot.canonical([state.universe_key, id, kind, dims, Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), snap, assets])
 	_sequence += 1
-	var data := {"id":id, "kind":kind, "key":canonical.sha256_text(), "snap":snap, "version":_sequence, "generation":generation, "placeholder":WellSnapshot.placeholder(w,snap,kind), "override":w.visual.custom_portrait if kind == &"preview" else w.visual.custom_icon, "failed":false}
+	var data := {"id":id, "kind":kind, "dims":dims, "key":canonical.sha256_text(), "snap":snap, "version":_sequence, "generation":generation, "override":null if kind == &"star" else (w.visual.custom_portrait if kind == &"preview" else w.visual.custom_icon), "failed":false}
 	_slots[slot_id] = data
 	return data
 
 
-func texture(id: StringName, kind: StringName) -> Texture2D:
-	var data := _slot(id,kind)
+func texture(id: StringName, kind: StringName, allow_placeholder := true) -> Texture2D:
+	var data := _slot(id, kind)
 	if data.is_empty(): return null
 	if data.override: return data.override if kind != &"atlas" else null
 	if _memory.has(data.key):
@@ -170,7 +223,30 @@ func texture(id: StringName, kind: StringName) -> Texture2D:
 		_memory[data.key].tick = _clock
 		stats.memory += 1
 		return _memory[data.key].tex
-	return data.placeholder if kind != &"atlas" else null
+	return WellSnapshot.placeholder(state.get_well(id),data.snap,kind) if allow_placeholder and kind in [&"icon",&"preview"] else null
+
+
+## Detail images accept authored well portraits or baked Shader output only.
+## The historical icon and preview fallback API is still available to other callers.
+func detail_texture(id: StringName, kind: StringName) -> Texture2D:
+	return texture(id, kind, false)
+
+
+func detail_texture_for(consumer: Node, id: StringName, kind: StringName) -> Texture2D:
+	return texture_for(consumer, id, kind, false)
+
+
+func texture_for(consumer: Node, id: StringName, kind: StringName, allow_placeholder := true) -> Texture2D:
+	var dims := _consumer_render_dims(consumer, kind)
+	var data := _slot(id, kind, dims)
+	if data.is_empty(): return null
+	if data.override: return data.override if kind != &"atlas" else null
+	if _memory.has(data.key):
+		_clock += 1
+		_memory[data.key].tick = _clock
+		stats.memory += 1
+		return _memory[data.key].tex
+	return WellSnapshot.placeholder(state.get_well(id), data.snap, kind) if allow_placeholder and kind in [&"icon", &"preview"] else null
 
 
 func get_icon(id: StringName) -> Texture2D: return texture(id,&"icon")
@@ -179,8 +255,16 @@ func request_icon(id: StringName, priority := 2) -> void: request(id,&"icon",pri
 func request_preview(id: StringName, priority := 0) -> void: request(id,&"preview",priority)
 
 
+func request_for(consumer: Node, id: StringName, kind: StringName, priority := 2) -> void:
+	var dims := _consumer_render_dims(consumer, kind)
+	_request_slot(_slot(id, kind, dims), priority)
+
+
 func request(id: StringName, kind: StringName, priority := 2) -> void:
-	var data := _slot(id,kind)
+	_request_slot(_slot(id, kind), priority)
+
+
+func _request_slot(data: Dictionary, priority: int) -> void:
 	if data.is_empty() or data.override or data.failed or _memory.has(data.key): return
 	if _queue.has(data.key):
 		_queue[data.key].priority = mini(_queue[data.key].priority, priority)
@@ -200,16 +284,17 @@ func _process(_delta: float) -> void:
 	_busy = true
 	choice.running = true
 	await _consume(choice)
+	if _consumers.is_empty() and is_instance_valid(_renderer): _renderer.clear()
 	choice.running = false
 	_busy = false
 
 
 func _current(d: Dictionary) -> bool:
-	return is_inside_tree() and not is_queued_for_deletion() and d.generation == generation and not _consumers.is_empty() and _slots.get(_slot_id(d.id,d.kind),{}).get("version",-1) == d.version
+	return is_inside_tree() and not is_queued_for_deletion() and d.generation == generation and not _consumers.is_empty() and _slots.get(_slot_id(d.id, d.kind, d.get("dims", SIZE[d.kind])), {}).get("version", -1) == d.version
 
 
 func _consume(d: Dictionary) -> void:
-	var dims: Vector2i = SIZE[d.kind]
+	var dims: Vector2i = d.get("dims", SIZE[d.kind])
 	var output := Vector2i(dims.x * (16 if d.kind == &"atlas" else 1), dims.y)
 	var published := PUBLISHED.images.get(d.key) as Texture2D
 	if published and published.get_size() == Vector2(output):
@@ -289,7 +374,7 @@ func _install(d: Dictionary, tex: Texture2D, dims: Vector2i) -> void:
 	keys.sort_custom(func(a,b): return _memory[a].tick < _memory[b].tick)
 	for key in keys:
 		if sum <= limits[d.kind]: break
-		if d.kind == &"preview" and _pins.values().has(_memory[key].id) and keys.size() > 1: continue
+		if d.kind == &"preview" and _pinned_preview_ids().has(_memory[key].id) and keys.size() > 1: continue
 		sum -= int(_memory[key].bytes)
 		_memory.erase(key)
 		stats.evictions += 1
@@ -300,7 +385,7 @@ func _touch(d: Dictionary,path: String,digest: String) -> void:
 	var tmp := path + ".json.%d.tmp" % get_instance_id()
 	var file := FileAccess.open(tmp,FileAccess.WRITE)
 	if not file: return
-	var dims: Vector2i = SIZE[d.kind]
+	var dims: Vector2i = d.get("dims", SIZE[d.kind])
 	file.store_string(JSON.stringify({"format":1,"key":d.key,"kind":d.kind,"width":dims.x * (16 if d.kind == &"atlas" else 1),"height":dims.y,"sha":digest,"used":int(Time.get_unix_time_from_system())}))
 	file.close()
 	DirAccess.rename_absolute(tmp,path + ".json")
