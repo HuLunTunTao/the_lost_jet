@@ -72,7 +72,7 @@ func open(req: TabletOpenRequest) -> void:
 	if not available(id):
 		return
 	if active != id and views.has(active):
-		snapshot(true)
+		snapshot()
 		TabletApp.suspend(views[active])
 	active = id
 	host.visible = id != &"home"
@@ -108,8 +108,7 @@ func open(req: TabletOpenRequest) -> void:
 				view.section = 1 if not req.vessel.is_empty() else 0
 				view.trip_target = req.trip
 				view.mode = str(id)
-				view.search.clear()
-				view.query = ""
+				view.clear_query()
 				view.cancel_pending()
 				if id == &"contacts" and not req.page.is_empty():
 					view.reveal_offer.call_deferred(req.page)
@@ -128,7 +127,7 @@ func _create(id: StringName) -> Control:
 	var view: Control = definitions[id].scene.instantiate()
 	match id:
 		&"starmap":
-			view.setup(state, options.get("can_jump", false), true)
+			view.setup(state, options.get("can_jump", false), true, int(options.get("jump_range", 1)))
 			view.jump_requested.connect(jump_requested.emit)
 		&"trade":
 			view.setup(state, options.station_id, true)

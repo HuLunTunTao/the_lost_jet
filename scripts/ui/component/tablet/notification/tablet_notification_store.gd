@@ -33,7 +33,7 @@ func receipt(s: UniverseState, text: String, target: TabletOpenRequest) -> void:
 
 func sync(s: UniverseState) -> void:
 	var live := {}
-	for a in s.enterprise.alerts(s, 2147483647):
+	for a in s.enterprise.alerts(s, EnterpriseService.ALERT_SCAN_LIMIT):
 		var key := "%s/%s/%s" % [a.company, a.ship, a.status]
 		var ship: ConvoyState = s.economy.fleet.ships[a.ship]
 		var request := TabletOpenRequest.new(&"enterprise", &"message", a.company, a.ship, a.trip)

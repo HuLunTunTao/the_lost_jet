@@ -1,6 +1,7 @@
 extends "res://scripts/test/enterprise_checks.gd"
 
-const SHELL := preload("res://scene/ui/component/tablet/tablet_shell.tscn")
+# 入口脚本若 preload 平板壳，会在 Autoload 注册前编译 TabletShell。
+const SHELL_PATH := "res://scene/ui/component/tablet/tablet_shell.tscn"
 
 
 func _joy(button: JoyButton, pressed: bool = true) -> void:
@@ -11,6 +12,17 @@ func _joy(button: JoyButton, pressed: bool = true) -> void:
 
 
 func _run() -> void:
+	var near := GravityWellDef.new()
+	near.connected_wells = [&"mid"]
+	var mid := GravityWellDef.new()
+	mid.connected_wells = [&"near", &"far"]
+	var far := GravityWellDef.new()
+	far.connected_wells = [&"mid"]
+	var reach := StarmapReach.measure({&"near": near, &"mid": mid, &"far": far}, &"near")
+	check(reach.distance_to(&"near") == 0 and reach.distance_to(&"mid") == 1 and reach.distance_to(&"far") == 2, "航程按跳数计算")
+	check(reach.can_reach(&"far", 1) == false and reach.can_reach(&"far", 2) and reach.can_reach(&"far", StarmapReach.UNLIMITED), "1、2 跳和无限距离")
+	check(reach.route_to(&"far") == [&"near", &"mid", &"far"], "最短航路")
+	check(not StarmapReach.is_valid_range(0) and not StarmapReach.is_valid_range(6) and StarmapReach.is_valid_range(5), "跃迁距离只接受 1 到 5 或无限")
 	var s := UniverseState.create_new()
 	for file in [
 		"01-lunar",
@@ -29,7 +41,7 @@ func _run() -> void:
 			illustration != null and illustration.atlas != null and not illustration.layers.is_empty(), "动效资源 " + file
 		)
 	var before := Engine.time_scale
-	var shell := SHELL.instantiate() as TabletShell
+	var shell = load(SHELL_PATH).instantiate()
 	shell.setup(s)
 	root.add_child(shell)
 	await process_frame
@@ -49,7 +61,7 @@ func _run() -> void:
 	shell._swap(&"enterprise")
 	check(s.pins.has(&"finance") and s.tablet.desktop.has(&"enterprise"), "跨区交换")
 	shell.select_app(&"enterprise")
-	var app := shell.get_active_app_node()
+	var app = shell.get_active_app_node()
 	app._register()
 	app.company_name.text = "流星航运"
 	shell.select_app(&"finance")
@@ -71,7 +83,7 @@ func _run() -> void:
 	shell.queue_free()
 	await process_frame
 	check(is_equal_approx(Engine.time_scale, before), "关闭恢复时间")
-	shell = SHELL.instantiate()
+	shell = load(SHELL_PATH).instantiate()
 	shell.setup(s)
 	root.add_child(shell)
 	await process_frame
@@ -114,6 +126,19 @@ func _run() -> void:
 	shell._refresh()
 	shell._refresh()
 	check(s.tablet.messages.unread(&"enterprise") == 7, "七条提醒完整且无重复")
+	check(shell.widgets.get_node("Company/Detail").text == "7 项经营提醒", "桌面提醒计数")
+	shell.select_app(&"enterprise")
+	var ship_titles: Array[String] = []
+	for company_id in s.equity.investments("player"):
+		ship_titles.append(s.enterprise.assets(s, str(company_id))[0].title)
+	var listed := 0
+	for button in shell.get_active_app_node().find_children("*", "Button", true, false):
+		for title in ship_titles:
+			if button.text.contains(title):
+				listed += 1
+				break
+	check(listed == 7, "企业列表展示全部经营提醒")
+	shell.select_app(&"home")
 	shell._read_all()
 	check(s.tablet.messages.unread() == 0 and s.tablet.messages.entries[0].pending, "已读独立于待办")
 	var row: Dictionary = s.tablet.messages.entries[0]
@@ -123,12 +148,59 @@ func _run() -> void:
 	shell.restore_time()
 	shell.queue_free()
 	await process_frame
+	var company_id := str(s.equity.investments("player").keys()[0])
+	var ship := s.enterprise.assets(s, company_id)[0]
+	s.tablet.pages[&"enterprise"] = {
+		"query": "不会匹配", "mode": "enterprise", "selected": "", "draft": "", "capital": 0
+	}
+	var link := TabletOpenRequest.new(&"enterprise", &"message", company_id, str(ship.id), ship.trip)
+	var deep = load(SHELL_PATH).instantiate()
+	deep.setup(s, {"initial_app": link.app, "request": link})
+	root.add_child(deep)
+	await process_frame
+	var opened = deep.get_active_app_node()
+	check(
+		opened.selected == company_id and opened.query.is_empty() and opened.asset == str(ship.id),
+		"深链保留目标"
+	)
+	var closed_deep := [false]
+	deep.closed.connect(func() -> void: closed_deep[0] = true)
+	deep._back()
+	check(
+		not closed_deep[0] and deep.active_app_id() == &"enterprise" and deep.get_active_app_node().asset.is_empty(),
+		"深链返回先退出航次"
+	)
+	deep.restore_time()
+	deep.queue_free()
+	await process_frame
+	var trade_request := TabletOpenRequest.new(&"trade", &"message", "compute_chip")
+	trade_request.station_id = &"qiming_station"
+	var denied = load(SHELL_PATH).instantiate()
+	denied.setup(s, {"initial_app": &"trade", "request": trade_request})
+	root.add_child(denied)
+	await process_frame
+	check(denied.home.visible and denied.active_app_id() == &"home", "服务应用不可用时留在桌面")
+	denied.restore_time()
+	denied.queue_free()
+	await process_frame
 	for i in 5:
-		shell = SHELL.instantiate()
+		shell = load(SHELL_PATH).instantiate()
 		shell.setup(s, {"initial_app": &"starmap", "can_jump": true})
 		root.add_child(shell)
 		await process_frame
 		check(shell.active_app_id() == &"starmap", "交互直达")
+		if i == 0:
+			var star_map = shell.get_active_app_node()
+			check(star_map.distance_to(s.current_well_id) == 0 and star_map.can_reach(&"red_iron_belt"), "默认引擎可达邻井")
+			star_map.set_jump_range(9)
+			check(star_map.jump_range == 1, "非法引擎距离不生效")
+			star_map.set_jump_range(StarmapReach.UNLIMITED)
+			check(star_map.can_reach(&"shattered_rim") and star_map.jump_range == StarmapReach.UNLIMITED, "无限跃迁距离")
+			star_map.set_jump_range(1)
+			var closed_direct := [false]
+			shell.closed.connect(func() -> void: closed_direct[0] = true)
+			shell._back()
+			check(closed_direct[0], "星图直达按返回关闭")
 		shell.restore_time()
 		shell.queue_free()
 		await process_frame

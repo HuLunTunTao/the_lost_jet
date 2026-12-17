@@ -106,7 +106,7 @@ func _preview_registration() -> void:
 
 
 func _alerts() -> void:
-	for alert in service.alerts(state):
+	for alert in service.alerts(state, EnterpriseService.ALERT_SCAN_LIMIT):
 		var line := _row(main)
 		var vessel: ConvoyState = state.economy.fleet.ships[alert.ship]
 		var company_name_text := state.equity.title(alert.company)
@@ -119,7 +119,12 @@ func _alerts() -> void:
 
 func _list() -> void:
 	var ids := []
-	if mode == "enterprise" and query.is_empty() and filter == 0 and not service.alerts(state).is_empty():
+	if (
+		mode == "enterprise"
+		and query.is_empty()
+		and filter == 0
+		and not service.alerts(state, EnterpriseService.ALERT_SCAN_LIMIT).is_empty()
+	):
 		var summaries := VBoxContainer.new()
 		main.add_child(summaries)
 		var list_container := main

@@ -417,7 +417,11 @@ func review(s: UniverseState) -> void:
 		if amount > 0:
 			distribute(s, co.manager, id, amount, quote(s))
 
+## 桌面计数、消息中心和企业列表共用这一上限，避免「7 项提醒」旁边只画出 6 条。
+const ALERT_SCAN_LIMIT := 2147483647
+
 ## 摘要只包含玩家有管理/任免权的企业。同一艘船只给出一条当前异常。
+## 不传 limit 时只取前 6 条，供短预览使用。
 func alerts(s: UniverseState, limit: int = 6) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if limit <= 0:

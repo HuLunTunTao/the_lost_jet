@@ -41,6 +41,7 @@ var _moving: StringName
 var _page := 0
 var _category := 0
 var _direct := false
+var _presented := false
 var _last_content_focus: WeakRef
 var _return_focus: WeakRef
 var _dock_focus: WeakRef
@@ -94,12 +95,13 @@ func _ready() -> void:
 	inbox.get_node("Bar/Read").pressed.connect(_read_all)
 	inbox.get_node("Bar/Close").pressed.connect(_dismiss)
 	var initial: StringName = _options.get("initial_app", &"")
-	_direct = not initial.is_empty()
+	var request: TabletOpenRequest = _options.get("request")
+	# 星图、交易所等快捷入口按一次返回就关闭。消息深链要先退出应用内部页面。
+	_direct = request == null and not initial.is_empty()
 	if initial.is_empty():
 		initial = _state.last_tablet_app
 	if not manager.available(initial):
 		initial = &"home"
-	var request: TabletOpenRequest = _options.get("request")
 	_show(
 		(
 			request
@@ -148,11 +150,14 @@ func select_app(id: StringName) -> void:
 	_show(TabletOpenRequest.new(id))
 
 
+func _accepts(request: TabletOpenRequest) -> bool:
+	if not manager.available(request.app):
+		return false
+	return request.station_id.is_empty() or request.station_id == _state.docked_station_id
+
+
 func _navigate(request: TabletOpenRequest) -> void:
-	if (
-		not manager.available(request.app)
-		or (not request.station_id.is_empty() and request.station_id != _state.docked_station_id)
-	):
+	if not _accepts(request):
 		_notice("原站点已断开")
 		return
 	var origin := TabletOpenRequest.new(manager.active, request.source)
@@ -164,6 +169,12 @@ func _navigate(request: TabletOpenRequest) -> void:
 
 
 func _show(request: TabletOpenRequest) -> void:
+	if not _accepts(request):
+		_notice("原站点已断开")
+		if _presented and _accepts(TabletOpenRequest.new(manager.active)):
+			return
+		request = TabletOpenRequest.new(&"home")
+	_presented = true
 	_repeat = 0
 	_shoulder = -1
 	_dismiss()
@@ -376,7 +387,9 @@ func _refresh() -> void:
 	widgets.get_node("Messages/Title").text = "消息中心    /    %02d 未读" % messages.unread()
 	widgets.get_node("Messages/Detail").text = "暂无消息" if messages.entries.is_empty() else messages.entries[0].text
 	widgets.get_node("Company/Title").text = "企业管理"
-	widgets.get_node("Company/Detail").text = "%d 项经营提醒" % _state.enterprise.alerts(_state, 2147483647).size()
+	widgets.get_node("Company/Detail").text = (
+		"%d 项经营提醒" % _state.enterprise.alerts(_state, EnterpriseService.ALERT_SCAN_LIMIT).size()
+	)
 	widgets.get_node("Services/Trade").visible = manager.available(&"trade")
 	widgets.get_node("Services/Refit").visible = manager.available(&"refit")
 	var repair := widgets.get_node("Services/Repair") as Button
@@ -420,7 +433,8 @@ func _toggle(panel: String) -> void:
 	for child in overlay.get_children():
 		child.visible = child.name == panel
 	if panel == "Tasks":
-		manager.snapshot()
+		# 只在打开任务视图时回读一次画面，避免每次切换应用都截整屏。
+		manager.snapshot(true)
 		_show_tasks()
 	elif panel == "Messages":
 		_filter(_category)
@@ -620,7 +634,11 @@ func _back() -> void:
 	elif focus and dock.is_ancestor_of(focus):
 		_restore_focus(_dock_focus)
 	elif not manager.history.is_empty():
-		var previous: TabletOpenRequest = manager.history.pop_back()
+		var previous: TabletOpenRequest = manager.history.back()
+		if not _accepts(previous):
+			_notice("原站点已断开")
+			return
+		manager.history.pop_back()
 		_show(previous)
 		if previous.source == &"message":
 			_toggle("Messages")

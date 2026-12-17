@@ -158,6 +158,16 @@ func _queue() -> void:
 		_refresh.call_deferred()
 
 
+func clear_query() -> void:
+	query = ""
+	if search == null:
+		return
+	# 深链会先写入选中项，再清空残留搜索。不能让 text_changed 把选中项清掉。
+	search.set_block_signals(true)
+	search.text = ""
+	search.set_block_signals(false)
+
+
 func _filter(value: String) -> void:
 	query = value
 	offset = 0
