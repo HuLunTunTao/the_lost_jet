@@ -1,7 +1,7 @@
 class_name StarmapReach
 extends RefCounted
 
-## 跃迁距离不限。合法的有限距离是 1 到 5 跳。
+## 跃迁距离不限。合法的有限距离是 任意正整数跳。
 const UNLIMITED := -1
 
 var distances: Dictionary = {}
@@ -9,7 +9,7 @@ var _previous: Dictionary = {}
 
 
 static func is_valid_range(hops: int) -> bool:
-	return hops == UNLIMITED or (hops >= 1 and hops <= 5)
+	return hops == UNLIMITED or hops > 0
 
 
 static func measure(wells: Dictionary, origin: StringName) -> StarmapReach:
@@ -41,7 +41,7 @@ func distance_to(well_id: StringName) -> int:
 
 func can_reach(well_id: StringName, jump_range: int) -> bool:
 	var distance := distance_to(well_id)
-	if distance < 0:
+	if distance < 0 or not is_valid_range(jump_range):
 		return false
 	if jump_range == UNLIMITED:
 		return true

@@ -61,6 +61,8 @@ static func build_gravity_wells() -> Dictionary:
 	qiming.well_id = &"qiming_hub"
 	qiming.display_name = "启明港"
 	qiming.subtitle = "商业与创业枢纽 · 安全区"
+	qiming.map_planet = preload("res://resource/ui/starmap/qiming.png")
+	qiming.map_icon = preload("res://resource/sprite/station/space_station.png")
 	qiming.map_position = Vector2(240.0, 260.0)
 	qiming.connected_wells = [&"red_iron_belt", &"shattered_rim"]
 	qiming.danger_level = 0
@@ -78,6 +80,7 @@ static func build_gravity_wells() -> Dictionary:
 	red_iron.well_id = &"red_iron_belt"
 	red_iron.display_name = "赤铁矿带"
 	red_iron.subtitle = "工业原料产地 · 中危区"
+	red_iron.map_planet = preload("res://resource/ui/starmap/iron.png")
 	red_iron.map_position = Vector2(560.0, 145.0)
 	red_iron.connected_wells = [&"qiming_hub", &"shattered_rim"]
 	red_iron.danger_level = 1
@@ -118,6 +121,7 @@ static func build_gravity_wells() -> Dictionary:
 	shattered.well_id = &"shattered_rim"
 	shattered.display_name = "碎星边缘"
 	shattered.subtitle = "法外灰色空域 · 高危战斗场"
+	shattered.map_planet = preload("res://resource/ui/starmap/rim.png")
 	shattered.map_position = Vector2(610.0, 385.0)
 	shattered.connected_wells = [&"qiming_hub", &"red_iron_belt"]
 	shattered.danger_level = 2

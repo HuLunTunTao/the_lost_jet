@@ -22,7 +22,8 @@ func _run() -> void:
 	check(reach.distance_to(&"near") == 0 and reach.distance_to(&"mid") == 1 and reach.distance_to(&"far") == 2, "航程按跳数计算")
 	check(reach.can_reach(&"far", 1) == false and reach.can_reach(&"far", 2) and reach.can_reach(&"far", StarmapReach.UNLIMITED), "1、2 跳和无限距离")
 	check(reach.route_to(&"far") == [&"near", &"mid", &"far"], "最短航路")
-	check(not StarmapReach.is_valid_range(0) and not StarmapReach.is_valid_range(6) and StarmapReach.is_valid_range(5), "跃迁距离只接受 1 到 5 或无限")
+	check(not StarmapReach.is_valid_range(0) and not StarmapReach.is_valid_range(-2), "拒绝零和非法负数")
+	check(StarmapReach.is_valid_range(6) and StarmapReach.is_valid_range(1000000), "有限距离没有固定档位")
 	var s := UniverseState.create_new()
 	for file in [
 		"01-lunar",
@@ -193,7 +194,9 @@ func _run() -> void:
 			var star_map = shell.get_active_app_node()
 			check(star_map.distance_to(s.current_well_id) == 0 and star_map.can_reach(&"red_iron_belt"), "默认引擎可达邻井")
 			star_map.set_jump_range(9)
-			check(star_map.jump_range == 1, "非法引擎距离不生效")
+			check(star_map.jump_range == 9, "支持超过五跳")
+			star_map.set_jump_range(0)
+			check(star_map.jump_range == 9, "非法引擎距离不生效")
 			star_map.set_jump_range(StarmapReach.UNLIMITED)
 			check(star_map.can_reach(&"shattered_rim") and star_map.jump_range == StarmapReach.UNLIMITED, "无限跃迁距离")
 			star_map.set_jump_range(1)
@@ -205,4 +208,61 @@ func _run() -> void:
 		shell.queue_free()
 		await process_frame
 	check(is_equal_approx(Engine.time_scale, before), "连续开关不改变时间")
+	await _check_large_map()
 	done("tablet")
+
+
+func _check_large_map() -> void:
+	var preview := load("res://scene/test/starmap_200_test.tscn").instantiate() as Control
+	root.add_child(preview)
+	await process_frame
+	var panel := preview.get_node("Layout/Starmap") as StarmapPanel
+	var canvas := panel.get_map_canvas()
+	check(panel._well_buttons.size() == 200, "测试星域包含 200 个重力井")
+	var layout := preview.get_node("Layout/Tools/LayoutMode") as OptionButton
+	var icons := preview.get_node("Layout/Tools/Icons") as CheckButton
+	var mixed := panel._positions.duplicate()
+	layout.item_selected.emit(0)
+	check(panel._positions != mixed and panel._positions[&"well_000"] == mixed[&"well_000"], "手工与混合布局共用固定锚点")
+	var manual := panel._positions.duplicate()
+	layout.item_selected.emit(2)
+	check(panel._positions.size() == 200 and panel._positions != manual, "全自动布局覆盖所有节点")
+	layout.item_selected.emit(0)
+	check(panel._positions == manual, "自动排布不改写手工坐标")
+	layout.item_selected.emit(1)
+	check(panel._positions == mixed, "混合布局可重现")
+	var planet := canvas.get_node("WellBtn_well_000")
+	icons.button_pressed = false
+	check(not planet.get_node("Icon").visible and planet.get_node("Star").visible, "关闭图标恢复圆点")
+	icons.button_pressed = true
+	check(planet.get_node("Icon").visible and not planet.get_node("Star").visible, "星球隐藏原圆点")
+	panel._select_well(&"well_000")
+	var portrait := panel.get_node("Layout/Side/Portrait")
+	check(portrait.get_node("Planet").texture == planet.get_node("Icon").texture, "星球预览跟随选中位置")
+	panel._select_well(&"well_001")
+	check(portrait.get_node("Planet").texture != planet.get_node("Icon").texture, "切换目的地刷新预览")
+	var anchor := panel.well_screen_center(&"well_108")
+	panel._zoom_at(anchor, 1.5)
+	var zoom := panel.get_node("ZoomPlayer") as AnimationPlayer
+	zoom.advance(0.1)
+	check(panel._zoom > 1.0 and panel._zoom < 1.5, "缩放有中间帧")
+	zoom.advance(0.1)
+	check(anchor.is_equal_approx(panel.well_screen_center(&"well_108")), "缩放固定鼠标锚点")
+	panel._fit_map()
+	var target: StringName
+	for id in panel._well_buttons:
+		if panel.distance_to(id) == 7:
+			target = id
+			break
+	check(not target.is_empty(), "测试星域有七跳目标")
+	if not target.is_empty():
+		panel._select_well(target)
+		check(panel.route_to(target).is_empty() and panel.route_to(target, true).size() == 8, "六跳引擎只预览七跳航路")
+		check(canvas.get_node("Selected").visible and not canvas.get_node("Dash").visible, "超程可选中，光标隐藏")
+		panel.set_jump_range(7)
+		check(panel.can_reach(target) and canvas.get_node("Dash").visible, "七跳引擎点亮整条航路")
+		check(not panel.can_depart_to(target), "可达范围不改变相邻启航规则")
+	panel.set_jump_range(StarmapReach.UNLIMITED)
+	check(not panel.can_reach(&"well_199"), "无限航程仍不能抵达独立航网")
+	preview.queue_free()
+	await process_frame

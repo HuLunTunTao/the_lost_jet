@@ -1,13 +1,15 @@
 class_name StarmapPanel
 extends Control
 
-## 3 重力井星图与跃迁面板：全屏居中弹窗，节点按画布比例自适应排布，防止偏离或截断。
-
-const WELL_BTN_SIZE: Vector2 = Vector2(204.0, 86.0)
+const LayoutSolver := preload("res://scripts/ui/component/starmap_layout.gd")
+const WELL_SCENE := preload("res://scene/ui/component/tablet/app/starmap/well_node.tscn")
 const MARK_SCENE := preload("res://scene/ui/component/tablet/app/starmap/well_mark.tscn")
 const DASH_SCENE := preload("res://scene/ui/component/tablet/app/starmap/lane_dash.tscn")
-const REACHABLE_TINT := Color(1, 1, 1, 1)
-const UNREACHABLE_TINT := Color(0.38, 0.42, 0.45, 1)
+const HERE := Color("7df4c0")
+const TARGET := Color("ffc269")
+const OPEN := Color("89d6ef")
+const CLOSED := Color("52636e")
+
 
 signal jump_requested(target_well_id: StringName)
 signal closed
@@ -25,7 +27,21 @@ var _detail_label: Label
 var _jump_btn: Button
 var _map_canvas: _StarmapCanvas
 var _well_buttons: Dictionary = {}
-var _side_motion: Tween
+var _bounds: Rect2
+var _positions: Dictionary
+var _zoom := 1.0
+var _zoom_start := 1.0
+var _zoom_target := 1.0
+var _zoom_anchor := Vector2.ZERO
+var _pan_start := Vector2.ZERO
+# 曲线由场景的 ZoomPlayer 控制，锚点是鼠标相对画布中心的位置。
+var zoom_progress: float:
+	set(value):
+		zoom_progress = value
+		_zoom = lerpf(_zoom_start, _zoom_target, value)
+		_pan = _zoom_anchor - (_zoom_anchor - _pan_start) * (_zoom / _zoom_start)
+		_layout_well_buttons()
+var _pan := Vector2.ZERO
 
 
 func setup(state: UniverseState, can_jump: bool, _embedded: bool = false, jump_range_hops: int = 1) -> void:
@@ -35,7 +51,7 @@ func setup(state: UniverseState, can_jump: bool, _embedded: bool = false, jump_r
 	set_jump_range(jump_range_hops)
 
 
-## 引擎跳数。1–5 为有限距离，StarmapReach.UNLIMITED 表示不限。其它值保持原设置。
+## 引擎跳数。正整数为有限距离，StarmapReach.UNLIMITED 表示不限。其它值保持原设置。
 func set_jump_range(hops: int) -> void:
 	if not StarmapReach.is_valid_range(hops) or hops == _jump_range:
 		return
@@ -71,9 +87,9 @@ func can_depart_to(well_id: StringName) -> bool:
 	return distance_to(well_id) == 1 and can_reach(well_id)
 
 
-func route_to(well_id: StringName) -> Array[StringName]:
+func route_to(well_id: StringName, preview: bool = false) -> Array[StringName]:
 	_sync_reach()
-	if _reach == null or not can_reach(well_id):
+	if _reach == null or (not preview and not can_reach(well_id)):
 		return []
 	return _reach.route_to(well_id)
 
@@ -94,7 +110,9 @@ func set_jump_available(value: bool) -> void:
 		_refresh_selection()
 
 func _ready() -> void:
-	var map_panel := $Layout/Map
+	var map_panel := $Layout/Chart/Map
+	$Layout/Chart/Header/Home.pressed.connect(_center_here)
+	$Layout/Chart/Header/Fit.pressed.connect(_fit_map)
 	_detail_label = $Layout/Side/Details
 	_jump_btn = $Layout/Side/Jump
 	_jump_btn.pressed.connect(_on_jump_pressed)
@@ -102,27 +120,46 @@ func _ready() -> void:
 	_map_canvas.name = "MapCanvas"
 	_map_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_map_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_map_canvas.resized.connect(_layout_well_buttons)
+	_map_canvas.resized.connect(_fit_map)
 	map_panel.add_child(_map_canvas)
 	_sync_reach()
 
 	for wid in _state.wells:
 		var def := _state.wells[wid] as GravityWellDef
-		var btn := preload("res://scene/ui/component/tablet/app/action.tscn").instantiate() as Button
+		var btn := WELL_SCENE.instantiate() as Button
 		btn.name = "WellBtn_%s" % String(wid)
-		btn.text = def.display_name + ("\n(当前位置)" if wid == _state.current_well_id else "\n(点击选中)")
-		btn.custom_minimum_size = WELL_BTN_SIZE
-		btn.size = WELL_BTN_SIZE
+		btn.tooltip_text = def.display_name
+		btn.get_node("Caption").text = def.display_name
+		var icon := btn.get_node("Icon") as TextureRect
+		icon.texture = def.map_icon if def.map_icon else def.map_planet
 		btn.pressed.connect(_select_well.bind(wid))
 		_map_canvas.add_child(btn)
 		_well_buttons[wid] = btn
 
-		if _can_jump and can_depart_to(wid):
-			btn.focus_entered.connect(_select_well.bind(wid))
-			if _selected_well_id == _state.current_well_id:
-				_selected_well_id = wid
+		btn.focus_entered.connect(_select_well.bind(wid))
+		if _can_jump and can_depart_to(wid) and _selected_well_id == _state.current_well_id:
+			_selected_well_id = wid
+	set_icons_visible(true)
 	_refresh_selection()
-	_layout_well_buttons.call_deferred()
+	relayout()
+
+
+## 手工坐标或布局方式变更后调用，不影响跳数和选中目标。
+func relayout() -> void:
+	_positions = LayoutSolver.arrange(_state.wells)
+	var first := true
+	for point: Vector2 in _positions.values():
+		_bounds = Rect2(point, Vector2.ZERO) if first else _bounds.expand(point)
+		first = false
+	_fit_map()
+
+
+func set_icons_visible(enabled: bool) -> void:
+	for button: Button in _well_buttons.values():
+		var icon := button.get_node("Icon") as TextureRect
+		icon.visible = enabled and icon.texture != null
+		button.get_node("Star").visible = not icon.visible
+	_layout_well_buttons()
 
 
 func get_frame_rect() -> Rect2:
@@ -134,31 +171,85 @@ func get_map_canvas() -> Control:
 
 
 func well_screen_center(well_id: StringName) -> Vector2:
-	var canvas_size := _map_canvas.size if is_instance_valid(_map_canvas) and _map_canvas.size.x > 10.0 else Vector2(740.0, 520.0)
-	# 按画布比例排布三个重力井节点，保证四周留白充裕、绝不溢出右栏。
-	match well_id:
-		&"qiming_hub":
-			return Vector2(canvas_size.x * 0.25, canvas_size.y * 0.50)
-		&"red_iron_belt":
-			return Vector2(canvas_size.x * 0.73, canvas_size.y * 0.27)
-		&"shattered_rim":
-			return Vector2(canvas_size.x * 0.73, canvas_size.y * 0.74)
-		_:
-			var def := _state.wells.get(well_id) as GravityWellDef
-			return def.map_position if def != null else canvas_size * 0.5
+	return _map_canvas.size * 0.5 + _map_offset(well_id) * _zoom + _pan
+
+
+func _map_offset(well_id: StringName) -> Vector2:
+	var point: Vector2 = _positions.get(well_id, _bounds.get_center())
+	var extent := _bounds.size.max(Vector2(0.00001, 0.00001))
+	var area := (_map_canvas.size - Vector2(200, 128)).max(Vector2.ONE)
+	var offset := (point - _bounds.get_center()) / extent
+	# 稀疏星图留出更大的边距，避免少量节点贴着画布边缘。
+	return offset * area * (0.65 if _well_buttons.size() <= 12 else 1.0)
+
+
+func _fit_map() -> void:
+	$ZoomPlayer.stop(true)
+	_zoom_target = 1.0
+	_zoom = 1.0
+	_pan = Vector2.ZERO
+	_layout_well_buttons()
+	_map_canvas.rebuild()
+
+
+func _center_here() -> void:
+	_cancel_zoom()
+	_pan += _map_canvas.size * 0.5 - well_screen_center(_state.current_well_id)
+	_layout_well_buttons()
+
+
+func _zoom_at(point: Vector2, factor: float) -> void:
+	var next := clampf(_zoom_target * factor, 1.0, 12.0)
+	if is_equal_approx(next, _zoom_target):
+		return
+	_zoom_start = _zoom
+	_zoom_target = next
+	_pan_start = _pan
+	_zoom_anchor = point - _map_canvas.size * 0.5
+	$ZoomPlayer.stop(true)
+	$ZoomPlayer.play(&"zoom")
+
+
+func _cancel_zoom() -> void:
+	$ZoomPlayer.stop(true)
+	_zoom_target = _zoom
+
+
+func _layout_well_content(wid: StringName, btn: Button) -> void:
+	var important := wid == _selected_well_id or wid == _state.current_well_id
+	btn.z_index = 1 if important else 0
+	var caption := btn.get_node("Caption") as Label
+	caption.visible = important or _well_buttons.size() <= 12 or _zoom >= 2.5
+	var icon := btn.get_node("Icon") as TextureRect
+	var diameter := 36.0
+	if icon.visible:
+		var factor := 1.55 if _well_buttons.size() <= 12 else clampf(sqrt(_zoom), 1.0, 1.55)
+		diameter = roundf(44.0 * factor)
+		icon.size = Vector2.ONE * diameter
+	# 可点击区域与图标一致，名称保持原字号，不随行星放大。
+	btn.size = Vector2.ONE * diameter
+	caption.position = Vector2((diameter - caption.size.x) * 0.5, diameter + 5.0)
+	if important and _selected_well_id != _state.current_well_id:
+		var other := _selected_well_id if wid == _state.current_well_id else _state.current_well_id
+		var delta := well_screen_center(other) - well_screen_center(wid)
+		if absf(delta.x) < 70.0 and delta.y > 0.0 and delta.y < 80.0:
+			caption.position.y = -caption.size.y - 14.0
 
 
 func _layout_well_buttons() -> void:
 	if not is_instance_valid(_map_canvas):
 		return
+	var visible_area := Rect2(Vector2(-100, -70), _map_canvas.size + Vector2(200, 140))
 	for wid in _well_buttons:
 		var btn := _well_buttons[wid] as Button
 		if btn == null:
 			continue
 		var center := well_screen_center(wid)
-		btn.position = center - WELL_BTN_SIZE * 0.5
-		btn.size = WELL_BTN_SIZE
-	_map_canvas.rebuild()
+		btn.visible = visible_area.has_point(center)
+		if btn.visible:
+			_layout_well_content(wid, btn)
+			btn.position = center - btn.size * 0.5
+	_map_canvas.move_view()
 
 
 func _select_well(well_id: StringName) -> void:
@@ -168,17 +259,28 @@ func _select_well(well_id: StringName) -> void:
 	if _map_canvas != null:
 		_map_canvas.refresh_motion()
 	if changed:
-		_animate_side()
+		$AnimationPlayer.stop()
+		$AnimationPlayer.play(&"detail_in")
 
 
-func _animate_side() -> void:
-	if _detail_label == null:
+func _show_portrait(well: GravityWellDef) -> void:
+	var portrait := $Layout/Side/Portrait
+	portrait.get_node("Artwork").texture = well.map_portrait
+	var sky := portrait.get_node("Sky") as ColorRect
+	var planet := portrait.get_node("Planet") as TextureRect
+	var station := portrait.get_node("Station") as TextureRect
+	sky.visible = well.map_portrait == null
+	planet.visible = sky.visible and well.map_planet != null
+	station.visible = sky.visible
+	if not sky.visible:
 		return
-	if _side_motion:
-		_side_motion.kill()
-	_detail_label.modulate.a = 0.25
-	_side_motion = create_tween().set_ignore_time_scale(true)
-	_side_motion.tween_property(_detail_label, "modulate:a", 1.0, 0.2)
+	var material := sky.material as ShaderMaterial
+	var seed_value := int(well.well_id.hash())
+	material.set_shader_parameter("sector", float(seed_value % 997))
+	material.set_shader_parameter("sunlight", well.star_mid)
+	material.set_shader_parameter("haze", well.planet_atmosphere)
+	planet.texture = well.map_planet
+	station.position = Vector2(44 + seed_value % 60, 76 + seed_value % 20) if planet.visible else Vector2(149, 49)
 
 
 func _refresh_selection() -> void:
@@ -188,20 +290,35 @@ func _refresh_selection() -> void:
 		return
 	for wid in _well_buttons:
 		var button := _well_buttons[wid] as Button
-		button.theme_type_variation = &"Active" if wid == _selected_well_id else &""
-		button.modulate = REACHABLE_TINT if can_reach(wid) else UNREACHABLE_TINT
+		var tint := OPEN if can_reach(wid) else CLOSED
+		if wid == current.well_id:
+			tint = HERE
+		elif wid == _selected_well_id:
+			tint = TARGET if can_reach(wid) else Color("d89060")
+		button.get_node("Star").modulate = tint
+		button.get_node("Icon").modulate = Color.WHITE if can_reach(wid) else Color(0.43, 0.46, 0.5)
+		button.get_node("Caption").modulate = tint if tint != CLOSED else Color("96a7b0")
+		_layout_well_content(wid, button)
+	var capacity := "无限" if jump_range == StarmapReach.UNLIMITED else "%d 跳" % jump_range
+	$Layout/Chart/Header/Range.text = "跃迁航程   %s" % capacity
 	var danger_labels: Array[String] = ["安全（巡逻覆盖）", "中危（零星海盗）", "高危（海盗盘踞）"]
 	var danger_text: String = danger_labels[clampi(target.danger_level, 0, 2)]
 	var station_mode := "可步行空间站" if target.has_walkable_interior else "港口接驳终端"
 	var distance := distance_to(target.well_id)
-	var reach_text := "当前所在" if distance == 0 else ("无航道" if distance < 0 else "%d 跳 · %s" % [distance, "可达" if can_reach(target.well_id) else "超出引擎"])
-	_detail_label.text = "%s\n%s\n\n主站点：%s\n站点形态：%s\n危险等级：%s\n航程：%s\n\n%s" % [
-		target.display_name,
+	var status := "当前所在"
+	if distance < 0:
+		status = "无航道连接"
+	elif distance > 0:
+		status = "%d 跳   ·   %s" % [distance, "引擎可达" if can_reach(target.well_id) else "超出航程"]
+	_show_portrait(target)
+	$Layout/Side/Destination.text = target.display_name
+	$Layout/Side/Status.text = status
+	$Layout/Side/Status.modulate = HERE if can_reach(target.well_id) else TARGET
+	_detail_label.text = "%s\n\n主站点　%s\n设施　　%s\n危险度　%s\n\n%s" % [
 		target.subtitle,
 		target.station_name,
 		station_mode,
 		danger_text,
-		reach_text,
 		target.port_greeting,
 	]
 	if target.well_id == current.well_id:
@@ -215,7 +332,7 @@ func _refresh_selection() -> void:
 		_jump_btn.text = "超出跃迁距离 · %d 跳" % distance
 	elif not can_depart_to(target.well_id):
 		_jump_btn.disabled = true
-		_jump_btn.text = "引擎可达 · %d 跳" % distance
+		_jump_btn.text = "仅支持相邻跃迁"
 	elif not _can_jump:
 		_jump_btn.disabled = true
 		_jump_btn.text = "请飞至跃迁门旁启动跃迁"
@@ -237,6 +354,7 @@ class _StarmapCanvas:
 	var _backdrop: _MapBackdrop
 	var _here: Node2D
 	var _selected: Node2D
+	var _route_line := Line2D.new()
 	var _dash: Path2D
 	var _players: Array[AnimationPlayer] = []
 
@@ -244,15 +362,16 @@ class _StarmapCanvas:
 		_owner_panel = owner_panel
 
 	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mouse_filter = Control.MOUSE_FILTER_STOP
 		_backdrop = _MapBackdrop.new(self)
 		_backdrop.name = "Backdrop"
 		add_child(_backdrop)
-		_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_route_line.width = 2.0
+		_route_line.antialiased = true
+		add_child(_route_line)
 		_here = StarmapPanel.MARK_SCENE.instantiate()
 		_here.name = "Here"
-		_here.modulate = Color(0.62, 0.84, 0.74)
+		_here.modulate = StarmapPanel.HERE
 		add_child(_here)
 		_selected = StarmapPanel.MARK_SCENE.instantiate()
 		_selected.name = "Selected"
@@ -270,22 +389,47 @@ class _StarmapCanvas:
 			_players.append(node.get_node("AnimationPlayer"))
 		_here.get_node("AnimationPlayer").play(&"spin")
 		_selected.get_node("AnimationPlayer").play(&"counter")
+		_players.append(_owner_panel.get_node("AnimationPlayer"))
+		_players.append(_owner_panel.get_node("ZoomPlayer"))
 		# 平板把时间缩到 0.2。场景动画按真实时间推进，无窗口测试不空转。
 		set_process(DisplayServer.get_name() != "headless")
+
+	func _draw() -> void:
+		var stars := RandomNumberGenerator.new()
+		stars.seed = 4702
+		for i in 72:
+			draw_circle(Vector2(stars.randf(), stars.randf()) * size, 1.1, Color(0.93, 0.88, 0.74, 0.28))
+
+	func move_view() -> void:
+		_backdrop.position = size * 0.5 + _owner_panel._pan
+		_backdrop.scale = Vector2.ONE * _owner_panel._zoom
+		refresh_motion()
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMagnifyGesture:
+			_owner_panel._zoom_at(event.position, event.factor)
+		elif event is InputEventMouseButton and event.pressed:
+			if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+				var ticks: float = event.factor if event.factor > 0.0 else 1.0
+				var direction := 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
+				_owner_panel._zoom_at(event.position, pow(1.22, direction * ticks))
+		elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_owner_panel._cancel_zoom()
+			_owner_panel._pan += event.relative
+			_owner_panel._layout_well_buttons()
 
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
 			return
-		var scale := Engine.time_scale
-		if scale <= 0.0:
+		var time_scale := Engine.time_scale
+		if time_scale <= 0.0:
 			return
-		var step := delta / scale
+		var step := delta / time_scale
 		for player in _players:
 			player.advance(step)
 
 	func rebuild() -> void:
-		if _backdrop != null:
-			_backdrop.rebuild()
+		_backdrop.rebuild()
 		refresh_motion()
 
 	func refresh_motion() -> void:
@@ -294,31 +438,37 @@ class _StarmapCanvas:
 			return
 		_place(_here, panel._state.current_well_id, true)
 		var selected_id := panel._selected_well_id
-		var show_selected := selected_id != panel._state.current_well_id and _backdrop.has_center(selected_id)
-		_selected.visible = show_selected
-		if show_selected:
-			_place(_selected, selected_id, panel.can_reach(selected_id))
-			_selected.modulate = Color(0.95, 0.68, 0.32) if panel.can_reach(selected_id) else Color(0.45, 0.42, 0.4)
+		var show_selected := selected_id != panel._state.current_well_id and _owner_panel._state.wells.has(selected_id)
+		_place(_selected, selected_id, show_selected)
+		var reachable := panel.can_reach(selected_id)
+		_selected.modulate = StarmapPanel.TARGET if reachable else Color("d89060")
 		var route: Array[StringName] = []
 		if show_selected:
-			route = panel.route_to(selected_id)
-		_place_dash(route)
+			route = panel.route_to(selected_id, true)
+		_place_dash(route, reachable)
 
 	func _place(mark: Node2D, well_id: StringName, visible_mark: bool) -> void:
-		mark.visible = visible_mark and _backdrop.has_center(well_id)
+		mark.visible = visible_mark and _owner_panel._state.wells.has(well_id)
 		if mark.visible:
-			mark.position = _backdrop.center_of(well_id)
+			mark.position = _owner_panel.well_screen_center(well_id)
+			var button := _owner_panel._well_buttons.get(well_id) as Button
+			if button:
+				var icon := button.get_node("Icon") as TextureRect
+				mark.scale = Vector2.ONE * (icon.size.x / 36.0) if icon.visible else Vector2.ONE
 
-	func _place_dash(route: Array[StringName]) -> void:
+	func _place_dash(route: Array[StringName], reachable: bool) -> void:
 		var curve := Curve2D.new()
 		var ready := route.size() >= 2
 		if ready:
 			for well_id in route:
-				if not _backdrop.has_center(well_id):
+				if not _owner_panel._state.wells.has(well_id):
 					ready = false
 					break
-				curve.add_point(_backdrop.center_of(well_id))
-		if not ready or curve.point_count < 2:
+				curve.add_point(_owner_panel.well_screen_center(well_id))
+		_route_line.visible = ready
+		_route_line.default_color = Color("f7bd67") if reachable else Color("926e55")
+		_route_line.points = curve.get_baked_points() if ready else PackedVector2Array()
+		if not ready or not reachable:
 			_dash.hide()
 			return
 		_dash.curve = curve
@@ -328,80 +478,46 @@ class _StarmapCanvas:
 			player.play(&"run")
 
 
-# 星空和全部航线只在尺寸或可达范围变化时提交一次。
+# 航道坐标以画布中心为原点，平移和缩放只改变绘制变换。
 class _MapBackdrop:
-	extends Control
+	extends Node2D
 
 	var _canvas: _StarmapCanvas
-	var _built_size := Vector2.ZERO
-	var _built_range := -999
-	var _stars: PackedVector2Array = PackedVector2Array()
-	var _open_lanes: PackedVector2Array = PackedVector2Array()
-	var _closed_lanes: PackedVector2Array = PackedVector2Array()
-	var _centers: Dictionary = {}
+	var _open_lanes := PackedVector2Array()
+	var _closed_lanes := PackedVector2Array()
 
 	func _init(canvas: _StarmapCanvas) -> void:
 		_canvas = canvas
 
 	func rebuild() -> void:
-		_built_size = Vector2.ZERO
-		if size.x >= 10.0:
-			_cache()
-		queue_redraw()
-
-	func has_center(well_id: StringName) -> bool:
-		return _centers.has(well_id)
-
-	func center_of(well_id: StringName) -> Vector2:
-		return _centers[well_id]
-
-	func _draw() -> void:
-		if size.x < 10.0:
-			return
-		if _built_size != size or _built_range != _canvas._owner_panel.jump_range:
-			_cache()
-		for point in _stars:
-			draw_circle(point, 1.1, Color(0.93, 0.88, 0.74, 0.28))
-		# 不透明细线。半透明线在大量交叉处会叠亮。
-		if not _closed_lanes.is_empty():
-			draw_multiline(_closed_lanes, Color(0.1, 0.16, 0.18, 1.0), 1.0, false)
-		if not _open_lanes.is_empty():
-			draw_multiline(_open_lanes, Color(0.18, 0.45, 0.48, 1.0), 1.0, false)
-
-	func _cache() -> void:
+		_open_lanes.clear()
+		_closed_lanes.clear()
 		var panel := _canvas._owner_panel
-		if panel == null or panel._state == null:
-			return
-		var size_changed := _built_size != size
-		_built_size = size
-		_built_range = panel.jump_range
-		if size_changed or _stars.is_empty():
-			_stars = PackedVector2Array()
-			var stars := RandomNumberGenerator.new()
-			stars.seed = 4702
-			for _i in 72:
-				_stars.append(Vector2(stars.randf(), stars.randf()) * size)
-		_open_lanes = PackedVector2Array()
-		_closed_lanes = PackedVector2Array()
-		_centers.clear()
-		var wells: Dictionary = panel._state.wells
+		var wells := panel._state.wells
+		var centers := {}
 		for wid in wells:
-			_centers[wid] = panel.well_screen_center(wid)
+			centers[wid] = panel._map_offset(wid)
 		var seen := {}
 		for wid in wells:
 			var well := wells[wid] as GravityWellDef
 			for nid in well.connected_wells:
-				if not _centers.has(nid):
+				if not centers.has(nid):
 					continue
-				var key := "%s|%s" % [String(wid), String(nid)] if String(wid) < String(nid) else "%s|%s" % [String(nid), String(wid)]
+				var key := [wid, nid] if String(wid) < String(nid) else [nid, wid]
 				if seen.has(key):
 					continue
 				seen[key] = true
-				var open := panel.can_reach(wid) and panel.can_reach(nid)
-				var lane := _open_lanes if open else _closed_lanes
-				lane.append(_centers[wid])
-				lane.append(_centers[nid])
-				if open:
-					_open_lanes = lane
+				if panel.can_reach(wid) and panel.can_reach(nid):
+					_open_lanes.append(centers[wid])
+					_open_lanes.append(centers[nid])
 				else:
-					_closed_lanes = lane
+					_closed_lanes.append(centers[wid])
+					_closed_lanes.append(centers[nid])
+		queue_redraw()
+
+	func _draw() -> void:
+		# 负线宽让航线始终保持一个像素，不透明线避免交叉处叠亮。
+		if not _closed_lanes.is_empty():
+			draw_multiline(_closed_lanes, Color(0.1, 0.16, 0.18, 1.0), -1.0, false)
+		if not _open_lanes.is_empty():
+			draw_multiline(_open_lanes, Color(0.18, 0.45, 0.48, 1.0), -1.0, false)

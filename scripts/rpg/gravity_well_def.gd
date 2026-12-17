@@ -7,7 +7,15 @@ extends Resource
 @export var display_name: String = ""
 ## 重力井副标题/产业定位。
 @export var subtitle: String = ""
-## 星图面板上的归一化或相对坐标（像素）。
+## 勾选后根据航道自动布局，未勾选的井作为固定锚点。
+@export var auto_layout: bool = false
+## 星图和重力井预览共用的透明行星静帧。两种图标都留空时显示普通节点。
+@export var map_planet: Texture2D
+## 星图自定义图标，优先于行星静帧，可指定空间站等透明贴图。
+@export var map_icon: Texture2D
+## 右上角独立插画，留空时用行星、空间站和星空合成预览。
+@export var map_portrait: Texture2D
+## 手工布局坐标，同一星图使用相同的坐标单位。
 @export var map_position: Vector2 = Vector2.ZERO
 ## 相邻可直接跃迁的重力井标识列表。
 @export var connected_wells: Array[StringName] = []
