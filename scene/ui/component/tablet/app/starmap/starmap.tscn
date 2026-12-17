@@ -106,7 +106,9 @@ theme_override_font_sizes/font_size = 24
 text = "滚轮缩放 · 拖动平移"
 
 [node name="Side" type="VBoxContainer" parent="Layout"]
-custom_minimum_size = Vector2(350, 0)
+custom_minimum_size = Vector2(460, 0)
+custom_maximum_size = Vector2(460, -1)
+clip_contents = true
 theme_override_constants/separation = 10
 
 [node name="Portrait" type="Control" parent="Layout/Side"]

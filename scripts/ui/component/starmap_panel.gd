@@ -151,7 +151,11 @@ func _ready() -> void:
 	_state.knowledge_changed.connect(refresh,CONNECT_DEFERRED)
 	visibility_changed.connect(_visibility)
 	_jump_btn = $Layout/Side/Jump
+	_jump_btn.clip_text = true
+	_jump_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_jump_btn.pressed.connect(_on_jump_pressed)
+	for path: String in ["%Destination", "%ControlFaction/Value", "%StationOperator/Value", "%MainStation/Value"]:
+		(get_node(path) as KnowledgeLink).hold_to_parent()
 	_map_canvas = _StarmapCanvas.new(self)
 	_map_canvas.name = "MapCanvas"
 	_map_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -470,7 +474,9 @@ func _refresh_selection() -> void:
 	_choose_motion()
 	var decision := JumpRules.evaluate(_state.wells, _reach, target.well_id, jump_range, _can_jump)
 	_jump_btn.disabled = decision != JumpRules.Status.AVAILABLE
-	_jump_btn.text = JumpRules.caption(decision, distance, jump_range, target.display_name)
+	var caption := JumpRules.caption(decision, distance, jump_range, target.display_name)
+	_jump_btn.text = caption
+	_jump_btn.tooltip_text = caption
 
 
 func _choose_motion() -> void:
