@@ -144,4 +144,8 @@ func _execute_order(s: UniverseState, id: StringName, action: StringName, qty: i
 		trades.pop_back()
 	if action == &"short":
 		s.feed.post(s, EconomyEvent.new(&"short", id, 0, "自由舰长做空 %s × %d" % [SYMBOL[id], qty]))
-	return "%s %d 股 · 现金 %+d Cr · 实收手续费 %d" % ["强平" if liquidation else "成交", qty, quote.cash, quote.fee]
+	var receipt := "%s %d 股 · 现金 %+d Cr · 实收手续费 %d" % ["强平" if liquidation else "成交", qty, quote.cash, quote.fee]
+	var target := TabletOpenRequest.new(&"finance",&"message",id)
+	target.page = &"stock"
+	s.tablet.messages.receipt(s,receipt,target)
+	return receipt

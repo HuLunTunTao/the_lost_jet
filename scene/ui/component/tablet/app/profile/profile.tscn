@@ -1,0 +1,76 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/artwork_motion.gd" id="motion"]
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/profile/profile.gd" id="1"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/art/01-lunar.png" id="2"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/art/08-return.png" id="3"]
+
+[node name="Profile" type="HBoxContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 28
+script = ExtResource("1")
+
+[node name="Captain" type="VBoxContainer" parent="."]
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="Poster" type="TextureRect" parent="Captain"]
+texture = ExtResource("2")
+custom_minimum_size = Vector2(0, 165)
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+clip_contents = true
+
+[node name="Motion" type="Node2D" parent="Captain/Poster"]
+script = ExtResource("motion")
+artwork_path = "res://resource/ui/tablet/motion/01-lunar.tres"
+
+[node name="Title" type="Label" parent="Captain"]
+text = "自由舰长"
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.57,0.8,0.69,1)
+
+[node name="Scroll" type="ScrollContainer" parent="Captain"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+focus_mode = 2
+
+[node name="Details" type="Label" parent="Captain/Scroll"]
+text = ""
+size_flags_horizontal = 3
+autowrap_mode = 3
+
+[node name="Log" type="VBoxContainer" parent="."]
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="Poster" type="TextureRect" parent="Log"]
+texture = ExtResource("3")
+custom_minimum_size = Vector2(0, 165)
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+clip_contents = true
+
+[node name="Motion" type="Node2D" parent="Log/Poster"]
+script = ExtResource("motion")
+artwork_path = "res://resource/ui/tablet/motion/08-return.tres"
+
+[node name="Title" type="Label" parent="Log"]
+text = "货舱与任务"
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.57,0.8,0.69,1)
+
+[node name="Scroll" type="ScrollContainer" parent="Log"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+focus_mode = 2
+
+[node name="Details" type="Label" parent="Log/Scroll"]
+text = ""
+size_flags_horizontal = 3
+autowrap_mode = 3

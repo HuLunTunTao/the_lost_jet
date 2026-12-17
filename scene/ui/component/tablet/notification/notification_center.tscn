@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/artwork_motion.gd" id="motion"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/art/05-signal.png" id="1"]
+
+[node name="Messages" type="PanelContainer"]
+
+
+[node name="Body" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 12
+
+[node name="Signal" type="TextureRect" parent="Body"]
+texture = ExtResource("1")
+custom_minimum_size = Vector2(0, 128)
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+clip_contents = true
+
+[node name="Motion" type="Node2D" parent="Body/Signal"]
+script = ExtResource("motion")
+artwork_path = "res://resource/ui/tablet/motion/05-signal.tres"
+
+[node name="Bar" type="HBoxContainer" parent="Body"]
+
+
+[node name="Title" type="Label" parent="Body/Bar"]
+text = "消息中心"
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 30
+
+[node name="Read" type="Button" parent="Body/Bar"]
+text = "全部标为已读"
+
+[node name="Close" type="Button" parent="Body/Bar"]
+text = "×"
+
+[node name="Tabs" type="HBoxContainer" parent="Body"]
+
+
+[node name="Tab0" type="Button" parent="Body/Tabs"]
+text = "全部"
+size_flags_horizontal = 3
+
+[node name="Tab1" type="Button" parent="Body/Tabs"]
+text = "待处理"
+size_flags_horizontal = 3
+
+[node name="Tab2" type="Button" parent="Body/Tabs"]
+text = "通知"
+size_flags_horizontal = 3
+
+[node name="Tab3" type="Button" parent="Body/Tabs"]
+text = "私信"
+size_flags_horizontal = 3
+
+[node name="Scroll" type="ScrollContainer" parent="Body"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="List" type="VBoxContainer" parent="Body/Scroll"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 12

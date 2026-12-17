@@ -96,6 +96,8 @@ func _run_all() -> void:
 	Input.parse_input_event(tab_open)
 	await process_frame
 	_Assert.keep(PlayerInputService.current_mode() == PlayerInputService.InputMode.UI_MODAL and PlayerInputService.top_modal() == &"tablet", "Tab key should open tablet from StationInterior", _failures)
+	var resumed := station.get("_active_modal") as TabletShell
+	_Assert.keep(resumed != null and resumed.active_app_id() == &"profile", "临时交易与机库不能覆盖常驻应用恢复记录", _failures)
 	station.close_active_modal()
 	_Assert.keep(PlayerInputService.current_mode() == PlayerInputService.InputMode.STATION_WALK, "closing tablet should restore STATION_WALK", _failures)
 

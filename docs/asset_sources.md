@@ -54,3 +54,11 @@
 - `shader/space/space_background.gdshader` 星云部分源自 flytrap 的 [2d Nebula Shader](https://godotshaders.com/shader/2d-nebula-shader/)，代码 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)，噪声由引擎生成，见 [THIRDPARTY.md](../THIRDPARTY.md)，2026-12-17。
 - `shader/space/` 的 [planet.gdshader](https://godotshaders.com/shader/animated-pixel-art-planet/) 绘制行星，[star.gdshader](https://godotshaders.com/shader/lava-shader-animated/) 绘制恒星。链接为源码标注的原作。
 - `shader/fx/electric_area.gdshader` 电场折射改自 [2D Water Reflection and Distortion](https://godotshaders.com/shader/2dwater-reflection-and-distortion-simulation-shader/)。
+
+## 个人平板插画与图标
+
+2026-12-17 使用用户提供的 `deep-space.zip`，由 GPT-6.3-astra 使用 SVG 代码绘制。十组静态和动态 SVG 源文件保留在 `resource/ui/tablet/sources/`，同包 PNG 位于 `resource/ui/tablet/art/`。游戏保留 PNG 作为编辑器预览，运行时使用 Godot 原生分层动画，未引入包内 JavaScript 运行时。
+
+桌面以轨道、双星、事件视界为可切换背景，保留横幅比例并在上方叠加新绘制的星空与渐隐层。应用图标为本次按几何色块与航天印刷风格绘制的独立 SVG，保存在 `resource/ui/tablet/icons/`。
+
+动态 SVG 的星空、流星、主体、前景与网点按原图层顺序分离，使用 Sharp 离线栅格化、裁剪和打包。图集与原稿坐标、运动组参数位于 `resource/ui/tablet/motion/`。按原作的 CSS 周期实现漂浮、旋转、扫描等动作。星群明暗、轨道虚线速度和部分光流以近似效果呈现。预览卡片仍为静态快照。

@@ -38,9 +38,10 @@ func _run() -> void:
 	key.pressed = true
 	Input.parse_input_event(key)
 	await process_frame
-	check(shell.active_app_id()=="home","键盘 Q")
-	_press(shell.get_active_app_node(),"金融")
-	_press(shell.get_active_app_node(),"注册企业 · 非上市权益")
+	check(shell.active_app_id()=="contacts","单个运行应用不应切换到桌面")
+	shell.select_app("home")
+	_press(shell.get_active_app_node(),"企业管理")
+	_press(shell.get_active_app_node(),"注册企业")
 	var form = shell.get_active_app_node()
 	form.company_name.grab_focus()
 	key.keycode = KEY_E
@@ -57,18 +58,18 @@ func _run() -> void:
 	_press(form,"确认")
 	await process_frame
 	check(s.credits==400 and e.can_manage(s),"登记入口")
-	_press(form,"管理")
+	check(form.selected == "isa_000001","注册后直接进入企业")
 	var detail = shell.get_active_app_node()
 	_press(detail,"标准货船 · 8 件 · 1,200 Cr")
 	_press(detail,"确认")
 	check(s.credits==400 and detail.feedback.text.contains("还缺"),"购船失败")
-	for title in ["资产与航次","人事与方针","股权与分红","概况"]:
+	for title in ["资产与航次","人事与方针","股权结构","概况"]:
 		_press(detail,title)
-	_press(detail,"股权与分红")
+	_press(detail,"股权结构")
 	_press(detail,"星查查")
 	var browser := (shell.get_active_app_node() as SpaceNetPanel).eye
 	check(browser.subject=="isa_000001" and browser.detail.text.contains("启明航运"),"星查查跳转")
-	shell._go("enterprise","isa_000001")
+	shell._navigate(TabletOpenRequest.new(&"enterprise",&"link","isa_000001"))
 	detail = shell.get_active_app_node()
 	s.credits=60000
 	for i in 60:
@@ -88,10 +89,12 @@ func _run() -> void:
 	freighter.history.append({"trip":1, "from":&"qiming_hub","to":&"red_iron_belt","item":&"compute_chip","qty":6,"cost":600,"fee":30,"sale":0,"repair":0,"net":-630,"loss":true})
 	e.appoint(s,"player",co_id,"lingyin")
 	shell.select_app("home")
-	_press(shell.get_active_app_node(),"联系人 · 小红")
+	shell._toggle("Messages")
+	_press(shell.inbox,"联系人 · 小红")
 	check(shell.active_app_id()=="contacts" and shell.get_active_app_node().selected=="lingyin","异常跳转到经理")
 	shell.select_app("home")
-	_press(shell.get_active_app_node(), "启明航运 · " + freighter.title + " · 待修")
+	shell._toggle("Messages")
+	_press(shell.inbox, "启明航运 · " + freighter.title + " · 待修")
 	detail = shell.get_active_app_node()
 	check(detail.selected==co_id and detail.asset==freighter.id and detail.trip_target==1 and detail.section==1,"异常跳转到具体船舶和航次")
 	var open_trips: Array = detail.find_children("*","Label",true,false)
@@ -122,7 +125,7 @@ func _run() -> void:
 
 func _press(node: Node, label: String) -> void:
 	for btn in node.find_children("*","Button",true,false):
-		if btn.text==label and not btn.disabled:
+		if btn.text.ends_with(label) and not btn.disabled and btn.is_visible_in_tree():
 			btn.pressed.emit()
 			return
 	print("missing=",label, " actual=",node.find_children("*","Button",true,false).map(func(b): return b.text))

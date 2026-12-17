@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="TabletArtwork" format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/tablet_artwork.gd" id="1"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/motion/02-transit.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+atlas = ExtResource("2")
+layers = [
+{"ops":[["drift",0,0,0,0,1]],"region":[0,0,1200,300],"pos":[0,0]},
+{"ops":[["drift",1,0,0,0,1]],"region":[0,304,1200,300],"pos":[0,0]},
+{"ops":[["drift",2,0,0,0,1]],"region":[0,608,1200,300],"pos":[0,0]},
+{"ops":[["meteor",0,333,12,0.3665191429188092,1]],"region":[1204,608,118,47],"pos":[219,-32]},
+{"ops":[["meteor",1,724,44,0.3665191429188092,1]],"region":[1326,608,118,47],"pos":[610,0]},
+{"ops":[["meteor",2,1115,76,0.3665191429188092,1]],"region":[1448,608,118,47],"pos":[1001,32]},
+{"ops":[],"region":[0,912,1232,420],"pos":[-21,-60]},
+{"ops":[["cross",0,557,123,-0.24434609527920614,0.82]],"region":[1236,912,462,205],"pos":[326,20]},
+{"ops":[["cross",0,557,123,-0.24434609527920614,0.82],["pulse",0,557,123,-0.24434609527920614,0.82]],"region":[1702,912,6,6],"pos":[528,17]},
+{"ops":[],"region":[0,1336,1340,360],"pos":[0,0]}
+]

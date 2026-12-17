@@ -151,24 +151,20 @@ func _draw() -> void:
 
 func _input(event: InputEvent) -> void:
 	var mode := PlayerInputService.current_mode()
+	if _active_modal is TabletShell:
+		return
 	if PlayerInputService.is_event_action(event, &"cancel"):
 		if mode == PlayerInputService.InputMode.UI_MODAL and _active_modal != null:
 			_mark_input_handled()
 			close_active_modal()
 		return
 	if PlayerInputService.is_event_action(event, &"tablet"):
-		if mode == PlayerInputService.InputMode.UI_MODAL and PlayerInputService.top_modal() == &"tablet":
+		if mode == PlayerInputService.InputMode.SPACE_FLIGHT:
 			_mark_input_handled()
-			close_active_modal()
-		elif mode == PlayerInputService.InputMode.SPACE_FLIGHT:
-			_mark_input_handled()
-			open_tablet(_state.last_tablet_app, _can_jump_now())
+			open_tablet(&"", _can_jump_now())
 		return
 	if PlayerInputService.is_event_action(event, &"starmap"):
-		if mode == PlayerInputService.InputMode.UI_MODAL and _active_modal is TabletShell and (_active_modal as TabletShell).active_app_id() == &"starmap":
-			_mark_input_handled()
-			close_active_modal()
-		elif mode == PlayerInputService.InputMode.SPACE_FLIGHT:
+		if mode == PlayerInputService.InputMode.SPACE_FLIGHT:
 			_mark_input_handled()
 			open_starmap(_can_jump_now())
 		return
@@ -237,15 +233,20 @@ func open_starmap(can_jump: bool) -> void:
 	open_tablet(&"starmap", can_jump)
 
 
-func open_tablet(initial_app: StringName = &"profile", can_jump: bool = false, extra_options: Dictionary = {}) -> void:
+func _open_notification(request: TabletOpenRequest) -> void:
+	open_tablet(request.app,_can_jump_now(),{"request":request})
+
+
+func open_tablet(initial_app: StringName = &"", can_jump: bool = false, extra_options: Dictionary = {}) -> void:
 	_sync_ship_state_to_universe()
 	var opts := {
 		"initial_app": initial_app,
 		"can_jump": can_jump,
+		"gate_check": _can_jump_now,
 	}
 	for k in extra_options:
 		opts[k] = extra_options[k]
-	var tablet := TabletShell.new()
+	var tablet := preload("res://scene/ui/component/tablet/tablet_shell.tscn").instantiate() as TabletShell
 	tablet.setup(_state, opts)
 	tablet.jump_requested.connect(_on_starmap_jump_requested)
 	tablet.repaired.connect(_on_tablet_repaired)
@@ -492,7 +493,7 @@ func _build_overlay_ui() -> void:
 	_overlay_layer.add_child(_top_bar)
 	_toast_label = _top_bar.toast
 	_weapon_btn = _top_bar.add_action("", func() -> void: toggle_player_weapons())
-	_tablet_btn = _top_bar.add_action("", func() -> void: open_tablet(_state.last_tablet_app, _can_jump_now()))
+	_tablet_btn = _top_bar.add_action("", func() -> void: open_tablet(&"", _can_jump_now()))
 	_tablet_btn.add_theme_color_override("font_color", Color("#efbb69"))
 	_raid_btn = _top_bar.add_action("", _raid)
 	_raid_btn.visible = false
@@ -526,6 +527,9 @@ func _build_overlay_ui() -> void:
 	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72, 1.0))
 	_prompt_panel.add_child(_prompt_label)
 
+	var banner := preload("res://scene/ui/component/tablet/notification/banner.tscn").instantiate()
+	_overlay_layer.add_child(banner)
+	banner.setup(_state, _open_notification)
 	_modal_root = Control.new()
 	_modal_root.name = "ModalRoot"
 	_modal_root.mouse_filter = Control.MOUSE_FILTER_IGNORE

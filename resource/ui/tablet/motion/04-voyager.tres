@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="TabletArtwork" format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/tablet_artwork.gd" id="1"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/motion/04-voyager.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+atlas = ExtResource("2")
+layers = [
+{"ops":[["drift",0,0,0,0,1]],"region":[0,0,1200,300],"pos":[0,0]},
+{"ops":[["drift",1,0,0,0,1]],"region":[0,304,1200,300],"pos":[0,0]},
+{"ops":[["drift",2,0,0,0,1]],"region":[0,608,1200,300],"pos":[0,0]},
+{"ops":[["meteor",0,659,12,0.3665191429188092,1]],"region":[1204,608,118,47],"pos":[545,-32]},
+{"ops":[["meteor",1,1050,44,0.3665191429188092,1]],"region":[1326,608,118,47],"pos":[936,0]},
+{"ops":[["meteor",2,431,76,0.3665191429188092,1]],"region":[1448,608,118,47],"pos":[317,32]},
+{"ops":[],"region":[0,912,1381,370],"pos":[-140,-10]},
+{"ops":[["probe",0,610,137,-0.33161255787892263,0.86]],"region":[1385,912,297,236],"pos":[420,40]},
+{"ops":[["probe",0,610,137,-0.33161255787892263,0.86],["pulse",0,610,137,-0.33161255787892263,0.86]],"region":[1686,912,8,7],"pos":[416,199]},
+{"ops":[["wave",0,787,92,0,1]],"region":[1698,912,23,74],"pos":[786,52]},
+{"ops":[["wave",1,841,83,0,1]],"region":[1725,912,23,74],"pos":[840,43]},
+{"ops":[["wave",2,895,74,0,1]],"region":[1752,912,23,74],"pos":[894,34]},
+{"ops":[["wave",3,949,65,0,1]],"region":[1779,912,23,74],"pos":[948,25]},
+{"ops":[],"region":[0,1286,1200,300],"pos":[0,0]}
+]

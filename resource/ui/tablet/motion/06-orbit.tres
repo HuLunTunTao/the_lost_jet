@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TabletArtwork" format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/tablet_artwork.gd" id="1"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/motion/06-orbit.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+atlas = ExtResource("2")
+layers = [
+{"ops":[["drift",0,0,0,0,1]],"region":[0,0,1200,300],"pos":[0,0]},
+{"ops":[["drift",1,0,0,0,1]],"region":[0,304,1200,300],"pos":[0,0]},
+{"ops":[["drift",2,0,0,0,1]],"region":[0,608,1200,300],"pos":[0,0]},
+{"ops":[["meteor",0,985,12,0.3665191429188092,1]],"region":[1204,608,118,47],"pos":[871,-32]},
+{"ops":[["meteor",1,366,44,0.3665191429188092,1]],"region":[1326,608,118,47],"pos":[252,0]},
+{"ops":[["meteor",2,757,76,0.3665191429188092,1]],"region":[1448,608,118,47],"pos":[643,32]},
+{"ops":[["probe",0,0,0,0,1]],"region":[1570,608,34,31],"pos":[1058,12]},
+{"ops":[],"region":[0,912,622,248],"pos":[567,27]},
+{"ops":[],"region":[626,912,622,200],"pos":[567,51]},
+{"ellipse":[318,43,7,1,6,"#ffe9bb",878,151,-0.2792526803190927,1],"ops":[]},
+{"ops":[],"region":[1252,912,597,287],"pos":[26,14]},
+{"ops":[["bob",0,356,142,0.29670597283903605,1]],"region":[0,1203,596,181],"pos":[-140,65]},
+{"ops":[],"region":[600,1203,1200,300],"pos":[0,0]}
+]

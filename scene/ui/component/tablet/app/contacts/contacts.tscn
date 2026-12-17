@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/artwork_motion.gd" id="motion"]
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/contacts/contacts.gd" id="1"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/art/04-voyager.png" id="2"]
+
+[node name="Contacts" type="VBoxContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+script = ExtResource("1")
+
+[node name="Header" type="HBoxContainer" parent="."]
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Header"]
+text = "通讯"
+theme_override_font_sizes/font_size = 32
+
+[node name="Search" type="LineEdit" parent="Header"]
+size_flags_horizontal = 3
+placeholder_text = "搜索名称或 ID"
+
+[node name="All" type="Button" parent="Header"]
+text = "显示所有联系人"
+
+[node name="Poster" type="TextureRect" parent="."]
+texture = ExtResource("2")
+custom_minimum_size = Vector2(0, 152)
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+clip_contents = true
+
+[node name="Motion" type="Node2D" parent="Poster"]
+script = ExtResource("motion")
+artwork_path = "res://resource/ui/tablet/motion/04-voyager.tres"
+
+[node name="Feedback" type="Label" parent="."]
+text = ""
+theme_override_colors/font_color = Color(0.57,0.8,0.69,1)
+autowrap_mode = 3
+
+[node name="Confirm" type="VBoxContainer" parent="."]
+visible = false
+
+[node name="Summary" type="Label" parent="Confirm"]
+text = ""
+autowrap_mode = 3
+
+[node name="Actions" type="HBoxContainer" parent="Confirm"]
+
+
+[node name="Yes" type="Button" parent="Confirm/Actions"]
+text = "确认"
+size_flags_horizontal = 3
+
+[node name="No" type="Button" parent="Confirm/Actions"]
+text = "取消"
+size_flags_horizontal = 3
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Rows" type="VBoxContainer" parent="Scroll"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 12

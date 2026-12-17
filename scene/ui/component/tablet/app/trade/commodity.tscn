@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+
+
+[node name="Commodity" type="PanelContainer"]
+focus_mode = 2
+mouse_default_cursor_shape = 2
+
+[node name="Values" type="HBoxContainer" parent="."]
+mouse_filter = 2
+theme_override_constants/separation = 10

@@ -1,0 +1,71 @@
+extends "res://scripts/ui/component/tablet/app/paged_list.gd"
+
+
+func _ready() -> void:
+	super()
+	$Header/All.pressed.connect(_choose.bind(""))
+	_refresh()
+
+
+func _render() -> void:
+	$Header/All.visible = not selected.is_empty()
+	var count := 0
+	for p: PersonState in state.people.values():
+		if (
+			not p.known
+			or (not selected.is_empty() and selected != p.id)
+			or (not query.is_empty() and not (p.title + p.id).containsn(query))
+		):
+			continue
+		count += 1
+		var line := _row(main)
+		line.name = "Contact_" + str(p.id).validate_node_name()
+		_note(line, "%s   /   %s   ·   %s" % [p.title, p.job, p.location(state)])
+		if p.employer != "":
+			_button(line, "星查查 · " + state.equity.title(p.employer), _jump.bind("eye", p.employer))
+		if p.vessel != "":
+			var ship: ConvoyState = state.economy.fleet.ships[p.vessel]
+			_note(main, "%s · 第 %d 趟 · %s" % [ship.title, ship.trip, "有意合作" if p.willing else "尚未确认合作意向"], 18)
+		if not p.decisions.is_empty():
+			_note(main, p.decisions.front(), 18)
+		if p.id == "xiaohu":
+			if not p.willing:
+				_button(main, "愿意一起做生意", service.cooperate.bind(state))
+			for msg in service.inbox:
+				var invitation := _note(
+					main,
+					(
+						"邀约 #%d · %s   /   小胡出资 %d，另付登记费 200；你出资 %d Cr，持股 %.2f%%，经理小胡 · T+%d 截止"
+						% [
+							msg.id,
+							msg.status,
+							msg.own,
+							msg.partner,
+							100.0 * msg.partner / (msg.own + msg.partner),
+							msg.until
+						]
+					)
+				)
+				invitation.name = "Offer" + str(msg.id)
+				if msg.status == "已接受" and msg.has("company"):
+					_button(main, "星查查 · " + state.equity.title(msg.company), _jump.bind("eye", msg.company))
+				if msg.status == "待答复":
+					var buttons := _row(main)
+					_button(
+						buttons,
+						"接受并出资",
+						_confirm.bind(
+							"个人账户 %d → %d Cr" % [state.credits, state.credits - msg.partner],
+							service.answer.bind(state, "player", msg.id, true)
+						)
+					)
+					_button(buttons, "拒绝", _execute.bind(service.answer.bind(state, "player", msg.id, false)))
+		main.add_child(HSeparator.new())
+	if count == 0:
+		_note(main, "没有匹配的联系人。可去启明港找小红，请她介绍小胡。")
+
+
+func reveal_offer(id: StringName) -> void:
+	var invitation := main.get_node_or_null("Offer" + String(id)) as Control
+	if invitation and is_visible_in_tree():
+		$Scroll.ensure_control_visible(invitation)

@@ -1,6 +1,7 @@
 class_name SpaceNetPanel
 extends SpaceNetPage
 
+signal manage_requested(id: StringName)
 signal changed(message: String)
 @onready var exchange: ExchangePage = %Exchange
 @onready var eye: EquityBrowser = %Eye
@@ -9,6 +10,7 @@ signal changed(message: String)
 
 func _ready() -> void:
 	exchange.state = state
+	$Tabs/Manage.pressed.connect(func() -> void: manage_requested.emit(eye.subject))
 	eye.state = state
 	market.setup(state)
 	exchange.inspect.connect(_inspect)
@@ -36,6 +38,7 @@ func _inspect(id: StringName) -> void:
 
 func select_company(id: StringName) -> void:
 	eye.select_company(id)
+	refresh()
 
 func select_stock(id: StringName) -> void:
 	exchange.select_stock(id)
@@ -45,7 +48,8 @@ func _refresh_ticker() -> void:
 		state.economy.cycle, state.exchange.prices.stlg, state.exchange.prices.qiming_commerce, state.credits]
 
 func refresh() -> void:
-	if is_inside_tree() and not is_queued_for_deletion():
+	if is_visible_in_tree() and not is_queued_for_deletion():
+		$Tabs/Manage.visible = state.net_tab == 1 and state.enterprise.authorized(state,eye.subject)
 		_refresh_ticker()
 		match state.net_tab:
 			0: exchange.refresh()

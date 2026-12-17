@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[node name="Item" type="PanelContainer"]
+
+[node name="Body" type="HBoxContainer" parent="."]
+theme_override_constants/separation = 10
+
+[node name="Detail" type="Label" parent="Body"]
+size_flags_horizontal = 3
+autowrap_mode = 3
+
+[node name="Action" type="Button" parent="Body"]
+custom_minimum_size = Vector2(192, 48)

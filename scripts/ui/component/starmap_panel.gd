@@ -3,7 +3,6 @@ extends Control
 
 ## 3 重力井星图与跃迁面板：全屏居中弹窗，节点按画布比例自适应排布，防止偏离或截断。
 
-const ORBIT := preload("res://resource/ui/tablet/orbit.tres")
 const WELL_BTN_SIZE: Vector2 = Vector2(204.0, 86.0)
 
 signal jump_requested(target_well_id: StringName)
@@ -11,104 +10,29 @@ signal closed
 
 var _state: UniverseState
 var _can_jump: bool = false
-var _embedded: bool = false
 var _selected_well_id: StringName = &""
-var _frame: PanelContainer
 var _detail_label: Label
 var _jump_btn: Button
 var _map_canvas: _StarmapCanvas
 var _well_buttons: Dictionary = {}
 
 
-func setup(state: UniverseState, can_jump: bool, embedded: bool = false) -> void:
+func setup(state: UniverseState, can_jump: bool, _embedded: bool = false) -> void:
 	_state = state
 	_can_jump = can_jump
-	_embedded = embedded
 	_selected_well_id = state.current_well_id
 
 
+func set_jump_available(value: bool) -> void:
+	if value != _can_jump:
+		_can_jump = value
+		_refresh_selection()
+
 func _ready() -> void:
-	if not _embedded:
-		theme = ORBIT
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	var host: Control
-	if _embedded:
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		size_flags_vertical = Control.SIZE_EXPAND_FILL
-		host = self
-	else:
-		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var bg := ColorRect.new()
-		bg.color = Color(0.01, 0.02, 0.05, 0.78)
-		add_child(bg)
-		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-		var center := CenterContainer.new()
-		add_child(center)
-		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-		_frame = PanelContainer.new()
-		_frame.name = "StarmapFrame"
-		_frame.custom_minimum_size = Vector2(1180.0, 680.0)
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.03, 0.06, 0.13, 0.96)
-		style.border_color = Color(0.32, 0.82, 1.0, 0.92)
-		style.set_border_width_all(2)
-		style.set_corner_radius_all(10)
-		style.set_content_margin_all(24)
-		_frame.add_theme_stylebox_override("panel", style)
-		center.add_child(_frame)
-		host = _frame
-
-	var root_box := VBoxContainer.new()
-	root_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_box.add_theme_constant_override("separation", 14)
-	host.add_child(root_box)
-	if _embedded:
-		root_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 12)
-	root_box.add_child(header)
-
-	var title := Label.new()
-	title.text = "星域航道"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", Color("#ffe9bb"))
-	header.add_child(title)
-
-	var mode_tag := Label.new()
-	mode_tag.text = "[星门跃迁链路就绪]" if _can_jump else "[预览模式 · 靠拢星门即可跃迁]"
-	mode_tag.add_theme_color_override("font_color", Color("#92cbb0") if _can_jump else Color("#efbb69"))
-	header.add_child(mode_tag)
-
-	if not _embedded:
-		var close_btn := Button.new()
-		close_btn.text = "关闭 %s" % InputPrompt.bracket(&"cancel")
-		close_btn.custom_minimum_size = Vector2(150.0, 42.0)
-		close_btn.pressed.connect(func() -> void: closed.emit())
-		header.add_child(close_btn)
-
-	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 20)
-	root_box.add_child(body)
-
-	var map_panel := PanelContainer.new()
-	map_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	map_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	map_panel.custom_minimum_size = Vector2(620.0, 460.0)
-	map_panel.clip_contents = true
-	var mstyle := StyleBoxFlat.new()
-	mstyle.bg_color = Color("#070d10")
-	mstyle.border_color = Color("#28414a")
-	mstyle.set_border_width_all(2)
-	mstyle.set_corner_radius_all(8)
-	map_panel.add_theme_stylebox_override("panel", mstyle)
-	body.add_child(map_panel)
-
+	var map_panel := $Layout/Map
+	_detail_label = $Layout/Side/Details
+	_jump_btn = $Layout/Side/Jump
+	_jump_btn.pressed.connect(_on_jump_pressed)
 	_map_canvas = _StarmapCanvas.new(self)
 	_map_canvas.name = "MapCanvas"
 	_map_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -118,7 +42,7 @@ func _ready() -> void:
 
 	for wid in _state.wells:
 		var def := _state.wells[wid] as GravityWellDef
-		var btn := Button.new()
+		var btn := preload("res://scene/ui/component/tablet/app/action.tscn").instantiate() as Button
 		btn.name = "WellBtn_%s" % String(wid)
 		btn.text = def.display_name + ("\n(当前位置)" if wid == _state.current_well_id else "\n(点击选中)")
 		btn.custom_minimum_size = WELL_BTN_SIZE
@@ -127,41 +51,15 @@ func _ready() -> void:
 		_map_canvas.add_child(btn)
 		_well_buttons[wid] = btn
 
-	var side := VBoxContainer.new()
-	side.custom_minimum_size = Vector2(420.0, 0.0)
-	side.add_theme_constant_override("separation", 16)
-	body.add_child(side)
-
-	var detail_card := PanelContainer.new()
-	detail_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var dstyle := StyleBoxFlat.new()
-	dstyle.bg_color = Color("#0e202a")
-	dstyle.border_color = Color("#28414a")
-	dstyle.set_border_width_all(1)
-	dstyle.set_corner_radius_all(8)
-	dstyle.set_content_margin_all(16)
-	detail_card.add_theme_stylebox_override("panel", dstyle)
-	side.add_child(detail_card)
-
-	_detail_label = Label.new()
-	_detail_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_label.add_theme_color_override("font_color", Color("#f3e7cc"))
-	detail_card.add_child(_detail_label)
-
-	_jump_btn = Button.new()
-	_jump_btn.custom_minimum_size = Vector2(0.0, 62.0)
-	_jump_btn.add_theme_font_size_override("font_size", 22)
-	_jump_btn.pressed.connect(_on_jump_pressed)
-	side.add_child(_jump_btn)
-
+		if _can_jump and _state.current_well().connected_wells.has(wid):
+			btn.focus_entered.connect(_select_well.bind(wid))
+			if _selected_well_id == _state.current_well_id:
+				_selected_well_id = wid
 	_refresh_selection()
 	_layout_well_buttons.call_deferred()
 
 
 func get_frame_rect() -> Rect2:
-	if is_instance_valid(_frame):
-		return _frame.get_global_rect()
 	return get_global_rect()
 
 

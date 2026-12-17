@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+
+
+[node name="Row" type="HBoxContainer"]
+theme_override_constants/separation = 12

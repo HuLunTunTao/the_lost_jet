@@ -1,0 +1,147 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/artwork_motion.gd" id="motion"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/art/01-lunar.png" id="ship"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/icons/messages.svg" id="messages"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/art/10-sails.png" id="enterprise"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/icons/trade.svg" id="trade"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/icons/refit.svg" id="refit"]
+
+
+
+[node name="Widgets" type="VBoxContainer"]
+theme_override_constants/separation = 12
+
+[node name="Ship" type="Button" parent="."]
+custom_minimum_size = Vector2(0, 106)
+
+[node name="Art" type="TextureRect" parent="Ship"]
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_right = -10.0
+offset_top = 10.0
+offset_bottom = -10.0
+texture = ExtResource("ship")
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+clip_contents = true
+
+[node name="Motion" type="Node2D" parent="Ship/Art"]
+script = ExtResource("motion")
+artwork_path = "res://resource/ui/tablet/motion/01-lunar.tres"
+
+[node name="Title" type="Label" parent="Ship"]
+anchor_right = 1.0
+offset_left = 20.0
+offset_top = 14.0
+offset_right = -266.0
+theme_override_colors/font_color = Color(0.57,0.8,0.69,1)
+theme_override_font_sizes/font_size = 20
+clip_text = true
+mouse_filter = 2
+
+[node name="Detail" type="Label" parent="Ship"]
+anchor_right = 1.0
+offset_left = 20.0
+offset_top = 54.0
+offset_right = -266.0
+theme_override_font_sizes/font_size = 24
+clip_text = true
+mouse_filter = 2
+
+[node name="Messages" type="Button" parent="."]
+custom_minimum_size = Vector2(0, 106)
+
+[node name="Art" type="TextureRect" parent="Messages"]
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -94.0
+offset_right = -10.0
+offset_top = 10.0
+offset_bottom = -10.0
+texture = ExtResource("messages")
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Messages"]
+anchor_right = 1.0
+offset_left = 20.0
+offset_top = 14.0
+offset_right = -100.0
+theme_override_colors/font_color = Color(0.57,0.8,0.69,1)
+theme_override_font_sizes/font_size = 20
+clip_text = true
+mouse_filter = 2
+
+[node name="Detail" type="Label" parent="Messages"]
+anchor_right = 1.0
+offset_left = 20.0
+offset_top = 54.0
+offset_right = -100.0
+theme_override_font_sizes/font_size = 24
+clip_text = true
+mouse_filter = 2
+
+[node name="Company" type="Button" parent="."]
+custom_minimum_size = Vector2(0, 106)
+
+[node name="Art" type="TextureRect" parent="Company"]
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_right = -10.0
+offset_top = 10.0
+offset_bottom = -10.0
+texture = ExtResource("enterprise")
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+clip_contents = true
+
+[node name="Motion" type="Node2D" parent="Company/Art"]
+script = ExtResource("motion")
+artwork_path = "res://resource/ui/tablet/motion/10-sails.tres"
+
+[node name="Title" type="Label" parent="Company"]
+anchor_right = 1.0
+offset_left = 20.0
+offset_top = 14.0
+offset_right = -266.0
+theme_override_colors/font_color = Color(0.57,0.8,0.69,1)
+theme_override_font_sizes/font_size = 20
+clip_text = true
+mouse_filter = 2
+
+[node name="Detail" type="Label" parent="Company"]
+anchor_right = 1.0
+offset_left = 20.0
+offset_top = 54.0
+offset_right = -266.0
+theme_override_font_sizes/font_size = 24
+clip_text = true
+mouse_filter = 2
+
+[node name="Services" type="HBoxContainer" parent="."]
+
+
+[node name="Trade" type="Button" parent="Services"]
+text = "交易所"
+icon = ExtResource("trade")
+theme_override_constants/icon_max_width = 38
+size_flags_horizontal = 3
+
+[node name="Refit" type="Button" parent="Services"]
+text = "机库"
+icon = ExtResource("refit")
+theme_override_constants/icon_max_width = 38
+size_flags_horizontal = 3
+
+[node name="Repair" type="Button" parent="Services"]
+text = "维修"
+size_flags_horizontal = 3

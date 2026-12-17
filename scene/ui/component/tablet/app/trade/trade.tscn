@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/trade_panel.gd" id="1"]
+
+[node name="Trade" type="Control"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("1")
+
+[node name="Layout" type="VBoxContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Layout"]
+text = "大宗交易所"
+theme_override_font_sizes/font_size = 30
+
+[node name="Summary" type="Label" parent="Layout"]
+text = ""
+
+[node name="Content" type="HBoxContainer" parent="Layout"]
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="Market" type="VBoxContainer" parent="Layout/Content"]
+size_flags_horizontal = 3
+
+[node name="Header" type="PanelContainer" parent="Layout/Content/Market"]
+
+
+[node name="Scroll" type="ScrollContainer" parent="Layout/Content/Market"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Rows" type="VBoxContainer" parent="Layout/Content/Market/Scroll"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="Hint" type="Label" parent="Layout"]
+text = "选择商品后，在交易单中调整买卖方向和数量。"
+theme_override_colors/font_color = Color(0.57,0.8,0.69,1)
+
+[node name="Columns" type="HBoxContainer" parent="Layout/Content/Market/Header"]
+theme_override_constants/separation = 10

@@ -14,7 +14,7 @@ var last_well_entry_mode: StringName = &"undock"
 var ledger := AccountLedger.new()
 var people := {}
 var enterprise := EnterpriseService.new()
-var pins: Array[StringName] = [&"starmap", &"contacts", &"finance", &"social"]
+var pins: Array[StringName] = [&"starmap", &"contacts", &"profile"]
 var credits: int:
 	get:
 		return ledger.cash("player")
@@ -41,6 +41,7 @@ var weapons_armed: bool = false
 ## 四槽武器剩余弹药缓存（-1 表示满弹），用于跃迁/停靠时保持真实弹药状态。
 var active_ship_weapon_ammo: Array[int] = [-1, -1, -1, -1]
 ## 平板上次打开的应用 ID。
+var tablet := TabletSessionState.new()
 var last_tablet_app: StringName = &"home"
 
 ## 已招募的跟随僚机 ID 列表。
@@ -69,7 +70,10 @@ var feed := SpaceNetFeed.new()
 var net_tab := 0
 
 func advance_economy(delta: float) -> void:
+	var previous := economy.cycle
 	economy.advance(self, delta)
+	if previous != economy.cycle:
+		tablet.messages.sync(self)
 
 func record_event(event: EconomyEvent) -> void:
 	var affected := equity.settle(event.company, event.amount)

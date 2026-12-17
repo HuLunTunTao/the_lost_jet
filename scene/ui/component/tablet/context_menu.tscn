@@ -1,0 +1,45 @@
+[gd_scene format=3]
+
+
+
+[node name="Menu" type="PanelContainer"]
+
+
+[node name="Body" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Body"]
+text = "桌面"
+theme_override_font_sizes/font_size = 30
+
+[node name="Pin" type="Button" parent="Body"]
+text = "固定至 Dock"
+custom_minimum_size = Vector2(0, 56)
+
+[node name="Move" type="Button" parent="Body"]
+text = "移动位置"
+custom_minimum_size = Vector2(0, 56)
+
+[node name="Close" type="Button" parent="Body"]
+text = "关闭应用"
+custom_minimum_size = Vector2(0, 56)
+
+[node name="Wallpaper" type="Button" parent="Body"]
+text = "更换壁纸"
+custom_minimum_size = Vector2(0, 56)
+
+[node name="Ship" type="Button" parent="Body"]
+text = "飞船组件"
+custom_minimum_size = Vector2(0, 56)
+
+[node name="Messages" type="Button" parent="Body"]
+text = "消息组件"
+custom_minimum_size = Vector2(0, 56)
+
+[node name="Company" type="Button" parent="Body"]
+text = "企业组件"
+custom_minimum_size = Vector2(0, 56)
+
+[node name="Cancel" type="Button" parent="Body"]
+text = "返回"
+custom_minimum_size = Vector2(0, 56)

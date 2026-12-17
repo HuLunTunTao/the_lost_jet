@@ -38,8 +38,7 @@ func _ready() -> void:
 	PlayerInputService.set_base_mode(PlayerInputService.InputMode.STATION_WALK)
 	_state = RpgSession.ensure_state()
 	_state.market_changed.connect(_refresh_hud)
-	_state.current_well_id = &"qiming_hub"
-	_state.docked_station_id = &"qiming_station"
+	_state.docked_station_id = _state.current_well().station_id
 	_build_station_geometry()
 	_spawn_interactables()
 	_spawn_avatar()
@@ -70,24 +69,20 @@ func _process(delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	var mode := PlayerInputService.current_mode()
+	if _active_modal is TabletShell:
+		return
 	if PlayerInputService.is_event_action(event, &"cancel"):
 		if mode == PlayerInputService.InputMode.UI_MODAL:
 			_mark_input_handled()
 			close_active_modal()
 		return
 	if PlayerInputService.is_event_action(event, &"tablet"):
-		if mode == PlayerInputService.InputMode.UI_MODAL and PlayerInputService.top_modal() == &"tablet":
+		if mode == PlayerInputService.InputMode.STATION_WALK:
 			_mark_input_handled()
-			close_active_modal()
-		elif mode == PlayerInputService.InputMode.STATION_WALK:
-			_mark_input_handled()
-			open_tablet(_state.last_tablet_app)
+			open_tablet(&"")
 		return
 	if PlayerInputService.is_event_action(event, &"starmap"):
-		if mode == PlayerInputService.InputMode.UI_MODAL and _active_modal is TabletShell and (_active_modal as TabletShell).active_app_id() == &"starmap":
-			_mark_input_handled()
-			close_active_modal()
-		elif mode == PlayerInputService.InputMode.STATION_WALK:
+		if mode == PlayerInputService.InputMode.STATION_WALK:
 			_mark_input_handled()
 			open_tablet(&"starmap")
 		return
@@ -355,7 +350,7 @@ func _build_hud() -> void:
 	_top_bar.add_action("中庭", func() -> void: _avatar.teleport_to(ATRIUM_SPAWN))
 	_top_bar.add_action("酒馆", func() -> void: _avatar.teleport_to(LOUNGE_SPAWN))
 	_top_bar.add_divider()
-	_tablet_btn = _top_bar.add_action("", func() -> void: open_tablet(_state.last_tablet_app))
+	_tablet_btn = _top_bar.add_action("", func() -> void: open_tablet(&""))
 	_tablet_btn.add_theme_color_override("font_color", Color("#efbb69"))
 	_top_bar.add_action("登舰出港", func() -> void: RpgSession.undock_to_well())
 	_top_bar.add_action("返回标题", func() -> void: SceneManager.change_scene("start_page"))
@@ -386,6 +381,9 @@ func _build_hud() -> void:
 	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72, 1.0))
 	_prompt_panel.add_child(_prompt_label)
 
+	var banner := preload("res://scene/ui/component/tablet/notification/banner.tscn").instantiate()
+	_ui_layer.add_child(banner)
+	banner.setup(_state, _open_notification)
 	_modal_root = Control.new()
 	_modal_root.name = "StationModalRoot"
 	_modal_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -451,12 +449,18 @@ func _show_toast(msg: String) -> void:
 	_toast_time = 3.2
 
 
-func open_tablet(initial_app: StringName = &"profile") -> void:
-	var tablet := TabletShell.new()
+func _open_notification(request: TabletOpenRequest) -> void:
+	open_tablet(request.app,request.subject,request)
+
+
+func open_tablet(initial_app: StringName = &"", subject: String = "", request: TabletOpenRequest = null) -> void:
+	var tablet := preload("res://scene/ui/component/tablet/tablet_shell.tscn").instantiate() as TabletShell
 	tablet.setup(_state, {
 		"initial_app": initial_app,
+		"subject": subject,
+		"request": request,
 		"can_jump": false,
-		"station_id": &"qiming_station",
+		"station_id": _state.docked_station_id,
 		"allow_trade": true,
 		"allow_refit": true,
 		"allow_repair": true,
@@ -646,4 +650,4 @@ func _on_recruit_bailu() -> void:
 
 func _introduce_hu() -> void:
 	_state.enterprise.introduce(_state)
-	open_tablet(&"contacts")
+	open_tablet(&"contacts", "xiaohu")

@@ -1,0 +1,105 @@
+class_name TabletApp
+extends RefCounted
+
+# 适配已有不同根类型的页面，跨场景只传值和相对路径。
+const FIELDS := {
+	"enterprise":
+	[
+		"mode",
+		"selected",
+		"query",
+		"filter",
+		"offset",
+		"section",
+		"asset",
+		"trip_target",
+		"_payout_choice",
+		"_shipping_choice"
+	],
+	"contacts": ["selected", "query"],
+	"starmap": ["_selected_well_id"],
+	"trade": ["_selected", "_sort_key", "_sort_ascending"],
+	"refit": ["_selected_slot"],
+}
+
+
+static func snapshot(id: StringName, view: Control) -> Dictionary:
+	var data := {"scroll": {}}
+	for key in FIELDS.get(id, []):
+		data[key] = view.get(key)
+	for scroller in view.find_children("*", "ScrollContainer", true, false):
+		data.scroll[view.get_path_to(scroller)] = scroller.scroll_vertical
+	var focus := view.get_viewport().gui_get_focus_owner()
+	if focus and view.is_ancestor_of(focus):
+		data.focus = view.get_path_to(focus)
+	if view is SpaceNetPanel:
+		data.net_tab = view.state.net_tab
+		data.ticker = view.exchange.ticker
+		data.subject = view.eye.subject
+		data.quantity = view.exchange.quantity.value
+		data.search = view.eye._query.text
+		data.directory = view.eye._directory_page
+		data.open_directory = view.eye._directory.visible
+	elif view is SocialPanel:
+		data.search = view._search_box.text
+		data.page = view._page_index
+	elif id == &"enterprise":
+		data.draft = view.company_name.text
+		data.capital = view.capital.value
+	return data
+
+
+static func resume(id: StringName, view: Control, data: Dictionary, fresh: bool) -> void:
+	view.process_mode = Node.PROCESS_MODE_INHERIT
+	view.show()
+	if not fresh:
+		if view is TradePanel:
+			view._ticket.check_requote()
+			view.refresh()
+		elif view.has_method("cancel_pending"):
+			view.cancel_pending()
+		elif view.has_method("refresh"):
+			view.refresh()
+		elif view is SocialPanel:
+			view._on_news()
+	elif not data.is_empty():
+		if view is SpaceNetPanel:
+			view.select_tab(data.net_tab)
+			view.exchange.select_stock(data.ticker)
+			view.exchange.quantity.value = data.quantity
+			view.eye.select_company(data.subject)
+			view.eye._query.text = data.search
+			if data.open_directory:
+				view.eye._search_entities()
+				view.eye._browse(data.directory)
+			view.refresh()
+		elif view is SocialPanel:
+			view._search_box.text = data.search
+			view.restore_search(data.page)
+		elif id == &"enterprise":
+			view.company_name.text = data.draft
+			view.capital.value = data.capital
+	for path in data.get("scroll", {}):
+		if view.has_node(path):
+			view.get_node(path).set_deferred("scroll_vertical", data.scroll[path])
+
+
+static func suspend(view: Control) -> void:
+	view.hide()
+	view.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+static func back(view: Control) -> bool:
+	if view.has_method("cancel_pending"):
+		if view.pending:
+			view.cancel_pending()
+		elif view.mode == "register":
+			view._list_all()
+		elif not view.asset.is_empty():
+			view._choose(view.selected, 1)
+		elif not view.selected.is_empty():
+			view._choose("")
+		else:
+			return false
+		return true
+	return false

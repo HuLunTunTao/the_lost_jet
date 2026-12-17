@@ -61,6 +61,11 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	note_input(event)
+
+
+# 先于 Autoload 消费事件的模态界面仍需更新设备提示。
+func note_input(event: InputEvent) -> void:
 	if InputPrompt.note(event):
 		input_device_changed.emit(InputPrompt.last_device, InputPrompt.last_joy_style)
 

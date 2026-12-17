@@ -49,10 +49,36 @@ func setup(state: UniverseState, station_id: StringName) -> void:
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(340.0, 0.0)
-	size_flags_horizontal = Control.SIZE_FILL
-	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_build()
+	_empty_label = $Layout/Empty
+	_body_scroll = $Layout/Scroll
+	_name_label = $Layout/Scroll/Body/Name
+	_market_label = $Layout/Scroll/Body/Market
+	_buy_mode_btn = $Layout/Scroll/Body/Direction/Buy
+	_sell_mode_btn = $Layout/Scroll/Body/Direction/Sell
+	_minus_btn = $Layout/Scroll/Body/Quantity/Minus
+	_plus_btn = $Layout/Scroll/Body/Quantity/Plus
+	_qty_edit = $Layout/Scroll/Body/Quantity/Edit
+	_max_btn = $Layout/Scroll/Body/Quantity/Max
+	_limit_label = $Layout/Scroll/Body/Limit
+	_detail_box = $Layout/Scroll/Body/Details
+	_breakdown_box = $Layout/Scroll/Body/Details/Breakdown
+	_total_label = $Layout/Scroll/Body/Details/Total
+	_after_label = $Layout/Scroll/Body/Details/After
+	_next_label = $Layout/Scroll/Body/Details/Next
+	_formula_toggle = $Layout/Scroll/Body/Toggle
+	_formula_label = $Layout/Scroll/Body/Formula
+	_confirm_btn = $Layout/Confirm
+	_feedback_label = $Layout/Feedback
+	_buy_mode_btn.pressed.connect(_set_mode.bind(true))
+	_sell_mode_btn.pressed.connect(_set_mode.bind(false))
+	_minus_btn.pressed.connect(_change_quantity.bind(-1))
+	_qty_edit.text_changed.connect(_on_qty_text_changed)
+	_qty_edit.text_submitted.connect(func(_text: String) -> void: _commit_quantity_text())
+	_qty_edit.focus_exited.connect(_commit_quantity_text)
+	_plus_btn.pressed.connect(_change_quantity.bind(1))
+	_max_btn.pressed.connect(_use_max_quantity)
+	_formula_toggle.pressed.connect(_on_formula_toggled)
+	_confirm_btn.pressed.connect(_do_trade)
 	refresh()
 
 
@@ -264,6 +290,9 @@ func check_requote() -> void:
 
 
 func _do_trade() -> void:
+	if _state.docked_station_id != _station_id:
+		_set_feedback("站点连接已断开", DANGER)
+		return
 	check_requote()
 	if _requote:
 		_requote = false
@@ -337,30 +366,11 @@ func _fill_breakdown(quote: Dictionary) -> void:
 		var qty := int(row.get("quantity", 0))
 		if qty <= 0:
 			continue
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 8)
+		var line := preload("res://scene/ui/component/tablet/app/trade/breakdown.tscn").instantiate()
 		_breakdown_box.add_child(line)
-
-		var range_label := Label.new()
-		range_label.text = "第 %d 件" % unit_index if qty == 1 else "第 %d–%d 件" % [unit_index, unit_index + qty - 1]
-		range_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		range_label.add_theme_font_size_override("font_size", 18)
-		range_label.add_theme_color_override("font_color", MUTED)
-		line.add_child(range_label)
-
-		var unit_label := Label.new()
-		unit_label.text = "单价 %d" % int(row.get("unit_price", 0))
-		unit_label.add_theme_font_size_override("font_size", 18)
-		unit_label.add_theme_color_override("font_color", INK)
-		line.add_child(unit_label)
-
-		var subtotal_label := Label.new()
-		subtotal_label.text = "小计 %d" % int(row.get("subtotal", 0))
-		subtotal_label.custom_minimum_size.x = 78.0
-		subtotal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		subtotal_label.add_theme_font_size_override("font_size", 18)
-		subtotal_label.add_theme_color_override("font_color", INK)
-		line.add_child(subtotal_label)
+		line.get_node("Range").text = "第 %d 件" % unit_index if qty == 1 else "第 %d–%d 件" % [unit_index, unit_index + qty - 1]
+		line.get_node("Unit").text = "单价 %d" % int(row.get("unit_price", 0))
+		line.get_node("Subtotal").text = "小计 %d" % int(row.get("subtotal", 0))
 		unit_index += qty
 
 
@@ -394,185 +404,3 @@ func _on_formula_toggled() -> void:
 	_formula_open = not _formula_open
 	_formula_label.visible = _formula_open
 	_formula_toggle.text = "收起价格说明" if _formula_open else "价格如何计算？"
-
-
-func _small_button(text: String) -> Button:
-	var btn := Button.new()
-	btn.text = text
-	btn.custom_minimum_size = Vector2(40.0, 44.0)
-	btn.add_theme_font_size_override("font_size", 20)
-	return btn
-
-
-func _build() -> void:
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 10)
-	add_child(root)
-
-	var title := Label.new()
-	title.text = "交易单"
-	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", INK)
-	root.add_child(title)
-
-	_empty_label = Label.new()
-	_empty_label.text = "在左侧选择商品"
-	_empty_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_empty_label.add_theme_color_override("font_color", MUTED)
-	_empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_empty_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(_empty_label)
-
-	_body_scroll = ScrollContainer.new()
-	_body_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(_body_scroll)
-
-	var body := VBoxContainer.new()
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 8)
-	_body_scroll.add_child(body)
-
-	_name_label = Label.new()
-	_name_label.add_theme_font_size_override("font_size", 26)
-	_name_label.add_theme_color_override("font_color", INK)
-	body.add_child(_name_label)
-
-	_market_label = Label.new()
-	_market_label.add_theme_font_size_override("font_size", 18)
-	_market_label.add_theme_color_override("font_color", MUTED)
-	_market_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(_market_label)
-
-	var mode_row := HBoxContainer.new()
-	mode_row.add_theme_constant_override("separation", 8)
-	body.add_child(mode_row)
-
-	_buy_mode_btn = Button.new()
-	_buy_mode_btn.text = "买入"
-	_buy_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_buy_mode_btn.custom_minimum_size.y = 44.0
-	_buy_mode_btn.pressed.connect(_set_mode.bind(true))
-	mode_row.add_child(_buy_mode_btn)
-
-	_sell_mode_btn = Button.new()
-	_sell_mode_btn.text = "卖出"
-	_sell_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sell_mode_btn.custom_minimum_size.y = 44.0
-	_sell_mode_btn.pressed.connect(_set_mode.bind(false))
-	mode_row.add_child(_sell_mode_btn)
-
-	var qty_row := HBoxContainer.new()
-	qty_row.add_theme_constant_override("separation", 6)
-	body.add_child(qty_row)
-
-	var qty_caption := Label.new()
-	qty_caption.text = "数量"
-	qty_caption.add_theme_color_override("font_color", MUTED)
-	qty_row.add_child(qty_caption)
-
-	_minus_btn = _small_button("-")
-	_minus_btn.pressed.connect(_change_quantity.bind(-1))
-	qty_row.add_child(_minus_btn)
-
-	_qty_edit = LineEdit.new()
-	_qty_edit.text = "1"
-	_qty_edit.max_length = 5
-	_qty_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_qty_edit.select_all_on_focus = true
-	_qty_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_qty_edit.custom_minimum_size = Vector2(56.0, 44.0)
-	_qty_edit.add_theme_font_size_override("font_size", 22)
-	_qty_edit.add_theme_color_override("font_color", INK)
-	_qty_edit.add_theme_color_override("caret_color", INK)
-	_qty_edit.add_theme_color_override("selection_color", Color(0.42, 0.94, 0.75, 0.35))
-	var edit_normal := StyleBoxFlat.new()
-	edit_normal.bg_color = Color(0.03, 0.085, 0.11, 1.0)
-	edit_normal.border_color = Color(0.2039, 0.3255, 0.3529, 1.0)
-	edit_normal.set_border_width_all(1)
-	edit_normal.set_corner_radius_all(5)
-	edit_normal.set_content_margin_all(4)
-	_qty_edit.add_theme_stylebox_override("normal", edit_normal)
-	var edit_focus := edit_normal.duplicate() as StyleBoxFlat
-	edit_focus.border_color = MINT
-	_qty_edit.add_theme_stylebox_override("focus", edit_focus)
-	_qty_edit.text_changed.connect(_on_qty_text_changed)
-	_qty_edit.text_submitted.connect(func(_text: String) -> void: _commit_quantity_text())
-	_qty_edit.focus_exited.connect(_commit_quantity_text)
-	qty_row.add_child(_qty_edit)
-
-	_plus_btn = _small_button("+")
-	_plus_btn.pressed.connect(_change_quantity.bind(1))
-	qty_row.add_child(_plus_btn)
-
-	_max_btn = _small_button("最大")
-	_max_btn.pressed.connect(_use_max_quantity)
-	qty_row.add_child(_max_btn)
-
-	_limit_label = Label.new()
-	_limit_label.add_theme_font_size_override("font_size", 18)
-	_limit_label.add_theme_color_override("font_color", MUTED)
-	_limit_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(_limit_label)
-
-	_detail_box = VBoxContainer.new()
-	_detail_box.add_theme_constant_override("separation", 6)
-	body.add_child(_detail_box)
-
-	var breakdown_title := Label.new()
-	breakdown_title.text = "成交明细（逐件定价）"
-	breakdown_title.add_theme_font_size_override("font_size", 18)
-	breakdown_title.add_theme_color_override("font_color", AMBER)
-	_detail_box.add_child(breakdown_title)
-
-	_breakdown_box = VBoxContainer.new()
-	_breakdown_box.add_theme_constant_override("separation", 4)
-	_detail_box.add_child(_breakdown_box)
-
-	_total_label = Label.new()
-	_total_label.add_theme_font_size_override("font_size", 18)
-	_total_label.add_theme_color_override("font_color", INK)
-	_detail_box.add_child(_total_label)
-
-	_after_label = Label.new()
-	_after_label.add_theme_font_size_override("font_size", 18)
-	_after_label.add_theme_color_override("font_color", MUTED)
-	_after_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_box.add_child(_after_label)
-
-	_next_label = Label.new()
-	_next_label.add_theme_font_size_override("font_size", 18)
-	_next_label.add_theme_color_override("font_color", MUTED)
-	_next_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_box.add_child(_next_label)
-
-	_formula_toggle = Button.new()
-	_formula_toggle.text = "价格如何计算？"
-	_formula_toggle.flat = true
-	_formula_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_formula_toggle.add_theme_font_size_override("font_size", 18)
-	_formula_toggle.add_theme_color_override("font_color", MINT)
-	_formula_toggle.add_theme_color_override("font_hover_color", INK)
-	_formula_toggle.add_theme_color_override("font_pressed_color", INK)
-	_formula_toggle.pressed.connect(_on_formula_toggled)
-	body.add_child(_formula_toggle)
-
-	_formula_label = Label.new()
-	_formula_label.add_theme_font_size_override("font_size", 18)
-	_formula_label.add_theme_color_override("font_color", MUTED)
-	_formula_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_formula_label.visible = false
-	body.add_child(_formula_label)
-
-	_confirm_btn = Button.new()
-	_confirm_btn.custom_minimum_size = Vector2(0.0, 48.0)
-	_confirm_btn.add_theme_font_size_override("font_size", 20)
-	_confirm_btn.pressed.connect(_do_trade)
-	root.add_child(_confirm_btn)
-
-	_feedback_label = Label.new()
-	_feedback_label.add_theme_font_size_override("font_size", 18)
-	_feedback_label.add_theme_color_override("font_color", MINT)
-	_feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root.add_child(_feedback_label)

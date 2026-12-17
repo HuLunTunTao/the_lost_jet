@@ -1,0 +1,42 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/widget/summary.tscn" id="1"]
+
+[node name="Home" type="MarginContainer"]
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_right = 34
+theme_override_constants/margin_top = 34
+theme_override_constants/margin_bottom = 34
+
+[node name="Desktop" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 22
+
+[node name="Top" type="HBoxContainer" parent="Desktop"]
+theme_override_constants/separation = 46
+
+[node name="Launcher" type="VBoxContainer" parent="Desktop/Top"]
+custom_minimum_size = Vector2(780, 0)
+theme_override_constants/separation = 12
+
+[node name="Grid" type="GridContainer" parent="Desktop/Top/Launcher"]
+columns = 4
+theme_override_constants/h_separation = 28
+theme_override_constants/v_separation = 16
+
+[node name="Page" type="HBoxContainer" parent="Desktop/Top/Launcher"]
+
+
+[node name="Prev" type="Button" parent="Desktop/Top/Launcher/Page"]
+text = "‹"
+
+[node name="Next" type="Button" parent="Desktop/Top/Launcher/Page"]
+text = "›"
+
+[node name="Edit" type="Button" parent="Desktop/Top/Launcher/Page"]
+text = "整理桌面"
+
+[node name="Widgets" instance=ExtResource("1") parent="Desktop/Top"]
+size_flags_horizontal = 3
+
+[node name="Gap" type="Control" parent="Desktop"]
+size_flags_vertical = 3

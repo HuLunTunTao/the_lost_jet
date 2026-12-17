@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+
+
+[node name="Amount" type="SpinBox"]
+custom_minimum_size = Vector2(220, 0)
+max_value = 100000000.0
+suffix = "Cr"

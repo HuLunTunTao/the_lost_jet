@@ -1,0 +1,857 @@
+class_name TabletShell
+extends Control
+
+signal jump_requested(target_well_id: StringName)
+signal data_changed(message: String)
+signal repaired
+signal closed
+
+const ICON := preload("res://scene/ui/component/tablet/tablet_app_icon.tscn")
+const CARD := preload("res://scene/ui/component/tablet/task_card.tscn")
+const MESSAGE := preload("res://scene/ui/component/tablet/notification/message.tscn")
+const WALLS := [
+	preload("res://resource/ui/tablet/art/06-orbit.png"),
+	preload("res://resource/ui/tablet/art/03-binary.png"),
+	preload("res://resource/ui/tablet/art/07-horizon.png")
+]
+
+@onready var manager: TabletAppManager = $TabletAppManager
+@onready var screen := $TabletBezel/Screen
+@onready var layout := $TabletBezel/Screen/ScreenLayout
+@onready var status := $TabletBezel/Screen/ScreenLayout/Status/Bar
+@onready var dock := $TabletBezel/Screen/Dock/Rail
+@onready var content := $TabletBezel/Screen/ScreenLayout/Workspace/ContentHost
+@onready var home := $TabletBezel/Screen/ScreenLayout/Workspace/ContentHost/Home
+@onready var desktop := $TabletBezel/Screen/ScreenLayout/Workspace/ContentHost/Home/Desktop/Top/Launcher
+@onready var widgets := $TabletBezel/Screen/ScreenLayout/Workspace/ContentHost/Home/Desktop/Top/Widgets
+@onready var overlay := $TabletBezel/Screen/Overlay
+@onready var menu := $TabletBezel/Screen/Overlay/Menu/Body
+@onready var inbox := $TabletBezel/Screen/Overlay/Messages/Body
+@onready var tasks := $TabletBezel/Screen/Overlay/Tasks/Body
+
+var _state: UniverseState
+var _session: TabletSessionState
+var _options: Dictionary
+var _previous_scale := -1.0
+var _panel := ""
+var _page_motion: Tween
+var _overlay_motion: Tween
+var _context: StringName
+var _moving: StringName
+var _page := 0
+var _category := 0
+var _direct := false
+var _last_content_focus: WeakRef
+var _return_focus: WeakRef
+var _dock_focus: WeakRef
+var _shoulder := -1
+var _trigger := 0
+var _scroll_axis := 0.0
+var _last_repeat := 0
+var _repeat := 0
+var _last_scroll := 0
+var _scroll_fraction := 0.0
+var _stick := Vector2.ZERO
+var _stick_next := 0
+var _ready_for_input := false
+
+
+func setup(state: UniverseState, options: Dictionary = {}) -> void:
+	_state = state
+	_session = state.tablet
+	_options = options
+
+
+func _ready() -> void:
+	_previous_scale = Engine.time_scale
+	Engine.time_scale = 0.2
+	manager.setup(_state, content.get_node("AppHost"), _options)
+	manager.navigate.connect(_navigate)
+	manager.notice.connect(_notice)
+	manager.jump_requested.connect(jump_requested.emit)
+	_state.market_changed.connect(_refresh, CONNECT_DEFERRED)
+	PlayerInputService.input_device_changed.connect(_prompts)
+	status.get_node("Close").pressed.connect(closed.emit)
+	status.get_node("Messages").pressed.connect(_toggle.bind("Messages"))
+	dock.get_node("home").pressed.connect(select_app.bind(&"home"))
+	dock.get_node("tasks").pressed.connect(_toggle.bind("Tasks"))
+	tasks.get_node("Clear").pressed.connect(_close_all)
+	desktop.get_node("Page/Edit").pressed.connect(_menu.bind(&""))
+	desktop.get_node("Page/Prev").pressed.connect(_turn.bind(-1))
+	desktop.get_node("Page/Next").pressed.connect(_turn.bind(1))
+	for key in ["Ship", "Company", "Services/Trade", "Services/Refit"]:
+		var app: StringName = {
+			"Ship": "profile", "Company": "enterprise", "Services/Trade": "trade", "Services/Refit": "refit"
+		}[key]
+		widgets.get_node(key).pressed.connect(select_app.bind(app))
+	widgets.get_node("Messages").pressed.connect(_toggle.bind("Messages"))
+	widgets.get_node("Services/Repair").pressed.connect(_repair)
+	for child in menu.get_children():
+		if child is Button:
+			child.pressed.connect(_action.bind(child.name))
+	for tab in inbox.get_node("Tabs").get_children():
+		tab.pressed.connect(_filter.bind(tab.get_index()))
+	inbox.get_node("Bar/Read").pressed.connect(_read_all)
+	inbox.get_node("Bar/Close").pressed.connect(_dismiss)
+	var initial: StringName = _options.get("initial_app", &"")
+	_direct = not initial.is_empty()
+	if initial.is_empty():
+		initial = _state.last_tablet_app
+	if not manager.available(initial):
+		initial = &"home"
+	var request: TabletOpenRequest = _options.get("request")
+	_show(
+		(
+			request
+			if request
+			else TabletOpenRequest.new(initial, &"world" if _direct else &"resume", _options.get("subject", ""))
+		)
+	)
+	_prompts(InputPrompt.last_device, InputPrompt.last_joy_style)
+	_enable_input.call_deferred()
+
+
+func _enable_input() -> void:
+	_ready_for_input = true
+
+
+func restore_time() -> void:
+	if _previous_scale >= 0:
+		if is_inside_tree() and manager.is_inside_tree() and get_active_app_node().is_inside_tree():
+			manager.snapshot()
+		Engine.time_scale = _previous_scale
+		_previous_scale = -1
+		_ready_for_input = false
+
+
+func _exit_tree() -> void:
+	restore_time()
+
+
+func active_app_id() -> StringName:
+	return manager.active
+
+
+func get_active_app_node() -> Control:
+	return manager.views.get(manager.active, home)
+
+
+func get_tablet_frame_rect() -> Rect2:
+	return $TabletBezel.get_global_rect()
+
+
+func select_app(id: StringName) -> void:
+	if not manager.available(id) or (id == manager.active and not overlay.visible and id != &"home"):
+		return
+	_direct = false
+	manager.history.clear()
+	_show(TabletOpenRequest.new(id))
+
+
+func _navigate(request: TabletOpenRequest) -> void:
+	if (
+		not manager.available(request.app)
+		or (not request.station_id.is_empty() and request.station_id != _state.docked_station_id)
+	):
+		_notice("原站点已断开")
+		return
+	var origin := TabletOpenRequest.new(manager.active, request.source)
+	if manager.active == request.app and manager.active != &"home":
+		manager.snapshot()
+		origin.previous = _session.pages[manager.active]
+	manager.history.append(origin)
+	_show(request)
+
+
+func _show(request: TabletOpenRequest) -> void:
+	_repeat = 0
+	_shoulder = -1
+	_dismiss()
+	_cancel_move()
+	home.visible = request.app == &"home"
+	for layer in ["Stars", "Wallpaper", "Fade"]:
+		screen.get_node(layer).visible = home.visible
+	var changed := manager.active != request.app
+	manager.open(request)
+	if changed and _ready_for_input:
+		_animate_page()
+	_rebuild()
+	_focus_app()
+
+
+# 页面动画只移动普通 Control 下的内容，避免参与容器最小尺寸计算。
+func _animate_page() -> void:
+	if _page_motion:
+		_page_motion.kill()
+	var page: Control = home if home.visible else manager.host
+	page.position = Vector2.ZERO
+	page.scale = Vector2.ONE
+	page.modulate = Color.WHITE
+	page.pivot_offset = content.size * 0.5
+	_page_motion = create_tween().set_ignore_time_scale(true).set_parallel()
+	_page_motion.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_page_motion.tween_property(page, "modulate:a", 1.0, 0.15).from(0.35)
+	if home.visible:
+		_page_motion.tween_property(page, "scale", Vector2.ONE, 0.20).from(Vector2.ONE * 0.974)
+	else:
+		_page_motion.tween_property(page, "position:x", 0.0, 0.19).from(32.0)
+
+
+func _animate_overlay(panel: String) -> void:
+	if _overlay_motion:
+		_overlay_motion.kill()
+	var target := overlay.get_node(panel) as Control
+	_overlay_motion = create_tween().set_ignore_time_scale(true).set_parallel()
+	_overlay_motion.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_overlay_motion.tween_property(target, "modulate:a", 1.0, 0.14).from(0.25)
+	target.pivot_offset = target.size * 0.5
+	var initial := Vector2(0.94, 1.0) if panel == "Messages" else Vector2.ONE * 0.97
+	if panel == "Messages":
+		target.pivot_offset.x = target.size.x
+	_overlay_motion.tween_property(target, "scale", Vector2.ONE, 0.18).from(initial)
+
+
+func _focus_app() -> void:
+	if not is_inside_tree() or overlay.visible:
+		return
+	var view := get_active_app_node()
+	var path: NodePath = _session.pages.get(manager.active, {}).get("focus", NodePath())
+	if not path.is_empty() and view.has_node(path) and view.get_node(path).is_visible_in_tree():
+		view.get_node(path).grab_focus()
+	elif view is StarmapPanel and view._well_buttons.has(view._selected_well_id):
+		view._well_buttons[view._selected_well_id].grab_focus()
+	elif view is TradePanel and view._row_cards.has(view._selected):
+		view._row_cards[view._selected].grab_focus()
+	else:
+		_first(view)
+
+
+func _first(root: Node) -> void:
+	for item in root.find_children("*", "Button", true, false):
+		if item.is_visible_in_tree() and not item.disabled and item.focus_mode != FOCUS_NONE:
+			item.grab_focus()
+			return
+	for item in root.find_children("*", "ScrollContainer", true, false):
+		if item.is_visible_in_tree() and item.focus_mode == FOCUS_ALL:
+			item.grab_focus()
+			return
+
+
+func _clear(box: Node) -> void:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
+
+
+func _turn(step: int) -> void:
+	_page += step
+	_rebuild()
+
+
+func _rebuild() -> void:
+	screen.get_node("Caption").hide()
+	var grid := desktop.get_node("Grid")
+	var pinned := dock.get_node("Pinned")
+	var running := dock.get_node("Running")
+	var pages := maxi(1, ceili(_session.desktop.size() / 8.0))
+	_page = posmod(_page, pages)
+	for key in ["Prev", "Next"]:
+		desktop.get_node("Page/" + key).visible = pages > 1
+	_sync_icons(grid, _session.desktop.slice(_page * 8, _page * 8 + 8), true)
+	_sync_icons(pinned, _state.pins, false)
+	# 最近使用决定显示哪三个应用。已经显示的图标不因激活而交换位置。
+	var recent: Array[StringName] = []
+	for id in _session.recent:
+		if not _state.pins.has(id) and recent.size() < 3:
+			recent.append(id)
+	var slots: Array[StringName] = []
+	for child in running.get_children():
+		if recent.has(child.name):
+			slots.append(child.name)
+			recent.erase(child.name)
+		else:
+			slots.append(&"")
+	for i in slots.size():
+		if slots[i] == &"" and not recent.is_empty():
+			slots[i] = recent.pop_front()
+	while slots.has(&""):
+		slots.erase(&"")
+	slots.append_array(recent)
+	_sync_icons(running, slots, false)
+	dock.get_node("PinnedLine").visible = pinned.get_child_count() > 0
+	_refresh()
+
+
+func _sync_icons(box: Node, ids: Array, large: bool) -> void:
+	for button in box.get_children():
+		if not ids.has(button.name):
+			box.remove_child(button)
+			button.queue_free()
+	for i in ids.size():
+		var id: StringName = ids[i]
+		var item := box.get_node_or_null(NodePath(String(id))) as Button
+		if not item:
+			_icon(box, id, large)
+			item = box.get_node(NodePath(String(id))) as Button
+		if item.get_index() != i:
+			box.move_child(item, i)
+		item.get_node("Light").visible = _session.running.has(id)
+		item.get_node("Active").visible = manager.active == id
+
+
+func _icon(parent: Node, id: StringName, large: bool) -> void:
+	var def: TabletAppDefinition = manager.definitions[id]
+	var button := ICON.instantiate() as Button
+	button.name = id
+	button.icon = def.icon
+	button.tooltip_text = def.title
+	if not large:
+		button.focus_entered.connect(_dock_caption.bind(button, def.title))
+		button.focus_exited.connect(_hide_caption.bind(button))
+		button.mouse_entered.connect(_dock_caption.bind(button, def.title))
+		button.mouse_exited.connect(_hide_caption.bind(button))
+	button.set_meta("app", id)
+	if large:
+		button.custom_minimum_size = Vector2(158, 172)
+		button.text = def.title
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.pressed.connect(_launch.bind(id))
+	button.gui_input.connect(_icon_event.bind(id))
+	parent.add_child(button)
+
+
+func _dock_caption(button: Button, title: String) -> void:
+	var caption := screen.get_node("Caption") as Label
+	caption.text = title
+	caption.global_position = button.global_position + Vector2(button.size.x + 12, 18)
+	caption.set_meta("owner_id", button.get_instance_id())
+	caption.show()
+
+
+func _hide_caption(button: Button) -> void:
+	var caption := screen.get_node("Caption") as Label
+	if caption.get_meta("owner_id", 0) == button.get_instance_id():
+		caption.hide()
+
+
+func _launch(id: StringName) -> void:
+	if not _moving.is_empty():
+		_swap(id)
+	else:
+		select_app(&"home" if manager.active == id else id)
+
+
+func _icon_event(event: InputEvent, id: StringName) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		_menu(id)
+
+
+func _refresh() -> void:
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	var messages := _session.messages
+	messages.sync(_state)
+	var wallpaper := screen.get_node("Wallpaper") as TextureRect
+	var poster: Texture2D = WALLS[_session.wallpaper]
+	if wallpaper.texture != poster:
+		wallpaper.texture = poster
+		var key := poster.resource_path.get_file().get_basename()
+		wallpaper.get_node("Motion").select_artwork("res://resource/ui/tablet/motion/%s.tres" % key)
+	var well := _state.current_well()
+	var connected := _state.docked_station_id != &""
+	status.get_node("Location").text = (
+		well.station_name + " · 已连接"
+		if connected
+		else well.display_name + (" · 星门已连接" if _options.get("can_jump", false) else " · 自由航行")
+	)
+	status.get_node("Credits").text = (
+		"%d Cr     货舱 %d / %d" % [_state.credits, _state.used_cargo(), _state.cargo_capacity()]
+	)
+	status.get_node("Messages").text = "消息   %02d" % messages.unread()
+	for key in _session.widgets:
+		widgets.get_node(key).visible = _session.widgets[key]
+	widgets.get_node("Ship/Title").text = "当前座驾    /    " + str(_state.active_ship_info().get("name", ""))
+	widgets.get_node("Ship/Detail").text = "舰体耐久    %d / %d" % [_state.active_ship_hp, _state.active_loadout().hp_max]
+	widgets.get_node("Messages/Title").text = "消息中心    /    %02d 未读" % messages.unread()
+	widgets.get_node("Messages/Detail").text = "暂无消息" if messages.entries.is_empty() else messages.entries[0].text
+	widgets.get_node("Company/Title").text = "企业管理"
+	widgets.get_node("Company/Detail").text = "%d 项经营提醒" % _state.enterprise.alerts(_state, 2147483647).size()
+	widgets.get_node("Services/Trade").visible = manager.available(&"trade")
+	widgets.get_node("Services/Refit").visible = manager.available(&"refit")
+	var repair := widgets.get_node("Services/Repair") as Button
+	repair.visible = connected and _options.get("allow_repair", false)
+	repair.text = "维修 %d Cr" % _state.repair_cost()
+	repair.disabled = _state.repair_cost() <= 0
+	for box in [dock.get_node("Pinned"), dock.get_node("Running"), desktop.get_node("Grid")]:
+		for item in box.get_children():
+			var count := messages.unread(item.name)
+			item.get_node("Count").text = str(count) if count else ""
+
+
+func _repair() -> void:
+	if _state.docked_station_id != _options.get("station_id") or not _options.get("allow_repair", false):
+		return
+	var result := _state.repair_active_ship()
+	if result.ok:
+		repaired.emit()
+	_notice(result.get("reason", "船体已修复并补满弹药"))
+
+
+func _notice(text: String) -> void:
+	_refresh()
+	data_changed.emit(text)
+
+
+func _toggle(panel: String) -> void:
+	_shoulder = -1
+	_repeat = 0
+	if _panel == panel:
+		_dismiss()
+		return
+	if _panel.is_empty():
+		var focus := get_viewport().gui_get_focus_owner()
+		_return_focus = weakref(focus) if focus else null
+	_panel = panel
+	overlay.show()
+	_animate_overlay(panel)
+	dock.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	layout.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	for child in overlay.get_children():
+		child.visible = child.name == panel
+	if panel == "Tasks":
+		manager.snapshot()
+		_show_tasks()
+	elif panel == "Messages":
+		_filter(_category)
+	if panel == "Messages" and inbox.get_node("Scroll/List").get_child_count() > 0:
+		_first(inbox.get_node("Scroll/List"))
+	else:
+		_first(overlay)
+
+
+func _dismiss() -> void:
+	if _panel.is_empty():
+		return
+	_panel = ""
+	overlay.hide()
+	dock.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	layout.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	_restore_focus(_return_focus)
+	_return_focus = null
+
+
+func _restore_focus(saved: WeakRef) -> void:
+	var target: Control = saved.get_ref() if saved else null
+	if target and target.is_visible_in_tree() and not target.is_queued_for_deletion():
+		target.grab_focus()
+	else:
+		_focus_app()
+
+
+func _show_tasks() -> void:
+	var cards := tasks.get_node("Cards")
+	_clear(cards)
+	for id in _session.recent:
+		var card := CARD.instantiate() as Button
+		card.text = manager.definitions[id].title
+		var cover: Texture2D = manager.definitions[id].icon
+		if id == &"finance":
+			cover = preload("res://resource/ui/tablet/art/02-transit.png")
+		elif id == &"social":
+			cover = preload("res://resource/ui/tablet/art/09-pulsar.png")
+		card.icon = manager.previews.get(id, cover)
+		card.set_meta("task", id)
+		card.pressed.connect(select_app.bind(id))
+		card.get_node("Close").pressed.connect(_close.bind(id))
+		cards.add_child(card)
+
+
+func _close(id: StringName) -> void:
+	var was_active := manager.active == id
+	manager.close(id)
+	manager.history.clear()
+	if manager.active == &"home":
+		home.show()
+		if was_active:
+			_animate_page()
+		for layer in ["Stars", "Wallpaper", "Fade"]:
+			screen.get_node(layer).show()
+	_rebuild()
+	if _panel == "Tasks":
+		_show_tasks()
+		_first(tasks)
+	else:
+		_dismiss()
+
+
+func _close_all() -> void:
+	for id in _session.running.duplicate():
+		manager.close(id)
+	select_app(&"home")
+
+
+func _menu(id: StringName) -> void:
+	_context = id
+	var editable: bool = not id.is_empty() and not manager.definitions[id].service
+	menu.get_node("Title").text = "桌面" if id.is_empty() else manager.definitions[id].title
+	menu.get_node("Pin").visible = editable
+	menu.get_node("Move").visible = editable
+	menu.get_node("Pin").text = (
+		"移出 Dock" if _state.pins.has(id) else ("交换 Dock 位置" if _state.pins.size() >= 4 else "固定到 Dock")
+	)
+	menu.get_node("Close").visible = _session.running.has(id)
+	for key in _session.widgets:
+		menu.get_node(key).text = (
+			("隐藏" if _session.widgets[key] else "显示") + {"Ship": "飞船组件", "Company": "企业组件", "Messages": "消息组件"}[key]
+		)
+	_toggle("Menu")
+
+
+func _action(key: StringName) -> void:
+	_dismiss()
+	match key:
+		&"Pin":
+			if _state.pins.has(_context):
+				_state.pins.erase(_context)
+				_session.desktop.append(_context)
+			elif _state.pins.size() < 4:
+				_state.pins.append(_context)
+				_session.desktop.erase(_context)
+			else:
+				_action(&"Move")
+				return
+		&"Move":
+			select_app(&"home")
+			_moving = _context
+			desktop.get_node("Page/Edit").text = "选择交换目标 · 返回取消"
+			return
+		&"Close":
+			_close(_context)
+		&"Wallpaper":
+			_session.wallpaper = (_session.wallpaper + 1) % WALLS.size()
+		&"Ship", &"Company", &"Messages":
+			_session.widgets[key] = not _session.widgets[key]
+	_rebuild()
+	_focus_app()
+
+
+func _swap(id: StringName) -> void:
+	var a := _state.pins if _state.pins.has(_moving) else _session.desktop
+	var b := _state.pins if _state.pins.has(id) else _session.desktop
+	if a.has(_moving) and b.has(id):
+		var i := a.find(_moving)
+		var j := b.find(id)
+		a[i] = id
+		b[j] = _moving
+	_cancel_move()
+	_rebuild()
+	_focus_app()
+
+
+func _cancel_move() -> void:
+	_moving = &""
+	desktop.get_node("Page/Edit").text = "整理桌面"
+
+
+func _read_all() -> void:
+	for row in _session.messages.entries:
+		row.read = true
+	_filter(_category)
+	_refresh()
+
+
+func _filter(index: int) -> void:
+	_category = index
+	var list := inbox.get_node("Scroll/List")
+	_clear(list)
+	for tab in inbox.get_node("Tabs").get_children():
+		tab.theme_type_variation = &"Active" if tab.get_index() == index else &""
+	for row in _session.messages.entries:
+		if (index == 1 and not row.pending) or (index == 2 and row.direct) or (index == 3 and not row.direct):
+			continue
+		var item := MESSAGE.instantiate() as Button
+		item.text = (
+			"%s   T+%04d    %s\n%s" % ["已读" if row.read else "●", row.cycle, "待处理" if row.pending else "", row.text]
+		)
+		item.pressed.connect(_read.bind(row))
+		list.add_child(item)
+		var person: PersonState = _state.people.get(row.get("person", ""))
+		if person and person.known and person.id != "player":
+			var link := MESSAGE.instantiate() as Button
+			link.text = "联系人 · " + person.title
+			link.pressed.connect(_navigate.bind(TabletOpenRequest.new(&"contacts", &"message", person.id)))
+			list.add_child(link)
+
+
+func _read(row: Dictionary) -> void:
+	row.read = true
+	_refresh()
+	_navigate(row.target)
+
+
+func _prompts(device: InputPrompt.Device, _style: InputPrompt.JoyStyle) -> void:
+	var hints := layout.get_node("Hints") as Label
+	hints.visible = device == InputPrompt.Device.JOY
+	hints.text = (
+		"%s 确认    %s 返回    %s 更多    %s 消息    %s / %s 切换"
+		% [
+			InputPrompt.action_label(&"interact"),
+			InputPrompt.action_label(&"cancel"),
+			InputPrompt.slot_label(0),
+			InputPrompt.slot_label(1),
+			InputPrompt.action_label(&"tab_prev"),
+			InputPrompt.action_label(&"tab_next")
+		]
+	)
+	var view := get_active_app_node()
+	if view is RefitPanel:
+		view.refresh_prompt_labels()
+	elif manager.active == &"profile":
+		view.refresh()
+
+
+func _back() -> void:
+	var focus := get_viewport().gui_get_focus_owner()
+	if overlay.visible:
+		_dismiss()
+	elif not _moving.is_empty():
+		_cancel_move()
+	elif focus and dock.is_ancestor_of(focus):
+		_restore_focus(_dock_focus)
+	elif not manager.history.is_empty():
+		var previous: TabletOpenRequest = manager.history.pop_back()
+		_show(previous)
+		if previous.source == &"message":
+			_toggle("Messages")
+	elif get_active_app_node().get("pending") == true:
+		get_active_app_node().cancel_pending()
+	elif _direct or manager.active == &"home":
+		closed.emit()
+	elif not TabletApp.back(get_active_app_node()):
+		select_app(&"home")
+
+
+func _focus_dock() -> void:
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus and not dock.is_ancestor_of(focus):
+		_dock_focus = weakref(focus)
+	var button := dock.find_child(str(manager.active), true, false) as Button
+	if button:
+		button.grab_focus()
+	else:
+		_first(dock)
+
+
+func _process(_delta: float) -> void:
+	if not _ready_for_input:
+		return
+	var current := get_viewport().gui_get_focus_owner()
+	if (
+		current
+		and content.is_ancestor_of(current)
+		and (not _last_content_focus or _last_content_focus.get_ref() != current)
+	):
+		_last_content_focus = weakref(current)
+		_dock_focus = _last_content_focus
+	var now := Time.get_ticks_msec()
+	if _shoulder >= 0 and now - _shoulder >= 350:
+		_shoulder = -1
+		if not overlay.visible:
+			_focus_dock()
+	if _repeat and now >= _last_repeat:
+		_quantity(_repeat)
+		_last_repeat = now + 90
+	if _stick.length() > 0.58 and now >= _stick_next and get_active_app_node().get("pending") != true:
+		_stick_next = now + 165
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus:
+			var direction: Side = SIDE_LEFT if _stick.x < 0 else SIDE_RIGHT
+			if absf(_stick.y) > absf(_stick.x):
+				direction = SIDE_TOP if _stick.y < 0 else SIDE_BOTTOM
+			var next: Control = focus.find_valid_focus_neighbor(direction)
+			if next:
+				next.grab_focus()
+	var elapsed := clampi(now - _last_scroll, 0, 50)
+	_last_scroll = now
+	if absf(_scroll_axis) > 0.24:
+		var node: Node = get_viewport().gui_get_focus_owner()
+		while node and not node is ScrollContainer:
+			node = node.get_parent()
+		if node:
+			_scroll_fraction += _scroll_axis * elapsed * 0.96
+			node.scroll_vertical += int(_scroll_fraction)
+			_scroll_fraction -= int(_scroll_fraction)
+	if _options.has("gate_check"):
+		var available := bool(_options.gate_check.call())
+		if available != _options.can_jump:
+			_options.can_jump = available
+			if manager.views.has(&"starmap"):
+				manager.views.starmap.set_jump_available(available)
+			_refresh()
+
+
+func _quantity(step: int) -> void:
+	if not overlay.visible and manager.active == &"trade":
+		get_active_app_node()._ticket._change_quantity(step)
+
+
+func _paginate(step: int) -> void:
+	var view := get_active_app_node()
+	if _panel == "Messages":
+		_filter(posmod(_category + step, 4))
+	elif overlay.visible:
+		return
+	elif view is SpaceNetPanel:
+		view.select_tab(posmod(_state.net_tab + step, 3))
+	elif view is SocialPanel:
+		view._turn(step)
+	elif view is TradePanel:
+		view._ticket._set_mode(step < 0)
+	elif manager.active == &"enterprise" and not view.pending:
+		if view.selected.is_empty():
+			view._page(step)
+		else:
+			view._choose(view.selected, posmod(view.section + step, 5))
+	elif manager.active == &"home":
+		_turn(step)
+		_first(home)
+
+
+func _input(event: InputEvent) -> void:
+	if not _ready_for_input or is_queued_for_deletion():
+		return
+	PlayerInputService.note_input(event)
+	if event is InputEventJoypadMotion:
+		if event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+			_stick[event.axis] = event.axis_value
+			if _stick.length() < 0.4:
+				_stick_next = 0
+			get_viewport().set_input_as_handled()
+		elif event.axis == JOY_AXIS_RIGHT_Y:
+			_scroll_axis = event.axis_value
+		elif event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			if event.axis_value > 0.65 and _trigger == 0:
+				_trigger = -1 if event.axis == JOY_AXIS_TRIGGER_LEFT else 1
+				_paginate(_trigger)
+			elif event.axis_value < 0.3:
+				_trigger = 0
+		return
+	var focus := get_viewport().gui_get_focus_owner()
+	var key := 0
+	var joy := -1
+	if event is InputEventKey:
+		if not event.pressed or event.echo:
+			return
+		key = event.keycode
+		if focus is LineEdit and key not in [KEY_ESCAPE, KEY_TAB]:
+			return
+	elif event is InputEventJoypadButton:
+		joy = event.button_index
+		if not event.pressed:
+			if joy == JOY_BUTTON_LEFT_SHOULDER and _shoulder >= 0:
+				_shoulder = -1
+				select_app(manager.cycle(-1))
+			if joy in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+				_repeat = 0
+			return
+	else:
+		return
+	if (
+		not overlay.visible
+		and get_active_app_node().get("pending") == true
+		and get_active_app_node().get_node("Confirm").visible
+	):
+		if PlayerInputService.is_event_action(event, &"cancel"):
+			get_active_app_node().cancel_pending()
+			_focus_app()
+		elif PlayerInputService.is_event_action(event, &"tablet"):
+			closed.emit()
+		elif key in [KEY_LEFT, KEY_RIGHT] or joy in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+			(
+				get_active_app_node()
+				. get_node(
+					"Confirm/Actions/Yes" if key == KEY_LEFT or joy == JOY_BUTTON_DPAD_LEFT else "Confirm/Actions/No"
+				)
+				. grab_focus()
+			)
+		elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] or joy == JOY_BUTTON_A:
+			return
+		get_viewport().set_input_as_handled()
+		return
+	if (
+		not overlay.visible
+		and manager.active == &"starmap"
+		and joy == JOY_BUTTON_A
+		and focus
+		and focus.name.begins_with("WellBtn_")
+	):
+		var map := get_active_app_node() as StarmapPanel
+		for wid in map._well_buttons:
+			if map._well_buttons[wid] == focus:
+				map._select_well(wid)
+				if not map._jump_btn.disabled:
+					map._jump_btn.grab_focus()
+				break
+	elif (
+		manager.active == &"trade"
+		and not overlay.visible
+		and joy == JOY_BUTTON_A
+		and focus
+		and focus.has_meta("trade_row")
+	):
+		get_active_app_node()._ticket._buy_mode_btn.grab_focus()
+	elif PlayerInputService.is_event_action(event, &"cancel"):
+		_back()
+	elif key == KEY_TAB and event.ctrl_pressed or joy == JOY_BUTTON_BACK:
+		_toggle("Tasks")
+	elif PlayerInputService.is_event_action(event, &"tablet"):
+		closed.emit()
+	elif key == KEY_N or joy == JOY_BUTTON_Y:
+		_toggle("Messages")
+	elif key == KEY_HOME:
+		select_app(&"home")
+	elif key == KEY_PAGEUP or key == KEY_PAGEDOWN:
+		_paginate(-1 if key == KEY_PAGEUP else 1)
+	elif joy == JOY_BUTTON_X or (key == KEY_F10 and event.shift_pressed):
+		if _panel == "Tasks" and focus and focus.has_meta("task"):
+			_close(focus.get_meta("task"))
+		elif _panel.is_empty():
+			if focus and focus.has_meta("app"):
+				_menu(focus.get_meta("app"))
+			elif manager.active == &"trade":
+				get_active_app_node()._ticket._use_max_quantity()
+			else:
+				_menu(&"" if manager.active == &"home" else manager.active)
+	elif overlay.visible:
+		return
+	elif joy == JOY_BUTTON_LEFT_SHOULDER:
+		_shoulder = Time.get_ticks_msec()
+	elif (
+		focus
+		and focus.has_meta("app")
+		and home.is_ancestor_of(focus)
+		and focus.get_index() % 4 == 0
+		and (joy == JOY_BUTTON_DPAD_LEFT or key == KEY_LEFT)
+	):
+		_focus_dock()
+	elif key == KEY_D and event.alt_pressed:
+		_focus_dock()
+	elif PlayerInputService.is_event_action(event, &"tab_prev"):
+		select_app(manager.cycle(-1))
+	elif PlayerInputService.is_event_action(event, &"tab_next"):
+		select_app(manager.cycle(1))
+	elif focus and dock.is_ancestor_of(focus) and (joy == JOY_BUTTON_DPAD_RIGHT or key == KEY_RIGHT):
+		_restore_focus(_dock_focus)
+	elif (
+		manager.active == &"trade"
+		and focus
+		and (focus.has_meta("trade_row") or focus.get_parent().name == &"Quantity")
+		and joy in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
+	):
+		_repeat = -1 if joy == JOY_BUTTON_DPAD_LEFT else 1
+		_quantity(_repeat)
+		_last_repeat = Time.get_ticks_msec() + 380
+	else:
+		return
+	get_viewport().set_input_as_handled()

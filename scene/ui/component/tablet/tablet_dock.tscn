@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/icons/tasks.svg" id="1"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/icons/home.svg" id="2"]
+
+[sub_resource type="StyleBoxFlat" id="1"]
+bg_color = Color(0.065,0.15,0.19,0.98)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_left = 22
+corner_radius_bottom_right = 22
+content_margin_left = 10.0
+content_margin_right = 10.0
+content_margin_top = 10.0
+content_margin_bottom = 10.0
+
+[node name="Dock" type="PanelContainer"]
+
+theme_override_styles/panel = SubResource("1")
+
+[node name="Rail" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 7
+
+[node name="Pinned" type="VBoxContainer" parent="Rail"]
+theme_override_constants/separation = 7
+
+[node name="PinnedLine" type="HSeparator" parent="Rail"]
+
+
+[node name="Running" type="VBoxContainer" parent="Rail"]
+size_flags_vertical = 3
+theme_override_constants/separation = 7
+
+[node name="RunningLine" type="HSeparator" parent="Rail"]
+
+
+[node name="tasks" type="Button" parent="Rail"]
+text = ""
+custom_minimum_size = Vector2(82, 78)
+flat = true
+icon = ExtResource("1")
+expand_icon = true
+icon_alignment = 1
+tooltip_text = "多任务"
+
+[node name="home" type="Button" parent="Rail"]
+text = ""
+custom_minimum_size = Vector2(82, 78)
+flat = true
+icon = ExtResource("2")
+expand_icon = true
+icon_alignment = 1
+tooltip_text = "返回桌面"

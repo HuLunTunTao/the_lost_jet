@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+
+
+[node name="Message" type="Button"]
+custom_minimum_size = Vector2(0, 82)
+alignment = 0
+autowrap_mode = 3

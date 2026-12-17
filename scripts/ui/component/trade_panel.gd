@@ -9,7 +9,6 @@ const MUTED := Color("#a2b9b8")
 const MINT := Color("#92cbb0")
 const AMBER := Color("#efbb69")
 const DANGER := Color("#ff8867")
-const ORBIT := preload("res://resource/ui/tablet/orbit.tres")
 const TRADE_COMMODITIES := [&"red_iron_ore", &"fusion_cell", &"compute_chip", &"synth_milk_tea"]
 const COLUMNS := [
 	{"key": &"name", "label": "商品", "width": 176.0, "stretch": 3.4, "left": true},
@@ -25,10 +24,8 @@ signal transaction_completed(message: String)
 
 var _state: UniverseState
 var _station_id: StringName = &""
-var _embedded: bool = false
 
 var _summary_label: Label
-var _hint_label: Label
 var _rows_box: VBoxContainer
 var _ticket: TradeTicketPanel
 var _header_buttons: Dictionary = {}
@@ -39,113 +36,21 @@ var _sort_ascending: bool = true
 var _selected_style: StyleBox
 
 
-func setup(state: UniverseState, station_id: StringName, embedded: bool = false) -> void:
+func setup(state: UniverseState, station_id: StringName, _embedded: bool = false) -> void:
 	_state = state
 	_station_id = station_id
-	_embedded = embedded
 
 
 func _ready() -> void:
 	_state.market_changed.connect(_on_market_changed)
-	theme = ORBIT
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	var host: Control
-	if _embedded:
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		size_flags_vertical = Control.SIZE_EXPAND_FILL
-		host = self
-	else:
-		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var dim := ColorRect.new()
-		dim.color = Color(0.01, 0.02, 0.05, 0.72)
-		add_child(dim)
-		dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-		var center := CenterContainer.new()
-		add_child(center)
-		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-		var frame := PanelContainer.new()
-		frame.custom_minimum_size = Vector2(1120.0, 700.0)
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.03, 0.06, 0.13, 0.96)
-		style.border_color = Color(0.42, 0.94, 0.75, 0.9)
-		style.set_border_width_all(2)
-		style.set_corner_radius_all(10)
-		style.set_content_margin_all(20)
-		frame.add_theme_stylebox_override("panel", style)
-		center.add_child(frame)
-		host = frame
-
-	var vbox := VBoxContainer.new()
-	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 12)
-	host.add_child(vbox)
-	if _embedded:
-		vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	var header := HBoxContainer.new()
-	vbox.add_child(header)
-
-	var market: StationMarketState = null
-	if _state != null:
-		market = _state.market_for(_station_id)
-	var title := Label.new()
-	title.text = "%s · 大宗商品交易所" % (market.station_name if market != null else "空间站")
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", INK)
-	header.add_child(title)
-
-	if not _embedded:
-		var close_btn := Button.new()
-		close_btn.text = "关闭 [Esc]"
-		close_btn.pressed.connect(func() -> void: closed.emit())
-		header.add_child(close_btn)
-
-	_summary_label = Label.new()
-	_summary_label.add_theme_color_override("font_color", MUTED)
-	vbox.add_child(_summary_label)
-
-	var content := HBoxContainer.new()
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 12)
-	vbox.add_child(content)
-
-	var list_box := VBoxContainer.new()
-	list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list_box.add_theme_constant_override("separation", GAP)
-	content.add_child(list_box)
-
-	_build_header(list_box)
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	list_box.add_child(scroll)
-
-	_rows_box = VBoxContainer.new()
-	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rows_box.add_theme_constant_override("separation", GAP)
-	scroll.add_child(_rows_box)
-
-	_ticket = TradeTicketPanel.new()
+	$Layout/Title.text = "大宗交易所   /   " + _state.current_well().station_name
+	_summary_label = $Layout/Summary
+	_rows_box = $Layout/Content/Market/Scroll/Rows
+	_build_header($Layout/Content/Market/Header)
+	_ticket = preload("res://scene/ui/component/tablet/app/trade/ticket.tscn").instantiate()
 	_ticket.setup(_state, _station_id)
 	_ticket.trade_completed.connect(_on_trade_completed)
-	content.add_child(_ticket)
-	# 宽屏下把更多余量让给交易单，数字列保持紧凑，商品列仍拿到主要余量。
-	_ticket.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ticket.size_flags_stretch_ratio = 0.5
-
-	_hint_label = Label.new()
-	_hint_label.add_theme_color_override("font_color", MINT)
-	_hint_label.text = "提示：点击表头排序，点击商品行后在右侧交易单选择方向与数量。"
-	vbox.add_child(_hint_label)
-
+	$Layout/Content.add_child(_ticket)
 	refresh()
 
 
@@ -171,7 +76,11 @@ func refresh() -> void:
 		_selected = &""
 	elif _selected == &"" or not market.has_commodity(_selected):
 		_selected = sorted_ids[0]
+	var focused := get_viewport().gui_get_focus_owner()
+	var restore: bool = focused != null and _rows_box.is_ancestor_of(focused)
 	_build_rows(sorted_ids, market)
+	if restore and _row_cards.has(_selected):
+		_row_cards[_selected].grab_focus()
 	_refresh_header_state()
 	if _ticket != null:
 		_ticket.select_commodity(_selected)
@@ -179,7 +88,7 @@ func refresh() -> void:
 
 
 func _on_market_changed() -> void:
-	if _ticket != null and not is_queued_for_deletion():
+	if is_visible_in_tree() and _ticket != null and not is_queued_for_deletion():
 		_ticket.check_requote()
 		refresh()
 
@@ -190,13 +99,9 @@ func _on_trade_completed(message: String) -> void:
 
 
 func _build_header(parent: Container) -> void:
-	var card := PanelContainer.new()
-	parent.add_child(card)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", GAP)
-	card.add_child(line)
+	var line := parent.get_node("Columns")
 	for column in COLUMNS:
-		var btn := Button.new()
+		var btn := preload("res://scene/ui/component/tablet/app/action.tscn").instantiate() as Button
 		btn.flat = true
 		btn.focus_mode = Control.FOCUS_ALL
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -309,16 +214,11 @@ func _build_rows(sorted_ids: Array[StringName], market: StationMarketState) -> v
 			continue
 		var mult := market.price_multiplier(cid)
 		var ink := MINT if mult <= 0.92 else (DANGER if mult >= 1.15 else INK)
-		var card := PanelContainer.new()
-		card.mouse_filter = Control.MOUSE_FILTER_STOP
-		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		card.focus_mode = Control.FOCUS_ALL
+		var card := preload("res://scene/ui/component/tablet/app/trade/commodity.tscn").instantiate() as PanelContainer
+		card.set_meta("trade_row",true)
+		card.name = "Commodity_" + String(cid)
 		_rows_box.add_child(card)
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", GAP)
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(line)
-
+		var line := card.get_node("Values")
 		var values := [
 			def.display_name,
 			str(market.buy_price(cid)),
@@ -329,7 +229,8 @@ func _build_rows(sorted_ids: Array[StringName], market: StationMarketState) -> v
 		]
 		for i in COLUMNS.size():
 			var column: Dictionary = COLUMNS[i]
-			var cell := Label.new()
+			var cell := preload("res://scene/ui/component/tablet/app/info.tscn").instantiate() as Label
+			cell.autowrap_mode = TextServer.AUTOWRAP_OFF
 			cell.text = values[i]
 			cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL

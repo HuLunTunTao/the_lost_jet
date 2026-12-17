@@ -34,7 +34,7 @@ func _ready() -> void:
 	_latest()
 
 func _on_news() -> void:
-	if not is_inside_tree() or is_same(_first_news, state.news_feed[0]):
+	if not is_visible_in_tree() or is_same(_first_news, state.news_feed[0]):
 		return
 	# 阅读历史消息时保留原来的位置，不把新帖强插在焦点之前。
 	if _page_index > 0 or scroller.scroll_vertical > 0 or not _search_box.text.is_empty():
@@ -54,6 +54,11 @@ func _cancel_search(_text: String) -> void:
 	_count.text = "等待搜索…"
 	_previous.disabled = true
 	_next.disabled = true
+
+func restore_search(index: int) -> void:
+	await _filter()
+	if is_visible_in_tree():
+		_turn(index)
 
 func _filter() -> void:
 	_generation += 1

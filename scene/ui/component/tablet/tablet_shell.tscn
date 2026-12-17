@@ -1,0 +1,239 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/artwork_motion.gd" id="motion"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/art/firmament.svg" id="stars"]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/tablet_shell.gd" id="1"]
+[ext_resource type="Theme" path="res://resource/ui/tablet/orbit.tres" id="2"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/art/06-orbit.png" id="3"]
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/tablet_status_bar.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/tablet_dock.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/tablet_home.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/input_hints.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/task_switcher.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/context_menu.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/notification/notification_center.tscn" id="10"]
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/focus_indicator.gd" id="11"]
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/tablet_app_manager.gd" id="12"]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/tablet_app_definition.gd" id="definition"]
+[ext_resource type="Resource" path="res://resource/ui/tablet/apps/starmap.tres" id="starmap"]
+[ext_resource type="Resource" path="res://resource/ui/tablet/apps/contacts.tres" id="contacts"]
+[ext_resource type="Resource" path="res://resource/ui/tablet/apps/profile.tres" id="profile"]
+[ext_resource type="Resource" path="res://resource/ui/tablet/apps/enterprise.tres" id="enterprise"]
+[ext_resource type="Resource" path="res://resource/ui/tablet/apps/finance.tres" id="finance"]
+[ext_resource type="Resource" path="res://resource/ui/tablet/apps/social.tres" id="social"]
+[ext_resource type="Resource" path="res://resource/ui/tablet/apps/trade.tres" id="trade"]
+[ext_resource type="Resource" path="res://resource/ui/tablet/apps/refit.tres" id="refit"]
+
+[sub_resource type="StyleBoxFlat" id="1"]
+bg_color = Color(0.12,0.22,0.25,1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_left = 24
+corner_radius_bottom_right = 24
+content_margin_left = 13.0
+content_margin_right = 13.0
+content_margin_top = 13.0
+content_margin_bottom = 13.0
+
+[sub_resource type="Gradient" id="fade"]
+colors = PackedColorArray(0.031,0.059,0.086,1,0.031,0.059,0.086,0)
+
+[sub_resource type="GradientTexture2D" id="mask"]
+gradient = SubResource("fade")
+fill_to = Vector2(0,1)
+
+[sub_resource type="StyleBoxFlat" id="4"]
+bg_color = Color(0.032,0.082,0.11,1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_left = 8
+corner_radius_bottom_right = 8
+content_margin_left = 18.0
+content_margin_right = 18.0
+content_margin_top = 18.0
+content_margin_bottom = 18.0
+
+[sub_resource type="Animation" id="open"]
+resource_name = "open"
+length = 0.16
+tracks/0/type = "value"
+tracks/0/path = NodePath("TabletBezel:modulate")
+tracks/0/keys = {"times": PackedFloat32Array(0, 0.16), "transitions": PackedFloat32Array(1, 1), "update": 0, "values": [Color(1,1,1,0.2), Color(1,1,1,1)]}
+
+[sub_resource type="AnimationLibrary" id="lib"]
+_data = {&"open": SubResource("open")}
+
+[node name="TabletShell" type="Control"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+process_mode = 3
+script = ExtResource("1")
+theme = ExtResource("2")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.008,0.015,0.025,0.8)
+
+[node name="TabletBezel" type="PanelContainer" parent="."]
+anchor_left = 0.075
+anchor_top = 0.075
+anchor_right = 0.925
+anchor_bottom = 0.925
+theme_override_styles/panel = SubResource("1")
+
+[node name="Screen" type="Control" parent="TabletBezel"]
+clip_contents = true
+
+[node name="Space" type="ColorRect" parent="TabletBezel/Screen"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.031, 0.059, 0.086, 1)
+
+[node name="Stars" type="TextureRect" parent="TabletBezel/Screen"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = ExtResource("stars")
+expand_mode = 1
+mouse_filter = 2
+
+[node name="Wallpaper" type="TextureRect" parent="TabletBezel/Screen"]
+texture = ExtResource("3")
+custom_minimum_size = Vector2(0, 0)
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+anchor_top = 0.54
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+clip_contents = true
+
+[node name="Motion" type="Node2D" parent="TabletBezel/Screen/Wallpaper"]
+script = ExtResource("motion")
+artwork_path = "res://resource/ui/tablet/motion/06-orbit.tres"
+
+[node name="Fade" type="TextureRect" parent="TabletBezel/Screen"]
+anchor_top = 0.54
+anchor_right = 1.0
+anchor_bottom = 0.61
+texture = SubResource("mask")
+expand_mode = 1
+mouse_filter = 2
+
+[node name="ScreenLayout" type="VBoxContainer" parent="TabletBezel/Screen"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="Status" instance=ExtResource("4") parent="TabletBezel/Screen/ScreenLayout"]
+
+
+[node name="Workspace" type="HBoxContainer" parent="TabletBezel/Screen/ScreenLayout"]
+size_flags_vertical = 3
+theme_override_constants/separation = 18
+
+[node name="DockGutter" type="Control" parent="TabletBezel/Screen/ScreenLayout/Workspace"]
+custom_minimum_size = Vector2(136, 0)
+
+mouse_filter = 2
+
+
+[node name="ContentHost" type="Control" parent="TabletBezel/Screen/ScreenLayout/Workspace"]
+clip_contents = true
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Home" instance=ExtResource("6") parent="TabletBezel/Screen/ScreenLayout/Workspace/ContentHost"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="AppHost" type="PanelContainer" parent="TabletBezel/Screen/ScreenLayout/Workspace/ContentHost"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+visible = false
+theme_override_styles/panel = SubResource("4")
+
+[node name="Margin" type="Control" parent="TabletBezel/Screen/ScreenLayout/Workspace"]
+custom_minimum_size = Vector2(4, 0)
+
+[node name="Hints" instance=ExtResource("7") parent="TabletBezel/Screen/ScreenLayout"]
+visible = false
+
+[node name="Dock" instance=ExtResource("5") parent="TabletBezel/Screen"]
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 16.0
+offset_top = -394.0
+offset_right = 120.0
+offset_bottom = 430.0
+
+[node name="Caption" type="Label" parent="TabletBezel/Screen"]
+visible = false
+mouse_filter = 2
+theme_override_constants/outline_size = 14
+theme_override_colors/font_outline_color = Color(0.031,0.059,0.086,1)
+
+[node name="Overlay" type="ColorRect" parent="TabletBezel/Screen"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+visible = false
+color = Color(0,0.025,0.04,0.76)
+
+[node name="Tasks" instance=ExtResource("8") parent="TabletBezel/Screen/Overlay"]
+visible = false
+anchor_left = 0.08
+anchor_right = 0.92
+anchor_top = 0.05
+anchor_bottom = 0.95
+
+[node name="Menu" instance=ExtResource("9") parent="TabletBezel/Screen/Overlay"]
+visible = false
+anchor_left = 0.35
+anchor_right = 0.65
+anchor_top = 0.05
+anchor_bottom = 0.95
+
+[node name="Messages" instance=ExtResource("10") parent="TabletBezel/Screen/Overlay"]
+visible = false
+anchor_left = 0.63
+anchor_right = 1.0
+anchor_top = 0.05
+anchor_bottom = 0.95
+
+[node name="FocusIndicator" type="Control" parent="TabletBezel/Screen"]
+mouse_filter = 2
+script = ExtResource("11")
+
+[node name="TabletAppManager" type="Node" parent="."]
+script = ExtResource("12")
+installed = Array[ExtResource("definition")]([ExtResource("starmap"), ExtResource("contacts"), ExtResource("profile"), ExtResource("enterprise"), ExtResource("finance"), ExtResource("social"), ExtResource("trade"), ExtResource("refit")])
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {&"": SubResource("lib")}
+speed_scale = 5.0
+autoplay = "open"

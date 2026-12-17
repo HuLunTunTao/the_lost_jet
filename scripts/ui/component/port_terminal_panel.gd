@@ -81,7 +81,7 @@ func _ready() -> void:
 	greeting.add_theme_color_override("font_color", Color(0.8, 0.88, 0.96, 1.0))
 	vbox.add_child(greeting)
 
-	_trade = TradePanel.new()
+	_trade = preload("res://scene/ui/component/tablet/app/trade/trade.tscn").instantiate()
 	_trade.setup(_state, _well.station_id, true)
 	_trade.transaction_completed.connect(func(_msg: String) -> void: _refresh_repair())
 	vbox.add_child(_trade)

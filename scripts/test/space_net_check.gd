@@ -32,8 +32,12 @@ func _run() -> void:
 	await _frames()
 	check(is_equal_approx(Engine.time_scale, 0.2) and not paused, "站内慢放未生效")
 	var panel := (station._active_modal as TabletShell).get_active_app_node() as SpaceNetPanel
+	var receipts := state.tablet.messages.unread(&"finance")
 	panel.exchange.quantity.value = 2
 	panel.exchange._trade(&"buy")
+	check(state.tablet.messages.unread(&"finance") == receipts+1, "成交消息缺失")
+	state.exchange.order(state,&"stlg",&"buy",0)
+	check(state.tablet.messages.unread(&"finance") == receipts+1, "失败交易产生通知")
 	check(state.exchange.positions.get("stlg", {}).get("qty",0) == 2, "星网买入数量")
 	for index in 3:
 		panel.select_tab(index)
@@ -63,6 +67,7 @@ func _run() -> void:
 	tablet.select_app(&"social")
 	await _frames()
 	var social := tablet.get_active_app_node() as SocialPanel
+	check(not panel.can_process() and not panel.visible, "金融进入后台仍在处理界面")
 	check(state.last_tablet_app == &"social" and social != null, "社交应用未独立")
 	await _capture("social")
 	social._turn(1)

@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/notification/banner.gd" id="1"]
+[ext_resource type="Theme" path="res://resource/ui/tablet/orbit.tres" id="2"]
+
+[node name="TabletBanner" type="Button"]
+visible = false
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -574.0
+offset_right = -24.0
+offset_top = 94.0
+offset_bottom = 184.0
+theme = ExtResource("2")
+focus_mode = 0
+alignment = 0
+autowrap_mode = 3
+script = ExtResource("1")
+
+[node name="Lifetime" type="Timer" parent="."]
+one_shot = true
+wait_time = 4.0
+ignore_time_scale = true

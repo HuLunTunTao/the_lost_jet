@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+
+
+[node name="Form" type="VBoxContainer"]
+
+
+[node name="Terms" type="Label" parent="."]
+text = "ISA 登记费 200 Cr · 自任经理 · 独资 10,000 股 · 可零注资"
+
+[node name="Fields" type="HBoxContainer" parent="."]
+
+
+[node name="Company" type="LineEdit" parent="Fields"]
+size_flags_horizontal = 3
+placeholder_text = "企业名称（1～24 字）"
+max_length = 24
+
+[node name="Preset" type="Button" parent="Fields"]
+text = "推荐名称"
+
+[node name="Keys" type="Button" parent="Fields"]
+text = "屏幕键盘"
+
+[node name="Caption" type="Label" parent="Fields"]
+text = "首笔注资"
+
+[node name="Capital" type="SpinBox" parent="Fields"]
+custom_minimum_size = Vector2(220, 0)
+max_value = 100000000.0
+suffix = "Cr"
+
+[node name="Preview" type="Button" parent="Fields"]
+text = "预览登记"
+
+[node name="Keyboard" type="GridContainer" parent="."]
+columns = 12
+visible = false
