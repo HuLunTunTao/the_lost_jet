@@ -449,26 +449,36 @@ func _refresh_selection() -> void:
 	var capacity := "无限" if jump_range == StarmapReach.UNLIMITED else "%d 跳" % jump_range
 	$Layout/Chart/Header/Range.text = "跃迁航程   %s" % capacity
 	var distance := distance_to(target.well_id)
-	var status := "当前所在"
+	var hop := "当前所在"
+	var reach := ""
 	if distance < 0:
-		status = "无航道连接"
+		hop = "无航道连接"
 	elif distance > 0:
-		status = "%d 跳   ·   %s" % [distance, "引擎可达" if can_reach(target.well_id) else "超出航程"]
+		hop = "%d 跳" % distance
+		reach = "引擎可达" if can_reach(target.well_id) else "超出航程"
+	var status_tint := HERE if can_reach(target.well_id) else TARGET
 	_show_portrait(target)
 	%Destination.text = target.display_name
-	%Status.text = status
-	%Status.modulate = HERE if can_reach(target.well_id) else TARGET
+	var hop_label := %Status.get_node("Value") as Label
+	var reach_label := %Status.get_node("Caption") as Label
+	hop_label.text = hop
+	reach_label.text = reach if not reach.is_empty() else " "
+	hop_label.add_theme_color_override("font_color", status_tint)
+	reach_label.add_theme_color_override("font_color", status_tint)
 	var faction := _state.get_controlling_faction(target.well_id)
 	var danger := _state.get_well_danger(target.well_id)
 	%Subtitle.text = target.subtitle
-	%ControlFaction.text = "　 控制势力　" + (faction.display_name if faction else "归属未定")
-	%StationOperator.text = "　 主站运营公司　" + _operator_label(target)
-	_badge(%ControlFaction, faction.badge if faction and faction.badge else NEUTRAL_BADGE)
-	_badge(%StationOperator, COMPANY_BADGES.get(_state.get_station_operator(target.primary_station_id),NEUTRAL_BADGE))
-	%DangerBadge.text = "危险度　" + (["安全","中危","高危"][danger] if danger in [0,1,2] else "未知")
-	%DangerBadge.modulate = DANGER_COLORS[danger] if danger in [0,1,2] else Color("#8996a3")
-	%Bodies.text = "恒星 %d　行星 %d　设施 %d" % [target.stars.size(),target.planets.size(),target.stations.size()]
-	%MainStation.text = "主站　" + (target.station_name if target.primary() else "无主站")
+	(%ControlFaction.get_node("Value") as Label).text = faction.display_name if faction else "归属未定"
+	(%StationOperator.get_node("Value") as Label).text = _operator_label(target)
+	(%ControlFaction.get_node("Artwork") as TextureRect).texture = faction.badge if faction and faction.badge else NEUTRAL_BADGE
+	(%StationOperator.get_node("Artwork") as TextureRect).texture = COMPANY_BADGES.get(_state.get_station_operator(target.primary_station_id), NEUTRAL_BADGE)
+	var danger_label := %DangerBadge.get_node("Value") as Label
+	danger_label.text = ["安全", "中危", "高危"][danger] if danger in [0, 1, 2] else "未知"
+	danger_label.add_theme_color_override("font_color", DANGER_COLORS[danger] if danger in [0, 1, 2] else Color("#8996a3"))
+	(%Bodies.get_node("Stars/Value") as Label).text = str(target.stars.size())
+	(%Bodies.get_node("Planets/Value") as Label).text = str(target.planets.size())
+	(%Bodies.get_node("Facilities/Value") as Label).text = str(target.stations.size())
+	(%MainStation.get_node("Value") as Label).text = target.station_name if target.primary() else "无主站"
 	_detail_label.text = target.summary if not target.summary.is_empty() else "暂无简述"
 	_choose_motion()
 	var decision := JumpRules.evaluate(_state.wells, _reach, target.well_id, jump_range, _can_jump)

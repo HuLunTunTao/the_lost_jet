@@ -124,50 +124,172 @@ follow_focus = true
 
 [node name="Info" type="VBoxContainer" parent="Layout/Side/Scroll"]
 size_flags_horizontal = 3
-theme_override_constants/separation = 5
+mouse_filter = 2
+theme_override_constants/separation = 16
 
-[node name="Destination" type="Label" parent="Layout/Side/Scroll/Info"]
+[node name="Identity" type="VBoxContainer" parent="Layout/Side/Scroll/Info"]
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Destination" type="Label" parent="Layout/Side/Scroll/Info/Identity"]
 unique_name_in_owner = true
 autowrap_mode = 3
 mouse_filter = 2
 theme_override_font_sizes/font_size = 28
 
-[node name="Subtitle" type="Label" parent="Layout/Side/Scroll/Info"]
+[node name="Subtitle" type="Label" parent="Layout/Side/Scroll/Info/Identity"]
 unique_name_in_owner = true
 autowrap_mode = 3
 mouse_filter = 2
+theme_override_colors/font_color = Color(0.57, 0.8, 0.69, 1)
 
-[node name="ControlFaction" type="Label" parent="Layout/Side/Scroll/Info"]
+[node name="Ownership" type="VBoxContainer" parent="Layout/Side/Scroll/Info"]
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="ControlFaction" type="HBoxContainer" parent="Layout/Side/Scroll/Info/Ownership"]
 unique_name_in_owner = true
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Artwork" type="TextureRect" parent="Layout/Side/Scroll/Info/Ownership/ControlFaction"]
+custom_minimum_size = Vector2(22, 22)
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Caption" type="Label" parent="Layout/Side/Scroll/Info/Ownership/ControlFaction"]
+custom_minimum_size = Vector2(138, 0)
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.57, 0.8, 0.69, 1)
+text = "控制势力"
+
+[node name="Value" type="Label" parent="Layout/Side/Scroll/Info/Ownership/ControlFaction"]
+size_flags_horizontal = 3
 autowrap_mode = 3
 mouse_filter = 2
 
-[node name="StationOperator" type="Label" parent="Layout/Side/Scroll/Info"]
+[node name="StationOperator" type="HBoxContainer" parent="Layout/Side/Scroll/Info/Ownership"]
 unique_name_in_owner = true
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Artwork" type="TextureRect" parent="Layout/Side/Scroll/Info/Ownership/StationOperator"]
+custom_minimum_size = Vector2(22, 22)
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Caption" type="Label" parent="Layout/Side/Scroll/Info/Ownership/StationOperator"]
+custom_minimum_size = Vector2(138, 0)
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.57, 0.8, 0.69, 1)
+text = "主站运营公司"
+
+[node name="Value" type="Label" parent="Layout/Side/Scroll/Info/Ownership/StationOperator"]
+size_flags_horizontal = 3
 autowrap_mode = 3
 mouse_filter = 2
 
-[node name="Status" type="Label" parent="Layout/Side/Scroll/Info"]
+[node name="Travel" type="HBoxContainer" parent="Layout/Side/Scroll/Info"]
+mouse_filter = 2
+theme_override_constants/separation = 40
+
+[node name="Status" type="VBoxContainer" parent="Layout/Side/Scroll/Info/Travel"]
 unique_name_in_owner = true
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Value" type="Label" parent="Layout/Side/Scroll/Info/Travel/Status"]
+mouse_filter = 2
+
+[node name="Caption" type="Label" parent="Layout/Side/Scroll/Info/Travel/Status"]
+custom_minimum_size = Vector2(0, 22)
+mouse_filter = 2
+
+[node name="DangerBadge" type="VBoxContainer" parent="Layout/Side/Scroll/Info/Travel"]
+unique_name_in_owner = true
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Value" type="Label" parent="Layout/Side/Scroll/Info/Travel/DangerBadge"]
+mouse_filter = 2
+
+[node name="Caption" type="Label" parent="Layout/Side/Scroll/Info/Travel/DangerBadge"]
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.57, 0.8, 0.69, 1)
+text = "危险度"
+
+[node name="Census" type="VBoxContainer" parent="Layout/Side/Scroll/Info"]
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Bodies" type="HBoxContainer" parent="Layout/Side/Scroll/Info/Census"]
+unique_name_in_owner = true
+mouse_filter = 2
+theme_override_constants/separation = 32
+
+[node name="Stars" type="VBoxContainer" parent="Layout/Side/Scroll/Info/Census/Bodies"]
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Caption" type="Label" parent="Layout/Side/Scroll/Info/Census/Bodies/Stars"]
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.57, 0.8, 0.69, 1)
+text = "恒星"
+
+[node name="Value" type="Label" parent="Layout/Side/Scroll/Info/Census/Bodies/Stars"]
+mouse_filter = 2
+
+[node name="Planets" type="VBoxContainer" parent="Layout/Side/Scroll/Info/Census/Bodies"]
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Caption" type="Label" parent="Layout/Side/Scroll/Info/Census/Bodies/Planets"]
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.57, 0.8, 0.69, 1)
+text = "行星"
+
+[node name="Value" type="Label" parent="Layout/Side/Scroll/Info/Census/Bodies/Planets"]
+mouse_filter = 2
+
+[node name="Facilities" type="VBoxContainer" parent="Layout/Side/Scroll/Info/Census/Bodies"]
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Caption" type="Label" parent="Layout/Side/Scroll/Info/Census/Bodies/Facilities"]
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.57, 0.8, 0.69, 1)
+text = "设施"
+
+[node name="Value" type="Label" parent="Layout/Side/Scroll/Info/Census/Bodies/Facilities"]
+mouse_filter = 2
+
+[node name="MainStation" type="HBoxContainer" parent="Layout/Side/Scroll/Info/Census"]
+unique_name_in_owner = true
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Pad" type="Control" parent="Layout/Side/Scroll/Info/Census/MainStation"]
+custom_minimum_size = Vector2(22, 0)
+mouse_filter = 2
+
+[node name="Caption" type="Label" parent="Layout/Side/Scroll/Info/Census/MainStation"]
+custom_minimum_size = Vector2(138, 0)
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.57, 0.8, 0.69, 1)
+text = "主站"
+
+[node name="Value" type="Label" parent="Layout/Side/Scroll/Info/Census/MainStation"]
+size_flags_horizontal = 3
 autowrap_mode = 3
 mouse_filter = 2
 
-[node name="DangerBadge" type="Label" parent="Layout/Side/Scroll/Info"]
-unique_name_in_owner = true
-autowrap_mode = 3
+[node name="SummaryWrap" type="MarginContainer" parent="Layout/Side/Scroll/Info"]
 mouse_filter = 2
+theme_override_constants/margin_top = 8
 
-[node name="Bodies" type="Label" parent="Layout/Side/Scroll/Info"]
-unique_name_in_owner = true
-autowrap_mode = 3
-mouse_filter = 2
-
-[node name="MainStation" type="Label" parent="Layout/Side/Scroll/Info"]
-unique_name_in_owner = true
-autowrap_mode = 3
-mouse_filter = 2
-
-[node name="Summary" type="Label" parent="Layout/Side/Scroll/Info"]
+[node name="Summary" type="Label" parent="Layout/Side/Scroll/Info/SummaryWrap"]
 unique_name_in_owner = true
 autowrap_mode = 3
 mouse_filter = 2
