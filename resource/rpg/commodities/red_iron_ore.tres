@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="CommodityDef" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/commodity_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"red_iron_ore"
+display_name = "赤铁矿锭"
+description = "赤铁矿带大批量粗炼的工业原料，启明港船厂常年缺货。"
+base_price = 95
+cargo_volume = 1
+category = &"mineral"

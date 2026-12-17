@@ -29,7 +29,7 @@ artwork_path = "res://resource/ui/tablet/motion/01-lunar.tres"
 
 [node name="Title" type="Label" parent="Captain"]
 text = "自由舰长"
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 24
 theme_override_colors/font_color = Color(0.57,0.8,0.69,1)
 
 [node name="Scroll" type="ScrollContainer" parent="Captain"]
@@ -61,7 +61,7 @@ artwork_path = "res://resource/ui/tablet/motion/08-return.tres"
 
 [node name="Title" type="Label" parent="Log"]
 text = "货舱与任务"
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 24
 theme_override_colors/font_color = Color(0.57,0.8,0.69,1)
 
 [node name="Scroll" type="ScrollContainer" parent="Log"]

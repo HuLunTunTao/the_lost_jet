@@ -17,6 +17,8 @@ enum Size {
 	SUPER_HEAVY,
 }
 
+## 商店型号，遗产装备可为空。
+@export var catalog_id: StringName
 @export var kind: Kind = Kind.PROJECTILE
 ## 装甲按这个减免；近战圈伤也标 ENERGY，与光束同类。
 @export var damage_type: CombatDamage.Type = CombatDamage.Type.KINETIC

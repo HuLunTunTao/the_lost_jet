@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="CommodityDef" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/commodity_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fusion_cell"
+display_name = "廉价聚变电池"
+description = "标称寿命十年的清仓电池，创业团队最爱的降本增效神器。"
+base_price = 140
+cargo_volume = 1
+category = &"energy"

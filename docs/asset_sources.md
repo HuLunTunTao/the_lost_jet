@@ -33,7 +33,7 @@
 | 文件 | 描述与用途 | 来源 |
 |---|---|---|
 | `ui/tablet/{horizon,footer}.png` | 平板侧栏与页底 | 用户提供 `orbit-poster-kit.zip/art/`，2026-12-15 |
-| `font/fusion-pixel-10px-monospaced-zh_hans.ttf` | 简中等宽像素字，HUD 与界面 | Fusion Pixel，`df83d68` |
+| `font/fusion-pixel-12px-monospaced-zh_hans.ttf` | 简中等宽 12px 像素字，HUD 与界面。字号只用 12 的整数倍；导入关闭抗锯齿、hinting、亚像素和超采样 | [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) 2026.11.10，OFL-1.1，见 `font/fusion-pixel-OFL.txt` |
 | `icon/enemy_arrow.png` | 敌人方向指示 | `508b8f8` |
 | `icon/{icon_heart,Missile}.png` | 恢复与攻击强化拾取物 | `fd73f19` |
 | `icon/{Honeycomb_Blue,icon_brush}.png` | 蜂巢与画笔图标，备选 | `fd73f19` |

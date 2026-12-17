@@ -7,7 +7,12 @@ var ambition := 40
 var risk := 50
 var social := 50
 var health_of_relation := 0
-var known := false
+signal visibility_changed
+var known := false:
+	set(value):
+		if value == known: return
+		known = value
+		visibility_changed.emit()
 var willing := false
 var job := "待聘"
 var employer := ""

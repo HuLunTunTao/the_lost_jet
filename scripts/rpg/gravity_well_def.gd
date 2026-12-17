@@ -1,6 +1,9 @@
 class_name GravityWellDef
 extends Resource
 
+## 编辑器中的专属知识库说明。
+@export var codex_notes: KnowledgeNotes
+
 ## 重力井唯一标识。
 @export var well_id: StringName = &""
 ## 重力井展示名称。

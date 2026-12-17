@@ -48,6 +48,7 @@ func introduce(s: UniverseState) -> void:
 	var hu: PersonState = s.people.xiaohu
 	if not hu.known:
 		hu.known = true
+		s.knowledge_changed.emit()
 		hu.health_of_relation = 10
 		hu.note("小红向我提过你，你好，舰长！")
 		s.market_changed.emit()
@@ -111,6 +112,7 @@ func _found(s: UniverseState, actor: String, title: String, capital: int, partne
 	co.manager = actor
 	co.contributed[actor] = capital
 	s.equity.companies[id] = co
+	s.knowledge_changed.emit()
 	var row := {}
 	row[actor] = EquityGraph.TOTAL
 	if partner > 0:
@@ -218,6 +220,7 @@ func appoint(s: UniverseState, actor: String, id: String, person: String) -> Dic
 	if person != "player":
 		p.employer = id
 		p.known = true
+		s.knowledge_changed.emit()
 		p.job = "经理"
 		co.policy = 0 if p.risk < 35 else (2 if p.risk > 65 else 1)
 	return _ok(s, id, "经理已更新")

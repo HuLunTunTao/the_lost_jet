@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="KnowledgeArticle" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_article.gd" id="A"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="N"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_section.gd" id="S"]
+
+[sub_resource type="Resource" id="one"]
+script = ExtResource("S")
+anchor = &"one"
+title = "示例"
+body = "在星门旁选中目标，核对航道跳数与引擎航程，再执行跃迁。"
+
+[sub_resource type="Resource" id="two"]
+script = ExtResource("S")
+anchor = &"two"
+title = "边界"
+body = "目标必须连通；无限航程也不能飞入孤立的井。"
+
+[sub_resource type="Resource" id="notes"]
+script = ExtResource("N")
+summary = "能在图上看见，不等于引擎能直达。"
+references = PackedStringArray("ship/starter_fighter", "well/qiming_hub")
+sections = Array[ExtResource("S")]([SubResource("one"), SubResource("two")])
+
+[resource]
+script = ExtResource("A")
+key = "mechanic/jump"
+title = "星门与跃迁"
+notes = SubResource("notes")

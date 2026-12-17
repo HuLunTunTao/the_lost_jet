@@ -4,7 +4,7 @@ extends Control
 ## 二次元风格分支对话面板：左侧使用像素少女正面裁剪立绘卡片，右侧展示台词与分支按钮。
 
 const GIRL_SHEET: Texture2D = preload("res://resource/sprite/rpg/station_girl_sheet.png")
-const UI_FONT: Font = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
+const UI_FONT: Font = preload("res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf")
 
 var _speaker_name: String = ""
 var _speaker_title: String = ""

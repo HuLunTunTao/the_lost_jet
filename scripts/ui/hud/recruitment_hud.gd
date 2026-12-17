@@ -1,7 +1,7 @@
 class_name RecruitmentHud
 extends ShipAmmoHud
 
-const PIXEL_FONT: FontFile = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
+const PIXEL_FONT: FontFile = preload("res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf")
 
 signal upgrade_selected(upgrade_id: String)
 signal replay_requested

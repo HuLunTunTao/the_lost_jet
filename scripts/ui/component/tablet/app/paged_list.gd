@@ -118,7 +118,7 @@ func _execute(command: Callable) -> void:
 func _note(parent: Control, value: String, pixels := 21) -> Label:
 	var label := preload("res://scene/ui/component/tablet/app/info.tscn").instantiate() as Label
 	label.text = value
-	label.add_theme_font_size_override("font_size", pixels)
+	label.add_theme_font_size_override("font_size", maxi(12, int(round(float(pixels) / 12.0)) * 12))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = SIZE_EXPAND_FILL
 	parent.add_child(label)
@@ -137,7 +137,7 @@ func _button(parent: Control, label: String, action: Callable) -> Button:
 	b.name = label.validate_node_name()
 	b.text = label
 	b.custom_minimum_size.y = 44
-	b.add_theme_font_size_override("font_size", 20)
+	b.add_theme_font_size_override("font_size", 24)
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b

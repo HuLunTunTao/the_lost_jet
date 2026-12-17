@@ -10,7 +10,7 @@ theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Body"]
 text = "桌面"
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 24
 
 [node name="Pin" type="Button" parent="Body"]
 text = "固定至 Dock"

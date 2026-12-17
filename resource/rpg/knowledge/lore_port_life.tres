@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="KnowledgeArticle" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_article.gd" id="A"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="N"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_section.gd" id="S"]
+
+[sub_resource type="Resource" id="one"]
+script = ExtResource("S")
+anchor = &"one"
+title = "泊位"
+body = "[[station/qiming_station|综合空间站]]兼有船厂、码头和商业区。离开驾驶席之后，船长也得沿通道步行。"
+
+[sub_resource type="Resource" id="two"]
+script = ExtResource("S")
+anchor = &"two"
+title = "换班"
+body = "货架上一边摆着矿区送来的锭块，另一边等着装走[[commodity/compute_chip|算力芯片]]。"
+
+[sub_resource type="Resource" id="notes"]
+script = ExtResource("N")
+summary = "启明港的生活沿着舱门的开合展开。"
+references = PackedStringArray("station/qiming_station", "commodity/compute_chip")
+sections = Array[ExtResource("S")]([SubResource("one"), SubResource("two")])
+
+[resource]
+script = ExtResource("A")
+key = "lore/port_life"
+title = "泊位上的一天"
+notes = SubResource("notes")

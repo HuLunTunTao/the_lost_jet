@@ -24,6 +24,7 @@
 [ext_resource type="Resource" path="res://resource/ui/tablet/apps/finance.tres" id="finance"]
 [ext_resource type="Resource" path="res://resource/ui/tablet/apps/social.tres" id="social"]
 [ext_resource type="Resource" path="res://resource/ui/tablet/apps/trade.tres" id="trade"]
+[ext_resource type="Resource" path="res://resource/ui/tablet/apps/codex.tres" id="codex"]
 [ext_resource type="Resource" path="res://resource/ui/tablet/apps/refit.tres" id="refit"]
 
 [sub_resource type="StyleBoxFlat" id="1"]
@@ -231,7 +232,7 @@ script = ExtResource("11")
 
 [node name="TabletAppManager" type="Node" parent="."]
 script = ExtResource("12")
-installed = Array[ExtResource("definition")]([ExtResource("starmap"), ExtResource("contacts"), ExtResource("profile"), ExtResource("enterprise"), ExtResource("finance"), ExtResource("social"), ExtResource("trade"), ExtResource("refit")])
+installed = Array[ExtResource("definition")]([ExtResource("starmap"), ExtResource("contacts"), ExtResource("profile"), ExtResource("enterprise"), ExtResource("finance"), ExtResource("social"), ExtResource("trade"), ExtResource("refit"), ExtResource("codex")])
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 libraries = {&"": SubResource("lib")}

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="KnowledgeArticle" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_article.gd" id="A"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="N"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_section.gd" id="S"]
+
+[sub_resource type="Resource" id="one"]
+script = ExtResource("S")
+anchor = &"one"
+title = "示例"
+body = "买[[commodity/fusion_cell|聚变电池]]前更改数量，核对容量、总额和成交后的余额。"
+
+[sub_resource type="Resource" id="two"]
+script = ExtResource("S")
+anchor = &"two"
+title = "边界"
+body = "世界持续运转，离开票据再返回时可能需要重新确认报价。"
+
+[sub_resource type="Resource" id="notes"]
+script = ExtResource("N")
+summary = "基准价是参照；交易票据才是这一批货的报价。"
+references = PackedStringArray("commodity/fusion_cell", "station/red_iron_station")
+sections = Array[ExtResource("S")]([SubResource("one"), SubResource("two")])
+
+[resource]
+script = ExtResource("A")
+key = "mechanic/trade"
+title = "报价与货舱"
+notes = SubResource("notes")

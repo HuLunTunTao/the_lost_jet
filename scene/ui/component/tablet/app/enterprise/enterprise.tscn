@@ -16,7 +16,7 @@ theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Header"]
 text = "企业管理"
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 36
 
 [node name="Search" type="LineEdit" parent="Header"]
 size_flags_horizontal = 3
@@ -30,7 +30,7 @@ custom_minimum_size = Vector2(240, 0)
 fit_to_longest_item = false
 
 [node name="List" type="Button" parent="Header"]
-text = "‹ 企业列表"
+text = "〈 企业列表"
 
 [node name="Invite" type="Button" parent="Header"]
 text = "合伙邀请"

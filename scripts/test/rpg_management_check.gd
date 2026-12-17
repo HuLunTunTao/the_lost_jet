@@ -74,7 +74,7 @@ func _run() -> void:
 	s.credits=60000
 	for i in 60:
 		e.register(s,"player","测试 %d"%i,0,e.quote(s))
-	_press(detail,"‹ 企业列表")
+	_press(detail,"〈 企业列表")
 	check(detail.main.get_child_count()<=21,"分页")
 	_press(detail,"下一页")
 	check(detail.offset==1,"翻页")

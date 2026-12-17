@@ -13,7 +13,7 @@ const CRUISER_LOADOUT: ShipLoadout = preload("res://resource/ship/battlecruiser_
 const AGGRESSIVE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres")
 const BLUE_FRAMES: SpriteFrames = preload("res://resource/double_plane_sprite_frame/blue_plane_sprite_frame.tres")
 const RED_FRAMES: SpriteFrames = preload("res://resource/double_plane_sprite_frame/red_plane_sprite_frame.tres")
-const PIXEL_FONT: FontFile = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
+const PIXEL_FONT: FontFile = preload("res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf")
 
 const TEAM_COUNT := 3
 const FIGHTERS_PER_TEAM := 5

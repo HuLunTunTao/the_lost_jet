@@ -17,7 +17,7 @@ theme_override_constants/separation = 14
 
 [node name="Title" type="Label" parent="Layout"]
 text = "大宗交易所"
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 24
 
 [node name="Summary" type="Label" parent="Layout"]
 text = ""

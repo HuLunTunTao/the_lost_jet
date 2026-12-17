@@ -1,12 +1,11 @@
 [gd_resource type="Resource" script_class="GravityWellDef" format=3 uid="uid://b5jhhdn0ll35"]
 
-[ext_resource type="Texture2D" uid="uid://gj3qorqxfaou" path="res://resource/sprite/station/space_station.png" id="8_iya0s"]
 [ext_resource type="Script" uid="uid://c5hh2qra7cep" path="res://scripts/rpg/planet_appearance.gd" id="Look"]
 [ext_resource type="Script" uid="uid://btyg0jmu5yp11" path="res://scripts/vfx/nebula_settings.gd" id="Nebula"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="Notes"]
 [ext_resource type="Script" uid="uid://b0uoqorirqn23" path="res://scripts/rpg/well_planet_def.gd" id="Planet"]
 [ext_resource type="Script" uid="uid://drcoqj4po8q2p" path="res://scripts/rpg/well_star_def.gd" id="Star"]
 [ext_resource type="Script" uid="uid://d4c2q7et4aijv" path="res://scripts/rpg/well_station_def.gd" id="Station"]
-[ext_resource type="Texture2D" uid="uid://bdtol11p0njup" path="res://resource/ui/starmap/iron.png" id="Still"]
 [ext_resource type="Script" uid="uid://ci815csflbu5d" path="res://scripts/rpg/well_visual_config.gd" id="Visual"]
 [ext_resource type="Script" uid="uid://bdokq6nrwlss1" path="res://scripts/rpg/gravity_well_def.gd" id="Well"]
 
@@ -16,6 +15,11 @@ enabled = true
 tint = Color(1, 0.53333336, 0.2901961, 1)
 strength = 0.42
 cloud_scale = 1.15
+
+[sub_resource type="Resource" id="Visual"]
+script = ExtResource("Visual")
+icon_target_id = &"planet"
+preview_focus_id = &"planet"
 
 [sub_resource type="Resource" id="Look"]
 script = ExtResource("Look")
@@ -28,20 +32,27 @@ atmosphere_inner_color = Color(0.85, 0.32, 0.12, 0.7)
 atmosphere_outer_color = Color(0.85, 0.32, 0.12, 0.2)
 cloud_cover = 0.05
 
-[sub_resource type="Resource" id="Planet"]
+[sub_resource type="Resource" id="NotesPlanet"]
+script = ExtResource("Notes")
+summary = "红褐色的行星映照装卸平台，是矿区航线最醒目的地标。"
+
+[sub_resource type="Resource" id="Entity_ab4c1a6ab74fa82634"]
 script = ExtResource("Planet")
-id = &"planet"
-display_name = "赤铁矿带行星"
 offset = Vector2(1150, 700)
 diameter = 1900.0
 appearance = SubResource("Look")
-still = ExtResource("Still")
+still_path = "res://resource/ui/starmap/iron.png"
+id = &"planet"
+display_name = "赤铁矿带行星"
+position = Vector2(0, 0)
+codex_notes = SubResource("NotesPlanet")
 
-[sub_resource type="Resource" id="Star"]
+[sub_resource type="Resource" id="NotesStar"]
+script = ExtResource("Notes")
+summary = "从矿区平台望去，这颗恒星的暖光与装卸区的红色轮廓交叠。"
+
+[sub_resource type="Resource" id="Entity_204f1cdc9fa2f32a36"]
 script = ExtResource("Star")
-id = &"star"
-display_name = "赤铁矿带恒星"
-position = Vector2(450, 700)
 offset = Vector2(-1800, -850)
 diameter = 520.0
 dark_color = Color(0.72, 0.055, 0.015, 1)
@@ -51,18 +62,23 @@ glow_color = Color(1, 0.25, 0.04, 1)
 corona_color = Color(0.85, 0.08, 0.015, 1)
 noise_scale = 1.8
 color_bands = 4.0
+id = &"star"
+display_name = "赤铁矿带恒星"
+position = Vector2(450, 700)
+codex_notes = SubResource("NotesStar")
 
-[sub_resource type="Resource" id="Station"]
+[sub_resource type="Resource" id="NotesStation"]
+script = ExtResource("Notes")
+summary = "矿锭在这里完成粗炼和中转；来船可在接驳终端交易。"
+
+[sub_resource type="Resource" id="Entity_da71ea79d6c7baeda8"]
 script = ExtResource("Station")
-station_id = &"red_iron_station"
-display_name = "赤铁 7 号矿业平台"
 company_id = &"red_iron_mining"
 greeting = "赤铁 7 号装卸港在线：矿石与电池现货打折，请勿在装卸区试射激光。"
-
-[sub_resource type="Resource" id="Visual"]
-script = ExtResource("Visual")
-icon_target_id = &"planet"
-preview_focus_id = &"planet"
+station_id = &"red_iron_station"
+display_name = "赤铁 7 号矿业平台"
+position = Vector2(-360, 0)
+codex_notes = SubResource("NotesStation")
 
 [resource]
 script = ExtResource("Well")
@@ -79,7 +95,7 @@ nebula = SubResource("Nebula")
 summary = "红褐色行星映亮巨大的装卸平台，满载的矿船几乎不停靠第二次。采购廉价矿锭和电池前，可以先打听返程的销价；零星海盗也在等候重载货船出港。"
 description = "矿带的矿业平台兼作仓储和粗炼中转站。生产设备依赖来自启明港的芯片，维修班按装卸窗口采购补给。来访者通过接驳终端交易，无须进入站内。"
 primary_station_id = &"red_iron_station"
-stars = Array[ExtResource("Star")]([SubResource("Star")])
-planets = Array[ExtResource("Planet")]([SubResource("Planet")])
-stations = Array[ExtResource("Station")]([SubResource("Station")])
 visual = SubResource("Visual")
+planets = [SubResource("Entity_ab4c1a6ab74fa82634")]
+stars = [SubResource("Entity_204f1cdc9fa2f32a36")]
+stations = [SubResource("Entity_da71ea79d6c7baeda8")]

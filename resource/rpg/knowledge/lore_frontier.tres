@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="KnowledgeArticle" format=3]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_article.gd" id="A"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="N"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_section.gd" id="S"]
+
+[sub_resource type="Resource" id="one"]
+script = ExtResource("S")
+anchor = &"one"
+title = "停靠"
+body = "[[station/shattered_outpost|旧接驳站]]没有内圈那样的泊位，却容得下要换货的来船。"
+
+[sub_resource type="Resource" id="two"]
+script = ExtResource("S")
+anchor = &"two"
+title = "返程"
+body = "出航前先看[[mechanic/danger|危险度]]。边境的补给不代表有护航。"
+
+[sub_resource type="Resource" id="notes"]
+script = ExtResource("N")
+summary = "碎星边缘的旧港务设施仍是有用的落脚点。"
+references = PackedStringArray("station/shattered_outpost", "well/shattered_rim")
+sections = Array[ExtResource("S")]([SubResource("one"), SubResource("two")])
+
+[resource]
+script = ExtResource("A")
+key = "lore/frontier"
+title = "边境补给线"
+notes = SubResource("notes")

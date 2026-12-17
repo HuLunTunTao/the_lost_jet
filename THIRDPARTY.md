@@ -21,6 +21,15 @@ Damage-over-time numbers come from `project/ships/guns/laser_gun/laser_gun.tscn`
 Copyright (c) 2020-present GDQuest.
 See `scene/vfx/laser_beam/GDQUEST_LICENSE.txt`.
 
+## Fusion Pixel Font
+
+UI and HUD text uses `resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf`
+from [TakWolf/fusion-pixel-font](https://github.com/TakWolf/fusion-pixel-font)
+release 2026.11.10 (12px monospaced, Simplified Chinese).
+
+The font is licensed under the SIL Open Font License 1.1.
+See `resource/font/fusion-pixel-OFL.txt`.
+
 ## 2d Nebula Shader
 
 The cloud shading in `resource/shader/space/space_background.gdshader` is

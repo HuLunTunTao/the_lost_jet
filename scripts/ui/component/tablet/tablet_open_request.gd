@@ -6,6 +6,7 @@ var source: StringName
 var subject: String
 var vessel: String
 var trip: int
+var filter_id: StringName
 var page: StringName
 var station_id: StringName
 # 同一应用内跳转时保存来源页，不持有控件引用。

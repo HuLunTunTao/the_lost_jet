@@ -17,7 +17,6 @@ func _run() -> void:
 	p.animate_markers=mode!="static"
 	p._map_canvas.get_node("Starfield").material.set_shader_parameter("twinkle",1.0 if p.show_motion else 0.0)
 	v._test_traffic(12 if p.show_motion else 0)
-	p._stop_live()
 	p._zoom=3.5
 	p.refresh()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)

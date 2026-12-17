@@ -1,0 +1,29 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/test/knowledge_base_test.gd" id="1"]
+
+[node name="KnowledgeTest" type="VBoxContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Tools" type="HBoxContainer" parent="."]
+
+[node name="World" type="OptionButton" parent="Tools"]
+unique_name_in_owner = true
+
+[node name="Danger" type="Button" parent="Tools"]
+unique_name_in_owner = true
+text = "切换危险度"
+
+[node name="Intel" type="Button" parent="Tools"]
+unique_name_in_owner = true
+text = "披露 / 撤销情报"
+
+[node name="Port" type="Button" parent="Tools"]
+unique_name_in_owner = true
+text = "增删同名站"
+
+[node name="Reset" type="Button" parent="Tools"]
+unique_name_in_owner = true
+text = "重开会话"

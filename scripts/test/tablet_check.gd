@@ -48,7 +48,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	check(shell.active_app_id() == &"home", "首次进入桌面")
-	check(shell.desktop.get_node("Grid").get_child_count() == 3, "默认图标去重")
+	check(shell.desktop.get_node("Grid").get_child_count() == 4 and shell.manager.definitions.has(&"codex"), "默认图标去重")
 	shell._menu(&"enterprise")
 	shell._action(&"Pin")
 	check(s.pins.size() == 4 and not s.tablet.desktop.has(&"enterprise"), "固定到 Dock")
@@ -237,10 +237,10 @@ func _check_large_map() -> void:
 	icons.button_pressed = true
 	check(planet.get_node("Icon").visible and not planet.get_node("Star").visible, "星球隐藏原圆点")
 	panel._select_well(&"well_000")
-	var portrait := panel.get_node("Layout/Side/Portrait/Artwork") as TextureRect
-	check(portrait.texture == panel._visuals.get_preview(&"well_000"), "预览使用所选井的解析结果")
+	var portrait := panel.get_node("Layout/Side/Portrait") as FieldDiagram
+	check(portrait.subject == "well/well_000" and portrait._preview_kind == &"preview" and portrait.still == panel._visuals.detail_texture_for(portrait,&"well_000",&"preview"), "详情使用所选井的系统示意")
 	panel._select_well(&"well_001")
-	check(portrait.texture == panel._visuals.get_preview(&"well_001"), "切换目的地刷新预览")
+	check(portrait.subject == "well/well_001" and portrait._preview_id == &"well_001", "切换目的地刷新系统示意")
 	var anchor := panel.well_screen_center(&"well_108")
 	panel._zoom_at(anchor, 1.5)
 	var zoom := panel.get_node("ZoomPlayer") as AnimationPlayer

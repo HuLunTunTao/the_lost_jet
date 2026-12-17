@@ -695,7 +695,7 @@ func _box(background: Color, border: Color, padding: int, width: int = 1) -> Sty
 
 func _make_theme() -> Theme:
 	var theme := Theme.new()
-	theme.default_font = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
+	theme.default_font = preload("res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf")
 	theme.default_font_size = 19
 	theme.set_color("font_color", "Label", Color("#e2e9df"))
 	for type in ["Button", "OptionButton"]:

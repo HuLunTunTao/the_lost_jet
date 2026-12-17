@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://byxxpu0aowek3"]
 
 [ext_resource type="Script" uid="uid://dmdk3uh55lgc6" path="res://scripts/ui/hud/back_to_home_page_button.gd" id="1_a3vxw"]
-[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="2_wegur"]
+[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf" id="2_wegur"]
 
 [node name="BackToHomePageButton" type="Control"]
 layout_mode = 3

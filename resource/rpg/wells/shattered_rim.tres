@@ -1,12 +1,11 @@
 [gd_resource type="Resource" script_class="GravityWellDef" format=3 uid="uid://cdhc5r2s5xxih"]
 
-[ext_resource type="Texture2D" uid="uid://gj3qorqxfaou" path="res://resource/sprite/station/space_station.png" id="8_ifvsu"]
 [ext_resource type="Script" uid="uid://c5hh2qra7cep" path="res://scripts/rpg/planet_appearance.gd" id="Look"]
 [ext_resource type="Script" uid="uid://btyg0jmu5yp11" path="res://scripts/vfx/nebula_settings.gd" id="Nebula"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="Notes"]
 [ext_resource type="Script" uid="uid://b0uoqorirqn23" path="res://scripts/rpg/well_planet_def.gd" id="Planet"]
 [ext_resource type="Script" uid="uid://drcoqj4po8q2p" path="res://scripts/rpg/well_star_def.gd" id="Star"]
 [ext_resource type="Script" uid="uid://d4c2q7et4aijv" path="res://scripts/rpg/well_station_def.gd" id="Station"]
-[ext_resource type="Texture2D" uid="uid://ccybikm1u1c7g" path="res://resource/ui/starmap/rim.png" id="Still"]
 [ext_resource type="Script" uid="uid://ci815csflbu5d" path="res://scripts/rpg/well_visual_config.gd" id="Visual"]
 [ext_resource type="Script" uid="uid://bdokq6nrwlss1" path="res://scripts/rpg/gravity_well_def.gd" id="Well"]
 
@@ -16,6 +15,11 @@ enabled = true
 tint = Color(0.5882353, 0.45490196, 1, 1)
 strength = 0.58
 cloud_scale = 0.8
+
+[sub_resource type="Resource" id="Visual"]
+script = ExtResource("Visual")
+icon_target_id = &"planet"
+preview_focus_id = &"planet"
 
 [sub_resource type="Resource" id="Look"]
 script = ExtResource("Look")
@@ -28,20 +32,27 @@ atmosphere_inner_color = Color(0.57, 0.32, 0.8, 0.65)
 atmosphere_outer_color = Color(0.57, 0.32, 0.8, 0.2)
 cloud_cover = 0.12
 
-[sub_resource type="Resource" id="Planet"]
+[sub_resource type="Resource" id="NotesPlanet"]
+script = ExtResource("Notes")
+summary = "暗紫色行星旁，旧港务设施依然是边境船队换货的落脚点。"
+
+[sub_resource type="Resource" id="Entity_cb191bb7b7c144e497"]
 script = ExtResource("Planet")
-id = &"planet"
-display_name = "碎星边缘行星"
 offset = Vector2(200, -1200)
 diameter = 3300.0
 appearance = SubResource("Look")
-still = ExtResource("Still")
+still_path = "res://resource/ui/starmap/rim.png"
+id = &"planet"
+display_name = "碎星边缘行星"
+position = Vector2(0, 0)
+codex_notes = SubResource("NotesPlanet")
 
-[sub_resource type="Resource" id="Star"]
+[sub_resource type="Resource" id="NotesStar"]
+script = ExtResource("Notes")
+summary = "冷色星光照过外侧航道，进港船队循接驳站而非内圈码头整备。"
+
+[sub_resource type="Resource" id="Entity_ed51203ebb70e2bfcc"]
 script = ExtResource("Star")
-id = &"star"
-display_name = "碎星边缘恒星"
-position = Vector2(-500, -200)
 offset = Vector2(1900, 1100)
 diameter = 240.0
 dark_color = Color(0.08, 0.18, 0.7, 1)
@@ -51,18 +62,23 @@ glow_color = Color(0.3, 0.5, 1, 1)
 corona_color = Color(0.38, 0.25, 0.95, 1)
 noise_scale = 0.65
 color_bands = 8.0
+id = &"star"
+display_name = "碎星边缘恒星"
+position = Vector2(-500, -200)
+codex_notes = SubResource("NotesStar")
 
-[sub_resource type="Resource" id="Station"]
+[sub_resource type="Resource" id="NotesStation"]
+script = ExtResource("Notes")
+summary = "废弃的是旧港务体系，不是泊位。现在这里仍能接驳补给。"
+
+[sub_resource type="Resource" id="Entity_75cc90bcfe51d17028"]
 script = ExtResource("Station")
-station_id = &"shattered_outpost"
-display_name = "碎星废弃接驳站（黑市）"
 company_id = &"shattered_freeport"
 greeting = "非登记频道接通：不问来路，只收信用点。奶茶原浆这里按克算。"
-
-[sub_resource type="Resource" id="Visual"]
-script = ExtResource("Visual")
-icon_target_id = &"planet"
-preview_focus_id = &"planet"
+station_id = &"shattered_outpost"
+display_name = "碎星废弃接驳站（黑市）"
+position = Vector2(-360, 0)
+codex_notes = SubResource("NotesStation")
 
 [resource]
 script = ExtResource("Well")
@@ -78,7 +94,7 @@ nebula = SubResource("Nebula")
 summary = "暗紫色行星旁的旧接驳站仍有商贩经营，少见的日用品在这里比金属更容易卖出好价。离开星门后很难得到巡逻支援，接单前最好给回程留足余量。"
 description = "碎星边缘位于正规补给线的尽头。废弃港务设施被重新利用，零散船队将这里当作换货和整备点。市场波动比内圈更剧烈，许多经营者不愿公开货物的上游来源。"
 primary_station_id = &"shattered_outpost"
-stars = Array[ExtResource("Star")]([SubResource("Star")])
-planets = Array[ExtResource("Planet")]([SubResource("Planet")])
-stations = Array[ExtResource("Station")]([SubResource("Station")])
 visual = SubResource("Visual")
+planets = [SubResource("Entity_cb191bb7b7c144e497")]
+stars = [SubResource("Entity_ed51203ebb70e2bfcc")]
+stations = [SubResource("Entity_75cc90bcfe51d17028")]

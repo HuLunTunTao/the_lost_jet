@@ -116,7 +116,7 @@ func _ready() -> void:
 	_map.jump_requested.connect(_jump)
 	$Layout/Tools/Debug.toggled.connect(func(on:bool): $Layout/Debug.visible = on)
 	$Layout/Debug/Badges.toggled.connect(func(on:bool): _map.show_badges = on; _map.refresh())
-	$Layout/Debug/Motion.toggled.connect(func(on:bool): _map.show_motion = on; _map._map_canvas.get_node("Starfield").material.set_shader_parameter("twinkle",1.0 if on else 0.0); _map._stop_live(); _map.refresh())
+	$Layout/Debug/Motion.toggled.connect(func(on:bool): _map.show_motion = on; _map._map_canvas.get_node("Starfield").material.set_shader_parameter("twinkle",1.0 if on else 0.0); _map.refresh())
 	$Layout/Debug/Traffic.item_selected.connect(func(index:int): _test_traffic([0,6,12][index]))
 	$Layout/Debug/Control.pressed.connect(func():
 		var id := _map._selected_well_id
@@ -136,7 +136,6 @@ func _ready() -> void:
 			_state.add_station(w.well_id,relay))
 	$Layout/Debug/Cache.pressed.connect(func():
 		_map._visuals.clear_test_cache()
-		_map._stop_live()
 		_map.refresh())
 	_summary()
 

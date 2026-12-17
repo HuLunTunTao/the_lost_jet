@@ -1,50 +1,66 @@
 [gd_resource type="Resource" script_class="GravityWellDef" format=3 uid="uid://b4mnxv8qodenw"]
 
-[ext_resource type="Texture2D" uid="uid://gj3qorqxfaou" path="res://resource/sprite/station/space_station.png" id="8_fl03i"]
 [ext_resource type="Script" uid="uid://c5hh2qra7cep" path="res://scripts/rpg/planet_appearance.gd" id="Look"]
 [ext_resource type="Script" uid="uid://btyg0jmu5yp11" path="res://scripts/vfx/nebula_settings.gd" id="Nebula"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="Notes"]
 [ext_resource type="Script" uid="uid://b0uoqorirqn23" path="res://scripts/rpg/well_planet_def.gd" id="Planet"]
 [ext_resource type="Script" uid="uid://drcoqj4po8q2p" path="res://scripts/rpg/well_star_def.gd" id="Star"]
 [ext_resource type="Script" uid="uid://d4c2q7et4aijv" path="res://scripts/rpg/well_station_def.gd" id="Station"]
-[ext_resource type="Texture2D" uid="uid://bya7tqcrdr6pu" path="res://resource/ui/starmap/qiming.png" id="Still"]
 [ext_resource type="Script" uid="uid://ci815csflbu5d" path="res://scripts/rpg/well_visual_config.gd" id="Visual"]
 [ext_resource type="Script" uid="uid://bdokq6nrwlss1" path="res://scripts/rpg/gravity_well_def.gd" id="Well"]
 
 [sub_resource type="Resource" id="Nebula"]
 script = ExtResource("Nebula")
 
-[sub_resource type="Resource" id="Look"]
-script = ExtResource("Look")
-
-[sub_resource type="Resource" id="Planet"]
-script = ExtResource("Planet")
-id = &"planet"
-display_name = "启明港行星"
-offset = Vector2(-1050, 760)
-diameter = 2600.0
-appearance = SubResource("Look")
-still = ExtResource("Still")
-
-[sub_resource type="Resource" id="Star"]
-script = ExtResource("Star")
-id = &"star"
-display_name = "启明港恒星"
-position = Vector2(-1300, 1020)
-offset = Vector2(2600, -1000)
-diameter = 340.0
-
-[sub_resource type="Resource" id="Station"]
-script = ExtResource("Station")
-station_id = &"qiming_station"
-display_name = "启明综合空间站"
-company_id = &"qiming_commerce"
-walkable = true
-greeting = "欢迎回到启明港，泊位费已自动从信用点免收（试用期）。"
-
 [sub_resource type="Resource" id="Visual"]
 script = ExtResource("Visual")
 icon_target_id = &"qiming_station"
-preview_focus_id = &"planet"
+preview_focus_id = &"qiming_station"
+
+[sub_resource type="Resource" id="Look"]
+script = ExtResource("Look")
+
+[sub_resource type="Resource" id="NotesPlanet"]
+script = ExtResource("Notes")
+summary = "向港区进近时，这颗行星是识别泊位方向的地标。"
+
+[sub_resource type="Resource" id="Entity_9de308df39550bfed2"]
+script = ExtResource("Planet")
+offset = Vector2(-1050, 760)
+diameter = 2600.0
+appearance = SubResource("Look")
+still_path = "res://resource/ui/starmap/qiming.png"
+id = &"planet"
+display_name = "启明港行星"
+position = Vector2(0, 0)
+codex_notes = SubResource("NotesPlanet")
+
+[sub_resource type="Resource" id="NotesStar"]
+script = ExtResource("Notes")
+summary = "港区船厂沿迎光的一侧排列，往来船只在它的光照下完成接驳。"
+
+[sub_resource type="Resource" id="Entity_f3bc96033371285d94"]
+script = ExtResource("Star")
+offset = Vector2(2600, -1000)
+diameter = 340.0
+id = &"star"
+display_name = "启明港恒星"
+position = Vector2(-1300, 1020)
+codex_notes = SubResource("NotesStar")
+
+[sub_resource type="Resource" id="NotesStation"]
+script = ExtResource("Notes")
+summary = "修理泊位、货运码头和商业中庭分区相接；步行通道通往站内柜台。"
+
+[sub_resource type="Resource" id="Entity_432c02bfa7abcdc64f"]
+script = ExtResource("Station")
+company_id = &"qiming_commerce"
+walkable = true
+greeting = "欢迎回到启明港，泊位费已自动从信用点免收（试用期）。"
+station_id = &"qiming_station"
+display_name = "启明综合空间站"
+position = Vector2(-360, 0)
+codex_notes = SubResource("NotesStation")
 
 [resource]
 script = ExtResource("Well")
@@ -59,7 +75,7 @@ nebula = SubResource("Nebula")
 summary = "成排的修理泊位围着恒星迎光的一侧，货船在矿区和边境之间中转。这里盛产算力芯片，矿锭和电池总有人收，是试跑第一趟贸易航线的好地方。"
 description = "启明综合空间站由船厂、货运码头与商业中庭逐段拼合。采购柜台面向远道而来的矿船，本地企业则把成箱的芯片与饮料送往外围站。巡逻船常驻港区，但不会替船主承担货价波动。"
 primary_station_id = &"qiming_station"
-stars = Array[ExtResource("Star")]([SubResource("Star")])
-planets = Array[ExtResource("Planet")]([SubResource("Planet")])
-stations = Array[ExtResource("Station")]([SubResource("Station")])
 visual = SubResource("Visual")
+planets = [SubResource("Entity_9de308df39550bfed2")]
+stars = [SubResource("Entity_f3bc96033371285d94")]
+stations = [SubResource("Entity_432c02bfa7abcdc64f")]

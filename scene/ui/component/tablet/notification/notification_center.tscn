@@ -27,7 +27,7 @@ artwork_path = "res://resource/ui/tablet/motion/05-signal.tres"
 [node name="Title" type="Label" parent="Body/Bar"]
 text = "消息中心"
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 24
 
 [node name="Read" type="Button" parent="Body/Bar"]
 text = "全部标为已读"

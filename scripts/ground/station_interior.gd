@@ -5,7 +5,7 @@ extends Node2D
 
 const AVATAR_SCENE: PackedScene = preload("res://scene/entity/rpg/station_avatar.tscn")
 const RpgTopBar := preload("res://scripts/ui/hud/rpg_top_bar.gd")
-const UI_FONT: Font = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
+const UI_FONT: Font = preload("res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf")
 
 const MAP_WIDTH: float = 1920.0
 const MAP_HEIGHT: float = 820.0
