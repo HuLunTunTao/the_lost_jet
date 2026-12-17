@@ -250,7 +250,7 @@ func _scale_turrets(count: int) -> void:
 			continue
 		var angle := TAU * float(i) / float(maxi(extra, 1))
 		clone.position = Vector2.from_angle(angle) * (280.0 + float(i % 6) * 18.0)
-		clone.scale = Vector2(0.56, 0.56)
+		clone.scale = Vector2(0.5, 0.5)
 		clone.name = "BenchTurret%d" % i
 		station.add_child(clone)
 

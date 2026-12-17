@@ -12,7 +12,7 @@ z_index = 2
 collision_layer = 4
 collision_mask = 0
 motion_mode = 1
-scale = Vector2(0.56, 0.56)
+scale = Vector2(0.5, 0.5)
 script = ExtResource("1_script")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]

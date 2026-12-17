@@ -180,7 +180,8 @@ func _recover_cell_viewport() -> void:
 
 func _source_material(sprite: Sprite2D) -> ShaderMaterial:
 	var source_mat := sprite.material as ShaderMaterial
-	if source_mat != null:
+	# 屏幕覆盖采样不是行星表面，不能拷进烘焙。
+	if source_mat != null and not _is_pixel_coverage(source_mat):
 		return source_mat
 	if _cell_rect and _cell_rect.material is ShaderMaterial:
 		return _cell_rect.material as ShaderMaterial
@@ -191,6 +192,21 @@ func _bind_core_to_bake(sprite: Sprite2D) -> void:
 	sprite.material = null
 	sprite.texture = _cell_vp.get_texture()
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_keep_pixel_coverage(sprite)
+
+
+func _is_pixel_coverage(material: Material) -> bool:
+	var shader_material := material as ShaderMaterial
+	return shader_material != null and shader_material.shader != null and shader_material.shader.resource_path.ends_with("pixel_coverage.gdshader")
+
+
+func _keep_pixel_coverage(sprite: CanvasItem) -> void:
+	# 编辑器里不挂，避免运行时材质写进场景。
+	if Engine.is_editor_hint() or sprite == null or not is_inside_tree():
+		return
+	var coverage := get_node_or_null(^"/root/PixelCoverage")
+	if coverage != null and coverage.has_method(&"ensure"):
+		coverage.call(&"ensure", sprite)
 
 
 func _bake_update_mode() -> SubViewport.UpdateMode:

@@ -51,9 +51,10 @@ func _check_scene() -> PackedStringArray:
 		planet.free()
 		return failures
 	_Assert.keep(not (core.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST), "planet Core should use nearest filter", failures)
-	_Assert.keep(not (core.material != null), "planet Core should display the cell bake, not run the shader at screen size", failures)
+	_Assert.keep(_shader_path(core.material).ends_with("pixel_coverage.gdshader"), "planet Core should sample the bake with coverage, got '%s'" % _shader_path(core.material), failures)
 	var bake := planet.get_node_or_null("CellViewport/Bake") as ColorRect
 	_Assert.keep(not (bake == null or bake.material == null), "planet cell bake missing shader material", failures)
+	_Assert.keep(_shader_path(bake.material if bake else null).ends_with("planet.gdshader"), "planet cell bake should keep the surface shader, got '%s'" % _shader_path(bake.material if bake else null), failures)
 	var vp := planet.get_node_or_null("CellViewport") as SubViewport
 	if vp == null or vp.size.x < 16:
 		failures.append("planet CellViewport should match pixel_cells")
@@ -63,6 +64,13 @@ func _check_scene() -> PackedStringArray:
 	_Assert.keep(not (absf(core.scale.x - 400.0 / 49.0) > 0.05), "body_diameter did not scale Core from cell bake", failures)
 	planet.free()
 	return failures
+
+
+func _shader_path(material: Material) -> String:
+	var shader_material := material as ShaderMaterial
+	if shader_material == null or shader_material.shader == null:
+		return ""
+	return shader_material.shader.resource_path
 
 
 func _finish() -> void:

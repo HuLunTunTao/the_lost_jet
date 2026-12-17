@@ -13,7 +13,7 @@ class GroundFixture extends Node2D:
 	var combat_roster
 const PROJECTILE_PATH := "res://scripts/entity/ship/projectile_weapon.gd"
 const LASER_PATH := "res://scripts/entity/ship/laser_weapon.gd"
-const TURRET_SCALE := Vector2(0.56, 0.56)
+const TURRET_SCALE := Vector2(0.5, 0.5)
 
 var _station: SpaceStation
 var _enemy: Ship

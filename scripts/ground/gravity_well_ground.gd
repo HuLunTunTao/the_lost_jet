@@ -114,6 +114,7 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	# 镜头缩放保持 1。站和星门是 2 倍精灵，这样每个纹素正好 2 个屏幕像素；0.85 会让内部线条错相成条纹。
 	if is_instance_valid(_player) and _camera != null and (not is_instance_valid(_developer_tools) or not _developer_tools.free_camera):
 		var target := _previous_player_position.lerp(_player.global_position, Engine.get_physics_interpolation_fraction())
 		_camera.global_position = _camera.global_position.lerp(target, minf(1.0, delta * 8.0))

@@ -28,12 +28,14 @@ SceneManager="*res://scripts/autoload/scene_manager.gd"
 RpgSession="*res://scripts/autoload/rpg_session.gd"
 NotificationService="*res://scripts/autoload/notification_service.gd"
 VfxPrewarm="*res://scene/vfx/vfx_prewarm.tscn"
+PixelCoverage="*res://scripts/autoload/pixel_coverage.gd"
 
 [display]
 
 window/size/viewport_width=2200
 window/size/viewport_height=1200
 window/stretch/mode="viewport"
+window/stretch/scale_mode="integer"
 
 [editor]
 

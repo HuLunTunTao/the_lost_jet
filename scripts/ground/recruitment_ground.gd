@@ -36,6 +36,7 @@ var _rush_profile: NpcProfile
 
 func _ready() -> void:
 	super._ready()
+	# 镜头缩放保持 1，和重力井一样，避免非整数像素把精灵拉出条纹。
 	_rng.randomize()
 	_rush_profile = AGGRESSIVE_PROFILE.duplicate(true) as NpcProfile
 	_rush_profile.personality = NpcProfile.Personality.AGGRESSIVE
