@@ -1,28 +1,20 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" script_class="GravityWellDef" format=3 uid="uid://b4mnxv8qodenw"]
 
-[ext_resource type="Script" path="res://scripts/rpg/gravity_well_def.gd" id="Well"]
-
-[ext_resource type="Script" path="res://scripts/rpg/well_star_def.gd" id="Star"]
-
-[ext_resource type="Script" path="res://scripts/rpg/well_planet_def.gd" id="Planet"]
-
-[ext_resource type="Script" path="res://scripts/rpg/well_station_def.gd" id="Station"]
-
-[ext_resource type="Script" path="res://scripts/rpg/planet_appearance.gd" id="Look"]
-
-[ext_resource type="Script" path="res://scripts/rpg/well_visual_config.gd" id="Visual"]
-
-[ext_resource type="Script" path="res://scripts/vfx/nebula_settings.gd" id="Nebula"]
-
-[ext_resource type="Texture2D" path="res://resource/ui/starmap/qiming.png" id="Still"]
+[ext_resource type="Texture2D" uid="uid://gj3qorqxfaou" path="res://resource/sprite/station/space_station.png" id="8_fl03i"]
+[ext_resource type="Script" uid="uid://c5hh2qra7cep" path="res://scripts/rpg/planet_appearance.gd" id="Look"]
+[ext_resource type="Script" uid="uid://btyg0jmu5yp11" path="res://scripts/vfx/nebula_settings.gd" id="Nebula"]
+[ext_resource type="Script" uid="uid://b0uoqorirqn23" path="res://scripts/rpg/well_planet_def.gd" id="Planet"]
+[ext_resource type="Script" uid="uid://drcoqj4po8q2p" path="res://scripts/rpg/well_star_def.gd" id="Star"]
+[ext_resource type="Script" uid="uid://d4c2q7et4aijv" path="res://scripts/rpg/well_station_def.gd" id="Station"]
+[ext_resource type="Texture2D" uid="uid://bya7tqcrdr6pu" path="res://resource/ui/starmap/qiming.png" id="Still"]
+[ext_resource type="Script" uid="uid://ci815csflbu5d" path="res://scripts/rpg/well_visual_config.gd" id="Visual"]
+[ext_resource type="Script" uid="uid://bdokq6nrwlss1" path="res://scripts/rpg/gravity_well_def.gd" id="Well"]
 
 [sub_resource type="Resource" id="Nebula"]
 script = ExtResource("Nebula")
 
-
 [sub_resource type="Resource" id="Look"]
 script = ExtResource("Look")
-
 
 [sub_resource type="Resource" id="Planet"]
 script = ExtResource("Planet")
@@ -45,8 +37,8 @@ diameter = 340.0
 script = ExtResource("Station")
 station_id = &"qiming_station"
 display_name = "启明综合空间站"
-walkable = true
 company_id = &"qiming_commerce"
+walkable = true
 greeting = "欢迎回到启明港，泊位费已自动从信用点免收（试用期）。"
 
 [sub_resource type="Resource" id="Visual"]
@@ -58,13 +50,12 @@ preview_focus_id = &"planet"
 script = ExtResource("Well")
 well_id = &"qiming_hub"
 display_name = "启明港"
-map_position = Vector2(240.0, 260.0)
-connected_wells = Array[StringName]([&"red_iron_belt", &"shattered_rim"])
-danger_level = 0
-pirate_count = 0
-patrol_count = 2
-ambient_tint = Color(0.008, 0.027, 0.075, 1.0)
 subtitle = "商业与创业枢纽"
+map_position = Vector2(240, 260)
+connected_wells = Array[StringName]([&"red_iron_belt", &"shattered_rim"])
+patrol_count = 2
+ambient_tint = Color(0.008, 0.027, 0.075, 1)
+nebula = SubResource("Nebula")
 summary = "成排的修理泊位围着恒星迎光的一侧，货船在矿区和边境之间中转。这里盛产算力芯片，矿锭和电池总有人收，是试跑第一趟贸易航线的好地方。"
 description = "启明综合空间站由船厂、货运码头与商业中庭逐段拼合。采购柜台面向远道而来的矿船，本地企业则把成箱的芯片与饮料送往外围站。巡逻船常驻港区，但不会替船主承担货价波动。"
 primary_station_id = &"qiming_station"
@@ -72,4 +63,3 @@ stars = Array[ExtResource("Star")]([SubResource("Star")])
 planets = Array[ExtResource("Planet")]([SubResource("Planet")])
 stations = Array[ExtResource("Station")]([SubResource("Station")])
 visual = SubResource("Visual")
-nebula = SubResource("Nebula")

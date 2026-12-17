@@ -1,8 +1,8 @@
-[gd_resource type="Resource" script_class="ShipLoadout" format=3]
+[gd_resource type="Resource" script_class="ShipLoadout" format=3 uid="uid://dujvhtqkxr7ai"]
 
-[ext_resource type="Script" path="res://scripts/entity/ship/ship_loadout.gd" id="1_loadout"]
-[ext_resource type="Script" path="res://scripts/entity/ship/weapon_loadout.gd" id="2_weapon"]
-[ext_resource type="PackedScene" path="res://scene/entity/ship/laser_weapon.tscn" id="4_laser"]
+[ext_resource type="Script" uid="uid://cdf4q1yyswlap" path="res://scripts/entity/ship/ship_loadout.gd" id="1_loadout"]
+[ext_resource type="Script" uid="uid://bbjffynw2ushj" path="res://scripts/entity/ship/weapon_loadout.gd" id="2_weapon"]
+[ext_resource type="PackedScene" uid="uid://b8wlaserwpn01" path="res://scene/entity/ship/laser_weapon.tscn" id="4_laser"]
 
 [sub_resource type="Resource" id="Weapon_q"]
 script = ExtResource("2_weapon")

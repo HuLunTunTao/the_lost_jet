@@ -1,0 +1,117 @@
+[gd_scene format=3 uid="uid://c3g6iytih8kgd"]
+
+[ext_resource type="Script" path="res://scripts/test/svg_motion_lab_preview.gd" id="1"]
+
+[node name="SvgMotionLabPreview" type="Control" unique_id=496605716]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="." unique_id=1151521755]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.0314, 0.0588, 0.0863, 1)
+
+[node name="TopArea" type="VBoxContainer" parent="." unique_id=127013541]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 16.0
+offset_top = 8.0
+offset_right = -16.0
+offset_bottom = 72.0
+grow_horizontal = 2
+
+[node name="Bar" type="HBoxContainer" parent="TopArea" unique_id=1423124067]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ArtLabel" type="Label" parent="TopArea/Bar" unique_id=1779740456]
+layout_mode = 2
+text = "素材"
+
+[node name="ArtSelect" type="OptionButton" parent="TopArea/Bar" unique_id=577229818]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+
+[node name="OldToggle" type="CheckButton" parent="TopArea/Bar" unique_id=763061677]
+unique_name_in_owner = true
+layout_mode = 2
+text = "旧版对照（artwork_motion.gd）"
+
+[node name="CropToggle" type="CheckButton" parent="TopArea/Bar" unique_id=1449744120]
+unique_name_in_owner = true
+layout_mode = 2
+text = "平板裁剪（3.5:1）"
+
+[node name="PauseButton" type="Button" parent="TopArea/Bar" unique_id=389358853]
+unique_name_in_owner = true
+layout_mode = 2
+text = "暂停"
+
+[node name="StepButton" type="Button" parent="TopArea/Bar" unique_id=90065353]
+unique_name_in_owner = true
+layout_mode = 2
+text = "单步 +1/30s"
+
+[node name="SeekLabel" type="Label" parent="TopArea/Bar" unique_id=1921433726]
+layout_mode = 2
+text = "定位(s)"
+
+[node name="TimeEdit" type="LineEdit" parent="TopArea/Bar" unique_id=538544364]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+text = "0"
+
+[node name="SeekButton" type="Button" parent="TopArea/Bar" unique_id=137821868]
+unique_name_in_owner = true
+layout_mode = 2
+text = "定位"
+
+[node name="SharedButton" type="Button" parent="TopArea/Bar" unique_id=754517534]
+unique_name_in_owner = true
+layout_mode = 2
+text = "共享时钟"
+
+[node name="TimeLabel" type="Label" parent="TopArea/Bar" unique_id=49197983]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "时间 0.000 s"
+
+[node name="NoteLabel" type="Label" parent="TopArea" unique_id=1250351078]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0.75)
+layout_mode = 2
+text = "默认显示 06-orbit；可在顶部切换素材、旧版同尺寸对照、平板裁剪以及暂停/单步/定位。"
+
+[node name="Stage" type="Control" parent="." unique_id=954927306]
+unique_name_in_owner = true
+clip_contents = true
+anchors_preset = 0
+offset_left = 16.0
+offset_top = 80.0
+offset_right = 1216.0
+offset_bottom = 380.0
+
+[node name="Content" type="Control" parent="Stage" unique_id=1531341571]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
