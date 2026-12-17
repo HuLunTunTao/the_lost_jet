@@ -22,6 +22,8 @@ uniform float surface_radius : hint_range(0.01, 0.5, 0.001) = 0.42;
 uniform sampler2D surface_palette : filter_nearest, hint_default_white;
 uniform vec4 background_colour : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float surface_base_rotation : hint_range(0.0, 6.28, 0.1) = 0.0;
+uniform float bake_phase = 0.0;
+uniform float fixed_clock = -1.0;
 uniform float surface_rotation_speed : hint_range(-1.0, 1.0, 0.001) = 0.04;
 
 uniform int surface_primary_cell_amount = 10;
@@ -374,7 +376,7 @@ vec4 surface(vec2 disk_uv, vec2 sample_uv, mat3 rot_p, mat3 rot_p2, mat3 rot_p3)
 			}
 			float animation_factor = spec.g;
 			if (animation_factor > 0.0) {
-				cutoff = cutoff + sin(TIME) / (512.0 * (1.0 - animation_factor));
+				cutoff = cutoff + sin((fixed_clock < 0.0 ? TIME : fixed_clock)) / (512.0 * (1.0 - animation_factor));
 			}
 		} else {
 			cutoff = (1.0 / float(max(columns, 1))) * float(column + 1);
@@ -410,7 +412,7 @@ vec4 clouds(
 	}
 
 	float w = calculate_z(sample_uv, radius);
-	float theta = TIME * fluctuation_speed;
+	float theta = (fixed_clock < 0.0 ? TIME : fixed_clock) * fluctuation_speed;
 	mat3 rot_0 = mat3(
 		vec3(1.0, 0.0, 0.0),
 		vec3(0.0, cos(theta), -sin(theta)),
@@ -445,7 +447,7 @@ vec4 clouds(
 				}
 				float animation_factor = spec.g;
 				if (animation_factor > 0.0) {
-					cutoff = cutoff + sin(TIME) / (512.0 * (1.0 - animation_factor));
+					cutoff = cutoff + sin((fixed_clock < 0.0 ? TIME : fixed_clock)) / (512.0 * (1.0 - animation_factor));
 				}
 			} else {
 				cutoff = base_cutoff + ((1.0 - base_cutoff) / float(max(columns, 1))) * float(column + 1);
@@ -498,20 +500,20 @@ void fragment() {
 	vec2 grid_uv = calculate_grid_uv(UV);
 
 	mat3 srot = generate_rotation_matrix(
-		surface_base_rotation + (TIME * surface_rotation_speed)
+		surface_base_rotation + bake_phase * 6.2831853 + ((fixed_clock < 0.0 ? TIME : fixed_clock) * surface_rotation_speed)
 	);
 	mat3 srot2 = generate_rotation_matrix(
-		surface_secondary_rotation + (TIME * surface_secondary_rotation_speed)
+		surface_secondary_rotation + ((fixed_clock < 0.0 ? TIME : fixed_clock) * surface_secondary_rotation_speed)
 	);
 	mat3 srot3 = generate_rotation_matrix(
-		surface_tertiary_rotation + (TIME * surface_tertiary_rotation_speed)
+		surface_tertiary_rotation + ((fixed_clock < 0.0 ? TIME : fixed_clock) * surface_tertiary_rotation_speed)
 	);
 
 	vec4 color = surface(UV, grid_uv, srot, srot2, srot3);
 	vec4 clouds_1_shadows = vec4(0.0);
 	vec4 clouds_1 = vec4(0.0);
 	if (cloud_1_cover > 0.0) {
-		mat3 crot = generate_rotation_matrix(TIME * cloud_1_rotation_speed);
+		mat3 crot = generate_rotation_matrix((fixed_clock < 0.0 ? TIME : fixed_clock) * cloud_1_rotation_speed);
 		if (display_cloud_shadows) {
 			clouds_1_shadows = clouds(
 				cloud_1_cover,
@@ -549,7 +551,7 @@ void fragment() {
 	vec4 clouds_2_shadows = vec4(0.0);
 	vec4 clouds_2 = vec4(0.0);
 	if (cloud_2_cover > 0.0) {
-		mat3 crot = generate_rotation_matrix(TIME * cloud_2_rotation_speed);
+		mat3 crot = generate_rotation_matrix((fixed_clock < 0.0 ? TIME : fixed_clock) * cloud_2_rotation_speed);
 		if (display_cloud_shadows) {
 			clouds_2_shadows = clouds(
 				cloud_2_cover,

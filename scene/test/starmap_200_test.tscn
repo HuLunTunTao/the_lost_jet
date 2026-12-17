@@ -56,9 +56,48 @@ popup/item_2/id = 2
 text = "显示图标"
 button_pressed = true
 
+[node name="Gate" type="CheckButton" parent="Layout/Tools"]
+text = "在星门范围内"
+button_pressed = true
+
+[node name="Debug" type="Button" parent="Layout/Tools"]
+toggle_mode = true
+text = "调试 ▾"
+
 [node name="Summary" type="Label" parent="Layout/Tools"]
 size_flags_horizontal = 3
 horizontal_alignment = 2
 clip_text = true
+
+[node name="Debug" type="HFlowContainer" parent="Layout"]
+visible = false
+
+[node name="Badges" type="CheckButton" parent="Layout/Debug"]
+text = "双徽标"
+button_pressed = true
+
+[node name="Motion" type="CheckButton" parent="Layout/Debug"]
+text = "局部动态"
+button_pressed = true
+
+[node name="Traffic" type="OptionButton" parent="Layout/Debug"]
+item_count = 3
+popup/item_0/text = "交通 0"
+popup/item_1/text = "交通 6"
+popup/item_2/text = "交通 12"
+
+[node name="Control" type="Button" parent="Layout/Debug"]
+text = "切换控制权"
+
+[node name="Paint" type="Button" parent="Layout/Debug"]
+text = "修改行星"
+
+[node name="Build" type="Button" parent="Layout/Debug"]
+text = "增减设施"
+
+[node name="Cache" type="Button" parent="Layout/Debug"]
+text = "清本测试缓存并重建"
+
+[node name="Stats" type="Label" parent="Layout/Debug"]
 
 [node name="Starmap" parent="Layout" instance=ExtResource("app")]

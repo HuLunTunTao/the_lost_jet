@@ -38,7 +38,14 @@ func _ready() -> void:
 	PlayerInputService.set_base_mode(PlayerInputService.InputMode.STATION_WALK)
 	_state = RpgSession.ensure_state()
 	_state.market_changed.connect(_refresh_hud)
-	_state.docked_station_id = _state.current_well().station_id
+	var station := _state.station_in(_state.current_well_id, _state.docked_station_id)
+	if not station or not station.walkable or not station.dockable:
+		RpgSession.undock_to_well.call_deferred()
+		return
+	_state.well_changed.connect(func(_id: StringName, _flags: int) -> void:
+		if not _state.get_station(station.station_id):
+			RpgSession.undock_to_well.call_deferred()
+	)
 	_build_station_geometry()
 	_spawn_interactables()
 	_spawn_avatar()
@@ -47,8 +54,8 @@ func _ready() -> void:
 		PlayerInputService.input_device_changed.connect(_on_input_device_changed)
 	_refresh_ship_pad_preview()
 	_refresh_hud()
-	_show_toast("已停靠启明综合空间站：%s 走动 · %s 交互 · %s 打开平板" % [
-		InputPrompt.action_label(&"move"),
+	_show_toast("已停靠%s：%s 走动 · %s 交互 · %s 打开平板" % [
+		station.display_name, InputPrompt.action_label(&"move"),
 		InputPrompt.bracket(&"interact"),
 		InputPrompt.bracket(&"tablet"),
 	])
@@ -243,7 +250,7 @@ func _spawn_interactables() -> void:
 	)
 	_create_interactable(
 		&"trade_desk",
-		"启明港大宗交易所",
+		"港区大宗交易所",
 		"买卖大宗商品",
 		StationInteractable.Kind.TRADE_DESK,
 		Vector2(860.0, 260.0),
@@ -402,7 +409,7 @@ func _refresh_ship_pad_preview() -> void:
 func _refresh_hud() -> void:
 	if _top_bar == null or _state == null:
 		return
-	_top_bar.refresh(_state, "启明综合空间站")
+	_top_bar.refresh(_state, _state.get_station(_state.docked_station_id).display_name)
 	if _tablet_btn != null:
 		_tablet_btn.text = "平板 %s" % InputPrompt.bracket(&"tablet")
 
@@ -461,7 +468,8 @@ func open_tablet(initial_app: StringName = &"", subject: String = "", request: T
 		"request": request,
 		"can_jump": false,
 		"station_id": _state.docked_station_id,
-		"allow_trade": true,
+		"jump_range": _state.active_jump_range(),
+		"allow_trade": _state.market_for(_state.docked_station_id) != null,
 		"allow_refit": true,
 		"allow_repair": true,
 	})
@@ -490,7 +498,7 @@ func _open_lingyin_dialogue() -> void:
 	var dlg := DialoguePanel.new()
 	dlg.setup(
 		"小红",
-		"启明港机库 · 首席改装娘",
+		"港区机库 · 首席改装娘",
 		"得意 · 满手油污",
 		Color(1.0, 0.76, 0.35, 1.0),
 		Color(1.0, 0.92, 0.82, 1.0),

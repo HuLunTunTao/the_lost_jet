@@ -99,6 +99,8 @@ func open(req: TabletOpenRequest) -> void:
 		views[id] = new_view
 		host.add_child(new_view)
 	var view: Control = views[id]
+	if id == &"starmap":
+		view.set_jump_range(state.active_jump_range())
 	TabletApp.resume(id, view, data, fresh)
 	if not req.subject.is_empty():
 		match id:
@@ -127,7 +129,7 @@ func _create(id: StringName) -> Control:
 	var view: Control = definitions[id].scene.instantiate()
 	match id:
 		&"starmap":
-			view.setup(state, options.get("can_jump", false), true, int(options.get("jump_range", 1)))
+			view.setup(state, options.get("can_jump", false), true, state.active_jump_range())
 			view.jump_requested.connect(jump_requested.emit)
 		&"trade":
 			view.setup(state, options.station_id, true)

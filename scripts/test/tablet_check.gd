@@ -237,10 +237,10 @@ func _check_large_map() -> void:
 	icons.button_pressed = true
 	check(planet.get_node("Icon").visible and not planet.get_node("Star").visible, "星球隐藏原圆点")
 	panel._select_well(&"well_000")
-	var portrait := panel.get_node("Layout/Side/Portrait")
-	check(portrait.get_node("Planet").texture == planet.get_node("Icon").texture, "星球预览跟随选中位置")
+	var portrait := panel.get_node("Layout/Side/Portrait/Artwork") as TextureRect
+	check(portrait.texture == panel._visuals.get_preview(&"well_000"), "预览使用所选井的解析结果")
 	panel._select_well(&"well_001")
-	check(portrait.get_node("Planet").texture != planet.get_node("Icon").texture, "切换目的地刷新预览")
+	check(portrait.texture == panel._visuals.get_preview(&"well_001"), "切换目的地刷新预览")
 	var anchor := panel.well_screen_center(&"well_108")
 	panel._zoom_at(anchor, 1.5)
 	var zoom := panel.get_node("ZoomPlayer") as AnimationPlayer
@@ -261,7 +261,7 @@ func _check_large_map() -> void:
 		check(canvas.get_node("Selected").visible and not canvas.get_node("Dash").visible, "超程可选中，光标隐藏")
 		panel.set_jump_range(7)
 		check(panel.can_reach(target) and canvas.get_node("Dash").visible, "七跳引擎点亮整条航路")
-		check(not panel.can_depart_to(target), "可达范围不改变相邻启航规则")
+		check(panel.can_depart_to(target), "七跳引擎允许一次启航")
 	panel.set_jump_range(StarmapReach.UNLIMITED)
 	check(not panel.can_reach(&"well_199"), "无限航程仍不能抵达独立航网")
 	preview.queue_free()

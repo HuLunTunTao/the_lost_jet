@@ -55,109 +55,14 @@ static func build_commodities() -> Dictionary:
 
 
 static func build_gravity_wells() -> Dictionary:
-	var wells: Dictionary = {}
-
-	var qiming := GravityWellDef.new()
-	qiming.well_id = &"qiming_hub"
-	qiming.display_name = "启明港"
-	qiming.subtitle = "商业与创业枢纽 · 安全区"
-	qiming.map_planet = preload("res://resource/ui/starmap/qiming.png")
-	qiming.map_icon = preload("res://resource/sprite/station/space_station.png")
-	qiming.map_position = Vector2(240.0, 260.0)
-	qiming.connected_wells = [&"red_iron_belt", &"shattered_rim"]
-	qiming.danger_level = 0
-	qiming.station_id = &"qiming_station"
-	qiming.station_name = "启明综合空间站"
-	qiming.has_walkable_interior = true
-	qiming.station_company_id = &"qiming_commerce"
-	qiming.pirate_count = 0
-	qiming.patrol_count = 2
-	qiming.ambient_tint = Color(0.008, 0.027, 0.075, 1.0)
-	qiming.port_greeting = "欢迎回到启明港，泊位费已自动从信用点免收（试用期）。"
-	wells[qiming.well_id] = qiming
-
-	var red_iron := GravityWellDef.new()
-	red_iron.well_id = &"red_iron_belt"
-	red_iron.display_name = "赤铁矿带"
-	red_iron.subtitle = "工业原料产地 · 中危区"
-	red_iron.map_planet = preload("res://resource/ui/starmap/iron.png")
-	red_iron.map_position = Vector2(560.0, 145.0)
-	red_iron.connected_wells = [&"qiming_hub", &"shattered_rim"]
-	red_iron.danger_level = 1
-	red_iron.station_id = &"red_iron_station"
-	red_iron.station_name = "赤铁 7 号矿业平台"
-	red_iron.has_walkable_interior = false
-	red_iron.station_company_id = &"red_iron_mining"
-	red_iron.pirate_count = 1
-	red_iron.patrol_count = 1
-	red_iron.ambient_tint = Color(0.075, 0.022, 0.010, 1.0)
-	red_iron.nebula.enabled = true
-	red_iron.nebula.tint = Color("#ff884a")
-	red_iron.nebula.strength = 0.42
-	red_iron.nebula.cloud_scale = 1.15
-	red_iron.planet_offset = Vector2(1150.0, 700.0)
-	red_iron.planet_diameter = 1900.0
-	red_iron.planet_abyss = Color(0.12, 0.035, 0.025)
-	red_iron.planet_ocean = Color(0.30, 0.08, 0.035)
-	red_iron.planet_coast = Color(0.55, 0.18, 0.065)
-	red_iron.planet_land = Color(0.72, 0.32, 0.12)
-	red_iron.planet_highland = Color(0.86, 0.56, 0.30)
-	red_iron.planet_atmosphere = Color(0.85, 0.32, 0.12, 0.7)
-	red_iron.planet_cloud_cover = 0.05
-	red_iron.star_offset = Vector2(-1800.0, -850.0)
-	red_iron.star_position = Vector2(450.0, 700.0)
-	red_iron.star_diameter = 520.0
-	red_iron.star_dark = Color(0.72, 0.055, 0.015)
-	red_iron.star_mid = Color(1.0, 0.24, 0.025)
-	red_iron.star_bright = Color(1.0, 0.67, 0.18)
-	red_iron.star_glow = Color(1.0, 0.25, 0.04)
-	red_iron.star_corona = Color(0.85, 0.08, 0.015)
-	red_iron.star_noise_scale = 1.8
-	red_iron.star_color_bands = 4.0
-	red_iron.port_greeting = "赤铁 7 号装卸港在线：矿石与电池现货打折，请勿在装卸区试射激光。"
-	wells[red_iron.well_id] = red_iron
-
-	var shattered := GravityWellDef.new()
-	shattered.well_id = &"shattered_rim"
-	shattered.display_name = "碎星边缘"
-	shattered.subtitle = "法外灰色空域 · 高危战斗场"
-	shattered.map_planet = preload("res://resource/ui/starmap/rim.png")
-	shattered.map_position = Vector2(610.0, 385.0)
-	shattered.connected_wells = [&"qiming_hub", &"red_iron_belt"]
-	shattered.danger_level = 2
-	shattered.station_id = &"shattered_outpost"
-	shattered.station_name = "碎星废弃接驳站（黑市）"
-	shattered.has_walkable_interior = false
-	shattered.station_company_id = &"shattered_freeport"
-	shattered.pirate_count = 3
-	shattered.patrol_count = 0
-	shattered.ambient_tint = Color(0.045, 0.012, 0.075, 1.0)
-	shattered.nebula.enabled = true
-	shattered.nebula.tint = Color("#9674ff")
-	shattered.nebula.strength = 0.58
-	shattered.nebula.cloud_scale = 0.8
-	shattered.planet_offset = Vector2(200.0, -1200.0)
-	shattered.planet_diameter = 3300.0
-	shattered.planet_abyss = Color(0.035, 0.025, 0.10)
-	shattered.planet_ocean = Color(0.12, 0.07, 0.23)
-	shattered.planet_coast = Color(0.28, 0.16, 0.38)
-	shattered.planet_land = Color(0.43, 0.32, 0.48)
-	shattered.planet_highland = Color(0.68, 0.60, 0.70)
-	shattered.planet_atmosphere = Color(0.57, 0.32, 0.80, 0.65)
-	shattered.planet_cloud_cover = 0.12
-	shattered.star_offset = Vector2(1900.0, 1100.0)
-	shattered.star_position = Vector2(-500.0, -200.0)
-	shattered.star_diameter = 240.0
-	shattered.star_dark = Color(0.08, 0.18, 0.70)
-	shattered.star_mid = Color(0.25, 0.52, 1.0)
-	shattered.star_bright = Color(0.78, 0.92, 1.0)
-	shattered.star_glow = Color(0.30, 0.50, 1.0)
-	shattered.star_corona = Color(0.38, 0.25, 0.95)
-	shattered.star_noise_scale = 0.65
-	shattered.star_color_bands = 8.0
-	shattered.port_greeting = "非登记频道接通：不问来路，只收信用点。奶茶原浆这里按克算。"
-	wells[shattered.well_id] = shattered
-
+	var wells := {}
+	for template: GravityWellDef in [
+		preload("res://resource/rpg/wells/qiming_hub.tres"),
+		preload("res://resource/rpg/wells/red_iron_belt.tres"),
+		preload("res://resource/rpg/wells/shattered_rim.tres"),
+	]:
+		var well := template.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL) as GravityWellDef
+		wells[well.well_id] = well
 	return wells
 
 

@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/test/well_preview_test.gd" id="script"]
+
+[node name="WellPreviewTest" type="VBoxContainer"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("script")
+
+[node name="Tools" type="HFlowContainer" parent="."]
+
+[node name="Well" type="Button" parent="Tools"]
+text = "切换空井"
+
+[node name="Focus" type="Button" parent="Tools"]
+text = "切换主体"
+
+[node name="Paint" type="Button" parent="Tools"]
+text = "覆盖插画"
+
+[node name="Cache" type="Button" parent="Tools"]
+text = "清测试缓存"
+
+[node name="Corrupt" type="Button" parent="Tools"]
+text = "损坏当前缓存"
+
+[node name="Info" type="Label" parent="."]
+
+[node name="Views" type="HBoxContainer" parent="."]
+size_flags_vertical = 3
+
+[node name="Static" type="TextureRect" parent="Views"]
+size_flags_horizontal = 3
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Live" type="TextureRect" parent="Views"]
+size_flags_horizontal = 3
+expand_mode = 1
+stretch_mode = 5

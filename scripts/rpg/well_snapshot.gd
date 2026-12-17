@@ -1,0 +1,91 @@
+class_name WellSnapshot
+extends RefCounted
+
+## 只保留可序列化的值，稳定排序保证换序不改变主体和缓存键。
+static func values_of(resource: Resource) -> Dictionary:
+	var result := {}
+	for prop in resource.get_property_list():
+		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and prop.usage & PROPERTY_USAGE_STORAGE:
+			result[String(prop.name)] = resource.get(prop.name)
+	return result
+
+
+static func resolve(w: GravityWellDef, kind: StringName) -> Dictionary:
+	var items := {}
+	var planets: Array[Dictionary] = []
+	var stars: Array[Dictionary] = []
+	var stations: Array[Dictionary] = []
+	for p in w.planets:
+		var d := {"id": p.id, "kind": "planet", "position": p.position, "offset": p.offset, "diameter": p.diameter, "look": values_of(p.appearance)}
+		items[p.id] = d
+		planets.append(d)
+	for star in w.stars:
+		var look := values_of(star)
+		for key in ["id", "display_name", "position", "offset", "diameter"]:
+			look.erase(key)
+		var d := {"id": star.id, "kind": "star", "position": star.position, "offset": star.offset, "diameter": star.diameter, "look": look}
+		items[star.id] = d
+		stars.append(d)
+	for station in w.stations:
+		var d := {"id": station.station_id, "kind": "station", "position": station.position, "texture": station.artwork.resource_path if station.artwork else "", "diameter": 1.0}
+		items[station.station_id] = d
+		stations.append(d)
+	for group in [planets, stars]:
+		group.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return a.diameter > b.diameter if a.diameter != b.diameter else String(a.id) < String(b.id))
+	stations.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if (a.id == w.primary_station_id) != (b.id == w.primary_station_id):
+			return a.id == w.primary_station_id
+		return String(a.id) < String(b.id))
+	var preview := kind == &"preview"
+	var wanted := w.visual.preview_focus_id if preview else w.visual.icon_target_id
+	var focus: Dictionary = items.get(wanted, {})
+	if focus.is_empty() and not preview:
+		focus = items.get(w.primary_station_id, {})
+	for group in [planets, stars, stations]:
+		if focus.is_empty() and not group.is_empty():
+			focus = group[0]
+	var layers: Array[Dictionary] = []
+	if not focus.is_empty():
+		layers.append(focus)
+	if preview:
+		var others := 0
+		for d in stars + planets:
+			if d != focus and others < 2:
+				layers.append(d)
+				others += 1
+		var facilities := 0
+		for d in stations:
+			if d != focus and facilities < 2:
+				layers.append(d)
+				facilities += 1
+	var result := {"focus": focus.get("id", &""), "layers": layers, "kind": kind, "id": w.well_id}
+	if preview:
+		result["composition"] = w.visual.composition.duplicate(true)
+		result["ambient"] = w.ambient_tint
+		result["nebula"] = values_of(w.nebula) if w.nebula else {}
+	return result
+
+
+static func placeholder(w: GravityWellDef, data: Dictionary, kind: StringName) -> Texture2D:
+	if kind == &"preview" and w.visual.custom_portrait: return w.visual.custom_portrait
+	if kind != &"preview" and w.visual.custom_icon: return w.visual.custom_icon
+	for p in w.planets:
+		if p.id == data.focus: return p.still
+	for station in w.stations:
+		if station.station_id == data.focus: return station.artwork
+	return null
+
+
+static func canonical(value: Variant) -> String:
+	if value is Dictionary:
+		var keys: Array = value.keys()
+		keys.sort()
+		var entries := PackedStringArray()
+		for k in keys: entries.append(var_to_str(k) + ":" + canonical(value[k]))
+		return "{" + ",".join(entries) + "}"
+	if value is Array:
+		var entries := PackedStringArray()
+		for item in value: entries.append(canonical(item))
+		return "[" + ",".join(entries) + "]"
+	return var_to_str(value)

@@ -15,6 +15,8 @@ func add(s: UniverseState, id: StringName, title: String, company: StringName, h
 	s.equity.invalidate()
 
 func dispatch(s: UniverseState, c: ConvoyState) -> void:
+	if not s.get_well(c.well) or not s.market_for(s.get_well(c.well).station_id):
+		return
 	if c.phase != ConvoyState.Phase.DOCKED or c.ready_cycle > s.economy.cycle:
 		return
 	var co: CompanyState = s.equity.companies[c.company]
@@ -84,7 +86,7 @@ func step(s: UniverseState, rng: RandomNumberGenerator) -> void:
 				c.phase = ConvoyState.Phase.INBOUND
 				c.remaining = ConvoyState.LEG
 		elif c.remaining <= 0:
-			var risk := float(s.wells[c.well].danger_level) * 0.055
+			var risk := float(maxi(0, s.get_well_danger(c.well))) * 0.055
 			if rng.randf() < risk:
 				destroy(s, c, c.trip)
 			else:
@@ -118,6 +120,9 @@ func _settle(s: UniverseState, c: ConvoyState, lost: bool) -> bool:
 	var sale := 0
 	var wage := 0
 	var rows := []
+	if not lost and c.quantity > 0 and not market:
+		c.status = "泊位不可用"
+		return false
 	if not lost and c.quantity > 0:
 		sale = market.preview_trade(c.commodity, c.quantity, false).total
 		rows.append(["sys:" + str(market.station_id), c.company, sale, "售货", ref])
@@ -170,7 +175,7 @@ func arrive(s: UniverseState, c: ConvoyState, trip: int, phase: int = -1) -> voi
 	if c.phase == ConvoyState.Phase.OUTBOUND:
 		_release(c)
 		c.phase = ConvoyState.Phase.JUMPING
-		c.remaining = 6.0
+		c.remaining = ConvoyState.JUMP_SECONDS
 		return
 	if not _settle(s, c, false):
 		return

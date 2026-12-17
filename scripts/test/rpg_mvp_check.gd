@@ -215,6 +215,7 @@ func _run_all() -> void:
 	_Assert.keep(hub_return != null, "failed to return to qiming_hub", _failures)
 	await process_frame
 	_check_nebula(hub_return, state.current_well())
+	hub_return.get_player_ship().global_position = hub_return._station.global_position + Vector2(300, 0)
 	hub_return.request_dock()
 	var station_again := await _wait_for_scene("StationInterior") as StationInterior
 	_Assert.keep(station_again != null, "failed to dock back into StationInterior", _failures)

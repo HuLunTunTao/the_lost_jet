@@ -1,6 +1,9 @@
 class_name ShipLoadout
 extends Resource
 
+## 跃迁引擎航程。正整数代表最多跳数，-1 表示无限航程。
+@export var jump_range_hops: int = 1
+
 ## 船体属性来源。工厂保留自己的 HP 和盾；四槽武器从默认资源复制，不在代码里再写一套。
 @export var hp_max: int = 500
 @export var shield_max: float = 160.0

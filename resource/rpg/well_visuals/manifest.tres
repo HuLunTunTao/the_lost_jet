@@ -1,0 +1,6 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/rpg/well_visual_manifest.gd" id="script"]
+
+[resource]
+script = ExtResource("script")

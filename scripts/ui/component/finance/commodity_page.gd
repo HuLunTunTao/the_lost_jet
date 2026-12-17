@@ -39,6 +39,9 @@ func refresh() -> void:
 			var market := state.market_for(well.station_id)
 			var cell := grid.get_child(index) as Label
 			index += 1
+			if not market:
+				cell.text = "无市场"
+				continue
 			var stock := market.stock_of(cid)
 			var target := market.target_stock_of(cid)
 			cell.text = "%d · %d · %d/%d" % [market.buy_price(cid),market.sell_price(cid),stock,target]
@@ -47,10 +50,13 @@ func refresh() -> void:
 				continue
 			for dest in well.connected_wells:
 				var end: GravityWellDef = state.wells[dest]
-				var diff := state.market_for(end.station_id).sell_price(cid) - market.buy_price(cid)
+				var dest_market := state.market_for(end.station_id)
+				if not dest_market:
+					continue
+				var diff := dest_market.sell_price(cid) - market.buy_price(cid)
 				if diff > best:
 					best = diff
-					var risk := maxi(well.danger_level, end.danger_level)
+					var risk := maxi(state.get_well_danger(well.well_id), state.get_well_danger(end.well_id))
 					route = "%s → %s\n+%d Cr · %s" % [well.display_name, end.display_name, best, ["安全","中危","高危"][risk]]
 		grid.get_child(index).text = route
 		index += 1

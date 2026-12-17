@@ -50,6 +50,16 @@ var recruited_wingmates: Array[StringName] = []
 ## 静态与动态世界数据。
 var commodities: Dictionary = {}
 var wells: Dictionary = {}
+signal well_changed(well_id: StringName, flags: int)
+signal topology_changed
+enum Change { INFO = 1, ICON = 2, PREVIEW = 4, OBJECTS = 8 }
+var universe_key := "voyager/formal/1"
+var last_station_id: StringName
+var factions: Dictionary = {}
+var _stations: Dictionary = {}
+var _station_wells: Dictionary = {}
+var _control_overrides: Dictionary = {}
+var _danger_overrides: Dictionary = {}
 var markets: Dictionary = {}
 var ship_catalog: Dictionary = {}
 var weapon_shop: Array[Dictionary] = []
@@ -111,6 +121,7 @@ static func create_new(seed_value: int = 47) -> UniverseState:
 	var state := UniverseState.new()
 	state.commodities = RpgCatalog.build_commodities()
 	state.wells = RpgCatalog.build_gravity_wells()
+	state.reindex_world()
 	state.markets = RpgCatalog.build_markets(state.commodities, state.wells)
 	state.ship_catalog = RpgCatalog.build_ship_catalog()
 	state.weapon_shop = RpgCatalog.build_weapon_shop()
@@ -148,8 +159,153 @@ func current_well() -> GravityWellDef:
 	return wells.get(current_well_id) as GravityWellDef
 
 
+func get_well(id: StringName) -> GravityWellDef:
+	return wells.get(id) as GravityWellDef
+
+
+func get_station(id: StringName) -> WellStationDef:
+	return _stations.get(id) as WellStationDef
+
+
+func station_in(well_id: StringName, id: StringName) -> WellStationDef:
+	return get_station(id) if _station_wells.get(id) == well_id else null
+
+
+func get_controlling_faction(id: StringName) -> WellFactionDef:
+	var well := get_well(id)
+	return factions.get(_control_overrides.get(id, well.controlling_faction_id)) if well else null
+
+
+func set_control(id: StringName, faction: StringName) -> bool:
+	if not wells.has(id) or (faction != &"" and not factions.has(faction)):
+		return false
+	_control_overrides[id] = faction
+	well_changed.emit(id, Change.INFO)
+	return true
+
+
+func get_well_danger(id: StringName) -> int:
+	var well := get_well(id)
+	return int(_danger_overrides.get(id, well.danger_level)) if well else -1
+
+
+func set_danger(id: StringName, danger: int) -> bool:
+	if not wells.has(id) or danger < 0 or danger > 2:
+		return false
+	_danger_overrides[id] = danger
+	well_changed.emit(id, Change.INFO)
+	return true
+
+
+func get_station_operator(id: StringName) -> StringName:
+	var station := get_station(id)
+	var market := market_for(id)
+	return market.company_id if market else (station.company_id if station else &"")
+
+
+func set_operator(id: StringName, company: StringName) -> bool:
+	var station := get_station(id)
+	if not station:
+		return false
+	var market := market_for(id)
+	if market:
+		market.company_id = company
+	else:
+		station.company_id = company
+	well_changed.emit(_station_wells[id], Change.INFO)
+	return true
+
+
+func touch_appearance(wid: StringName, flags := Change.ICON | Change.PREVIEW) -> void:
+	if wells.has(wid): well_changed.emit(wid, flags)
+
+
+func add_station(wid: StringName, station: WellStationDef) -> bool:
+	var well := get_well(wid)
+	if not well or not station: return false
+	well.stations.append(station)
+	var errors := reindex_world()
+	if not errors.is_empty():
+		well.stations.pop_back()
+		return false
+	well_changed.emit(wid, Change.OBJECTS | Change.INFO | Change.ICON | Change.PREVIEW)
+	return true
+
+
+func remove_station(id: StringName) -> bool:
+	var station := get_station(id)
+	if not station:
+		return false
+	var wid: StringName = _station_wells[id]
+	var well := get_well(wid)
+	well.stations.erase(station)
+	if well.primary_station_id == id:
+		well.primary_station_id = &""
+	_stations.erase(id)
+	_station_wells.erase(id)
+	if well.visual.icon_target_id == id:
+		well.visual.icon_target_id = &""
+	if well.visual.preview_focus_id == id:
+		well.visual.preview_focus_id = &""
+	if docked_station_id == id:
+		docked_station_id = &""
+	well_changed.emit(wid, Change.OBJECTS | Change.INFO | Change.ICON | Change.PREVIEW)
+	return true
+
+
+## 先在临时索引验证所有引用，全部有效才发布；失败返回带字段路径的诊断。
+func reindex_world() -> PackedStringArray:
+	var errors := PackedStringArray()
+	for fid in factions:
+		var faction := factions[fid] as WellFactionDef
+		if not faction or faction.id != fid or String(fid).is_empty(): errors.append("factions[%s].id" % fid)
+	var owners := {}
+	var stations_by_id := {}
+	for key in wells:
+		var w := get_well(key)
+		if not w or w.well_id != key or String(key).is_empty():
+			errors.append("%s.well_id" % key)
+			continue
+		if not w.map_position.is_finite() or not w.jump_gate_position.is_finite():
+			errors.append("%s.position" % key)
+		if w.danger_level < 0 or w.danger_level > 2:
+			errors.append("%s.danger_level" % key)
+		if w.controlling_faction_id != &"" and not factions.has(w.controlling_faction_id):
+			errors.append("%s.controlling_faction_id" % key)
+		var targets := {}
+		var bodies: Array = []
+		bodies.append_array(w.stars)
+		bodies.append_array(w.planets)
+		for body in bodies:
+			if not body or body.id == &"" or targets.has(body.id) or not is_finite(body.diameter) or body.diameter <= 0.0 or not body.position.is_finite() or not body.offset.is_finite() or (body is WellPlanetDef and body.appearance == null):
+				errors.append("%s.bodies" % key)
+				continue
+			targets[body.id] = true
+		for station in w.stations:
+			if not station or station.station_id == &"" or not station.position.is_finite() or targets.has(station.station_id) or owners.has(station.station_id):
+				errors.append("%s.stations" % key)
+				continue
+			targets[station.station_id] = true
+			owners[station.station_id] = key
+			stations_by_id[station.station_id] = station
+		if w.primary_station_id != &"" and not w.primary():
+			errors.append("%s.primary_station_id" % key)
+		if not w.visual or (w.visual.icon_target_id != &"" and not targets.has(w.visual.icon_target_id)) or (w.visual.preview_focus_id != &"" and not targets.has(w.visual.preview_focus_id)):
+			errors.append("%s.visual" % key)
+		var seen := {}
+		for edge in w.connected_wells:
+			if not wells.has(edge) or seen.has(edge) or edge == key:
+				errors.append("%s.connected_wells[%s]" % [key, edge])
+			seen[edge] = true
+	if errors.is_empty():
+		_stations = stations_by_id
+		_station_wells = owners
+		topology_changed.emit()
+	return errors
+
+
 func market_for(station_id: StringName) -> StationMarketState:
-	return markets.get(station_id) as StationMarketState
+	return markets.get(station_id) as StationMarketState if _stations.has(station_id) else null
 
 
 func active_ship_info() -> Dictionary:
@@ -158,6 +314,14 @@ func active_ship_info() -> Dictionary:
 
 func active_loadout() -> ShipLoadout:
 	return owned_ships.get(active_ship_id) as ShipLoadout
+
+
+func active_jump_range() -> int:
+	var loadout := active_loadout()
+	if loadout != null and StarmapReach.is_valid_range(loadout.jump_range_hops):
+		return loadout.jump_range_hops
+	push_warning("当前舰 %s 的跃迁航程无效，按 1 跳处理" % active_ship_id)
+	return 1
 
 
 func cargo_capacity() -> int:
