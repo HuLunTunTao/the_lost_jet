@@ -207,7 +207,14 @@ func _slot(id: StringName, kind: StringName, dims: Vector2i = Vector2i.ZERO) -> 
 	var assets := [_pipeline_digest()]
 	for d: Dictionary in snap.layers:
 		if d.has("texture"): assets.append(_asset(d.texture))
-	var canonical := WellSnapshot.canonical([state.universe_key, id, kind, dims, Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), snap, assets])
+	var canonical_parts: Array = [state.universe_key, id, kind, dims, Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), snap, assets]
+	if kind == &"preview":
+		canonical_parts.append(WellPreviewRenderer.STATION_BOOST) # 倍数改了就要重烘焙；焦点仍按放大后的宽度占 1/4。
+		canonical_parts.append(WellPreviewRenderer.PLANET_PARALLAX)
+		canonical_parts.append(WellPreviewRenderer.STAR_PARALLAX)
+		canonical_parts.append(WellPreviewRenderer.CAMERA_ZOOM)
+		canonical_parts.append(WellPreviewRenderer.VIEW_SIZE)
+	var canonical := WellSnapshot.canonical(canonical_parts)
 	_sequence += 1
 	var data := {"id":id, "kind":kind, "dims":dims, "key":canonical.sha256_text(), "snap":snap, "version":_sequence, "generation":generation, "override":null if kind == &"star" else (w.visual.custom_portrait if kind == &"preview" else w.visual.custom_icon), "failed":false}
 	_slots[slot_id] = data

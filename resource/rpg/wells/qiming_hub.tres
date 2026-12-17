@@ -15,7 +15,7 @@ script = ExtResource("Nebula")
 [sub_resource type="Resource" id="Visual"]
 script = ExtResource("Visual")
 icon_target_id = &"qiming_station"
-preview_focus_id = &"planet"
+preview_focus_id = &"qiming_station"
 
 [sub_resource type="Resource" id="Look"]
 script = ExtResource("Look")
