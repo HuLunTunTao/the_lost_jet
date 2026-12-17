@@ -312,6 +312,35 @@ func _action(title: String,cb: Callable) -> LinkButton:
 	body.add_child(link)
 	return link
 
+## 词条上的层级各自跳转：知识库回首页，分组看全类，类型只看这一类。
+func _trail(group: String, kind: String) -> void:
+	var row := HBoxContainer.new()
+	row.name = "Trail"
+	row.add_theme_constant_override("separation", 0)
+	body.add_child(row)
+	_crumb(row, "知识库", _go.bind("", "home"))
+	_mark(row, " 〉 ")
+	_crumb(row, group, _go.bind(group, "group"))
+	_mark(row, " 〉 ")
+	_crumb(row, str(KnowledgeService.LABELS[kind]), _go.bind(group, "group", kind))
+
+func _crumb(row: Node, title: String, cb: Callable) -> void:
+	var link := LinkButton.new()
+	link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	link.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
+	link.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	link.text = title
+	link.pressed.connect(cb)
+	row.add_child(link)
+
+func _mark(row: Node, text: String) -> void:
+	var mark := Label.new()
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mark.text = text
+	mark.add_theme_color_override("font_color", META)
+	row.add_child(mark)
+
 func _link(key: String,caption := "") -> void:
 	if not service.can_open(key): return
 	var link := _action(service.label(key) if caption.is_empty() else caption,_go.bind(key))
@@ -398,7 +427,7 @@ func refresh() -> void:
 			_header("航行档案 / "+str(KnowledgeService.LABELS[r.kind]),r.title,r.summary)
 			for group: String in KnowledgeService.GROUPS:
 				if r.kind in KnowledgeService.GROUPS[group]:
-					_action("知识库 › "+group+" › "+str(KnowledgeService.LABELS[r.kind]),_go.bind(group,"group",r.kind))
+					_trail(group, r.kind)
 					break
 			_set_facts(r.facts)
 			_media(r)

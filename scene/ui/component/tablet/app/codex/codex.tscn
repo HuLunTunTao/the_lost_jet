@@ -12,11 +12,11 @@ theme_override_constants/separation = 12
 
 [node name="Back" type="Button" parent="Toolbar"]
 unique_name_in_owner = true
-text = "‹ 返回"
+text = "〈 返回"
 
 [node name="Forward" type="Button" parent="Toolbar"]
 unique_name_in_owner = true
-text = "前进 ›"
+text = "前进 〉"
 disabled = true
 
 [node name="Catalog" type="Button" parent="Toolbar"]
