@@ -81,7 +81,23 @@ func configure(state: UniverseState, key: String, visuals: WellVisualService = n
 		"station":
 			var station := state.get_station(parts[-1])
 			if station: still = station.artwork
+		"ship":
+			var info: Dictionary = state.ship_catalog.get(StringName(_item), {})
+			still = _sprite_frame(String(info.get("frames_path", "")))
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if kind == "ship" and still else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 	queue_redraw()
+
+func _sprite_frame(path: String) -> Texture2D:
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	var frames := load(path) as SpriteFrames
+	if frames == null or frames.get_animation_names().is_empty():
+		return null
+	# 与舰体场景一致：战机默认播 jet0，idle 是另一张旧贴图。
+	var anim: StringName = &"jet0" if frames.has_animation(&"jet0") else (&"idle" if frames.has_animation(&"idle") else frames.get_animation_names()[0])
+	if frames.get_frame_count(anim) <= 0:
+		return null
+	return frames.get_frame_texture(anim, 0)
 
 func _sync_panel_preview() -> void:
 	if not is_instance_valid(_visuals) or _preview_id.is_empty() or _preview_kind.is_empty() or not is_visible_in_tree():
