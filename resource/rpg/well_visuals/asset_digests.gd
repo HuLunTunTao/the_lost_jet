@@ -1,0 +1,39 @@
+extends RefCounted
+
+# 由 tools/starmap_asset_digests.py 生成。
+const PIPELINE := "d5edd6086d8e89bd860f6938fb39c36f355c3288ef3cf7e3e6508688501ca2a7"
+const HASHES := {
+	"res://resource/shader/space/abstract3D.gdshader": "9a24a6f4292e498a60ea9e5afe41f5b3b0718478913d4411e55510fd7b650385",
+	"res://resource/shader/space/nebula_noise.tres": "39fb16e7385f22ae3a93e12da0251433cf0b2a71212106ac3b22b26f29b88a8f",
+	"res://resource/shader/space/planet.gdshader": "75203d1b0830439e6f80e67b0b369e3c475099905cc20a1147326917f58e48d4",
+	"res://resource/shader/space/planet_material.tres": "6fb6e1dc40df0f9ad442ab9286f0e5f4ebee339d15467a1fde94b97712a6d5c5",
+	"res://resource/shader/space/space_background.gdshader": "ae8658c955e440e7526dbc89366002c5cedc562a9f77ac73db79b33365b3589d",
+	"res://resource/shader/space/star.gdshader": "d41e17a93dd67110bc745ab1d87c7934b2902b422086ee3be8d3e8793358e254",
+	"res://resource/shader/space/star_material.tres": "e1d9fef11c6c3a2855da3d96e768fe5e478aeb8413725e5b5ee256394402d37d",
+	"res://resource/shader/space/star_noise.tres": "4f1c13e8dc76150b8971b1daf9ffc4fe74c2ae637196bfc74f32ff68c5596460",
+	"res://resource/shader/ui/pixelate.gdshader": "c25cfa9631cbb98e0d984a9686ca334471221852f5d2d7606e9df77da36bc396",
+	"res://resource/shader/ui/starmap_stars.gdshader": "f30e413e7fad313d9ae849236ce3c69575fc744e2a70eeed2cb7dfe6bf4c5a9e",
+	"res://resource/shader/ui/well_sky.gdshader": "31f1d23dda7af97fe39d55dd08103272d3c6040af3e097a523a4f045da85ae3f",
+	"res://resource/sprite/station/space_station.png": "38273c2601356e3df3ac0c9d0776de736dfa3872126bfba654e19ccf76241f47",
+	"res://scene/ui/component/starmap/well_preview_renderer.tscn": "cdb6231ff94480ae20b1e334faf107af53b721c1328a451ebf29620b97ce8ba1",
+	"res://scene/vfx/melee_pulse.tscn": "ae5e4a3dcd3e8c2be171541f7e06218ee775a38c2abe98fef8440800c9eac4f7",
+	"res://scene/vfx/planet.tscn": "3bb5e593fe455bd22f1e417b00c6f667da9343b3da6b84dfa2ef7033f252f779",
+	"res://scene/vfx/star.tscn": "17bae8321e9096d921acae9d75e11dabcb462baab89d2360d4c91f63a610bf86",
+	"res://scene/vfx/vfx_prewarm.tscn": "fe47649066f5f35e63d1c0c8717bc5c4d96db4fbd36c590b07abc5ee583421ea",
+	"res://scripts/rpg/planet_appearance.gd": "61d773f3cc039412888c47db621202b716c03e02fcf4a0c4be9996872e8e26b5",
+	"res://scripts/rpg/well_bodies.gd": "9023c0f3acf36e5ae37ecf928feb97bc7a940423b3aef2727c954c82f80ce548",
+	"res://scripts/rpg/well_snapshot.gd": "211495c343a53e20bf61d356e68c4e53bb8661e5e742ca88c38facb3764fc963",
+	"res://scripts/rpg/well_star_def.gd": "66231d425ba327a9925e31223aa0ff3194d1d1d3a95531d88a11b9de0af1bd0e",
+	"res://scripts/ui/component/well_preview_renderer.gd": "3842096e979d4ecd75a678411506f1163f7c394ca22b0957370b002a5075b666",
+	"res://scripts/vfx/explosion_fx.gd": "63e237fefd7d4fdaac7d0e4aec4309df8f2d299ded52cd181065c45eaf98b942",
+	"res://scripts/vfx/explosion_sprite.gd": "1f02ab4bd344cf0a2680ebd75fa5672353c14d10cdf294946413645231b5acb9",
+	"res://scripts/vfx/explosion_variant_index.gd": "70a8174c8582d6db44c97e9170bfa9b76339d6b97deffb546898afc8379f9032",
+	"res://scripts/vfx/laser_vfx_batch.gd": "e700e9ab996c46fd665646b12fa771db796edcda80a5bbb7b9af0e126079707e",
+	"res://scripts/vfx/melee_pulse.gd": "f1474cbfb12a0e9e2c47c8f5ea20ee681763a3ec8a35a230308f730360f9bfc4",
+	"res://scripts/vfx/nebula_settings.gd": "80f1b3f851aa86836ac3005afb8006fb58644752700fa9698b88a2301f735faf",
+	"res://scripts/vfx/planet.gd": "b9527605fabfa199ea94aabe8715b47eadd0af893c51ed13d372c7e5134f61c9",
+	"res://scripts/vfx/space_background.gd": "ba019a9c2a8cc24256c7239118ac23cb4d8432c11ba7672ef0b66471db9b1102",
+	"res://scripts/vfx/star.gd": "7b1971b3e6754ac3452ad7cf4e43d7338271552d5982cadc6081fd7689c3ffdd",
+	"res://scripts/vfx/vfx_prewarm.gd": "f494299f5c3d3cd686122081cd1620b4e8e19f195bd963ec3daf048650de7183",
+	"res://scripts/vfx/vfx_prewarm_entry.gd": "4bcd1ec69af6395fd85d9026a970126def0b51cb32438725b01a52cb218cde4a"
+}

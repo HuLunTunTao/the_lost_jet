@@ -3,7 +3,19 @@ extends Node
 ## RPG 跨场景轻量会话协调器：仅持有唯一权威 UniverseState 与空间切换入口。
 ## 作为独立 Autoload 节点挂载，退出时由 RuntimeCleanup 随场景树确定性释放，避免 static var 泄漏。
 
-var state: UniverseState = null
+var state: UniverseState = null:
+	set(value):
+		state = value
+		if is_instance_valid(_visuals): _visuals.bind(value)
+var _visuals: WellVisualService
+
+
+func visual_service() -> WellVisualService:
+	if not _visuals:
+		_visuals = WellVisualService.new()
+		add_child(_visuals)
+	_visuals.bind(state)
+	return _visuals
 
 
 func _exit_tree() -> void:
@@ -49,20 +61,20 @@ func enter_gravity_well(well_id: StringName, entry_mode: StringName = &"jump_gat
 
 func dock_station(station_id: StringName) -> bool:
 	var s := ensure_state()
-	var well := s.current_well()
-	if well == null or well.station_id != station_id:
+	var station := s.station_in(s.current_well_id, station_id)
+	if station == null or not station.dockable:
 		return false
 	s.docked_station_id = station_id
-	if well.has_walkable_interior:
+	if station.walkable:
 		get_tree().paused = false
 		SceneManager.change_scene("station_interior")
-		return true
-	return false
+	return true
 
 
 func undock_to_well() -> void:
 	var s := ensure_state()
 	get_tree().paused = false
+	s.last_station_id = s.docked_station_id
 	s.docked_station_id = &""
 	s.last_well_entry_mode = &"undock"
 	SceneManager.change_scene("gravity_well_ground")

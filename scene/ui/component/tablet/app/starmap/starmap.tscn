@@ -4,19 +4,11 @@
 [ext_resource type="Script" path="res://scripts/ui/component/starmap_panel.gd" id="1"]
 [ext_resource type="Texture2D" path="res://resource/ui/tablet/art/03-binary.png" id="2"]
 
-[ext_resource type="Shader" path="res://resource/shader/ui/well_sky.gdshader" id="sky"]
-[ext_resource type="Texture2D" path="res://resource/ui/starmap/qiming.png" id="planet"]
-[ext_resource type="Texture2D" path="res://resource/sprite/station/space_station.png" id="station"]
-
-[sub_resource type="ShaderMaterial" id="stars"]
-resource_local_to_scene = true
-shader = ExtResource("sky")
-
 [sub_resource type="Animation" id="detail"]
 resource_name = "detail_in"
 length = 0.2
 tracks/0/type = "value"
-tracks/0/path = NodePath("Layout/Side/Details:modulate")
+tracks/0/path = NodePath("Layout/Side/Scroll:modulate")
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.2),
 "transitions": PackedFloat32Array(1, 1),
@@ -118,34 +110,6 @@ custom_minimum_size = Vector2(0, 192)
 clip_contents = true
 mouse_filter = 2
 
-[node name="Sky" type="ColorRect" parent="Layout/Side/Portrait"]
-material = SubResource("stars")
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-
-[node name="Planet" type="TextureRect" parent="Layout/Side/Portrait"]
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -271.0
-offset_top = -21.0
-offset_right = 31.0
-offset_bottom = 281.0
-texture = ExtResource("planet")
-texture_filter = 1
-expand_mode = 1
-mouse_filter = 2
-
-[node name="Station" type="TextureRect" parent="Layout/Side/Portrait"]
-offset_left = 62.0
-offset_top = 80.0
-offset_right = 184.0
-offset_bottom = 174.0
-texture = ExtResource("station")
-expand_mode = 1
-stretch_mode = 5
-mouse_filter = 2
-
 [node name="Artwork" type="TextureRect" parent="Layout/Side/Portrait"]
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -153,18 +117,60 @@ expand_mode = 1
 stretch_mode = 6
 mouse_filter = 2
 
-[node name="Destination" type="Label" parent="Layout/Side"]
-theme_override_font_sizes/font_size = 30
-theme_override_colors/font_color = Color(1, 0.81, 0.51, 1)
-clip_text = true
-
-[node name="Status" type="Label" parent="Layout/Side"]
-theme_override_font_sizes/font_size = 20
-
-[node name="Details" type="Label" parent="Layout/Side"]
-text = ""
+[node name="Scroll" type="ScrollContainer" parent="Layout/Side"]
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Info" type="VBoxContainer" parent="Layout/Side/Scroll"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
+
+[node name="Destination" type="Label" parent="Layout/Side/Scroll/Info"]
+unique_name_in_owner = true
 autowrap_mode = 3
+mouse_filter = 2
+theme_override_font_sizes/font_size = 28
+
+[node name="Subtitle" type="Label" parent="Layout/Side/Scroll/Info"]
+unique_name_in_owner = true
+autowrap_mode = 3
+mouse_filter = 2
+
+[node name="ControlFaction" type="Label" parent="Layout/Side/Scroll/Info"]
+unique_name_in_owner = true
+autowrap_mode = 3
+mouse_filter = 2
+
+[node name="StationOperator" type="Label" parent="Layout/Side/Scroll/Info"]
+unique_name_in_owner = true
+autowrap_mode = 3
+mouse_filter = 2
+
+[node name="Status" type="Label" parent="Layout/Side/Scroll/Info"]
+unique_name_in_owner = true
+autowrap_mode = 3
+mouse_filter = 2
+
+[node name="DangerBadge" type="Label" parent="Layout/Side/Scroll/Info"]
+unique_name_in_owner = true
+autowrap_mode = 3
+mouse_filter = 2
+
+[node name="Bodies" type="Label" parent="Layout/Side/Scroll/Info"]
+unique_name_in_owner = true
+autowrap_mode = 3
+mouse_filter = 2
+
+[node name="MainStation" type="Label" parent="Layout/Side/Scroll/Info"]
+unique_name_in_owner = true
+autowrap_mode = 3
+mouse_filter = 2
+
+[node name="Summary" type="Label" parent="Layout/Side/Scroll/Info"]
+unique_name_in_owner = true
+autowrap_mode = 3
+mouse_filter = 2
 
 [node name="Poster" type="TextureRect" parent="Layout/Side"]
 texture = ExtResource("2")

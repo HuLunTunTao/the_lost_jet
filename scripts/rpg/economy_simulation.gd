@@ -42,6 +42,8 @@ func _tick(s: UniverseState) -> void:
 	s.venture.start(s)
 	for station in INDUSTRY:
 		var market := s.market_for(station)
+		if not market:
+			continue
 		for cid in INDUSTRY[station]:
 			var change: int = INDUSTRY[station][cid]
 			var stock := market.stock_of(cid)
@@ -53,6 +55,8 @@ func _tick(s: UniverseState) -> void:
 		fleet.dispatch(s, all[(i + cycle - 1) % all.size()])
 	for station in INDUSTRY:
 		var market := s.market_for(station)
+		if not market:
+			continue
 		for cid in s.commodities:
 			var key := "%s/%s" % [station, cid]
 			var stock := market.stock_of(cid)

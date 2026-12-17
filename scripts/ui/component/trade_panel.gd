@@ -43,7 +43,8 @@ func setup(state: UniverseState, station_id: StringName, _embedded: bool = false
 
 func _ready() -> void:
 	_state.market_changed.connect(_on_market_changed)
-	$Layout/Title.text = "大宗交易所   /   " + _state.current_well().station_name
+	var station := _state.get_station(_station_id)
+	$Layout/Title.text = "大宗交易所   /   " + (station.display_name if station else "未接入")
 	_summary_label = $Layout/Summary
 	_rows_box = $Layout/Content/Market/Scroll/Rows
 	_build_header($Layout/Content/Market/Header)

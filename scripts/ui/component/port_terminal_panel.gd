@@ -9,18 +9,21 @@ signal repaired
 signal closed
 
 var _state: UniverseState
-var _well: GravityWellDef
+var _station: WellStationDef
 var _trade: TradePanel
 var _repair_btn: Button
 var _status_lbl: Label
 
 
-func setup(state: UniverseState, well: GravityWellDef) -> void:
+func setup(state: UniverseState, id: StringName) -> void:
 	_state = state
-	_well = well
+	_station = state.station_in(state.current_well_id, id)
 
 
 func _ready() -> void:
+	if not _station or not _station.dockable or _state.docked_station_id != _station.station_id:
+		queue_free()
+		return
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -53,7 +56,7 @@ func _ready() -> void:
 	vbox.add_child(header)
 
 	var title := Label.new()
-	title.text = "港口接驳终端 · %s" % _well.station_name
+	title.text = "港口接驳终端 · %s" % _station.display_name
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_override("font", UI_FONT)
 	title.add_theme_font_size_override("font_size", 24)
@@ -74,7 +77,7 @@ func _ready() -> void:
 	header.add_child(close_btn)
 
 	var greeting := Label.new()
-	greeting.text = _well.port_greeting
+	greeting.text = _station.greeting
 	greeting.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	greeting.add_theme_font_override("font", UI_FONT)
 	greeting.add_theme_font_size_override("font_size", 17)
@@ -82,7 +85,7 @@ func _ready() -> void:
 	vbox.add_child(greeting)
 
 	_trade = preload("res://scene/ui/component/tablet/app/trade/trade.tscn").instantiate()
-	_trade.setup(_state, _well.station_id, true)
+	_trade.setup(_state, _station.station_id, true)
 	_trade.transaction_completed.connect(func(_msg: String) -> void: _refresh_repair())
 	vbox.add_child(_trade)
 

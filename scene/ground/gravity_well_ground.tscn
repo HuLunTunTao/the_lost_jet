@@ -1,10 +1,8 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/ground/gravity_well_ground.gd" id="1_script"]
 [ext_resource type="Shader" path="res://resource/shader/space/space_background.gdshader" id="2_space"]
 [ext_resource type="Script" path="res://scripts/vfx/space_background.gd" id="3_bg_script"]
-[ext_resource type="PackedScene" path="res://scene/vfx/planet.tscn" id="4_planet"]
-[ext_resource type="PackedScene" path="res://scene/vfx/star.tscn" id="5_star"]
 
 [sub_resource type="ShaderMaterial" id="SpaceMaterial"]
 shader = ExtResource("2_space")
@@ -38,24 +36,9 @@ z_index = -12
 scroll_scale = Vector2(0.14, 0.14)
 scroll_offset = Vector2(-1050, 760)
 
-[node name="SpacePlanet" parent="CelestialLayer/PlanetParallax" instance=ExtResource("4_planet")]
-body_diameter = 2600.0
-cloud_cover = 0.22
-cloud_shadows = false
-pixel_cells = 150.0
-surface_cells = 8
-surface_secondary = false
-animation_speed = 0.2
-
 [node name="StarParallax" type="Parallax2D" parent="CelestialLayer"]
 scroll_scale = Vector2(0.03, 0.03)
 scroll_offset = Vector2(2600, -1000)
-
-[node name="SpaceStar" parent="CelestialLayer/StarParallax" instance=ExtResource("5_star")]
-position = Vector2(-1300, 1020)
-body_diameter = 340.0
-pixel_cells = 48.0
-animation_speed = 0.2
 
 [node name="WorldObjects" type="Node2D" parent="."]
 

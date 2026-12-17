@@ -23,7 +23,27 @@ var _reach_origin: StringName = &""
 var jump_range: int:
 	get:
 		return _jump_range
+var _visuals: WellVisualService
+var _local_visuals := false
+var _show_icons := true
+var show_badges := true
+var show_motion := true
+var animate_markers := true
+var _hover_id: StringName
+var _active_icons: Array[StringName] = []
+var _live: WellPreviewRenderer
+var _live_target: StringName
+var _motion_time := 0.0
+var _traffic_limit := 12
 var _detail_label: Label
+const NEUTRAL_BADGE := preload("res://resource/ui/starmap/badges/neutral.svg")
+const COMPANY_BADGES := {
+	&"qiming_commerce": preload("res://resource/ui/starmap/badges/qiming_commerce.svg"),
+	&"red_iron_mining": preload("res://resource/ui/starmap/badges/red_iron_mining.svg"),
+	&"shattered_freeport": preload("res://resource/ui/starmap/badges/shattered_freeport.svg"),
+}
+const DANGER_COLORS := [Color("#70D6A3"), Color("#F2BA62"), Color("#F07167")]
+
 var _jump_btn: Button
 var _map_canvas: _StarmapCanvas
 var _well_buttons: Dictionary = {}
@@ -49,6 +69,7 @@ func setup(state: UniverseState, can_jump: bool, _embedded: bool = false, jump_r
 	_can_jump = can_jump
 	_selected_well_id = state.current_well_id
 	set_jump_range(jump_range_hops)
+	_state.topology_changed.connect(remeasure)
 
 
 ## 引擎跳数。正整数为有限距离，StarmapReach.UNLIMITED 表示不限。其它值保持原设置。
@@ -82,9 +103,10 @@ func can_reach(well_id: StringName) -> bool:
 	return _reach != null and _reach.can_reach(well_id, _jump_range)
 
 
-## 现在只放行 1 跳。多跳启航以后改这里，可达性仍由 jump_range 决定。
+## UI 和实际启航均使用同一个有向航道判定。
 func can_depart_to(well_id: StringName) -> bool:
-	return distance_to(well_id) == 1 and can_reach(well_id)
+	_sync_reach()
+	return _reach != null and JumpRules.evaluate(_state.wells, _reach, well_id, jump_range, _can_jump) == JumpRules.Status.AVAILABLE
 
 
 func route_to(well_id: StringName, preview: bool = false) -> Array[StringName]:
@@ -113,7 +135,18 @@ func _ready() -> void:
 	var map_panel := $Layout/Chart/Map
 	$Layout/Chart/Header/Home.pressed.connect(_center_here)
 	$Layout/Chart/Header/Fit.pressed.connect(_fit_map)
-	_detail_label = $Layout/Side/Details
+	_detail_label = %Summary
+	if RpgSession.state == _state:
+		_visuals = RpgSession.visual_service()
+	else:
+		_visuals = WellVisualService.new()
+		_local_visuals = true
+		add_child(_visuals)
+		_visuals.bind(_state)
+	_visuals.attach_consumer(self)
+	_visuals.ready_texture.connect(_on_texture)
+	_state.well_changed.connect(_on_well_change)
+	visibility_changed.connect(_visibility)
 	_jump_btn = $Layout/Side/Jump
 	_jump_btn.pressed.connect(_on_jump_pressed)
 	_map_canvas = _StarmapCanvas.new(self)
@@ -131,13 +164,16 @@ func _ready() -> void:
 		btn.tooltip_text = def.display_name
 		btn.get_node("Caption").text = def.display_name
 		var icon := btn.get_node("Icon") as TextureRect
-		icon.texture = def.map_icon if def.map_icon else def.map_planet
+		icon.texture = _visuals.get_icon(wid)
+		btn.mouse_entered.connect(_hover.bind(wid))
+		btn.mouse_exited.connect(_hover.bind(&""))
+		_set_identity(wid,btn)
 		btn.pressed.connect(_select_well.bind(wid))
 		_map_canvas.add_child(btn)
 		_well_buttons[wid] = btn
 
 		btn.focus_entered.connect(_select_well.bind(wid))
-		if _can_jump and can_depart_to(wid) and _selected_well_id == _state.current_well_id:
+		if distance_to(wid) == 1 and can_depart_to(wid) and _selected_well_id == _state.current_well_id:
 			_selected_well_id = wid
 	set_icons_visible(true)
 	_refresh_selection()
@@ -155,6 +191,7 @@ func relayout() -> void:
 
 
 func set_icons_visible(enabled: bool) -> void:
+	_show_icons = enabled
 	for button: Button in _well_buttons.values():
 		var icon := button.get_node("Icon") as TextureRect
 		icon.visible = enabled and icon.texture != null
@@ -216,7 +253,7 @@ func _cancel_zoom() -> void:
 
 
 func _layout_well_content(wid: StringName, btn: Button) -> void:
-	var important := wid == _selected_well_id or wid == _state.current_well_id
+	var important := wid in [_selected_well_id,_state.current_well_id,_hover_id] or btn.has_focus()
 	btn.z_index = 1 if important else 0
 	var caption := btn.get_node("Caption") as Label
 	caption.visible = important or _well_buttons.size() <= 12 or _zoom >= 2.5
@@ -228,7 +265,13 @@ func _layout_well_content(wid: StringName, btn: Button) -> void:
 		icon.size = Vector2.ONE * diameter
 	# 可点击区域与图标一致，名称保持原字号，不随行星放大。
 	btn.size = Vector2.ONE * diameter
-	caption.position = Vector2((diameter - caption.size.x) * 0.5, diameter + 5.0)
+	var faction := btn.get_node("Faction") as Label
+	var company := btn.get_node("Operator") as Label
+	faction.visible = show_badges and (important or _zoom >= 1.8)
+	company.visible = show_badges and (important or _zoom >= 3.5)
+	faction.position = Vector2((diameter - faction.size.x)*0.5,-faction.size.y)
+	company.position = Vector2((diameter - company.size.x)*0.5,diameter)
+	caption.position = Vector2((diameter - caption.size.x) * 0.5, diameter + (company.size.y if company.visible else 5.0))
 	if important and _selected_well_id != _state.current_well_id:
 		var other := _selected_well_id if wid == _state.current_well_id else _state.current_well_id
 		var delta := well_screen_center(other) - well_screen_center(wid)
@@ -249,7 +292,9 @@ func _layout_well_buttons() -> void:
 		if btn.visible:
 			_layout_well_content(wid, btn)
 			btn.position = center - btn.size * 0.5
+			if _show_icons: _visuals.request_icon(wid, 1 if wid == _state.current_well_id else 2)
 	_map_canvas.move_view()
+	_choose_motion()
 
 
 func _select_well(well_id: StringName) -> void:
@@ -259,28 +304,130 @@ func _select_well(well_id: StringName) -> void:
 	if _map_canvas != null:
 		_map_canvas.refresh_motion()
 	if changed:
+		$Layout/Side/Scroll.scroll_vertical = 0
 		$AnimationPlayer.stop()
 		$AnimationPlayer.play(&"detail_in")
 
 
+func _set_identity(id: StringName, btn: Button) -> void:
+	var well := _state.get_well(id)
+	var faction := _state.get_controlling_faction(id)
+	var company := _state.get_station_operator(well.primary_station_id)
+	var badge := btn.get_node("Faction") as Label
+	badge.text = "　"
+	_badge(badge,faction.badge if faction and faction.badge else NEUTRAL_BADGE,true)
+	var op := btn.get_node("Operator") as Label
+	op.text = "　"
+	_badge(op,COMPANY_BADGES.get(company,NEUTRAL_BADGE),true)
+	btn.tooltip_text = "%s\n控制势力：%s\n主站运营公司：%s" % [well.display_name, faction.display_name if faction else "归属未定", _operator_label(well)]
+
+
+func _badge(label: Label, texture: Texture2D, centered := false) -> void:
+	var art := label.get_node_or_null("Artwork") as TextureRect
+	if not art:
+		art = TextureRect.new()
+		art.name = "Artwork"
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.add_child(art)
+		art.anchor_top = 0.5
+		art.anchor_bottom = 0.5
+		if centered:
+			art.anchor_left = 0.5
+			art.anchor_right = 0.5
+		art.offset_top = -9
+		art.offset_bottom = 9
+		art.offset_left = -9 if centered else 0
+		art.offset_right = 9 if centered else 18
+	art.texture = texture
+
+
+func _operator_label(well: GravityWellDef) -> String:
+	if not well.primary(): return "无主站"
+	var id := _state.get_station_operator(well.primary_station_id)
+	return _state.equity.title(id) if id != &"" else "无运营公司"
+
+
+func _on_well_change(id: StringName, flags: int) -> void:
+	if not _well_buttons.has(id): return
+	_set_identity(id,_well_buttons[id])
+	if flags & (UniverseState.Change.ICON | UniverseState.Change.OBJECTS):
+		_set_icon(id,_visuals.get_icon(id))
+		_visuals.request_icon(id)
+	if id == _selected_well_id:
+		if flags & (UniverseState.Change.OBJECTS | UniverseState.Change.PREVIEW): _stop_live()
+		_refresh_selection()
+
+
+func _set_icon(id: StringName, tex: Texture2D) -> void:
+	var btn: Button = _well_buttons[id]
+	var icon := btn.get_node("Icon") as TextureRect
+	icon.texture = tex
+	icon.visible = _show_icons and tex != null
+	btn.get_node("Star").visible = not icon.visible
+
+
+func _on_texture(gen: int, id: StringName, kind: StringName, _version: int) -> void:
+	if gen != _visuals.generation or not is_visible_in_tree() or not _well_buttons.has(id): return
+	if kind == &"icon": _set_icon(id,_visuals.get_icon(id))
+	elif kind == &"preview" and id == _selected_well_id: _show_portrait(_state.get_well(id))
+
+
 func _show_portrait(well: GravityWellDef) -> void:
-	var portrait := $Layout/Side/Portrait
-	portrait.get_node("Artwork").texture = well.map_portrait
-	var sky := portrait.get_node("Sky") as ColorRect
-	var planet := portrait.get_node("Planet") as TextureRect
-	var station := portrait.get_node("Station") as TextureRect
-	sky.visible = well.map_portrait == null
-	planet.visible = sky.visible and well.map_planet != null
-	station.visible = sky.visible
-	if not sky.visible:
+	var art := $Layout/Side/Portrait/Artwork as TextureRect
+	_visuals.pin_preview(self,well.well_id)
+	if _live_target == well.well_id and _live: return
+	_stop_live()
+	art.texture = _visuals.get_preview(well.well_id)
+	_visuals.request_preview(well.well_id)
+	if well.visual.custom_portrait or not show_motion or DisplayServer.get_name() == "headless" or not is_visible_in_tree():
 		return
-	var material := sky.material as ShaderMaterial
-	var seed_value := int(well.well_id.hash())
-	material.set_shader_parameter("sector", float(seed_value % 997))
-	material.set_shader_parameter("sunlight", well.star_mid)
-	material.set_shader_parameter("haze", well.planet_atmosphere)
-	planet.texture = well.map_planet
-	station.position = Vector2(44 + seed_value % 60, 76 + seed_value % 20) if planet.visible else Vector2(149, 49)
+	_live = WellVisualService.RENDERER.instantiate()
+	add_child(_live)
+	_live_target = well.well_id
+	_live.configure(_visuals.descriptor(well.well_id,&"preview"), Vector2i(512,256), true)
+	var instance := _live
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(instance) and _live == instance and is_visible_in_tree():
+		art.texture = instance.get_texture()
+
+
+func _stop_live() -> void:
+	if is_instance_valid(_live):
+		_live.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_live.queue_free()
+	_live = null
+	_live_target = &""
+
+
+func _hover(id: StringName) -> void:
+	var old := _hover_id
+	_hover_id = id
+	for wid in [old,id]:
+		if _well_buttons.has(wid): _layout_well_content(wid,_well_buttons[wid])
+	_choose_motion()
+
+
+func _visibility() -> void:
+	if not is_instance_valid(_visuals) or not is_inside_tree(): return
+	if is_visible_in_tree():
+		_visuals.attach_consumer(self)
+		refresh()
+	else:
+		_stop_live()
+		_visuals.detach_consumer(self)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_visuals): _visuals.detach_consumer(self)
+
+
+func refresh() -> void:
+	if not _map_canvas: return
+	if not _local_visuals: set_jump_range(_state.active_jump_range())
+	_refresh_selection()
+	_layout_well_buttons()
 
 
 func _refresh_selection() -> void:
@@ -301,9 +448,6 @@ func _refresh_selection() -> void:
 		_layout_well_content(wid, button)
 	var capacity := "无限" if jump_range == StarmapReach.UNLIMITED else "%d 跳" % jump_range
 	$Layout/Chart/Header/Range.text = "跃迁航程   %s" % capacity
-	var danger_labels: Array[String] = ["安全（巡逻覆盖）", "中危（零星海盗）", "高危（海盗盘踞）"]
-	var danger_text: String = danger_labels[clampi(target.danger_level, 0, 2)]
-	var station_mode := "可步行空间站" if target.has_walkable_interior else "港口接驳终端"
 	var distance := distance_to(target.well_id)
 	var status := "当前所在"
 	if distance < 0:
@@ -311,38 +455,76 @@ func _refresh_selection() -> void:
 	elif distance > 0:
 		status = "%d 跳   ·   %s" % [distance, "引擎可达" if can_reach(target.well_id) else "超出航程"]
 	_show_portrait(target)
-	$Layout/Side/Destination.text = target.display_name
-	$Layout/Side/Status.text = status
-	$Layout/Side/Status.modulate = HERE if can_reach(target.well_id) else TARGET
-	_detail_label.text = "%s\n\n主站点　%s\n设施　　%s\n危险度　%s\n\n%s" % [
-		target.subtitle,
-		target.station_name,
-		station_mode,
-		danger_text,
-		target.port_greeting,
-	]
-	if target.well_id == current.well_id:
-		_jump_btn.disabled = true
-		_jump_btn.text = "当前已在该重力井"
-	elif distance < 0:
-		_jump_btn.disabled = true
-		_jump_btn.text = "无航道连接"
-	elif not can_reach(target.well_id):
-		_jump_btn.disabled = true
-		_jump_btn.text = "超出跃迁距离 · %d 跳" % distance
-	elif not can_depart_to(target.well_id):
-		_jump_btn.disabled = true
-		_jump_btn.text = "仅支持相邻跃迁"
-	elif not _can_jump:
-		_jump_btn.disabled = true
-		_jump_btn.text = "请飞至跃迁门旁启动跃迁"
-	else:
-		_jump_btn.disabled = false
-		_jump_btn.text = "启动跃迁 -> 「%s」" % target.display_name
+	%Destination.text = target.display_name
+	%Status.text = status
+	%Status.modulate = HERE if can_reach(target.well_id) else TARGET
+	var faction := _state.get_controlling_faction(target.well_id)
+	var danger := _state.get_well_danger(target.well_id)
+	%Subtitle.text = target.subtitle
+	%ControlFaction.text = "　 控制势力　" + (faction.display_name if faction else "归属未定")
+	%StationOperator.text = "　 主站运营公司　" + _operator_label(target)
+	_badge(%ControlFaction, faction.badge if faction and faction.badge else NEUTRAL_BADGE)
+	_badge(%StationOperator, COMPANY_BADGES.get(_state.get_station_operator(target.primary_station_id),NEUTRAL_BADGE))
+	%DangerBadge.text = "危险度　" + (["安全","中危","高危"][danger] if danger in [0,1,2] else "未知")
+	%DangerBadge.modulate = DANGER_COLORS[danger] if danger in [0,1,2] else Color("#8996a3")
+	%Bodies.text = "恒星 %d　行星 %d　设施 %d" % [target.stars.size(),target.planets.size(),target.stations.size()]
+	%MainStation.text = "主站　" + (target.station_name if target.primary() else "无主站")
+	_detail_label.text = target.summary if not target.summary.is_empty() else "暂无简述"
+	_choose_motion()
+	var decision := JumpRules.evaluate(_state.wells, _reach, target.well_id, jump_range, _can_jump)
+	_jump_btn.disabled = decision != JumpRules.Status.AVAILABLE
+	_jump_btn.text = JumpRules.caption(decision, distance, jump_range, target.display_name)
+
+
+func _choose_motion() -> void:
+	if not _visuals: return
+	var next: Array[StringName] = []
+	if show_motion and _show_icons and _zoom >= 1.8:
+		for id: StringName in [_selected_well_id,_state.current_well_id,_hover_id]:
+			if next.has(id) or not _well_buttons.has(id) or not _well_buttons[id].visible: continue
+			if _zoom < 3.5 and id != _selected_well_id: continue
+			var snap: Dictionary = _visuals._slot(id,&"icon")
+			if snap.snap.layers.is_empty() or snap.override: continue
+			next.append(id)
+			if snap.snap.layers[0].kind == "planet": _visuals.request(id,&"atlas",1)
+	for id in _active_icons:
+		if not next.has(id):
+			_set_icon(id,_visuals.get_icon(id))
+			if _well_buttons[id].has_node("Beacon"): _well_buttons[id].get_node("Beacon").hide()
+	_active_icons = next
+
+
+func _step_icons(dt: float) -> void:
+	_motion_time += dt
+	var frame := int(_motion_time * 4) % 16
+	for id in _active_icons:
+		var btn: Button = _well_buttons[id]
+		var info: Dictionary = _visuals._slot(id,&"icon")
+		if info.snap.layers[0].kind == "station":
+			var light := btn.get_node_or_null("Beacon") as ColorRect
+			if not light:
+				light = ColorRect.new()
+				light.name = "Beacon"
+				light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				light.size = Vector2(3,3)
+				light.color = Color.AQUAMARINE
+				btn.add_child(light)
+			light.position = btn.size * 0.56
+			light.visible = frame < 7
+		else:
+			var atlas := _visuals.texture(id,&"atlas")
+			if not atlas: continue
+			var icon := btn.get_node("Icon") as TextureRect
+			var part := icon.texture as AtlasTexture
+			if not part:
+				part = AtlasTexture.new()
+				icon.texture = part
+			part.atlas = atlas
+			part.region = Rect2(frame * 128,0,128,128)
 
 
 func _on_jump_pressed() -> void:
-	if _jump_btn.disabled:
+	if not can_depart_to(_selected_well_id):
 		return
 	jump_requested.emit(_selected_well_id)
 
@@ -351,6 +533,10 @@ class _StarmapCanvas:
 	extends Control
 
 	var _owner_panel: StarmapPanel
+	var _traffic := StarmapTraffic.new()
+	var _route_ids: Array[StringName] = []
+	var _geometry_version := 0
+	var _last_geometry := -1
 	var _backdrop: _MapBackdrop
 	var _here: Node2D
 	var _selected: Node2D
@@ -363,12 +549,21 @@ class _StarmapCanvas:
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
+		var stars := ColorRect.new()
+		stars.name = "Starfield"
+		stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var sky_material := ShaderMaterial.new()
+		sky_material.shader = preload("res://resource/shader/ui/starmap_stars.gdshader")
+		stars.material = sky_material
+		add_child(stars)
 		_backdrop = _MapBackdrop.new(self)
 		_backdrop.name = "Backdrop"
 		add_child(_backdrop)
 		_route_line.width = 2.0
 		_route_line.antialiased = true
 		add_child(_route_line)
+		add_child(_traffic)
 		_here = StarmapPanel.MARK_SCENE.instantiate()
 		_here.name = "Here"
 		_here.modulate = StarmapPanel.HERE
@@ -394,16 +589,17 @@ class _StarmapCanvas:
 		# 平板把时间缩到 0.2。场景动画按真实时间推进，无窗口测试不空转。
 		set_process(DisplayServer.get_name() != "headless")
 
-	func _draw() -> void:
-		var stars := RandomNumberGenerator.new()
-		stars.seed = 4702
-		for i in 72:
-			draw_circle(Vector2(stars.randf(), stars.randf()) * size, 1.1, Color(0.93, 0.88, 0.74, 0.28))
-
 	func move_view() -> void:
 		_backdrop.position = size * 0.5 + _owner_panel._pan
 		_backdrop.scale = Vector2.ONE * _owner_panel._zoom
-		refresh_motion()
+		_route_line.position = _backdrop.position
+		_dash.position = _backdrop.position
+		_route_line.scale = _backdrop.scale
+		_dash.scale = _backdrop.scale
+		_dash.get_node("Follow/Body").scale = Vector2.ONE / _owner_panel._zoom
+		_place(_here,_owner_panel._state.current_well_id,true)
+		_place(_selected,_owner_panel._selected_well_id,_owner_panel._selected_well_id != _owner_panel._state.current_well_id)
+		_traffic.redraw_traffic()
 
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMagnifyGesture:
@@ -425,10 +621,14 @@ class _StarmapCanvas:
 		if time_scale <= 0.0:
 			return
 		var step := delta / time_scale
+		if not _owner_panel.animate_markers: return
+		_owner_panel._step_icons(step)
+		_traffic.update_traffic(_owner_panel, step)
 		for player in _players:
 			player.advance(step)
 
 	func rebuild() -> void:
+		_geometry_version += 1
 		_backdrop.rebuild()
 		refresh_motion()
 
@@ -457,6 +657,13 @@ class _StarmapCanvas:
 				mark.scale = Vector2.ONE * (icon.size.x / 36.0) if icon.visible else Vector2.ONE
 
 	func _place_dash(route: Array[StringName], reachable: bool) -> void:
+		if _route_ids == route and _last_geometry == _geometry_version:
+			_route_line.default_color = Color("f7bd67") if reachable else Color("926e55")
+			_dash.visible = reachable and route.size() >= 2
+			if _dash.visible and not _dash.get_node("AnimationPlayer").is_playing(): _dash.get_node("AnimationPlayer").play(&"run")
+			return
+		_route_ids = route.duplicate()
+		_last_geometry = _geometry_version
 		var curve := Curve2D.new()
 		var ready := route.size() >= 2
 		if ready:
@@ -464,7 +671,7 @@ class _StarmapCanvas:
 				if not _owner_panel._state.wells.has(well_id):
 					ready = false
 					break
-				curve.add_point(_owner_panel.well_screen_center(well_id))
+				curve.add_point(_owner_panel._map_offset(well_id))
 		_route_line.visible = ready
 		_route_line.default_color = Color("f7bd67") if reachable else Color("926e55")
 		_route_line.points = curve.get_baked_points() if ready else PackedVector2Array()

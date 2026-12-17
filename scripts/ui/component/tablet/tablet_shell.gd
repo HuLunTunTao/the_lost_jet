@@ -370,9 +370,10 @@ func _refresh() -> void:
 		var key := poster.resource_path.get_file().get_basename()
 		wallpaper.get_node("Motion").select_artwork("res://resource/ui/tablet/motion/%s.tres" % key)
 	var well := _state.current_well()
-	var connected := _state.docked_station_id != &""
+	var station := _state.get_station(_state.docked_station_id)
+	var connected := station != null
 	status.get_node("Location").text = (
-		well.station_name + " · 已连接"
+		station.display_name + " · 已连接"
 		if connected
 		else well.display_name + (" · 星门已连接" if _options.get("can_jump", false) else " · 自由航行")
 	)
@@ -700,6 +701,11 @@ func _process(_delta: float) -> void:
 			_scroll_fraction += _scroll_axis * elapsed * 0.96
 			node.scroll_vertical += int(_scroll_fraction)
 			_scroll_fraction -= int(_scroll_fraction)
+	if manager.active == &"starmap" and manager.views.has(&"starmap"):
+		var view := manager.views[&"starmap"] as StarmapPanel
+		var loadout := _state.active_loadout()
+		var hops := loadout.jump_range_hops if loadout and StarmapReach.is_valid_range(loadout.jump_range_hops) else 1
+		if view.jump_range != hops: view.set_jump_range(_state.active_jump_range())
 	if _options.has("gate_check"):
 		var available := bool(_options.gate_check.call())
 		if available != _options.can_jump:

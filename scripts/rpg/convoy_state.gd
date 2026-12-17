@@ -4,6 +4,7 @@ extends RefCounted
 enum Phase { DOCKED, OUTBOUND, JUMPING, INBOUND, REBUILD }
 const HP := 380
 const LEG := 12.0
+const JUMP_SECONDS := 6.0
 var id: StringName
 var title: String
 var company: StringName
