@@ -99,3 +99,4 @@ autowrap_mode = 3
 
 [node name="Contents" type="VBoxContainer" parent="Panes/Aside/Info"]
 unique_name_in_owner = true
+theme_override_constants/separation = 14

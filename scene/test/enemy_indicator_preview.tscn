@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://coh632edyk85k" path="res://scripts/test/enemy_indicator_preview.gd" id="1_preview"]
 [ext_resource type="Material" uid="uid://bl4g4qax02bm6" path="res://resource/shader/fx/hit_flash_ring_material.tres" id="2_mat"]
 [ext_resource type="Texture2D" uid="uid://bvxcl5gyuge6j" path="res://resource/icon/enemy_arrow.png" id="3_2odgk"]
-[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="3_font"]
+[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf" id="3_font"]
 
 [sub_resource type="Gradient" id="Gradient_white"]
 colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1)

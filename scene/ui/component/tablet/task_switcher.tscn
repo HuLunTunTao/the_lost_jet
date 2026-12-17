@@ -10,7 +10,7 @@ theme_override_constants/separation = 18
 
 [node name="Title" type="Label" parent="Body"]
 text = "运行中的应用"
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 36
 
 [node name="Cards" type="GridContainer" parent="Body"]
 size_flags_vertical = 3

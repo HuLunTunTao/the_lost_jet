@@ -114,7 +114,7 @@ func _poly(points: Array, c: Vector2, scale: float, tint: Color) -> void:
 	draw_colored_polygon(vertices,tint)
 
 func _label(pos: Vector2, value: String, tint := INK) -> void:
-	draw_string(get_theme_default_font(),pos,value,HORIZONTAL_ALIGNMENT_LEFT,-1,16,tint)
+	draw_string(get_theme_default_font(),pos,value,HORIZONTAL_ALIGNMENT_LEFT,-1,12,tint)
 
 func _draw() -> void:
 	var bounds := Rect2(Vector2.ZERO,size)

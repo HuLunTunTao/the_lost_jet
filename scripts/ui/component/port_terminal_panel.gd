@@ -3,7 +3,7 @@ extends Control
 
 ## 非步行站点（赤铁矿带 / 碎星边缘黑市）停靠时弹出的精简港口接驳终端。
 
-const UI_FONT: Font = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
+const UI_FONT: Font = preload("res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf")
 
 signal repaired
 signal closed

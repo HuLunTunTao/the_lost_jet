@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://14agiro00qpk"]
 
 [ext_resource type="Script" uid="uid://cqrkx4mg732ua" path="res://scripts/ui/hud/mini_map_sub_viewport.gd" id="1_1rt0f"]
-[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="1_4piyh"]
+[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf" id="1_4piyh"]
 
 [node name="MiniMap" type="CanvasLayer"]
 

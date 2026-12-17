@@ -9,7 +9,7 @@ const ENEMY_SHIP_SCENE: PackedScene = preload("res://scene/entity/ship/ship.tscn
 const GUARD_PROFILE: NpcProfile = preload("res://resource/ship/npc/guard.tres")
 const AGGRESSIVE_PROFILE: NpcProfile = preload("res://resource/ship/npc/aggressive.tres")
 const RpgTopBar := preload("res://scripts/ui/hud/rpg_top_bar.gd")
-const UI_FONT: Font = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
+const UI_FONT: Font = preload("res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf")
 const DeveloperTools := preload("res://scripts/debug/rpg_developer_tools.gd")
 
 const STATION_POSITION: Vector2 = Vector2(-360.0, 0.0)

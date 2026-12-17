@@ -11,7 +11,7 @@ enum Kind {
 }
 
 const GIRL_SHEET: Texture2D = preload("res://resource/sprite/rpg/station_girl_sheet.png")
-const UI_FONT: Font = preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf")
+const UI_FONT: Font = preload("res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf")
 
 ## 交互点唯一标识。
 @export var interact_id: StringName = &""

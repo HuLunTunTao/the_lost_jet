@@ -42,7 +42,7 @@ func _ready() -> void:
 		_label.position = Vector2(-90.0, top - 36.0)
 		_label.size = Vector2(180.0, 28.0)
 		_label.add_theme_color_override("font_color", ring_color)
-		var font := load("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf") as Font
+		var font := load("res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf") as Font
 		if font != null:
 			_label.add_theme_font_override("font", font)
 		_label.add_theme_font_size_override("font_size", 20)

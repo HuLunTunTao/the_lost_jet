@@ -27,6 +27,8 @@ const GROUP_ICONS := {
 	"宇宙纪事":"01 / 档案", "星域与天体":"02 / 天文", "势力与人物":"03 / 社会",
 	"舰船与物品":"04 / 装备", "舰长手册":"05 / 手册",
 }
+## 12px 设计尺寸。更大的字只用整数倍，避免把像素字栅格化到 17/22/26。
+const PIXEL_EM := 12
 const CARD_COLOR := Color("#102b38")
 const ACCENT := Color("#89dfd0")
 const META := Color("#a6c3c6")
@@ -104,7 +106,7 @@ func restore_position(expected: String, target: String, delta: int) -> void:
 func _chapter(id: String,title: String) -> void:
 	var heading := _text(title)
 	heading.set_meta("chapter",id)
-	heading.add_theme_font_size_override("font_size",26)
+	heading.add_theme_font_size_override("font_size",_pixel_em(26))
 	var action := LinkButton.new()
 	action.text = title
 	action.pressed.connect(restore_position.bind(subject,id,0))
@@ -180,11 +182,16 @@ func _media(r: Dictionary) -> void:
 	image.visible = r.kind in ["well","star","planet","station","commodity","ship","weapon"]
 	if image.visible: image.configure(state,r.key,visuals)
 
+func _pixel_em(requested: int) -> int:
+	var steps := maxi(1, int(round(float(requested) / float(PIXEL_EM))))
+	return steps * PIXEL_EM
+
 func _label(value: String, font_size: int, tint := Color("#ebeedf")) -> Label:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = value
-	label.add_theme_font_size_override("font_size",font_size)
+	label.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	label.add_theme_font_size_override("font_size",_pixel_em(font_size))
 	label.add_theme_color_override("font_color",tint)
 	return label
 
@@ -282,7 +289,7 @@ func _cover(key: String, host: Node, show_kind := true) -> void:
 		detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		detail.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		detail.add_theme_font_size_override("font_size",17)
+		detail.add_theme_font_size_override("font_size",_pixel_em(17))
 		detail.add_theme_color_override("font_color",META)
 		columns.add_child(detail)
 		row.tooltip_text += " · "+" · ".join(meta)
@@ -314,6 +321,9 @@ func _paragraph(content: String) -> void:
 	var rich := RichTextLabel.new()
 	rich.fit_content = true
 	rich.scroll_active = false
+	rich.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rich.add_theme_font_size_override("normal_font_size", PIXEL_EM * 2)
+	rich.add_theme_constant_override("line_separation", 14)
 	rich.meta_underlined = false
 	_panel(body).add_child(rich)
 	var re := RegEx.new()

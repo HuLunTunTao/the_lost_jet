@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/test/three_way_melee.gd" id="1_test"]
 [ext_resource type="Shader" uid="uid://b55h24vhb4qsl" path="res://resource/shader/space/space_background.gdshader" id="2_bg"]
 [ext_resource type="PackedScene" uid="uid://hrlnuxd2n0vy" path="res://scene/ui/hud/player_hud.tscn" id="3_hud"]
-[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf" id="4_font"]
+[ext_resource type="FontFile" uid="uid://jcbtauc4b57x" path="res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf" id="4_font"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
 shader = ExtResource("2_bg")

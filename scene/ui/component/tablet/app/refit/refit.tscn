@@ -21,7 +21,7 @@ theme_override_constants/separation = 14
 [node name="Title" type="Label" parent="Layout/Header"]
 text = "机库改装台"
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 24
 
 [node name="Repair" type="Button" parent="Layout/Header"]
 text = "维修"

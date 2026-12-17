@@ -16,7 +16,7 @@ theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Header"]
 text = "企业管理"
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 36
 
 [node name="Search" type="LineEdit" parent="Header"]
 size_flags_horizontal = 3

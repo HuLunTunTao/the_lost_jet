@@ -69,7 +69,7 @@ func _spawn(c: ConvoyState) -> void:
 	tag.position = Vector2(-220, -96)
 	tag.size.x = 440
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.add_theme_font_override("font", preload("res://resource/font/fusion-pixel-10px-monospaced-zh_hans.ttf"))
+	tag.add_theme_font_override("font", preload("res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf"))
 	tag.add_theme_font_size_override("font_size", 17)
 	tag.add_theme_constant_override("outline_size", 5)
 	tag.add_theme_color_override("font_outline_color", Color("#071820"))
