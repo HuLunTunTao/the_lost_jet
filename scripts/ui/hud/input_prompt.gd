@@ -140,7 +140,7 @@ static func slot_label(index: int) -> String:
 
 ## 返回指定逻辑动作在当前输入设备下的可读提示文案（不含外层括号）。
 static func action_label(action_id: StringName) -> String:
-	if action_id == &"open_notification":
+	if action_id == &"open_notification" or action_id == &"dismiss_notification":
 		return _mapped_label(action_id)
 	if last_device == Device.KEYBOARD:
 		match action_id:

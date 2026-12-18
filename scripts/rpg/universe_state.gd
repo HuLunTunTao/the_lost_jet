@@ -135,7 +135,9 @@ func reveal_intel(price: int) -> String:
 	equity.revealed = true
 	knowledge_changed.emit()
 	feed.post(self, EconomyEvent.new(&"intel", &"shattered_freeport", 0, "黑匣子揭露碎星离岸 SPV 的代持关系"))
-	return "星查查已解锁碎星离岸 SPV"
+	var text := "星查查已解锁碎星离岸 SPV"
+	tablet.messages.intel_unlocked(economy.cycle, text)
+	return text
 
 static func create_new(seed_value: int = 47) -> UniverseState:
 	var state := UniverseState.new()
@@ -655,7 +657,8 @@ func accept_quest(quest_id: StringName) -> bool:
 	if q == null or q.status != RpgQuestState.Status.AVAILABLE:
 		return false
 	q.status = RpgQuestState.Status.ACTIVE
-	_sync_cargo_quests()
+	_sync_cargo_quests(false)
+	tablet.messages.quest_update(economy.cycle, q, "已接取")
 	return true
 
 
@@ -671,6 +674,8 @@ func record_pirate_kill(well_id: StringName) -> void:
 	if q.progress >= q.target:
 		q.status = RpgQuestState.Status.READY_TO_TURN_IN
 		push_news("空域战报", "碎星边缘海盗小队遭自由编队重创", "酒馆赏金板已点亮结算标记。")
+
+	tablet.messages.quest_update(economy.cycle, q, q.status_label())
 
 
 func turn_in_quest(quest_id: StringName) -> Dictionary:
@@ -694,6 +699,7 @@ func turn_in_quest(quest_id: StringName) -> Dictionary:
 		push_news("赏金结算", "碎星边缘清剿悬赏已由小方结清", "海盗频道吐槽：现在连自由舰长都带护航编队了？")
 	ledger.external("player", q.reward_credits, "任务奖励")
 	q.status = RpgQuestState.Status.COMPLETED
+	tablet.messages.quest_update(economy.cycle, q, "已完成")
 	knowledge_changed.emit()
 	return {"ok": true, "reward": q.reward_credits, "note": q.reward_note}
 
@@ -717,14 +723,17 @@ func push_news(tag: String, title: String, detail: String, extra: Dictionary = {
 	news_changed.emit()
 
 
-func _sync_cargo_quests() -> void:
+func _sync_cargo_quests(notify: bool = true) -> void:
 	var q := quest_for(&"quest_startup_cells")
 	if q == null:
 		return
 	if q.status != RpgQuestState.Status.ACTIVE and q.status != RpgQuestState.Status.READY_TO_TURN_IN:
 		return
+	var before := q.progress
 	q.progress = mini(q.target, cargo_qty(&"fusion_cell"))
 	q.status = RpgQuestState.Status.READY_TO_TURN_IN if q.progress >= q.target else RpgQuestState.Status.ACTIVE
+	if notify and before != q.progress:
+		tablet.messages.quest_update(economy.cycle, q, q.status_label())
 
 
 func _find_weapon_shop_entry(shop_weapon_id: StringName) -> Dictionary:

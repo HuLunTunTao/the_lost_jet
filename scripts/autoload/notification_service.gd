@@ -25,7 +25,7 @@ var _tones: Dictionary = {}
 func show(
 	title: String, hint: String = "", duration: float = 2.8, style: int = 0,
 	replace: bool = true, target: TabletOpenRequest = null,
-	still_applies: Callable = Callable(),
+	still_applies: Callable = Callable(), message_row: Dictionary = {},
 ) -> void:
 	if not is_inside_tree() or is_queued_for_deletion(): return
 	if not is_instance_valid(_hud):
@@ -34,7 +34,7 @@ func show(
 		_hud.configure(_placement,_can_route,_route)
 		_hud.item_presented.connect(_play)
 	var icon: Texture2D = ICONS.get(target.app) if target else null
-	_hud.push(title,hint,duration,style,replace,target,icon,still_applies)
+	_hud.push(title,hint,duration,style,replace,target,icon,still_applies,message_row)
 
 
 func peek_hud() -> CanvasLayer:
@@ -54,9 +54,13 @@ func _can_route(target: TabletOpenRequest) -> bool:
 	return context.call("can_open_notification",target) == true
 
 
-func _route(target: TabletOpenRequest) -> bool:
+func _route(target: TabletOpenRequest, message_row: Dictionary) -> bool:
 	if not _can_route(target): return false
-	return _context().call("open_notification",target) == true
+	if _context().call("open_notification",target) != true: return false
+	if not message_row.is_empty() and RpgSession.state:
+		message_row.read = true
+		RpgSession.state.tablet.messages.changed.emit()
+	return true
 
 
 func _placement() -> Dictionary:
@@ -65,16 +69,23 @@ func _placement() -> Dictionary:
 	if is_instance_valid(scene) and scene.has_method("notification_tablet"):
 		var tablet := scene.call("notification_tablet") as Control
 		if is_instance_valid(tablet) and tablet.is_visible_in_tree():
-			if not tablet.call("notification_surface_clear"): return {}
-			var frame: Rect2 = tablet.call("get_tablet_frame_rect")
-			# Reserve the outer bezel gutter; never put a card over tablet
-			# tabs, apps, its clipped overlays, or the confirmation surface.
-			return {"region":Rect2(Vector2(12,6),Vector2(maxf(0,frame.end.x-12),maxf(0,frame.position.y-12))),"compact":true}
-		if PlayerInputService.blocks_notification_hud():
-			# Rescue / dock decisions get the view to themselves.
-			return {}
+			var region: Rect2 = tablet.call("notification_region") if tablet.call("notification_surface_clear") else Rect2()
+			return {
+				"region": region, "compact": true, "max_width": region.size.x,
+				"plate": Callable(tablet, "show_notification_plate"),
+				"button": tablet.get("inbox_button"),
+			}
+	if PlayerInputService.blocks_notification_hud():
+		# Rescue / dock decisions get the view to themselves.
+		return {}
+	# 顶栏下方、靠左。右上角是飞船状态与武器槽，卡片不再贴在那一列下面。
 	var y := 116.0 if PlayerInputService.base_mode() == PlayerInputService.InputMode.STATION_WALK else 148.0
-	return {"region":Rect2(Vector2(18,y),Vector2(maxf(0,size.x-36),maxf(0,size.y-y-18)))}
+	return {
+		"region": Rect2(Vector2(20, y), Vector2(maxf(0, size.x - 40), maxf(0, size.y - y - 20))),
+		"compact": false,
+		"align": "left",
+		"max_width": 640.0,
+	}
 
 
 func _play(style: int) -> void:

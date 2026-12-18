@@ -45,7 +45,7 @@ func _ready() -> void:
 	_style.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	style_row.add_child(_style)
 	_replace = CheckButton.new()
-	_replace.text = "替换当前卡片（不勾选则排队）"
+	_replace.text = "替换最上面一条（不勾选则叠在下面）"
 	_replace.button_pressed = true
 	add_child(_replace)
 	_route = CheckButton.new()
@@ -68,7 +68,7 @@ func _ready() -> void:
 	_button("发送自定义通知", _send_custom)
 	_section("典型样例", "一键发送常见形态，便于对照正式玩法与 UI。")
 	_button("被动 · 航行动态（无按键）", _example_passive_fleet)
-	_button("排队 · 两条重叠（第二条排队）", _example_queue)
+	_button("同时 · 两条叠放（只走第一条倒计时）", _example_queue)
 	_button("警报 · 航道风险（紧急音）", _example_urgent)
 	_button("交易 · 到站可打开贸易", _example_trade_route)
 	_button("星图 · 定位当前井", _example_starmap_route)
@@ -169,8 +169,11 @@ func _example_passive_fleet() -> void:
 
 
 func _example_queue() -> void:
-	_fire("第一条 · 将被替换", "", 8.0, NotificationHud.Style.NEUTRAL, true, null)
-	_fire("第二条 · 排队显示", "未勾选替换时应依次出现", 0.0, NotificationHud.Style.CONTROL, false, null)
+	var hud := NotificationService.peek_hud() as NotificationHud
+	if hud:
+		hud.clear()
+	_fire("航道告警", "碎裂缘碎片密度升高", 8.0, NotificationHud.Style.URGENT, false, null)
+	_fire("商队回报", "快递一号已离港，前往启明", 6.0, NotificationHud.Style.TRACK, false, null)
 
 
 func _example_urgent() -> void:

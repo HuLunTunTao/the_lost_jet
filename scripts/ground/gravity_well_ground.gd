@@ -857,7 +857,7 @@ func _on_pirate_died(_pirate: Ship) -> void:
 	_state.record_pirate_kill(_well.well_id)
 	_refresh_overlay_text()
 	if _well.well_id == &"shattered_rim" and not _state.equity.revealed:
-		_show_toast("回收海盗黑匣子 · " + _state.reveal_intel(0))
+		_state.reveal_intel(0)
 		return
 	_show_toast("击毁海盗！回收残骸 +%d 信用点" % PIRATE_SALVAGE_CREDITS,4)
 

@@ -558,15 +558,12 @@ func _open_xingjian_dialogue() -> void:
 
 func _on_accept_cells_quest() -> void:
 	_state.accept_quest(&"quest_startup_cells")
-	_show_toast("已接取任务：小明的种子轮电池（需 4 组聚变电池）")
 	close_active_modal()
 
 
 func _on_turn_in_cells_quest() -> void:
 	var res := _state.turn_in_quest(&"quest_startup_cells")
-	if bool(res.get("ok", false)):
-		_show_toast("任务完成！获得 %d 信用点与「星见动力」原始股凭证" % int(res["reward"]))
-	else:
+	if not bool(res.get("ok", false)):
 		_show_toast(String(res.get("reason", "交付失败")))
 	close_active_modal()
 
@@ -608,21 +605,22 @@ func _open_ajiu_dialogue() -> void:
 
 
 func _buy_intel() -> void:
+	var known := _state.equity.revealed
 	var result := _state.reveal_intel(150)
 	close_active_modal()
-	_show_toast(result)
+	if known or not _state.equity.revealed:
+		_show_toast(result)
 
 
 func _on_accept_pirate_quest() -> void:
 	_state.accept_quest(&"quest_rim_pirates")
-	_show_toast("已接取赏金任务：清理碎星边缘劫掠者 (0/3)")
 	close_active_modal()
 
 
 func _on_turn_in_pirate_quest() -> void:
 	var res := _state.turn_in_quest(&"quest_rim_pirates")
-	if bool(res.get("ok", false)):
-		_show_toast("赏金结清！获得 %d 信用点" % int(res["reward"]))
+	if not bool(res.get("ok", false)):
+		_show_toast(String(res.get("reason", "交付失败")))
 	close_active_modal()
 
 

@@ -1,8 +1,95 @@
 [gd_scene format=3]
 
+[sub_resource type="StyleBoxFlat" id="normal"]
+bg_color = Color(0.038, 0.092, 0.117, 1)
+border_width_bottom = 1
+border_color = Color(0.13, 0.23, 0.26, 1)
 
+[sub_resource type="StyleBoxFlat" id="hover"]
+bg_color = Color(0.083, 0.19, 0.217, 1)
+
+[sub_resource type="StyleBoxFlat" id="focused"]
+bg_color = Color(0.17, 0.45, 0.45, 0.13)
+border_width_left = 3
+border_color = Color(0.53, 0.84, 0.77, 1)
+
+[sub_resource type="StyleBoxFlat" id="dot"]
+bg_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
 
 [node name="Message" type="Button"]
-custom_minimum_size = Vector2(0, 82)
-alignment = 0
+custom_minimum_size = Vector2(0, 132)
+theme_override_styles/normal = SubResource("normal")
+theme_override_styles/hover = SubResource("hover")
+theme_override_styles/pressed = SubResource("hover")
+theme_override_styles/focus = SubResource("focused")
+
+[node name="Row" type="HBoxContainer" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 14.0
+offset_right = -16.0
+offset_top = 14.0
+offset_bottom = -14.0
+mouse_filter = 2
+theme_override_constants/separation = 13
+
+[node name="Unread" type="Panel" parent="Row"]
+custom_minimum_size = Vector2(8, 8)
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("dot")
+
+[node name="Icon" type="TextureRect" parent="Row"]
+custom_minimum_size = Vector2(32, 32)
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Content" type="VBoxContainer" parent="Row"]
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="Meta" type="HBoxContainer" parent="Row/Content"]
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="Source" type="Label" parent="Row/Content/Meta"]
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 20
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Contact" type="Button" parent="Row/Content/Meta"]
+visible = false
+flat = true
+theme_override_font_sizes/font_size = 18
+
+[node name="Pending" type="Label" parent="Row/Content/Meta"]
+theme_override_colors/font_color = Color(1, 0.78, 0.43, 1)
+theme_override_font_sizes/font_size = 18
+text = "待处理"
+
+[node name="Time" type="Label" parent="Row/Content/Meta"]
+theme_override_colors/font_color = Color(0.53, 0.68, 0.69, 1)
+theme_override_font_sizes/font_size = 18
+
+[node name="Title" type="Label" parent="Row/Content"]
+theme_override_colors/font_color = Color(0.9, 0.95, 0.94, 1)
+theme_override_font_sizes/font_size = 24
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Summary" type="Label" parent="Row/Content"]
+theme_override_colors/font_color = Color(0.66, 0.77, 0.78, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_constants/line_spacing = 2
 autowrap_mode = 3
+text_overrun_behavior = 3
+max_lines_visible = 2

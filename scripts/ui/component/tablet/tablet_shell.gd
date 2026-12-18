@@ -8,6 +8,8 @@ signal closed
 
 const ICON := preload("res://scene/ui/component/tablet/tablet_app_icon.tscn")
 const CARD := preload("res://scene/ui/component/tablet/task_card.tscn")
+const Look := preload("res://scripts/ui/component/tablet/notification/notification_look.gd")
+const ENVELOPE := preload("res://resource/ui/tablet/icons/inbox.svg")
 const MESSAGE := preload("res://scene/ui/component/tablet/notification/message.tscn")
 const WALLS := [
 	preload("res://resource/ui/tablet/art/06-orbit.png"),
@@ -19,6 +21,7 @@ const WALLS := [
 @onready var screen := $TabletBezel/Screen
 @onready var layout := $TabletBezel/Screen/ScreenLayout
 @onready var status := $TabletBezel/Screen/ScreenLayout/Status/Bar
+@onready var inbox_button: Button = status.get_node("Inbox/Messages")
 @onready var dock := $TabletBezel/Screen/Dock/Rail
 @onready var content := $TabletBezel/Screen/ScreenLayout/Workspace/ContentHost
 @onready var home := $TabletBezel/Screen/ScreenLayout/Workspace/ContentHost/Home
@@ -42,6 +45,11 @@ var _context: StringName
 var _moving: StringName
 var _page := 0
 var _category := 0
+var _notice_id := 0
+var _icon_motion: Tween
+var _next_icon: Texture2D = ENVELOPE
+var _icon_tint := Color(0.53, 0.77, 0.73)
+var _icon_alpha := 1.0
 var _direct := false
 var _presented := false
 var _last_content_focus: WeakRef
@@ -78,11 +86,12 @@ func _ready() -> void:
 	manager.forward_requested.connect(_forward)
 	manager.navigate.connect(_navigate)
 	manager.notice.connect(_notice)
+	_session.messages.changed.connect(_messages_changed, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	manager.jump_requested.connect(jump_requested.emit)
 	_state.market_changed.connect(_refresh, CONNECT_DEFERRED)
 	PlayerInputService.input_device_changed.connect(_prompts)
 	status.get_node("Close").pressed.connect(closed.emit)
-	status.get_node("Messages").pressed.connect(_toggle.bind("Messages"))
+	inbox_button.pressed.connect(_open_inbox)
 	dock.get_node("home").pressed.connect(select_app.bind(&"home"))
 	dock.get_node("tasks").pressed.connect(_toggle.bind("Tasks"))
 	tasks.get_node("Actions/Clear").pressed.connect(_close_all)
@@ -166,6 +175,58 @@ func get_active_app_node() -> Control:
 
 func get_tablet_frame_rect() -> Rect2:
 	return $TabletBezel.get_global_rect()
+
+
+func notification_region() -> Rect2:
+	return (status.get_node("Inbox/NotificationSlot") as Control).get_global_rect()
+
+
+func show_notification_plate(width: float, tint: Color, icon: Texture2D, row_id: int) -> void:
+	var plate := inbox_button.get_node("Plate") as Panel
+	plate.offset_right = width
+	inbox_button.get_node("Divider").visible = width > 12.0
+	_notice_id = row_id if width > 0.0 else 0
+	var next := icon if width > 0.0 else ENVELOPE
+	_icon_tint = tint if width > 0.0 else Color(0.53, 0.77, 0.73)
+	if next != _next_icon:
+		_next_icon = next
+		if _icon_motion: _icon_motion.kill()
+		_icon_motion = create_tween().set_ignore_time_scale(true)
+		_icon_motion.tween_method(_fade_icon, _icon_alpha, 0.0, 0.06)
+		_icon_motion.tween_callback(func() -> void: inbox_button.icon = _next_icon)
+		_icon_motion.tween_method(_fade_icon, 0.0, 1.0, 0.12)
+	_fade_icon(_icon_alpha)
+
+
+func _fade_icon(alpha: float) -> void:
+	_icon_alpha = alpha
+	var color := Color(_icon_tint, alpha)
+	if inbox_button.get_theme_color("icon_normal_color") != color:
+		for key in [&"icon_normal_color", &"icon_hover_color", &"icon_focus_color", &"icon_pressed_color"]:
+			inbox_button.add_theme_color_override(key, color)
+
+
+func _open_inbox() -> void:
+	var id := _notice_id
+	if id > 0: _category = 0
+	_toggle("Messages")
+	if id > 0: _focus_message(id)
+
+
+func _focus_message(id: int) -> void:
+	var list := inbox.get_node("Scroll/List")
+	var item := list.get_node_or_null("Message%d" % id) as Button
+	if item:
+		item.grab_focus()
+		_scroll_to_message.call_deferred(id)
+
+
+func _scroll_to_message(id: int) -> void:
+	# 筛选和新消息都可能在同一帧重建列表，布局完成后按编号重新查找。
+	if not is_inside_tree() or _panel != "Messages": return
+	var item := inbox.get_node_or_null("Scroll/List/Message%d" % id) as Button
+	if item and item.has_focus():
+		(inbox.get_node("Scroll") as ScrollContainer).ensure_control_visible(item)
 
 
 func select_app(id: StringName) -> void:
@@ -478,13 +539,11 @@ func _refresh() -> void:
 	status.get_node("Credits").text = (
 		"%d Cr     货舱 %d / %d" % [_state.credits, _state.used_cargo(), _state.cargo_capacity()]
 	)
-	status.get_node("Messages").text = "消息   %02d" % messages.unread()
+	_refresh_messages()
 	for key in _session.widgets:
 		widgets.get_node(key).visible = _session.widgets[key]
 	widgets.get_node("Ship/Title").text = "当前座驾    /    " + str(_state.active_ship_info().get("name", ""))
 	widgets.get_node("Ship/Detail").text = "舰体耐久    %d / %d" % [_state.active_ship_hp, _state.active_loadout().hp_max]
-	widgets.get_node("Messages/Title").text = "消息中心    /    %02d 未读" % messages.unread()
-	widgets.get_node("Messages/Detail").text = "暂无消息" if messages.entries.is_empty() else messages.entries[0].text
 	widgets.get_node("Company/Title").text = "企业管理"
 	widgets.get_node("Company/Detail").text = (
 		"%d 项经营提醒" % _state.enterprise.alerts(_state, EnterpriseService.ALERT_SCAN_LIMIT).size()
@@ -495,6 +554,22 @@ func _refresh() -> void:
 	repair.visible = connected and _options.get("allow_repair", false)
 	repair.text = "维修 %d Cr" % _state.repair_cost()
 	repair.disabled = _state.repair_cost() <= 0
+
+
+func _messages_changed() -> void:
+	if not is_inside_tree() or is_queued_for_deletion(): return
+	_session.messages.changed.connect(_messages_changed, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	_refresh_messages()
+	if _panel == "Messages":
+		_filter(_category)
+
+
+func _refresh_messages() -> void:
+	var messages := _session.messages
+	inbox_button.text = "%02d" % messages.unread()
+	inbox_button.accessibility_name = "消息中心，%d 条未读" % messages.unread()
+	widgets.get_node("Messages/Title").text = "消息中心    /    %02d 未读" % messages.unread()
+	widgets.get_node("Messages/Detail").text = "暂无消息" if messages.entries.is_empty() else messages.entries[0].text
 	for box in [dock.get_node("Pinned"), dock.get_node("Running"), desktop.get_node("Grid")]:
 		for item in box.get_children():
 			var count := messages.unread(item.name)
@@ -512,11 +587,10 @@ func _repair() -> void:
 
 func _notice(text: String) -> void:
 	_refresh()
-	var target: TabletOpenRequest
+	# 成交回执已由消息仓库发出，应用反馈只刷新数据，避免重复弹出。
 	var entries := _session.messages.entries
-	if not entries.is_empty() and entries[0].text == text and not entries[0].pending and entries[0].target.app in [&"trade",&"finance"]:
-		target = RpgSession.notice_request(entries[0].target)
-	NotificationService.show(text,"",3.0,4 if target else 0,true,target)
+	if entries.is_empty() or entries[0].text != text or entries[0].kind not in [&"trade", &"finance"]:
+		NotificationService.show(text)
 	data_changed.emit(text)
 
 
@@ -684,29 +758,72 @@ func _read_all() -> void:
 func _filter(index: int) -> void:
 	_category = index
 	var list := inbox.get_node("Scroll/List")
+	var focus := get_viewport().gui_get_focus_owner()
+	var focused_id := int(focus.get_meta("message_id", 0)) if focus else 0
 	_clear(list)
-	for tab in inbox.get_node("Tabs").get_children():
-		tab.theme_type_variation = &"Active" if tab.get_index() == index else &""
-	for row in _session.messages.entries:
+	var entries := _session.messages.entries
+	var counts := [entries.size(), 0, 0, 0]
+	for row in entries:
+		if row.pending: counts[1] += 1
+		counts[3 if row.direct else 2] += 1
 		if (index == 1 and not row.pending) or (index == 2 and row.direct) or (index == 3 and not row.direct):
 			continue
-		var item := MESSAGE.instantiate() as Button
-		item.text = (
-			"%s   T+%04d    %s\n%s" % ["已读" if row.read else "●", row.cycle, "待处理" if row.pending else "", row.text]
-		)
-		item.pressed.connect(_read.bind(row))
-		list.add_child(item)
-		var person: PersonState = _state.people.get(row.get("person", ""))
-		if person and person.known and person.id != "player":
-			var link := MESSAGE.instantiate() as Button
-			link.text = "联系人 · " + person.title
-			link.pressed.connect(_navigate.bind(TabletOpenRequest.new(&"contacts", &"message", person.id)))
-			list.add_child(link)
+		list.add_child(_message_item(row))
+	var names := ["全部", "待处理", "通知", "私信"]
+	for tab in inbox.get_node("Tabs").get_children():
+		var i := tab.get_index()
+		tab.text = "%s  %02d" % [names[i], counts[i]]
+		tab.theme_type_variation = &"Active" if i == index else &""
+	var empty := list.get_child_count() == 0
+	inbox.get_node("Empty").text = ["暂无消息", "没有待处理事项", "暂无通知", "暂无私信"][index]
+	inbox.get_node("Empty").visible = empty
+	inbox.get_node("Scroll").visible = not empty
+	inbox.get_node("Bar/Read").disabled = _session.messages.unread() == 0
+	if focused_id > 0 and _panel == "Messages":
+		if list.has_node("Message%d" % focused_id):
+			_focus_message(focused_id)
+		else:
+			inbox.get_node("Tabs").get_child(index).grab_focus()
+
+
+func _message_item(row: Dictionary) -> Button:
+	var item := MESSAGE.instantiate() as Button
+	item.name = "Message%d" % row.id
+	item.set_meta("message_id", row.id)
+	item.pressed.connect(_read.bind(row))
+	var tint := Look.color(row.kind)
+	var source := Look.source(row.kind) if row.source.is_empty() else str(row.source)
+	var content := item.get_node("Row/Content")
+	var meta := content.get_node("Meta")
+	var icon := item.get_node("Row/Icon") as TextureRect
+	icon.texture = Look.icon(row.kind)
+	icon.modulate = tint
+	item.get_node("Row/Unread").modulate = Color.TRANSPARENT if row.read else tint
+	meta.get_node("Source").text = source
+	meta.get_node("Source").modulate = tint
+	meta.get_node("Time").text = "T+%04d" % row.cycle
+	meta.get_node("Pending").visible = row.pending
+	content.get_node("Title").text = row.title
+	content.get_node("Summary").text = row.summary
+	content.get_node("Summary").visible = not row.summary.is_empty()
+	if row.read:
+		item.get_node("Row").modulate.a = 0.72
+	item.tooltip_text = row.text
+	item.accessibility_name = "%s %s %s %s %s" % [
+		"已读" if row.read else "未读", source, row.title, row.summary, "待处理" if row.pending else ""]
+	var person: PersonState = _state.people.get(row.get("person", ""))
+	if person and person.known and person.id != "player":
+		var link := meta.get_node("Contact") as Button
+		link.show()
+		link.text = "联系 " + person.title
+		link.pressed.connect(_navigate.bind(TabletOpenRequest.new(&"contacts", &"message", person.id)))
+	return item
 
 
 func _read(row: Dictionary) -> void:
 	row.read = true
 	_refresh()
+	_filter(_category)
 	_navigate(row.target)
 
 

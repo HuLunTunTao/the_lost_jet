@@ -66,6 +66,13 @@ open_notification={
 ]
 }
 
+dismiss_notification={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":75)
+, Object(InputEventJoypadButton,"device":-1,"button_index":1)
+]
+}
+
 move_forward={
 "deadzone": 0.5,
 "events": [Object(InputEventMouseButton,

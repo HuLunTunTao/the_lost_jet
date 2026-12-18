@@ -6,11 +6,11 @@ extends Node
 var state: UniverseState = null:
 	set(value):
 		if state == value: return
-		if state and state.tablet.messages.urgent.is_connected(_on_urgent_message):
-			state.tablet.messages.urgent.disconnect(_on_urgent_message)
+		if state and state.tablet.messages.posted.is_connected(_on_message_posted):
+			state.tablet.messages.posted.disconnect(_on_message_posted)
 		state = value
 		if state:
-			state.tablet.messages.urgent.connect(_on_urgent_message)
+			state.tablet.messages.posted.connect(_on_message_posted)
 		if is_instance_valid(_visuals): _visuals.bind(value)
 var _visuals: WellVisualService
 
@@ -66,22 +66,21 @@ func valid_notification_target(target: TabletOpenRequest) -> bool:
 	return false
 
 
-func _on_urgent_message(message: String, original: TabletOpenRequest) -> void:
-	var request := notice_request(original)
+func _on_message_posted(row: Dictionary) -> void:
+	var request := notice_request(row.target)
 	var owner: WeakRef = weakref(state)
-	var row_id := -1
-	for row in state.tablet.messages.entries:
-		if row.target == original:
-			row_id = int(row.id)
-			break
-	if row_id < 0: return
+	var was_pending := bool(row.pending)
 	var still_applies := func() -> bool:
-		if not state or state != owner.get_ref(): return false
-		return state.tablet.messages.entries.any(func(row: Dictionary) -> bool:
-			if not row.pending or int(row.id) != row_id: return false
-			var current := row.target as TabletOpenRequest
-			return current.app == request.app and current.subject == request.subject and current.page == request.page and current.vessel == request.vessel and current.trip == request.trip)
-	NotificationService.show(message,"",4.5,5 if request.app==&"contacts" else 3,false,request,still_applies)
+		if not state or state != owner.get_ref() or (was_pending and not row.pending): return false
+		var current := row.target as TabletOpenRequest
+		return current.app == request.app and current.subject == request.subject and current.page == request.page \
+			and current.vessel == request.vessel and current.trip == request.trip and state.tablet.messages.entries.has(row)
+	var style: int = {
+		&"contacts": NotificationHud.Style.SOCIAL, &"enterprise": NotificationHud.Style.URGENT,
+		&"finance": NotificationHud.Style.FINANCE, &"trade": NotificationHud.Style.FINANCE,
+		&"quest": NotificationHud.Style.TRACK, &"intel": NotificationHud.Style.TRACK,
+	}.get(row.kind, NotificationHud.Style.NEUTRAL)
+	NotificationService.show(row.text, "", 4.5 if was_pending else 3.2, style, false, request, still_applies, row)
 
 
 func _exit_tree() -> void:
