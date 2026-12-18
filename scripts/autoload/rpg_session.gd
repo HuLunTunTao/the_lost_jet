@@ -34,8 +34,10 @@ func reset() -> void:
 
 func start_new_session(start_docked: bool = true) -> void:
 	var next := UniverseState.create_new()
+	SceneManager.begin_presented_change()
 	var result := SceneManager.change_scene("station_interior") if start_docked else SceneManager.change_world_scene(next.current_well_id,next)
 	if result != OK:
+		SceneManager.cancel_presented_change()
 		push_error("无法打开新游戏场景: %s" % error_string(result))
 		return
 	if start_docked:
@@ -44,17 +46,25 @@ func start_new_session(start_docked: bool = true) -> void:
 		next.docked_station_id = &""
 		next.last_well_entry_mode = &"undock"
 	state = next
+	if start_docked:
+		_finish_station_card(next, next.get_station(&"qiming_station"), "停靠")
+	else:
+		_finish_well_card(next, &"undock")
 	get_tree().paused = false
 
 
 func enter_gravity_well(well_id: StringName, entry_mode: StringName = &"jump_gate") -> bool:
 	var s := ensure_state()
 	if not s.wells.has(well_id): return false
+	SceneManager.begin_presented_change()
 	var result := SceneManager.change_world_scene(well_id,s)
-	if result != OK: return false
+	if result != OK:
+		SceneManager.cancel_presented_change()
+		return false
 	s.current_well_id = well_id
 	s.docked_station_id = &""
 	s.last_well_entry_mode = entry_mode
+	_finish_well_card(s, entry_mode)
 	get_tree().paused = false
 	return true
 
@@ -63,9 +73,15 @@ func dock_station(station_id: StringName) -> bool:
 	var s := ensure_state()
 	var station := s.station_in(s.current_well_id, station_id)
 	if station == null or not station.dockable: return false
-	if station.walkable and SceneManager.change_scene("station_interior") != OK: return false
+	if station.walkable:
+		SceneManager.begin_presented_change()
+		if SceneManager.change_scene("station_interior") != OK:
+			SceneManager.cancel_presented_change()
+			return false
 	s.docked_station_id = station_id
-	if station.walkable: get_tree().paused = false
+	if station.walkable:
+		_finish_station_card(s, station, "停靠")
+		get_tree().paused = false
 	return true
 
 
@@ -78,7 +94,10 @@ func undock_to_well() -> void:
 
 func emergency_rescue_to_hub() -> int:
 	var s := ensure_state()
-	if SceneManager.change_scene("station_interior") != OK: return 0
+	SceneManager.begin_presented_change()
+	if SceneManager.change_scene("station_interior") != OK:
+		SceneManager.cancel_presented_change()
+		return 0
 	var fee := mini(s.credits, int(floor(float(s.credits) * 0.1)))
 	s.ledger.external("player", -fee, "紧急救援")
 	var active := s.active_loadout()
@@ -87,8 +106,34 @@ func emergency_rescue_to_hub() -> int:
 	s.current_well_id = &"qiming_hub"
 	s.docked_station_id = &"qiming_station"
 	s.push_news("紧急救援", "启明港救援拖船在深空捞回一艘逃生舱", "已自动扣除 10%% 救援拖船费（%d 信用点）。" % fee)
+	_finish_station_card(s, s.get_station(&"qiming_station"), "紧急救援")
 	get_tree().paused = false
 	return fee
+
+
+func _finish_well_card(universe: UniverseState, entry_mode: StringName) -> void:
+	var well := universe.current_well()
+	var title := well.display_name if well != null and not well.display_name.is_empty() else String(universe.current_well_id)
+	var subtitle := well.subtitle if well != null else ""
+	SceneManager.finish_presented_change(_entry_kicker(entry_mode), title, subtitle)
+
+
+func _finish_station_card(universe: UniverseState, station: WellStationDef, kicker: String) -> void:
+	var title := station.display_name if station != null and not station.display_name.is_empty() else "空间站"
+	var well := universe.current_well()
+	var place := well.display_name if well != null else ""
+	var subtitle := "%s · 站内" % place if not place.is_empty() else "站内"
+	SceneManager.finish_presented_change(kicker, title, subtitle)
+
+
+func _entry_kicker(entry_mode: StringName) -> String:
+	match entry_mode:
+		&"jump_gate":
+			return "星门跃迁"
+		&"undock":
+			return "离港"
+		_:
+			return "进入"
 
 
 func _process(delta: float) -> void:

@@ -9,12 +9,67 @@ var multiplayer_connect_page=preload("res://scene/ui/page/multiplayer_connect_pa
 const RECRUITMENT_GROUND: PackedScene = preload("res://scene/ground/recruitment_ground.tscn")
 const GRAVITY_WELL_GROUND: PackedScene = preload("res://scene/ground/gravity_well_ground.tscn")
 const STATION_INTERIOR: PackedScene = preload("res://scene/ground/station_interior.tscn")
+const Presentation := preload("res://scripts/ui/hud/scene_presentation.gd")
+
+## 新场景至少在黑幕下画出这么多帧再揭幕，把首帧着色器卡顿留在黑屏里。
+const _COVER_WARM_FRAMES := 2
 
 var _quit_requested: bool = false
+## 幕布和地名卡是场景自动加载，不在这里实例化，换场景也不会被拆掉。
+@onready var _presentation: Presentation = get_node(^"/root/ScenePresentation") as Presentation
+## 为 true 时这次换场景属于进井/进站，不要把刚盖上的幕布清掉。
+var _presented_change: bool = false
+var _reveal_id: int = 0
+var _pending_reveal: int = -1
+var _warm_frames: int = 0
+var _covered_scene: Node
+var _hidden_scene: CanvasItem
 
 func _ready() -> void:
 	# 窗口关闭也走收尾，不能让默认立即quit跳过脱树对象池和音频退休队列。
 	get_tree().auto_accept_quit = false
+
+
+func begin_presented_change() -> void:
+	_reveal_id += 1
+	_pending_reveal = -1
+	_warm_frames = 0
+	_presented_change = true
+	_covered_scene = get_tree().current_scene
+	_hide_current_scene()
+	_presentation.cover()
+	# 旧场景已藏起，这一帧只画黑幕并立刻交换缓冲。后面的 instantiate 就冻在黑屏上。
+	_present_black_frame()
+
+
+func finish_presented_change(kicker: String, title: String, subtitle: String) -> void:
+	_presented_change = false
+	_hidden_scene = null
+	_presentation.prepare(kicker, title, subtitle)
+	_pending_reveal = _reveal_id
+	_warm_frames = 0
+	if not RenderingServer.frame_post_draw.is_connected(_on_cover_presented):
+		RenderingServer.frame_post_draw.connect(_on_cover_presented)
+
+
+func cancel_presented_change() -> void:
+	_reveal_id += 1
+	_pending_reveal = -1
+	_presented_change = false
+	_restore_hidden_scene()
+	_presentation.abort()
+
+
+func defer_arrival_toast(callback: Callable) -> bool:
+	return _presentation.defer_arrival_toast(callback)
+
+
+func presented_title() -> String:
+	return _presentation.current_title()
+
+
+func presented_kicker() -> String:
+	return _presentation.current_kicker()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -51,7 +106,10 @@ func change_world_scene(well_id: StringName, universe: UniverseState = null) -> 
 		push_error("重力井场景和目标不符: %s (%s)" % [source,well_id])
 		return ERR_INVALID_DATA
 	var result := get_tree().change_scene_to_node(instance)
-	if result != OK: instance.free()
+	if result != OK:
+		instance.free()
+		return result
+	_clear_unpresented_overlay()
 	return result
 
 
@@ -70,4 +128,67 @@ func _change_named_scene(scene_name: String) -> Error:
 			scene_to_load=STATION_INTERIOR
 
 	if scene_to_load == null: return ERR_DOES_NOT_EXIST
-	return get_tree().change_scene_to_packed(scene_to_load)
+	var result := get_tree().change_scene_to_packed(scene_to_load)
+	if result == OK:
+		_clear_unpresented_overlay()
+	return result
+
+
+func _clear_unpresented_overlay() -> void:
+	if _presented_change or _presentation == null:
+		return
+	_reveal_id += 1
+	_pending_reveal = -1
+	_covered_scene = null
+	_hidden_scene = null
+	_presentation.dismiss()
+
+
+func _on_cover_presented() -> void:
+	if _pending_reveal != _reveal_id:
+		_disconnect_cover_presented()
+		return
+	if not _new_scene_is_current():
+		return
+	_warm_frames += 1
+	if _warm_frames < _COVER_WARM_FRAMES:
+		return
+	_disconnect_cover_presented()
+	_pending_reveal = -1
+	_covered_scene = null
+	_presentation.reveal()
+
+
+func _new_scene_is_current() -> bool:
+	var current := get_tree().current_scene
+	if current == null:
+		return false
+	if not is_instance_valid(_covered_scene):
+		return true
+	return current != _covered_scene
+
+
+func _hide_current_scene() -> void:
+	_hidden_scene = null
+	var current := get_tree().current_scene
+	if current is CanvasItem and (current as CanvasItem).visible:
+		_hidden_scene = current
+		_hidden_scene.visible = false
+
+
+func _restore_hidden_scene() -> void:
+	if is_instance_valid(_hidden_scene):
+		_hidden_scene.visible = true
+	_hidden_scene = null
+	_covered_scene = null
+
+
+func _present_black_frame() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	RenderingServer.force_draw(true, 0.0)
+
+
+func _disconnect_cover_presented() -> void:
+	if RenderingServer.frame_post_draw.is_connected(_on_cover_presented):
+		RenderingServer.frame_post_draw.disconnect(_on_cover_presented)

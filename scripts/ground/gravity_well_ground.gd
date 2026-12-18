@@ -122,12 +122,12 @@ func _ready() -> void:
 			_camera.global_position = _player.global_position
 			_previous_player_position = _player.global_position
 	_refresh_overlay_text()
-	_show_toast("已进入 %s（%s）· %s 开关武器 · %s 打开平板" % [
-		_well.display_name,
-		_well.subtitle,
+	var arrival_hint := "%s 开关武器 · %s 打开平板" % [
 		InputPrompt.bracket(&"toggle_weapons"),
 		InputPrompt.bracket(&"tablet"),
-	])
+	]
+	if not SceneManager.defer_arrival_toast(_show_toast.bind(arrival_hint)):
+		_show_toast(arrival_hint)
 	queue_redraw()
 
 

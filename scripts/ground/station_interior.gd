@@ -54,11 +54,13 @@ func _ready() -> void:
 		PlayerInputService.input_device_changed.connect(_on_input_device_changed)
 	_refresh_ship_pad_preview()
 	_refresh_hud()
-	_show_toast("已停靠%s：%s 走动 · %s 交互 · %s 打开平板" % [
-		station.display_name, InputPrompt.action_label(&"move"),
+	var arrival_hint := "%s 走动 · %s 交互 · %s 打开平板" % [
+		InputPrompt.action_label(&"move"),
 		InputPrompt.bracket(&"interact"),
 		InputPrompt.bracket(&"tablet"),
-	])
+	]
+	if not SceneManager.defer_arrival_toast(_show_toast.bind(arrival_hint)):
+		_show_toast(arrival_hint)
 	queue_redraw()
 
 

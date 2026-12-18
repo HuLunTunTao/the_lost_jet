@@ -49,15 +49,19 @@ func _run() -> void:
 	var session := RpgSession.ensure_state()
 	for id in [&"qiming_hub",&"red_iron_belt",&"shattered_rim",&"qiming_hub"]:
 		check(RpgSession.enter_gravity_well(id),"正式会话路线 %s" % id)
+		check(SceneManager.presented_title()==RpgSession.state.current_well().display_name and SceneManager.presented_kicker()=="星门跃迁","进井地名 %s" % id)
 		var ground := await _ground(id)
 		check(ground!=null and ground.scene_file_path==RpgCatalog.scene_path_for(id),"SceneManager 选择实际井场景")
 	var port := session.current_well().station_id
 	check(RpgSession.dock_station(port),"接驳走原站内入口")
+	var stationed := session.get_station(port)
+	check(stationed!=null and SceneManager.presented_title()==stationed.display_name and SceneManager.presented_kicker()=="停靠","进站地名")
 	for i in 60:
 		if current_scene is StationInterior: break
 		await process_frame
 	check(current_scene is StationInterior and session.docked_station_id==port,"实际站内生成且站 ID 一致")
 	RpgSession.undock_to_well()
+	check(SceneManager.presented_kicker()=="离港" and SceneManager.presented_title()==session.current_well().display_name,"离港地名")
 	var leaving := await _ground(&"qiming_hub")
 	check(leaving!=null and session.last_station_id==port and session.last_well_entry_mode==&"undock","站内返回实际井并记录出生来源")
 	var before := session.current_well_id
