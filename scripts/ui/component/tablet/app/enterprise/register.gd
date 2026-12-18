@@ -1,0 +1,77 @@
+class_name EnterpriseRegistration
+extends ScrollContainer
+
+signal preview_requested
+
+@onready var company: LineEdit = %Company
+@onready var capital: SpinBox = %Capital
+var _state: UniverseState
+var _preset := 0
+
+
+func setup(state: UniverseState) -> void:
+	_state = state
+	if is_node_ready(): refresh()
+
+
+func _ready() -> void:
+	capital.max_value = AccountLedger.LIMIT
+	capital.value_changed.connect(func(_value: float) -> void: refresh())
+	company.text_changed.connect(func(_text: String) -> void: refresh())
+	%Preset.pressed.connect(_suggest_name)
+	%Keys.pressed.connect(func() -> void: %Keyboard.visible = not %Keyboard.visible)
+	%Preview.pressed.connect(_preview)
+	for ch in "星海航运远征贸易曙光工业ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789←":
+		var key := Button.new()
+		key.text = ch
+		key.pressed.connect(_type.bind(ch))
+		%Keyboard.add_child(key)
+	resized.connect(_layout)
+	_layout()
+	refresh()
+
+
+func _layout() -> void:
+	%Keyboard.columns = clampi(floori((size.x - 52.0) / 43.0),3,12)
+
+
+func _suggest_name() -> void:
+	const NAMES := ["星海航运","远征贸易","曙光工业"]
+	company.text = NAMES[_preset % NAMES.size()] + str(floori(float(_preset) / NAMES.size()) + 1)
+	_preset += 1
+	refresh()
+
+
+func _type(ch: String) -> void:
+	company.text = company.text.left(-1) if ch == "←" else (company.text + ch).left(24)
+	refresh()
+
+
+func _preview() -> void:
+	# Only parse a live edit. The committed SpinBox value remains the
+	# authority after focus moves; its display can update on the next frame.
+	if capital.get_line_edit().has_focus(): capital.apply()
+	refresh()
+	if not %Preview.disabled: preview_requested.emit()
+
+
+func refresh() -> void:
+	if not is_node_ready(): return
+	%Fee.text = "向 ISA 支付登记费    %d Cr" % EnterpriseService.FEE
+	if not _state:
+		%Preview.disabled = true
+		return
+	var balance := _state.ledger.cash("player")
+	var contribution := int(capital.value)
+	var after := balance - EnterpriseService.FEE - contribution
+	%Before.text = "个人账户 · 当前余额    %d Cr" % balance
+	%After.text = "个人账户 · 登记后余额    %s" % ("%d Cr" % after if after >= 0 else "—")
+	%Opening.text = "企业账户 · 开立余额    %d Cr" % contribution
+	if after < 0:
+		%Status.text = "余额不足：还需 %d Cr（登记费和注资均由个人账户支付）。" % -after
+	elif company.text.strip_edges().is_empty():
+		%Status.text = "请填写企业名称。"
+	else:
+		%Status.text = "下一步只预览。确认登记前不会扣款。"
+	%Status.modulate = Color("#ff9b83") if after < 0 else Color("#b9dad7")
+	%Preview.disabled = after < 0 or company.text.strip_edges().is_empty()

@@ -29,6 +29,7 @@ func setup(s: UniverseState) -> void:
 		s.ledger.external(ship.company, 5000, "开局经营金", ship.id)
 	for id in ["player","xiaohu","xingjian","lingyin","bailu","ajiu"]:
 		var p := PersonState.new(id, s.equity.title(id), int({"xiaohu":75,"lingyin":20,"ajiu":85}.get(id, 50)))
+		p.can_manage_enterprise = id in CANDIDATES
 		s.people[id] = p
 		if id != "player":
 			s.ledger.open(id)
@@ -139,6 +140,28 @@ func assets(s: UniverseState, id: String) -> Array[ConvoyState]:
 			result.append(c)
 	return result
 
+func _group_fleet(s: UniverseState) -> Dictionary:
+	var groups := {}
+	for vessel: ConvoyState in s.economy.fleet.ships.values():
+		var id := String(vessel.company)
+		if not groups.has(id):
+			var ships: Array[ConvoyState] = []
+			groups[id] = ships
+		groups[id].append(vessel)
+	return groups
+
+func can_deliver_to(s: UniverseState, well_id: StringName) -> bool:
+	return FreightRoutes.market_at(s, well_id) != null
+
+## 返回可参与遴选的真实人物；已在岗者仍可显示为不可任命。
+func manager_roster(s: UniverseState) -> Array[String]:
+	var ids: Array[String] = []
+	for person: PersonState in s.people.values():
+		if person.can_manage_enterprise and person.id != "player":
+			ids.append(person.id)
+	ids.sort()
+	return ids
+
 func company(s: UniverseState, id: String) -> CompanyState:
 	var co: CompanyState = s.equity.companies.get(id)
 	return co if co and co.managed else null
@@ -157,19 +180,26 @@ func buy_ship(s: UniverseState, actor: String, id: String, well: String, q: Dict
 	var co := company(s, id)
 	if not co or actor.is_empty() or co.manager != actor or not _claim(s, actor, q):
 		return _fail("无购船权限或报价已过期")
-	if not s.wells.has(well) or not s.markets.has(s.wells[well].station_id):
-		return _fail("交付井无站点")
-	if assets(s, id).size() >= 3:
+	var purchase := _purchase_ship(s, co, well, assets(s, id).size())
+	if purchase.ok:
+		s.market_changed.emit()
+	return purchase
+
+## 经理审议批量完成后再发信号，期间买船/派息都不修改现货市场。
+func _purchase_ship(s: UniverseState, co: CompanyState, well: StringName, count: int) -> Dictionary:
+	if not can_deliver_to(s, well):
+		return _fail("交付井无主站市场")
+	if count >= 3:
 		return _fail("已达三艘上限")
 	var key := "carrier_%06d" % (_vessel + 1)
-	if s.economy.fleet.ships.has(key) or not s.ledger.external(id, -PRICE, "标准商船", key):
-		return _fail("公司还缺 %d Cr" % (PRICE - s.ledger.cash(id)))
+	if s.economy.fleet.ships.has(key) or not s.ledger.external(co.id, -PRICE, "标准商船", key):
+		return _fail("公司还缺 %d Cr" % (PRICE - s.ledger.cash(co.id)))
 	_vessel += 1
-	s.economy.fleet.add(s, key, "货运 %06d" % _vessel, id, well, CAP)
+	s.economy.fleet.add(s, key, "货运 %06d" % _vessel, co.id, well, CAP)
 	s.economy.fleet.ships[key].ready_cycle = s.economy.cycle + 1
 	co.stats.ships += 1
 	co.status = "待派单"
-	return _ok(s, key, "货船已交付")
+	return {"ok":true, "code":"ok", "id":key, "reason":"货船已交付"}
 
 func top_up(s: UniverseState, actor: String, id: String, amount: int, q: Dictionary) -> Dictionary:
 	var co := company(s, id)
@@ -196,14 +226,14 @@ func top_up(s: UniverseState, actor: String, id: String, amount: int, q: Diction
 
 func appoint(s: UniverseState, actor: String, id: String, person: String) -> Dictionary:
 	var co := company(s, id)
-	if not co or (person != "player" and person not in CANDIDATES):
+	var p: PersonState = s.people.get(person)
+	if not co or not p or (person != "player" and not p.can_manage_enterprise):
 		return _fail("无效人选")
 	if co.manager == person:
 		return _fail("已任职")
 	var units := float(s.equity.owners[id].get(actor, 0))
 	if units < EquityGraph.TOTAL / 2:
 		return _fail("无任免权")
-	var p: PersonState = s.people[person]
 	if person != "player" and (p.job != "待聘" or p.employer != ""):
 		return _fail("岗位冲突")
 	if units == EquityGraph.TOTAL / 2:
@@ -234,8 +264,10 @@ func policy(s: UniverseState, actor: String, id: String, mode: int, allowed: boo
 	return _ok(s, id, "方针已更新")
 
 func reserve(s: UniverseState, co: CompanyState) -> int:
-	var ships := assets(s, co.id)
-	var result := ceili(working_capital(s, co.policy) * float(RETAIN[co.policy]))
+	return _reserve(co.policy, working_capital(s, co.policy), assets(s, co.id))
+
+func _reserve(mode: int, capital: int, ships: Array[ConvoyState]) -> int:
+	var result := ceili(capital * float(RETAIN[mode]))
 	if ships.is_empty():
 		result += PRICE
 	for ship in ships:
@@ -243,10 +275,16 @@ func reserve(s: UniverseState, co: CompanyState) -> int:
 			result += REPAIR
 	return result
 
+func _dividend_due(s: UniverseState, co: CompanyState) -> bool:
+	return s.economy.cycle - co.last_dividend >= 10 and co.realized > co.paid
+
 func distributable(s: UniverseState, co: CompanyState) -> int:
-	if s.economy.cycle - co.last_dividend < 10:
+	if not _dividend_due(s, co):
 		return 0
-	return maxi(0, mini(co.realized - co.paid, s.ledger.cash(co.id) - reserve(s, co)))
+	return _dividend_room(s, co, reserve(s, co))
+
+func _dividend_room(s: UniverseState, co: CompanyState, held_cash: int) -> int:
+	return maxi(0, mini(co.realized - co.paid, s.ledger.cash(co.id) - held_cash))
 
 func distribute(s: UniverseState, actor: String, id: String, amount: int, q: Dictionary) -> Dictionary:
 	var co := company(s, id)
@@ -254,6 +292,13 @@ func distribute(s: UniverseState, actor: String, id: String, amount: int, q: Dic
 		return _fail("经理权限或报价已失效")
 	if amount <= 0 or amount > distributable(s, co):
 		return _fail("超出本周期可分配盈余")
+	var result := _pay_dividend(s, co, amount)
+	if result.ok:
+		s.market_changed.emit()
+	return result
+
+func _pay_dividend(s: UniverseState, co: CompanyState, amount: int) -> Dictionary:
+	var id := co.id
 	var parts := {}
 	var fractions := {}
 	var left := amount
@@ -280,7 +325,7 @@ func distribute(s: UniverseState, actor: String, id: String, amount: int, q: Dic
 	co.paid += amount
 	for holder in ids:
 		co.payouts[holder] = int(co.payouts.get(holder, 0)) + int(parts[holder])
-	return _ok(s, id, "已按直接持股分红")
+	return {"ok":true, "code":"ok", "id":id, "reason":"已按直接持股分红"}
 
 func working_capital(s: UniverseState, mode: int) -> int:
 	var route := FreightRoutes.opportunity(s, RISKS[mode])
@@ -386,11 +431,38 @@ func consider(s: UniverseState) -> void:
 	else:
 		hu.note("储蓄尚不足，继续受雇")
 
+func _can_expand(co: CompanyState, ships: Array[ConvoyState], cycle: int) -> bool:
+	# 禁用也涵盖首艘船；由玩家手动购买或签署创业协议仍不受影响。
+	if not co.expansion or ships.size() >= 3 or co.last_expansion == cycle:
+		return false
+	if ships.is_empty():
+		return true
+	if co.completed.size() < 3 or co.completed.min() <= 0:
+		return false
+	for ship in ships:
+		if ship.waiting_repair or ship.phase == ConvoyState.Phase.REBUILD:
+			return false
+	return true
+
+func _occupied_lanes(s: UniverseState) -> Dictionary:
+	var occupied := {}
+	for ship: ConvoyState in s.economy.fleet.ships.values():
+		if ship.quantity > 0 and ship.phase in [ConvoyState.Phase.OUTBOUND, ConvoyState.Phase.JUMPING, ConvoyState.Phase.INBOUND]:
+			occupied[FreightRoutes.lane_key(ship.origin, ship.destination)] = true
+		elif ship.phase == ConvoyState.Phase.DOCKED and ship.planned_destination != &"":
+			occupied[FreightRoutes.lane_key(ship.well, ship.planned_destination)] = true
+	return occupied
+
 func review(s: UniverseState) -> void:
 	if pending() and s.economy.cycle >= offer.until:
 		_close_offer(s,"已过期")
 	var ids := s.equity.companies.keys()
 	ids.sort()
+	var groups := _group_fleet(s)
+	var occupied := _occupied_lanes(s)
+	var scan := {}
+	var cursors := {}
+	var changed := false
 	for id in ids:
 		var co := company(s,id)
 		if not co:
@@ -398,27 +470,56 @@ func review(s: UniverseState) -> void:
 		if co.votes.get("player","") != "" and s.equity.owners[id].get("xiaohu",0) == EquityGraph.TOTAL / 2:
 			# 平股企业的合伙人独立确认，不把首位股东意向当作双方同意。
 			var candidate: String = co.votes.player
-			if candidate == "player" or s.people[candidate].job == "待聘":
-				appoint(s,"xiaohu",id,candidate)
+			var nominee: PersonState = s.people.get(candidate)
+			if nominee and (candidate == "player" or nominee.job == "待聘"):
+				if appoint(s,"xiaohu",id,candidate).ok:
+					# 任命会同步通知监听者；不能跨该通知沿用市场/在航快照。
+					scan.clear()
+					cursors.clear()
+					groups = _group_fleet(s)
+					occupied = _occupied_lanes(s)
 				continue
 		if co.manager in ["","player"]:
 			continue
-		var fleet := assets(s,id)
-		var can_expand: bool = co.expansion and co.completed.size() >= 3 and co.completed.min() > 0
-		for ship in fleet:
-			if ship.phase == ConvoyState.Phase.REBUILD:
-				can_expand = false
-		if (fleet.is_empty() or can_expand) and fleet.size() < 3 and co.last_expansion != s.economy.cycle:
-			var route := FreightRoutes.opportunity(s, RISKS[co.policy])
-			var budget := PRICE + working_capital(s, co.policy)
-			if not fleet.is_empty():
-				budget += reserve(s, co)
-			if not route.is_empty() and s.ledger.cash(id) >= budget:
-				co.last_expansion = s.economy.cycle
-				buy_ship(s, co.manager, id, route.origin, quote(s))
-		var amount := floori(distributable(s, co) * 0.3)
-		if amount > 0:
-			distribute(s, co.manager, id, amount, quote(s))
+		var fleet: Array[ConvoyState] = []
+		if groups.has(String(id)):
+			fleet = groups[String(id)]
+		var cash := s.ledger.cash(id)
+		var resize := cash >= PRICE + 800 and _can_expand(co, fleet, s.economy.cycle)
+		var dividend := _dividend_due(s, co) and mini(co.realized - co.paid, cash - 800) >= 4
+		if not resize and not dividend:
+			continue
+		# 审议期间市场不变; 仅为有资格行动的方针求值，每档每次至多一次。
+		if not scan.has(co.policy):
+			scan[co.policy] = FreightRoutes.lanes(s, RISKS[co.policy])
+		var candidates: Array[Dictionary] = scan[co.policy]
+		var working := maxi(800, int(candidates[0].cost) + FARE) if not candidates.is_empty() else 800
+		var held_cash := _reserve(co.policy, working, fleet)
+		if resize:
+			var index: int = cursors.get(co.policy, 0)
+			while index < candidates.size() and occupied.has(FreightRoutes.lane_key(candidates[index].origin, candidates[index].dest)):
+				index += 1
+			cursors[co.policy] = index
+			if index < candidates.size():
+				var route := candidates[index]
+				var new_capital := maxi(working, int(route.cost) + FARE)
+				if cash >= PRICE + new_capital + (0 if fleet.is_empty() else held_cash):
+					var purchase := _purchase_ship(s, co, route.origin, fleet.size())
+					if purchase.ok:
+						var vessel: ConvoyState = s.economy.fleet.ships[purchase.id]
+						vessel.planned_destination = route.dest
+						fleet.append(vessel)
+						groups[String(id)] = fleet
+						occupied[FreightRoutes.lane_key(route.origin, route.dest)] = true
+						co.last_expansion = s.economy.cycle
+						held_cash = maxi(_reserve(co.policy, working, fleet), new_capital + (held_cash if fleet.size() > 1 else 0))
+						changed = true
+		if dividend:
+			var amount := floori(_dividend_room(s, co, held_cash) * 0.3)
+			if amount > 0 and _pay_dividend(s, co, amount).ok:
+				changed = true
+	if changed:
+		s.market_changed.emit()
 
 ## 桌面计数、消息中心和企业列表共用这一上限，避免「7 项提醒」旁边只画出 6 条。
 const ALERT_SCAN_LIMIT := 2147483647
@@ -429,11 +530,12 @@ func alerts(s: UniverseState, limit: int = 6) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if limit <= 0:
 		return result
+	var groups := _group_fleet(s)
 	for id in s.equity.investments("player"):
 		if not authorized(s, id):
 			continue
 		var co := company(s, id)
-		for vessel in assets(s, id):
+		for vessel: ConvoyState in groups.get(String(id), []):
 			if not vessel.waiting_repair and vessel.status not in ["缺周转金", "结算失败", "经理缺位"]:
 				continue
 			var person := String(vessel.captain if not vessel.captain.is_empty() else co.manager)

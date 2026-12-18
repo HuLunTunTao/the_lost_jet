@@ -15,7 +15,8 @@ func add(s: UniverseState, id: StringName, title: String, company: StringName, h
 	s.equity.invalidate()
 
 func dispatch(s: UniverseState, c: ConvoyState) -> void:
-	if not s.get_well(c.well) or not s.market_for(s.get_well(c.well).station_id):
+	var market := FreightRoutes.market_at(s, c.well)
+	if not market:
 		return
 	if c.phase != ConvoyState.Phase.DOCKED or c.ready_cycle > s.economy.cycle:
 		return
@@ -25,7 +26,12 @@ func dispatch(s: UniverseState, c: ConvoyState) -> void:
 		return
 	var cash := s.ledger.cash(c.company)
 	var risk := int(EnterpriseService.RISKS[co.policy])
-	var route := FreightRoutes.best(s, c.well, c.capacity, cash, risk)
+	var route := {}
+	if c.planned_destination != &"":
+		route = FreightRoutes.best(s, c.well, c.capacity, cash, risk, false, c.planned_destination)
+		c.planned_destination = &""
+	if route.is_empty():
+		route = FreightRoutes.best(s, c.well, c.capacity, cash, risk)
 	if route.is_empty():
 		var high := EnterpriseService.FARE
 		for dest in s.wells[c.well].connected_wells:
@@ -37,7 +43,6 @@ func dispatch(s: UniverseState, c: ConvoyState) -> void:
 		c.status = "缺周转金" if cash < EnterpriseService.FARE or not FreightRoutes.best(s, c.well, c.capacity, AccountLedger.LIMIT, risk).is_empty() else "无盈利航线"
 		return
 	var ref := "%s/%d" % [c.id, c.trip + 1]
-	var market := s.market_for(s.wells[c.well].station_id)
 	var rows := [[c.company, "escrow", EnterpriseService.FARE, "航费托管", ref]]
 	if route.qty > 0:
 		if market.preview_trade(route.cid, route.qty, true).total != route.cost:

@@ -43,3 +43,6 @@ var waiting_repair := false
 var history: Array[Dictionary] = []
 var status := ""
 var ready_cycle := 0
+
+## 自动扩张预留的首航目的井。开航前以实时价格、余额和市场重新校验。
+var planned_destination: StringName = &""

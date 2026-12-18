@@ -60,12 +60,13 @@ func _run() -> void:
 	check(s.credits==400 and e.can_manage(s),"登记入口")
 	check(form.selected == "isa_000001","注册后直接进入企业")
 	var detail = shell.get_active_app_node()
+	_press(detail,"资产")
 	_press(detail,"标准货船 · 8 件 · 1,200 Cr")
 	_press(detail,"确认")
 	check(s.credits==400 and detail.feedback.text.contains("还缺"),"购船失败")
-	for title in ["资产与航次","人事与方针","股权结构","概况"]:
+	for title in ["资产","航次","人事","财务与股权","经营方针","概况"]:
 		_press(detail,title)
-	_press(detail,"股权结构")
+	_press(detail,"财务与股权")
 	_press(detail,"星查查")
 	var browser := (shell.get_active_app_node() as SpaceNetPanel).eye
 	check(browser.subject=="isa_000001" and browser.detail.text.contains("启明航运"),"星查查跳转")
@@ -96,7 +97,7 @@ func _run() -> void:
 	shell._toggle("Messages")
 	_press(shell.inbox, "启明航运 · " + freighter.title + " · 待修")
 	detail = shell.get_active_app_node()
-	check(detail.selected==co_id and detail.asset==freighter.id and detail.trip_target==1 and detail.section==1,"异常跳转到具体船舶和航次")
+	check(detail.selected==co_id and detail.asset==freighter.id and detail.trip_target==1 and detail.section==EnterprisePanel.Section.VOYAGES,"异常跳转到具体船舶和航次")
 	var open_trips: Array = detail.find_children("*","Label",true,false)
 	check(open_trips.any(func(n): return n.text.begins_with("相关航次 · #1")),"目标航次未显示")
 	var view := RpgAccountLedgerView.new()

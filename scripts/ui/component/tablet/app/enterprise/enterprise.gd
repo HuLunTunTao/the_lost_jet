@@ -1,57 +1,81 @@
+class_name EnterprisePanel
 extends "res://scripts/ui/component/tablet/app/paged_list.gd"
 
-var _ids: Array[String] = []
-var _preset := 0
+enum Section { OVERVIEW, ASSETS, VOYAGES, PEOPLE, MONEY, POLICY }
+const PAGE_LENGTH := 8
+const MANAGER_PAGE_LENGTH := 8
+const TABS := ["概况","货运资产","货运航次","人事","财务与股权","经营方针"]
+## 每种已实现的业务用一个分组接入；不展示尚不存在的行业或按钮。
+const OPERATIONS := [
+	{"id":"freight","title":"货运","assets":Section.ASSETS,"voyages":Section.VOYAGES},
+]
+
+@onready var _form: EnterpriseRegistration = $Form
+@onready var _picker_host: VBoxContainer = $PickerHost
+var _managed_ids: Array[String] = []
+var alert_page := 0
+var voyage_page := 0
+var voyage_filter := 0
+var _voyage_query := ""
+var _voyage_rows: VBoxContainer
+var _delivery_choice: StringName
+var _picker_kind: StringName
+var _picker_return: NodePath
+var _manager_query := ""
+var _manager_filter := 0
+var _manager_page := 0
+var _manager_rows: VBoxContainer
+var _manager_pager: HBoxContainer
 
 
 func _ready() -> void:
 	super()
-	company_name = $Form/Fields/Company
-	capital = $Form/Fields/Capital
+	_form.setup(state)
+	company_name = _form.company
+	capital = _form.capital
+	_form.preview_requested.connect(_preview_registration)
 	for title in ["全部", "亲管", "委托"]:
 		$Header/Filter.add_item(title)
 	$Header/Filter.select(filter)
 	$Header/Filter.item_selected.connect(_group)
 	$Header/Register.pressed.connect(_register)
 	$Header/List.pressed.connect(_list_all)
-	$Header/Companies.item_selected.connect(func(i: int) -> void: _choose(_ids[i]))
+	$Header/Companies.item_selected.connect(func(i: int) -> void: _choose(_managed_ids[i]))
 	$Header/Invite.pressed.connect(_jump.bind("contacts", "xiaohu"))
-	$Form/Fields/Preview.pressed.connect(_preview_registration)
-	$Form/Fields/Preset.pressed.connect(
-		func() -> void:
-			company_name.text = ["星海航运", "远征贸易", "曙光工业"][_preset % 3] + str(_preset / 3 + 1)
-			_preset += 1
-	)
-	$Form/Fields/Keys.pressed.connect(func() -> void: $Form/Keyboard.visible = not $Form/Keyboard.visible)
-	for ch in "星海航运远征贸易曙光工业ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789←":
-		_button($Form/Keyboard, ch, _type.bind(ch))
-	for i in 5:
+	for i in section_count():
 		$Tabs.get_child(i).pressed.connect(_tab.bind(i))
 	_update_ids()
 	if mode.is_empty():
 		mode = "enterprise"
-		if selected.is_empty() and _ids.size() == 1:
-			selected = _ids.front()
+		if selected.is_empty() and _managed_ids.size() == 1:
+			selected = _managed_ids.front()
 	_refresh()
 
 
-func _type(ch: String) -> void:
-	company_name.text = company_name.text.left(-1) if ch == "←" else (company_name.text + ch).left(24)
+func refresh_registration() -> void:
+	_form.refresh()
+
+
+func section_count() -> int:
+	return TABS.size()
 
 
 func _update_ids() -> void:
-	_ids.clear()
-	$Header/Companies.clear()
+	var ids: Array[String] = []
 	for id in state.equity.investments("player"):
-		if service.authorized(state, id):
-			_ids.append(id)
+		if service.authorized(state,id):
+			ids.append(String(id))
+	if ids != _managed_ids:
+		_managed_ids = ids
+		$Header/Companies.clear()
+		for id in ids:
 			$Header/Companies.add_item(state.equity.title(id))
-	if _ids.has(selected):
-		$Header/Companies.select(_ids.find(selected))
+	if _managed_ids.has(selected):
+		$Header/Companies.select(_managed_ids.find(selected))
 
 
 func _tab(index: int) -> void:
-	_choose(selected, index)
+	_choose(selected,index)
 
 
 func _register() -> void:
@@ -64,255 +88,651 @@ func _list_all() -> void:
 	_choose("")
 
 
+func _choose(key: String, tab: int = Section.OVERVIEW) -> void:
+	_clear_picker()
+	if key != selected:
+		alert_page = 0
+		_delivery_choice = &""
+	voyage_page = 0
+	voyage_filter = 0
+	_voyage_query = ""
+	super(key,tab)
+
+
+func open_request(request: TabletOpenRequest) -> void:
+	_clear_picker()
+	if request.subject != selected:
+		_delivery_choice = &""
+		_payout_choice = -1
+	selected = request.subject
+	asset = request.vessel
+	trip_target = request.trip
+	section = Section.VOYAGES if trip_target >= 0 else Section.ASSETS if not asset.is_empty() else Section.OVERVIEW
+	voyage_page = 0
+	voyage_filter = 0
+	_voyage_query = ""
+	mode = "enterprise"
+	clear_query()
+	cancel_pending()
+
+
+func uses_form_focus() -> bool:
+	var focus := get_viewport().gui_get_focus_owner()
+	return mode == "register" or not _picker_kind.is_empty() or (focus is LineEdit and is_ancestor_of(focus))
+
+
+func _focus_picker(root: Control, input: LineEdit) -> void:
+	if InputPrompt.last_device == InputPrompt.Device.JOY:
+		for node in root.find_children("*","Button",true,false):
+			if node is Button and not node.disabled and not node is OptionButton and node.is_visible_in_tree():
+				node.grab_focus()
+				return
+	input.grab_focus()
+
+
+func close_local_overlay() -> bool:
+	if pending:
+		cancel_pending()
+		return true
+	if not _picker_kind.is_empty():
+		_close_picker()
+		return true
+	if mode == "register":
+		_list_all()
+		return true
+	return false
+
+
 func _render() -> void:
 	_update_ids()
-	var detail := mode == "enterprise" and _ids.has(selected)
+	var detail := mode == "enterprise" and _managed_ids.has(selected)
 	if not detail and mode == "enterprise":
 		selected = ""
 		asset = ""
-	$Header/Companies.visible = detail and _ids.size() > 1
+	$Header/Companies.visible = detail and _managed_ids.size() > 1
 	$Header/Invite.visible = service.pending()
 	$Header/Register.visible = mode != "register"
 	$Header/List.visible = detail or mode == "register"
 	$Header/Filter.visible = not detail and mode != "register"
 	search.visible = $Header/Filter.visible
-	$Poster.visible = _ids.is_empty() and mode != "register"
-	$Form.visible = mode == "register"
+	$Poster.visible = _managed_ids.is_empty() and mode != "register"
+	_form.visible = mode == "register"
 	$Tabs.visible = detail
-	if detail:
-		for i in 5:
+	_picker_host.visible = detail and not _picker_kind.is_empty()
+	if _form.visible:
+		$Scroll.hide()
+		refresh_registration()
+	elif _picker_host.visible:
+		$Scroll.hide()
+		$Tabs.hide()
+		$Header.hide()
+		if _picker_kind == &"manager" and is_instance_valid(_manager_rows):
+			_render_manager_rows()
+	elif detail:
+		section = clampi(section,0,section_count()-1)
+		for i in section_count():
 			$Tabs.get_child(i).theme_type_variation = &"Active" if section == i else &""
-		_detail(service.company(state, selected))
-	elif mode != "register":
+		_detail(service.company(state,selected))
+	else:
 		_list()
 
 
 func _confirm(message: String, command: Callable) -> void:
-	super(message, command)
+	super(message,command)
 	$Tabs.hide()
-	$Form.hide()
+	_form.hide()
+	_picker_host.hide()
 
 
 func _preview_registration() -> void:
 	var amount := int(capital.value)
-	var title := company_name.text
+	var title := company_name.text.strip_edges()
+	var balance := state.credits
 	_confirm(
-		(
-			"登记「%s」 · 个人 %d → %d Cr，企业 0 → %d Cr，经理：你"
-			% [title, state.credits, state.credits - service.FEE - amount, amount]
-		),
-		service.register.bind(state, "player", title, amount, service.quote(state))
+		"确认登记「%s」\nISA 登记费 %d Cr · 注资 %d Cr\n个人余额 %d → %d Cr · 企业起始余额 %d Cr\n经理：你；直接持股 100%%"
+		% [title,service.FEE,amount,balance,balance-service.FEE-amount,amount],
+		service.register.bind(state,"player",title,amount,service.quote(state))
 	)
 
 
-func _alerts() -> void:
-	for alert in service.alerts(state, EnterpriseService.ALERT_SCAN_LIMIT):
-		var line := _row(main)
-		var vessel: ConvoyState = state.economy.fleet.ships[alert.ship]
-		var company_name_text := state.equity.title(alert.company)
-		var description := "%s · %s · %s" % [company_name_text, vessel.title, alert.status]
-		_button(line, description, _jump.bind("enterprise", alert.company, alert.ship, alert.trip))
+func _title(parent: Control, text: String) -> Label:
+	var heading := _note(parent,text,24)
+	heading.add_theme_color_override("font_color",Color("#acd8d2"))
+	return heading
+
+
+func _card(parent: Control, id := "") -> VBoxContainer:
+	var panel := PanelContainer.new()
+	if not id.is_empty(): panel.name = id
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#122631")
+	style.border_color = Color("#335462")
+	style.border_width_left = 2
+	style.border_width_bottom = 1
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+		style.set_content_margin(side,12.0 if side in [SIDE_LEFT,SIDE_RIGHT] else 8.0)
+	panel.add_theme_stylebox_override("panel",style)
+	parent.add_child(panel)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",6)
+	panel.add_child(stack)
+	return stack
+
+
+func _pages(container: HBoxContainer, current: int, total: int, count: int, nav: Callable) -> void:
+	_button(container,"上一页",nav.bind(-1)).disabled = current <= 0
+	_note(container,"%d / %d 页  ·  %d 项" % [current+1,total,count],18)
+	_button(container,"下一页",nav.bind(1)).disabled = current >= total-1
+
+
+func _step_alerts(step: int) -> void:
+	alert_page += step
+	_refresh()
+
+
+func _alerts(host: Control, company := "") -> void:
+	var alerts: Array[Dictionary] = service.alerts(state,EnterpriseService.ALERT_SCAN_LIMIT)
+	if not company.is_empty():
+		alerts.assign(alerts.filter(func(a: Dictionary) -> bool: return a.company==company))
+	if alerts.is_empty():
+		if not company.is_empty():
+			_note(host,"当前无需要处理的运输异常。",18)
+		return
+	var card := _card(host,"Alerts")
+	_title(card,"待处理经营提醒")
+	var pages := maxi(1,ceili(alerts.size()/float(PAGE_LENGTH)))
+	alert_page = clampi(alert_page,0,pages-1)
+	if pages > 1: _pages(_row(card),alert_page,pages,alerts.size(),_step_alerts)
+	for alert: Dictionary in alerts.slice(alert_page*PAGE_LENGTH,(alert_page+1)*PAGE_LENGTH):
+		var vessel: ConvoyState = state.economy.fleet.ships.get(alert.ship)
+		if not vessel: continue
+		var line := _row(card)
+		var nameplate := "%s · %s · %s" % [state.equity.title(alert.company),vessel.title,alert.status]
+		_button(line,nameplate,_jump.bind("enterprise",alert.company,alert.ship,alert.trip)).size_flags_horizontal = SIZE_EXPAND_FILL
 		var person: PersonState = state.people.get(alert.person)
-		if person != null and person.known and person.id != "player":
-			_button(line, "联系人 · " + person.title, _jump.bind("contacts", person.id))
+		if person and person.known and person.id != "player":
+			_button(line,"联系人 · "+person.title,_jump.bind("contacts",person.id))
 
 
 func _list() -> void:
-	var ids := []
-	if (
-		mode == "enterprise"
-		and query.is_empty()
-		and filter == 0
-		and not service.alerts(state, EnterpriseService.ALERT_SCAN_LIMIT).is_empty()
-	):
-		var summaries := VBoxContainer.new()
-		main.add_child(summaries)
-		var list_container := main
-		main = summaries
-		_alerts()
-		main = list_container
+	if query.is_empty() and filter == 0:
+		_alerts(main)
+	var ids: Array[String] = []
 	for id in state.equity.investments("player"):
-		var co := service.company(state, id)
-		if not co or (not query.is_empty() and not (co.title + str(id)).containsn(query)):
-			continue
-		if (
-			mode == "enterprise"
-			and ((filter == 1 and co.manager != "player") or (filter == 2 and co.manager == "player"))
-		):
-			continue
-		ids.append(id)
+		var co := service.company(state,id)
+		if not co or (not query.is_empty() and not (co.title+str(id)).containsn(query)): continue
+		if (filter == 1 and co.manager != "player") or (filter == 2 and co.manager == "player"): continue
+		ids.append(String(id))
 	if ids.is_empty():
-		_note(main, "暂无匹配的企业。注册企业后可组建舰队、任命经理，经营星际贸易。")
+		_note(main,"暂无匹配的企业。注册企业后可组建舰队、任命经理，经营星际贸易。")
 		return
-	var pages := ceili(ids.size() / 20.0)
-	offset = clampi(offset, 0, pages - 1)
-	var line := _row(main)
-	_button(line, "上一页", _page.bind(-1)).disabled = offset == 0
-	_note(line, "%d / %d · %d 家企业" % [offset + 1, pages, ids.size()])
-	_button(line, "下一页", _page.bind(1)).disabled = offset == pages - 1
-	for id in ids.slice(offset * 20, offset * 20 + 20):
-		var co := service.company(state, id)
+	var pages := ceili(ids.size()/20.0)
+	offset = clampi(offset,0,pages-1)
+	_pages(_row(main),offset,pages,ids.size(),_page)
+	for id in ids.slice(offset*20,(offset+1)*20):
+		var co := service.company(state,id)
 		var row := _row(main)
-		row.name = "Company_" + str(id).validate_node_name()
-		_note(
-			row,
-			(
-				"%s · %.2f%% · 出资 %d · 已收股息 %d Cr · 经理 %s"
-				% [
-					co.title,
-					state.equity.owners[id].player / 100.0,
-					co.contributed.player,
-					co.payouts.get("player", 0),
-					state.equity.title(co.manager)
-				]
-			)
-		)
-		_button(row, "星查查", _jump.bind("eye", id))
-		if service.authorized(state, id):
-			_button(row, "管理", _jump.bind("enterprise", id))
+		row.name = "Company_"+id.validate_node_name()
+		_note(row,"%s · %.2f%% · 出资 %d · 已收股息 %d Cr · 经理 %s" % [
+			co.title,state.equity.owners[id].player/100.0,co.contributed.get("player",0),
+			co.payouts.get("player",0),state.equity.title(co.manager)])
+		_button(row,"星查查",_jump.bind("eye",id))
+		if service.authorized(state,id):
+			_button(row,"管理",_jump.bind("enterprise",id))
 		else:
-			_button(row, "同比补资", _show_top_up.bind(co))
+			_button(row,"同比补资",_show_top_up.bind(co))
 
 
 func _detail(co: CompanyState) -> void:
-	_note(
-		main,
-		(
-			"%s   /   ICB 余额 %d Cr · 累计利润 %+d · 已派 %d · %s · %s"
-			% [
-				co.title,
-				state.ledger.cash(selected),
-				co.realized,
-				co.paid,
-				state.equity.title(co.manager),
-				service.POLICIES[co.policy]
-			]
+	var banner := _row(main)
+	banner.name = "CompanyHeading"
+	_title(banner,co.title+"  /  "+TABS[section])
+	match section:
+		Section.OVERVIEW: _overview(co)
+		Section.ASSETS: _assets(co)
+		Section.VOYAGES: _voyages(co)
+		Section.PEOPLE: _people(co)
+		Section.MONEY: _finance(co)
+		Section.POLICY: _policy(co)
+
+
+func _overview(co: CompanyState) -> void:
+	var summary := _card(main,"OverviewSummary")
+	_title(summary,"企业摘要")
+	_note(summary,"ICB 余额 %d Cr   ·   累计利润 %+d Cr   ·   已派股息 %d Cr" % [
+		state.ledger.cash(co.id),co.realized,co.paid])
+	_note(summary,"经理 %s   ·   方针 %s   ·   %s" % [
+		state.equity.title(co.manager),service.POLICIES[co.policy],co.status],18)
+	var fleet := service.assets(state,selected)
+	var underway := 0
+	var repair := 0
+	for ship: ConvoyState in fleet:
+		if ship.waiting_repair or ship.phase == ConvoyState.Phase.REBUILD: repair += 1
+		elif _on_voyage(ship): underway += 1
+	_note(summary,"货船 %d 艘 · 在途 %d · 等候 %d · 待修／重建 %d" % [
+		fleet.size(),underway,fleet.size()-underway-repair,repair],18)
+	var operations := _card(main,"OperatingLines")
+	_title(operations,"经营业务")
+	for business: Dictionary in OPERATIONS:
+		var row := _row(operations)
+		row.name = String(business.id)
+		_note(row,business.title,18)
+		_button(row,business.title+"资产",_tab.bind(business.assets))
+		_button(row,business.title+"航次",_tab.bind(business.voyages))
+	_alerts(main,selected)
+
+
+func _assets(co: CompanyState) -> void:
+	var fleet := service.assets(state,selected)
+	if not asset.is_empty():
+		_button(main,"查看企业全部资产",_choose.bind(selected,Section.ASSETS))
+	for ship: ConvoyState in fleet:
+		if not asset.is_empty() and asset != ship.id: continue
+		var card := _card(main,"Ship_"+str(ship.id).validate_node_name())
+		_title(card,ship.title+"  /  "+str(ship.id))
+		_note(card,"%s   ·   %s" % [ship.status,ship.route(state)])
+		_note(card,"船长：%s   ·   载量 %d / %d   ·   舰体 %d" % [
+			"未分配" if ship.captain.is_empty() else state.equity.title(ship.captain),ship.quantity,ship.capacity,ship.hp],18)
+		_button(card,"查看该船航次",_focus_voyages.bind(String(ship.id),-1))
+	if fleet.is_empty():
+		_note(main,"企业尚无货船。由实际经理管理购船和运营。")
+	elif not asset.is_empty() and not fleet.any(func(s: ConvoyState) -> bool: return s.id==asset):
+		_note(main,"目标货船已不属于当前企业，或当前已不存在。")
+	if co.manager != "player" or not asset.is_empty(): return
+	var purchase := _card(main,"ShipPurchase")
+	_title(purchase,"采购与交付")
+	_note(purchase,"公司账户 %d Cr · 标准货船价格 %d Cr · 已持有 %d / 3" % [
+		state.ledger.cash(co.id),service.PRICE,fleet.size()],18)
+	if state.ledger.cash(co.id) < service.PRICE:
+		_note(purchase,"余额不足：还需 %d Cr。可以查看报价，但不能完成购买。" % (service.PRICE-state.ledger.cash(co.id)),18)
+	var line := _row(purchase)
+	var delivery := _effective_delivery()
+	var location := "请选择交付井"
+	if delivery != &"":
+		var w := state.get_well(delivery)
+		location = "%s / %s" % [w.display_name,w.station_name]
+	_button(line,"选择交付井 · "+location,_show_delivery).name = "OpenDelivery"
+	var buy := _button(line,"标准货船 · %d 件 · %s Cr" % [service.CAP,"1,200" if service.PRICE == 1200 else str(service.PRICE)],_purchase.bind(co))
+	buy.disabled = delivery == &"" or fleet.size()>=3
+
+
+func _can_deliver(id: StringName) -> bool:
+	if service.has_method("can_deliver_to"): return service.call("can_deliver_to",state,id) == true
+	var well := state.get_well(id)
+	return well != null and well.primary() != null and well.primary().dockable and state.markets.has(well.station_id)
+
+
+func _effective_delivery() -> StringName:
+	if _delivery_choice != &"": return _delivery_choice if _can_deliver(_delivery_choice) else &""
+	if _can_deliver(state.current_well_id): return state.current_well_id
+	return &""
+
+
+func _picker_begin(kind: StringName, title: String) -> void:
+	_clear_picker()
+	var focus := get_viewport().gui_get_focus_owner()
+	_picker_return = get_path_to(focus) if focus and is_ancestor_of(focus) else NodePath()
+	_picker_kind = kind
+	var bar := _row(_picker_host)
+	_title(bar,title)
+	_button(bar,"返回",_close_picker)
+	_refresh()
+
+
+func _show_delivery() -> void:
+	_picker_begin(&"delivery","选择货船交付井")
+	var picker := EnterpriseDeliveryPicker.new()
+	picker.name = "DeliveryPicker"
+	picker.setup(state,_effective_delivery())
+	picker.destination_selected.connect(
+		func(id: StringName) -> void:
+			_delivery_choice = id
+			_close_picker()
+	)
+	_picker_host.add_child(picker)
+	_focus_picker(picker.rows,picker.search)
+
+
+func _clear_picker() -> void:
+	if not is_instance_valid(_picker_host): return
+	for child in _picker_host.get_children():
+		_picker_host.remove_child(child)
+		child.queue_free()
+	_picker_host.hide()
+	_picker_kind = &""
+
+
+func _close_picker() -> void:
+	var focus := _picker_return
+	_clear_picker()
+	_refresh()
+	var previous := get_node_or_null(focus) as Control if not focus.is_empty() else null
+	if previous and previous.is_visible_in_tree(): previous.grab_focus()
+
+
+func _focus_voyages(vessel: String, trip: int) -> void:
+	section = Section.VOYAGES
+	asset = vessel
+	trip_target = trip
+	voyage_page = 0
+	voyage_filter = 0
+	_voyage_query = ""
+	_refresh()
+
+
+func _filter_voyages(kind: int) -> void:
+	voyage_filter = kind
+	voyage_page = 0
+	_render_voyage_rows()
+
+
+func _step_voyages(step: int) -> void:
+	voyage_page += step
+	_render_voyage_rows()
+	for button in _voyage_rows.find_children("*","Button",true,false):
+		if not button.disabled:
+			button.grab_focus()
+			break
+
+
+func _on_voyage(ship: ConvoyState) -> bool:
+	return ship.phase in [ConvoyState.Phase.OUTBOUND,ConvoyState.Phase.JUMPING,ConvoyState.Phase.INBOUND]
+
+
+func _voyages(_co: CompanyState) -> void:
+	if not asset.is_empty():
+		_button(main,"查看全部航次",_choose.bind(selected,Section.VOYAGES))
+	if trip_target < 0:
+		var bar := _row(main)
+		var input := LineEdit.new()
+		input.name = "VoyageSearch"
+		input.placeholder_text = "搜索船名／船号、航线或货物"
+		input.size_flags_horizontal = SIZE_EXPAND_FILL
+		input.text = _voyage_query
+		bar.add_child(input)
+		input.text_changed.connect(func(q: String) -> void:
+			_voyage_query = q
+			voyage_page = 0
+			_render_voyage_rows()
 		)
-	)
-	var fleet := service.assets(state, selected)
-	if section == 1 and not asset.is_empty():
-		_button(main, "查看企业全部资产", _choose.bind(selected, 1))
-	if section in [0, 1]:
-		if fleet.is_empty():
-			_note(main, "空公司 · 请先补资或购买标准货船。")
-		for ship in fleet:
-			if section == 1 and not asset.is_empty() and asset != ship.id:
-				continue
-			_note(main, "%s · %s · %s" % [ship.title, ship.route(state), ship.status])
-			if section == 1:
-				if trip_target >= 0:
-					for entry in ship.history:
-						if entry.trip == trip_target:
-							_note_trip(entry, true)
-							break
-				for trip in ship.history:
-					if trip.trip != trip_target:
-						_note_trip(trip)
-		if co.manager == "player":
-			var row := _row(main)
-			picker = OptionButton.new()
-			for well: GravityWellDef in state.wells.values():
-				picker.add_item(well.display_name)
-				if well == state.current_well():
-					picker.select(picker.item_count - 1)
-			row.add_child(picker)
-			if _shipping_choice >= 0:
-				picker.select(_shipping_choice)
-			picker.item_selected.connect(func(index: int) -> void: _shipping_choice = index)
-			_button(row, "标准货船 · 8 件 · 1,200 Cr", _purchase.bind(co))
-		_button(main, "向企业补资", _show_top_up.bind(co))
-	if section == 2:
-		_note(main, "受托人不获股；报酬已含在运营费中。经理自动经营，只有控股者可任免。")
-		for id in ["player"] + service.CANDIDATES:
-			var p: PersonState = state.people[id]
-			var label := "撤回委托" if id == "player" else "委托给 %s · 风险偏好 %d · %s" % [p.title, p.risk, p.job]
-			var policy_index := 0 if p.risk < 35 else (2 if p.risk > 65 else 1)
-			_button(main, label, _confirm.bind(label + " / " + service.POLICIES[co.policy if id == "player" else policy_index], service.appoint.bind(state, "player", selected, id))).disabled = (
-				co.manager == id or (id != "player" and p.job != "待聘")
-			)
-		if co.manager == "player":
-			var row := _row(main)
-			for i in 3:
-				_button(
-					row,
-					service.POLICIES[i],
-					_execute.bind(service.policy.bind(state, "player", selected, i, co.expansion))
-				)
-			_button(
-				row,
-				"禁止受托扩张" if co.expansion else "允许受托扩张",
-				_execute.bind(service.policy.bind(state, "player", selected, co.policy, not co.expansion))
-			)
-	if section == 4:
-		for holder in state.equity.owners[selected]:
-			_note(main, "%s · %.2f%%" % [state.equity.title(holder), state.equity.owners[selected][holder] / 100.0])
-		_button(main, "原比例补资", _show_top_up.bind(co))
-		_button(main, "星查查", _jump.bind("eye", selected))
-	if section == 3:
-		_button(main, "向企业补资", _show_top_up.bind(co))
-		if co.manager == "player":
-			var cap := service.distributable(state, co)
-			_note(main, "可发 %d Cr · 每 10 周期一次 · 留存 %d Cr" % [cap, service.reserve(state, co)])
-			var row := _row(main)
-			var amount := _number(row)
-			amount.value = floori(cap * 0.3) if _payout_choice < 0 else _payout_choice
-			amount.value_changed.connect(func(value: float) -> void: _payout_choice = int(value))
-			_button(row, "预览派息", _pay.bind(co, amount))
+		var filters := OptionButton.new()
+		filters.name = "VoyageFilter"
+		for choice in ["全部航次","仅进行中","仅历史"]: filters.add_item(choice)
+		filters.select(voyage_filter)
+		filters.item_selected.connect(_filter_voyages)
+		bar.add_child(filters)
+	_voyage_rows = VBoxContainer.new()
+	_voyage_rows.name = "VoyageRows"
+	_voyage_rows.add_theme_constant_override("separation",8)
+	main.add_child(_voyage_rows)
+	_render_voyage_rows()
 
 
-func _note_trip(trip: Dictionary, highlighted: bool = false) -> void:
-	var commodity: CommodityDef = state.commodities.get(trip.item)
-	var title := commodity.display_name if commodity else "空载"
-	var label := _note(
-		main,
-		(
-			"%s#%d  %s → %s  /  %s ×%d · 采购 %d + 航费 %d · 卖款 %d · 重建 %d · 净 %+d Cr %s"
-			% [
-				"相关航次 · " if highlighted else "",
-				trip.trip,
-				state.wells[trip.from].display_name,
-				state.wells[trip.to].display_name,
-				title,
-				trip.qty,
-				trip.cost,
-				trip.fee,
-				trip.sale,
-				trip.repair,
-				trip.net,
-				"全损" if trip.loss else ""
-			]
-		),
-		18
+func _search_voyage(item: Dictionary, q: String) -> bool:
+	if q.is_empty(): return true
+	var ship: ConvoyState = item.ship
+	var entry: Dictionary = item.get("entry",{})
+	var origin: StringName = entry.get("from",ship.origin if not ship.origin.is_empty() else ship.well)
+	var destination: StringName = entry.get("to",ship.destination)
+	var commodity: StringName = entry.get("item",ship.commodity)
+	var good: CommodityDef = state.commodities.get(commodity)
+	var fields := "%s %s %s %s %s %s %s %s #%d" % [
+		ship.id,ship.title,origin,_well_name(origin),destination,_well_name(destination),commodity,
+		good.display_name if good else "空载",item.trip]
+	for part in q.split(" ",false):
+		if not fields.containsn(part): return false
+	return true
+
+
+func _render_voyage_rows() -> void:
+	for child in _voyage_rows.get_children():
+		_voyage_rows.remove_child(child)
+		child.queue_free()
+	if trip_target >= 0 and asset.is_empty():
+		_note(_voyage_rows,"航次号须配合船舶定位。可用筛选器查阅全部航次。")
+		return
+	var in_flight: Array[Dictionary] = []
+	var history: Array[Dictionary] = []
+	for ship: ConvoyState in service.assets(state,selected):
+		if not asset.is_empty() and asset != ship.id: continue
+		if _on_voyage(ship) and not ship.history.any(func(entry: Dictionary) -> bool: return int(entry.trip)==ship.trip):
+			in_flight.append({"ship":ship,"trip":ship.trip})
+		for trip: Dictionary in ship.history:
+			history.append({"ship":ship,"trip":int(trip.trip),"entry":trip})
+	history.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if a.ship.id == b.ship.id: return a.trip > b.trip
+		return String(a.ship.id) < String(b.ship.id))
+	if trip_target >= 0:
+		for item: Dictionary in history+in_flight:
+			if item.trip == trip_target:
+				_voyage_card(item,true)
+				return
+		_note(_voyage_rows,"该航次不再可查；可返回全部航次查看当前记录。")
+		return
+	var rows := []
+	if voyage_filter != 2: rows.append_array(in_flight)
+	if voyage_filter != 1: rows.append_array(history)
+	rows = rows.filter(func(item: Dictionary) -> bool: return _search_voyage(item,_voyage_query.strip_edges()))
+	if rows.is_empty():
+		_note(_voyage_rows,"没有符合筛选条件的航次。")
+		return
+	var pages := ceili(rows.size()/float(PAGE_LENGTH))
+	voyage_page = clampi(voyage_page,0,pages-1)
+	if pages > 1: _pages(_row(_voyage_rows),voyage_page,pages,rows.size(),_step_voyages)
+	for item: Dictionary in rows.slice(voyage_page*PAGE_LENGTH,(voyage_page+1)*PAGE_LENGTH):
+		_voyage_card(item)
+
+func _well_name(id: StringName) -> String:
+	var well := state.get_well(id)
+	return well.display_name if well else String(id)
+
+
+func _voyage_card(item: Dictionary, highlighted := false) -> void:
+	var ship: ConvoyState = item.ship
+	var card := _card(_voyage_rows,"Voyage_%s_%d" % [ship.id,item.trip])
+	var title := _title(card,("相关航次 · " if highlighted else "")+"#%d  /  %s" % [item.trip,ship.title])
+	if highlighted: title.modulate = Color("#efbb69")
+	if item.has("entry"):
+		var trip: Dictionary = item.entry
+		var commodity: CommodityDef = state.commodities.get(trip.item)
+		_note(card,"%s → %s · %s · %s ×%d" % [
+			_well_name(trip.from),_well_name(trip.to),"全损" if trip.loss else "已结算",
+			commodity.display_name if commodity else "空载",trip.qty])
+		_note(card,"采购 %d + 航费 %d · 卖款 %d · 重建 %d · 净 %+d Cr" % [
+			trip.cost,trip.fee,trip.sale,trip.repair,trip.net],18)
+	else:
+		_note(card,"进行中 · "+ship.route(state))
+		_note(card,"采购 %d + 已记航费 %d Cr · 尚未结算" % [ship.cost,ship.fee],18)
+
+
+func _people(co: CompanyState) -> void:
+	var roles := _card(main,"RoleRoster")
+	_title(roles,"在任经理")
+	var manager_title := state.equity.title(co.manager) if not co.manager.is_empty() else "暂缺经理"
+	_note(roles,manager_title+" · "+("本人亲管" if co.manager=="player" else "受托经营"),18)
+	_title(roles,"舰船岗位")
+	var fleet := service.assets(state,selected)
+	if fleet.is_empty(): _note(roles,"目前无舰船岗位。",18)
+	for ship: ConvoyState in fleet:
+		_note(roles,"%s · %s" % [ship.title,"船长未分配" if ship.captain.is_empty() else "船长 "+state.equity.title(ship.captain)],18)
+	if not _can_appoint(co):
+		_note(roles,"仅持股达到任免门槛的股东可提交任免。",18)
+		return
+	_button(roles,"选择经理候选人",_show_manager_picker).name = "OpenManagerPicker"
+	if co.manager != "player":
+		_button(roles,"收回管理",_confirm_manager.bind("player","由你重新担任经理"))
+
+
+func _can_appoint(co: CompanyState) -> bool:
+	return float(state.equity.owners.get(co.id,{}).get("player",0)) >= EquityGraph.TOTAL/2.0
+
+
+func _show_manager_picker() -> void:
+	_picker_begin(&"manager","经理候选人")
+	var panel := VBoxContainer.new()
+	panel.name = "ManagerPicker"
+	panel.size_flags_vertical = SIZE_EXPAND_FILL
+	_picker_host.add_child(panel)
+	var filters := _row(panel)
+	var input := LineEdit.new()
+	input.name = "ManagerSearch"
+	input.placeholder_text = "搜索姓名、身份或 ID"
+	input.size_flags_horizontal = SIZE_EXPAND_FILL
+	input.text = _manager_query
+	filters.add_child(input)
+	var kind := OptionButton.new()
+	kind.name = "ManagerFilter"
+	for label in ["全部候选","仅可委托","仅有职位冲突"]:
+		kind.add_item(label)
+	kind.select(_manager_filter)
+	filters.add_child(kind)
+	_manager_pager = _row(panel)
+	_manager_pager.name = "ManagerPager"
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.follow_focus = true
+	panel.add_child(scroll)
+	_manager_rows = VBoxContainer.new()
+	_manager_rows.name = "ManagerRows"
+	_manager_rows.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(_manager_rows)
+	input.text_changed.connect(func(q: String) -> void:
+		_manager_query = q
+		_manager_page = 0
+		_render_manager_rows()
 	)
-	if highlighted:
-		label.modulate = Color("#efbb69")
+	kind.item_selected.connect(func(index: int) -> void:
+		_manager_filter = index
+		_manager_page = 0
+		_render_manager_rows()
+	)
+	_render_manager_rows()
+	_focus_picker(_manager_rows,input)
+
+
+func _manager_conflict(candidate: PersonState, co: CompanyState) -> String:
+	if co.manager == candidate.id: return "已在本企业任职"
+	if not candidate.employer.is_empty(): return "已任职于 "+state.equity.title(candidate.employer)
+	if candidate.job != "待聘": return "当前岗位："+candidate.job
+	return ""
+
+
+func _render_manager_rows() -> void:
+	var focused := get_viewport().gui_get_focus_owner()
+	var path := _manager_rows.get_path_to(focused) if focused and _manager_rows.is_ancestor_of(focused) else NodePath()
+	for box in [_manager_rows,_manager_pager]:
+		for child in box.get_children():
+			box.remove_child(child)
+			child.queue_free()
+	var co := service.company(state,selected)
+	if not co: return
+	var ids: Array = service.call("manager_roster",state) if service.has_method("manager_roster") else service.CANDIDATES
+	var visible: Array[PersonState] = []
+	for id in ids:
+		var person: PersonState = state.people.get(id)
+		if not person or id == "player": continue
+		var conflict := _manager_conflict(person,co)
+		if (_manager_filter == 1 and not conflict.is_empty()) or (_manager_filter == 2 and conflict.is_empty()): continue
+		if not (person.title+" "+person.id+" "+person.job+" "+conflict).containsn(_manager_query.strip_edges()): continue
+		visible.append(person)
+	var pages := maxi(1,ceili(visible.size()/float(MANAGER_PAGE_LENGTH)))
+	_manager_page = clampi(_manager_page,0,pages-1)
+	_pages(_manager_pager,_manager_page,pages,visible.size(),_step_manager)
+	for person: PersonState in visible.slice(_manager_page*MANAGER_PAGE_LENGTH,(_manager_page+1)*MANAGER_PAGE_LENGTH):
+		var row := _row(_manager_rows)
+		row.name = "Candidate_"+person.id.validate_node_name()
+		var conflict := _manager_conflict(person,co)
+		_note(row,"%s · 风险偏好 %d · %s" % [person.title,person.risk,"可委托" if conflict.is_empty() else conflict],18)
+		var action := _button(row,"委托",_confirm_manager.bind(person.id,"委托给 "+person.title))
+		action.name = "Appoint"
+		action.disabled = not conflict.is_empty() or not _can_appoint(co)
+	if visible.is_empty(): _note(_manager_rows,"没有符合条件的候选人。",18)
+	if not path.is_empty():
+		var replacement := _manager_rows.get_node_or_null(path) as Button
+		if replacement and not replacement.disabled: replacement.grab_focus()
+		else: (_picker_host.find_child("ManagerSearch",true,false) as LineEdit).grab_focus()
+
+
+func _step_manager(step: int) -> void:
+	_manager_page += step
+	_render_manager_rows()
+	for b: Node in _manager_pager.get_children():
+		if b is Button and not b.disabled:
+			b.grab_focus()
+			break
+
+
+func _confirm_manager(id: String, prompt: String) -> void:
+	var co := service.company(state,selected)
+	if not co or not _can_appoint(co): return
+	var person: PersonState = state.people.get(id)
+	if not person: return
+	var policy_index := 0 if person.risk < 35 else (2 if person.risk > 65 else 1)
+	_confirm(prompt+" · 经营方针："+service.POLICIES[co.policy if id=="player" else policy_index],_appoint.bind(selected,id))
+
+
+func _appoint(company: String, person: String) -> Dictionary:
+	var result := service.appoint(state,"player",company,person)
+	if result.ok: _clear_picker()
+	return result
+
+
+func _finance(co: CompanyState) -> void:
+	var ledger := _card(main,"Ledger")
+	_title(ledger,"账户与直接股权")
+	_note(ledger,"个人余额 %d Cr · 企业余额 %d Cr · 已派股息 %d Cr" % [
+		state.credits,state.ledger.cash(co.id),co.paid])
+	for holder in state.equity.owners.get(co.id,{}):
+		_note(ledger,"%s · %.2f%%" % [state.equity.title(holder),state.equity.owners[co.id][holder]/100.0],18)
+	var line := _row(ledger)
+	if state.equity.owners.get(co.id,{}).has("player"):
+		_button(line,"同比补资",_show_top_up.bind(co))
+	_button(line,"星查查",_jump.bind("eye",co.id))
+	if co.manager != "player": return
+	var payout := _card(main,"Payout")
+	_title(payout,"按股派息")
+	var cap := service.distributable(state,co)
+	_note(payout,"可派 %d Cr · 留存 %d Cr · 每 10 周期一次" % [cap,service.reserve(state,co)],18)
+	var row := _row(payout)
+	var amount := _number(row)
+	amount.value = floori(cap*0.3) if _payout_choice < 0 else _payout_choice
+	amount.value_changed.connect(func(value: float) -> void: _payout_choice = int(value))
+	var action := _button(row,"预览派息",_pay.bind(co,amount))
+	action.disabled = cap <= 0
+
+
+func _policy(co: CompanyState) -> void:
+	var pane := _card(main,"OperatingPolicy")
+	_title(pane,"当前经营方针："+service.POLICIES[co.policy])
+	_note(pane,"受托自动扩张："+("允许" if co.expansion else "禁止"),18)
+	if co.manager != "player":
+		_note(pane,"当前由受托经理经营。控股者可从人事页提交收回管理。",18)
+		return
+	for i in service.POLICIES.size():
+		var value: String = service.POLICIES[i]
+		var button := _button(pane,value,_confirm.bind("改用「"+value+"」经营方针？",service.policy.bind(state,"player",co.id,i,co.expansion)))
+		button.disabled = co.policy == i
+	var permission := "禁止受托扩张" if co.expansion else "允许受托扩张"
+	_button(pane,permission,_confirm.bind(permission+"？",service.policy.bind(state,"player",co.id,co.policy,not co.expansion)))
 
 
 func _pay(co: CompanyState, amount: SpinBox) -> void:
-	_confirm(
-		(
-			"%s 按直接持股派息 %d Cr · 公司余额 %d → %d"
-			% [co.title, amount.value, state.ledger.cash(selected), state.ledger.cash(selected) - amount.value]
-		),
-		service.distribute.bind(state, "player", selected, int(amount.value), service.quote(state))
-	)
+	var units := int(amount.value)
+	_confirm("%s 按直接持股派息 %d Cr · 公司余额 %d → %d" % [
+		co.title,units,state.ledger.cash(co.id),state.ledger.cash(co.id)-units],
+		service.distribute.bind(state,"player",co.id,units,service.quote(state)))
 
 
 func _purchase(co: CompanyState) -> void:
-	var well: String = state.wells.keys()[picker.selected]
-	var cash := state.ledger.cash(selected)
+	var delivery := _effective_delivery()
+	if delivery.is_empty(): return
+	var cash := state.ledger.cash(co.id)
+	var well := state.get_well(delivery)
 	_confirm(
-		(
-			"%s 购买并持有标准货船，交付至 %s · 公司 %d → %d Cr，建议另留 %d Cr"
-			% [
-				co.title,
-				state.wells[well].display_name,
-				cash,
-				cash - service.PRICE,
-				service.working_capital(state, co.policy)
-			]
-		),
-		service.buy_ship.bind(state, "player", selected, well, service.quote(state))
+		"%s 购买标准货船 · 交付井 %s · 接收站 %s\n企业余额 %d → %d Cr · 建议另留周转金 %d Cr" % [
+			co.title,well.display_name,well.station_name,cash,cash-service.PRICE,service.working_capital(state,co.policy)],
+		service.buy_ship.bind(state,"player",co.id,String(delivery),service.quote(state))
 	)
 
 
@@ -322,36 +742,24 @@ func _show_top_up(co: CompanyState) -> void:
 	var step := 1
 	if co.contributed.size() > 1:
 		var a := int(co.contributed.player)
-		var total := a + int(co.contributed.xiaohu)
+		var total := a+int(co.contributed.get("xiaohu",0))
 		var b := total
 		while b > 0:
-			var mod := a % b
+			var mod := a%b
 			a = b
 			b = mod
-		step = total / maxi(1, a)
-	_note(main, co.title + " · 全体股东合计出资，须为 %d Cr 的整数倍。" % step)
+		step = total/maxi(1,a)
+	_note(main,co.title+" · 全体股东合计出资，须为 %d Cr 的整数倍。" % step)
 	var row := _row(main)
 	var amount := _number(row)
 	amount.step = step
 	amount.value = step
-	_button(row, "预览", _top_up.bind(co, amount))
-	_button(row, "取消", _choose.bind(selected, section))
+	_button(row,"预览",_top_up.bind(co,amount))
+	_button(row,"取消",_choose.bind(selected,section))
 
 
 func _top_up(co: CompanyState, amount: SpinBox) -> void:
-	var share := roundi(amount.value * state.equity.owners[co.id].player / EquityGraph.TOTAL)
-	_confirm(
-		(
-			"个人出资 %d，余额 %d → %d Cr · 合伙人出资 %d · %s 余额 %d → %d Cr"
-			% [
-				share,
-				state.credits,
-				state.credits - share,
-				amount.value - share,
-				co.title,
-				state.ledger.cash(co.id),
-				state.ledger.cash(co.id) + amount.value
-			]
-		),
-		service.top_up.bind(state, "player", co.id, int(amount.value), service.quote(state))
-	)
+	var share := roundi(amount.value*state.equity.owners[co.id].player/EquityGraph.TOTAL)
+	_confirm("个人出资 %d，余额 %d → %d Cr · 合伙人出资 %d · %s 余额 %d → %d Cr" % [
+		share,state.credits,state.credits-share,amount.value-share,co.title,state.ledger.cash(co.id),
+		state.ledger.cash(co.id)+amount.value],service.top_up.bind(state,"player",co.id,int(amount.value),service.quote(state)))

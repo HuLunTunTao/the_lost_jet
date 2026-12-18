@@ -14,7 +14,11 @@ const FIELDS := {
 		"asset",
 		"trip_target",
 		"_payout_choice",
-		"_shipping_choice"
+		"_delivery_choice",
+		"_voyage_query",
+		"alert_page",
+		"voyage_page",
+		"voyage_filter"
 	],
 	"contacts": ["selected", "query"],
 	"codex": ["mode","subject","category","query","filter_id","offset","anchor","section_offset","within","tag"],
@@ -85,6 +89,7 @@ static func resume(id: StringName, view: Control, data: Dictionary, fresh: bool)
 		elif id == &"enterprise":
 			view.company_name.text = data.draft
 			view.capital.value = data.capital
+			view.refresh_registration()
 	if view is StarmapPanel and data.has("map_zoom"):
 		view._zoom = data.map_zoom
 		view._zoom_target = view._zoom
@@ -111,7 +116,7 @@ static func back(view: Control) -> bool:
 		elif view.mode == "register":
 			view._list_all()
 		elif not view.asset.is_empty():
-			view._choose(view.selected, 1)
+			view._choose(view.selected, view.section if view is EnterprisePanel else 1)
 		elif not view.selected.is_empty():
 			view._choose("")
 		else:

@@ -709,6 +709,8 @@ func _back() -> void:
 		_cancel_move()
 	elif focus and dock.is_ancestor_of(focus):
 		_restore_focus(_dock_focus)
+	elif manager.active == &"enterprise" and get_active_app_node().close_local_overlay():
+		return
 	elif not manager.history.is_empty():
 		if not _travel(manager.history,manager.forward_history,true):
 			_show(TabletOpenRequest.new(&"home"))
@@ -805,7 +807,7 @@ func _paginate(step: int) -> void:
 		if view.selected.is_empty():
 			view._page(step)
 		else:
-			view._choose(view.selected, posmod(view.section + step, 5))
+			view._choose(view.selected, posmod(view.section + step, view.section_count()))
 	elif manager.active == &"home":
 		_turn(step)
 		_first(home)
@@ -912,6 +914,9 @@ func _input(event: InputEvent) -> void:
 	elif key == KEY_TAB and event.ctrl_pressed or joy == JOY_BUTTON_BACK:
 		_toggle("Tasks")
 	elif PlayerInputService.is_event_action(event, &"tablet"):
+		if key == KEY_TAB and manager.active == &"enterprise" and get_active_app_node().uses_form_focus():
+			# In a form, Tab is ordinary focus navigation; Esc backs out.
+			return
 		closed.emit()
 	elif key == KEY_N or joy == JOY_BUTTON_Y:
 		_toggle("Messages")

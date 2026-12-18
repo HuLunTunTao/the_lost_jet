@@ -113,7 +113,9 @@ func open(req: TabletOpenRequest) -> void:
 		view.apply_request(req)
 	if not req.subject.is_empty():
 		match id:
-			&"enterprise", &"contacts":
+			&"enterprise":
+				view.open_request(req)
+			&"contacts":
 				view.selected = req.subject
 				view.asset = req.vessel
 				view.section = 1 if not req.vessel.is_empty() else 0

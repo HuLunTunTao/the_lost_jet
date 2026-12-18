@@ -61,20 +61,29 @@ text = "概况"
 size_flags_horizontal = 3
 
 [node name="Tab1" type="Button" parent="Tabs"]
-text = "资产与航次"
+text = "资产"
 size_flags_horizontal = 3
 
 [node name="Tab2" type="Button" parent="Tabs"]
-text = "人事与方针"
+text = "航次"
 size_flags_horizontal = 3
 
 [node name="Tab3" type="Button" parent="Tabs"]
-text = "财务与分红"
+text = "人事"
 size_flags_horizontal = 3
 
 [node name="Tab4" type="Button" parent="Tabs"]
-text = "股权结构"
+text = "财务与股权"
 size_flags_horizontal = 3
+
+[node name="Tab5" type="Button" parent="Tabs"]
+text = "经营方针"
+size_flags_horizontal = 3
+
+[node name="PickerHost" type="VBoxContainer" parent="."]
+visible = false
+size_flags_vertical = 3
+theme_override_constants/separation = 10
 
 [node name="Feedback" type="Label" parent="."]
 text = ""
