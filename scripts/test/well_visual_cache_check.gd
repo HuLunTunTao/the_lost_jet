@@ -23,9 +23,34 @@ func _run() -> void:
 	root.add_child(renderer)
 	renderer.configure(data,Vector2i(1024,512))
 	check(Array(renderer.ids)==ids,"实际预览组件和解析层 ID 一致")
-	for n in renderer.get_node("Layers").get_children():
+	var sources := {}
+	for planet: WellPlanetDef in w.planets:
+		sources[planet.id] = planet
+	var materials := {}
+	for n: Node in renderer.get_node("Layers").get_children():
 		if n is SpacePlanet:
-			check(n.ocean_color == w.planets[0].appearance.ocean_color and n.animation_speed == 0,"预览冻结外观且复用战场参数")
+			var definition: WellPlanetDef = sources.get(n.get_meta("body_id"))
+			check(definition != null and n.ocean_color == definition.appearance.ocean_color and n.animation_speed == 0,"每颗行星按自身 ID 冻结实际外观")
+			check(not materials.has(n._owned_material()),"各预览实例材质独立")
+			materials[n._owned_material()] = true
+	var subject := w.planets[0]
+	var old_layout := WellPreviewRenderer._auto_layout(data,Vector2(1024,512))
+	var original_position := subject.position
+	var original_offset := subject.offset
+	var original_ocean := subject.appearance.ocean_color
+	subject.position += Vector2(24,36)
+	subject.offset += Vector2(50,62)
+	subject.appearance.ocean_color = Color.WEB_PURPLE
+	state.touch_appearance(w.well_id)
+	var moved := service.descriptor(id,&"preview")
+	var mapped := WellPreviewRenderer._auto_layout(moved,Vector2(1024,512))
+	check(service._slot(id,&"preview").key!=original_key and old_layout[subject.id].center!=mapped[subject.id].center,"移动和视差变化更新真实预览位置与键")
+	var edited_layer: Dictionary = moved.layers.filter(func(item: Dictionary) -> bool: return item.id==subject.id)[0]
+	check(edited_layer.position==subject.position and edited_layer.offset==subject.offset and edited_layer.look.ocean_color==subject.appearance.ocean_color,"预览保留位置、视差偏移与外观的各自来源")
+	subject.position = original_position
+	subject.offset = original_offset
+	subject.appearance.ocean_color = original_ocean
+	state.touch_appearance(w.well_id)
 	w.planets.reverse()
 	w.summary += " 变更"
 	service.invalidate(id,UniverseState.Change.INFO)

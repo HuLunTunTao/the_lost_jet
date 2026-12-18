@@ -84,7 +84,9 @@ static func shutdown() -> void:
 		_track_playback(player)
 		player.stop()
 		player.stream = null
-		if player.is_inside_tree():
+		# During SceneTree shutdown a player may already have exited
+		# while still owned by a parent that cannot remove children yet.
+		if player.get_parent():
 			player.queue_free()
 		else:
 			player.free()
@@ -133,7 +135,7 @@ static func _teardown_hum() -> void:
 	_track_playback(hum)
 	hum.stop()
 	hum.stream = null
-	if hum.is_inside_tree():
+	if hum.get_parent():
 		hum.queue_free()
 	else:
 		hum.free()

@@ -5,6 +5,7 @@ static func large() -> UniverseState:
 	var s := UniverseState.create_new()
 	for i in 200:
 		var w := GravityWellDef.new()
+		w.install_default_gate()
 		w.well_id = StringName("research_%03d" % i)
 		w.display_name = "勘探区 %03d" % i
 		w.map_position = Vector2((i % 20)*100.0,floori(i/20.0)*100.0)

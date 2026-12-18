@@ -3,6 +3,16 @@ extends Area2D
 
 ## 重力井外缘跃迁门：玩家飞入触发半径后可按 [F] 打开星图跳转相邻重力井。
 
+@export_group("世界身份")
+## 仅在可玩重力井中设定的实例 ID；模板留空。
+@export var entity_id: StringName
+## 玩家看到的正式名称。
+@export var display_name: String
+@export_group("知识库")
+## 实例独享的可选文案。
+@export var codex_notes: KnowledgeNotes
+
+@export_group("门与外观")
 ## 跃迁门触发半径（像素）。
 @export var gate_radius: float = 155.0
 ## 门环主色调。
@@ -29,12 +39,13 @@ func _ready() -> void:
 		shape_node.shape = circle
 		add_child(shape_node)
 	elif shape_node.shape is CircleShape2D:
+		shape_node.shape = shape_node.shape.duplicate()
 		(shape_node.shape as CircleShape2D).radius = gate_radius
 	_label = get_node_or_null("GateLabel") as Label
 	if _label == null:
 		_label = Label.new()
 		_label.name = "GateLabel"
-		_label.text = "星图跃迁门"
+		_label.text = display_name if not display_name.is_empty() else "星图跃迁门"
 		_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		# 标签避开门环顶部的机械天线，交互半径仍只覆盖中心通道。
 		var frame := get_node_or_null("Frame") as Sprite2D

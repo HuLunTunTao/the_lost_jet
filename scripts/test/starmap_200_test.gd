@@ -27,6 +27,7 @@ func _enter_tree() -> void:
 	var wells: Array[GravityWellDef] = []
 	for i in COUNT:
 		var well := GravityWellDef.new()
+		well.install_default_gate()
 		var x := i % COLUMNS
 		var y := floori(float(i) / COLUMNS)
 		well.well_id = StringName("well_%03d" % i)

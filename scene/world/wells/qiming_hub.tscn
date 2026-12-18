@@ -1,0 +1,115 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scene/ground/gravity_well_ground.tscn" id="Ground"]
+[ext_resource type="PackedScene" path="res://scene/vfx/planet.tscn" id="Planet"]
+[ext_resource type="PackedScene" path="res://scene/vfx/star.tscn" id="Star"]
+[ext_resource type="PackedScene" path="res://scene/entity/building/space_station.tscn" id="Station"]
+[ext_resource type="PackedScene" path="res://scene/entity/world/jump_gate.tscn" id="Gate"]
+[ext_resource type="Script" uid="uid://btyg0jmu5yp11" path="res://scripts/vfx/nebula_settings.gd" id="Nebula"]
+[ext_resource type="Script" uid="uid://ci815csflbu5d" path="res://scripts/rpg/well_visual_config.gd" id="Visual"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="Notes"]
+[ext_resource type="Script" path="res://scripts/rpg/well_initial_config.gd" id="Well"]
+
+[sub_resource type="Resource" id="Nebula"]
+script = ExtResource("Nebula")
+
+[sub_resource type="Resource" id="NotesPlanet"]
+script = ExtResource("Notes")
+summary = "向港区进近时，这颗行星是识别泊位方向的地标。"
+
+[sub_resource type="Resource" id="NotesStar"]
+script = ExtResource("Notes")
+summary = "港区船厂沿迎光的一侧排列，往来船只在它的光照下完成接驳。"
+
+[sub_resource type="Resource" id="NotesStation"]
+script = ExtResource("Notes")
+summary = "修理泊位、货运码头和商业中庭分区相接；步行通道通往站内柜台。"
+
+[sub_resource type="Resource" id="Visual"]
+script = ExtResource("Visual")
+icon_target_id = &"qiming_station"
+preview_focus_id = &"qiming_station"
+
+[sub_resource type="Resource" id="Settings"]
+script = ExtResource("Well")
+well_id = &"qiming_hub"
+display_name = "启明港"
+subtitle = "商业与创业枢纽"
+map_position = Vector2(240, 260)
+connected_wells = Array[StringName]([&"red_iron_belt", &"shattered_rim"])
+patrol_count = 2
+ambient_tint = Color(0.008, 0.027, 0.075, 1)
+nebula = SubResource("Nebula")
+summary = "成排的修理泊位围着恒星迎光的一侧，货船在矿区和边境之间中转。这里盛产算力芯片，矿锭和电池总有人收，是试跑第一趟贸易航线的好地方。"
+description = "启明综合空间站由船厂、货运码头与商业中庭逐段拼合。采购柜台面向远道而来的矿船，本地企业则把成箱的芯片与饮料送往外围站。巡逻船常驻港区，但不会替船主承担货价波动。"
+primary_station_id = &"qiming_station"
+visual = SubResource("Visual")
+
+[node name="QimingHub" instance=ExtResource("Ground")]
+initial_config = SubResource("Settings")
+
+[node name="PlanetParallax" parent="CelestialLayer" index="0"]
+scroll_offset = Vector2(-1050, 760)
+
+[node name="QimingPlanet" parent="CelestialLayer/PlanetParallax" instance=ExtResource("Planet")]
+entity_id = &"planet"
+display_name = "启明港行星"
+position = Vector2(0, 0)
+codex_notes = SubResource("NotesPlanet")
+body_diameter = 2600.0
+abyss_color = Color(0.02, 0.05, 0.16, 1.0)
+ocean_color = Color(0.07, 0.22, 0.48, 1.0)
+coast_color = Color(0.14, 0.48, 0.42, 1.0)
+land_color = Color(0.25, 0.52, 0.22, 1.0)
+highland_color = Color(0.55, 0.50, 0.32, 1.0)
+ice_color = Color(0.86, 0.89, 0.92, 1.0)
+cloud_dark_color = Color(0.72, 0.76, 0.84, 1.0)
+cloud_bright_color = Color(0.93, 0.95, 0.98, 1.0)
+atmosphere_inner_color = Color(0.35, 0.55, 0.95, 0.85)
+atmosphere_outer_color = Color(0.35, 0.55, 0.95, 0.2)
+cloud_cover = 0.22
+cloud_shadows = false
+pixel_cells = 150.0
+surface_cells = 8
+surface_secondary = false
+animation_speed = 0.2
+sun_direction = Vector3(1.0, 0.2, -0.3)
+still_path = "res://resource/ui/starmap/qiming.png"
+
+[node name="StarParallax" parent="CelestialLayer" index="1"]
+scroll_offset = Vector2(2600, -1000)
+
+[node name="QimingStar" parent="CelestialLayer/StarParallax" instance=ExtResource("Star")]
+entity_id = &"star"
+display_name = "启明港恒星"
+position = Vector2(-1300, 1020)
+codex_notes = SubResource("NotesStar")
+body_diameter = 340.0
+dark_color = Color(1.0, 0.133, 0.0, 1.0)
+mid_color = Color(1.0, 0.467, 0.0, 1.0)
+bright_color = Color(1.0, 0.933, 0.0, 1.0)
+glow_color = Color(1.0, 0.55, 0.12, 1.0)
+corona_color = Color(1.0, 0.18, 0.02, 1.0)
+pixel_cells = 48.0
+noise_scale = 1.0
+color_bands = 6.0
+animation_speed = 0.2
+
+[node name="MainSpaceStation" parent="WorldObjects" instance=ExtResource("Station")]
+entity_id = &"qiming_station"
+display_name = "启明综合空间站"
+position = Vector2(-360, 0)
+codex_notes = SubResource("NotesStation")
+initial_company_id = &"qiming_commerce"
+walkable = true
+greeting = "欢迎回到启明港，泊位费已自动从信用点免收（试用期）。"
+team_id = 0
+invincible = true
+turret_invincible = true
+turret_infinite_ammo = true
+portal_print = false
+
+[node name="MainGate" parent="WorldObjects" instance=ExtResource("Gate")]
+entity_id = &"main_gate"
+display_name = "启明港星门"
+position = Vector2(1760, 0)

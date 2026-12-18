@@ -11,10 +11,15 @@ extends Resource
 ## 井内坐标。
 @export var position := Vector2(-360, 0)
 ## 实体场景；留空使用标准站。
-@export var scene: PackedScene
+@export_file("*.tscn") var scene_path: String
+var scene: PackedScene:
+	get:
+		if scene == null and not scene_path.is_empty():
+			scene = load(scene_path) as PackedScene
+		return scene
 ## 不含交互组件的站点图像。
 @export_file("*.png", "*.webp") var artwork_path := "res://resource/sprite/station/station_twin_tower.png"
-@export var artwork: Texture2D:
+var artwork: Texture2D:
 	get:
 		if artwork == null and not artwork_path.is_empty():
 			artwork = load(artwork_path) as Texture2D

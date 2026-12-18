@@ -1,0 +1,119 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scene/ground/gravity_well_ground.tscn" id="Ground"]
+[ext_resource type="PackedScene" path="res://scene/vfx/planet.tscn" id="Planet"]
+[ext_resource type="PackedScene" path="res://scene/vfx/star.tscn" id="Star"]
+[ext_resource type="PackedScene" path="res://scene/entity/building/space_station.tscn" id="Station"]
+[ext_resource type="PackedScene" path="res://scene/entity/world/jump_gate.tscn" id="Gate"]
+[ext_resource type="Script" uid="uid://btyg0jmu5yp11" path="res://scripts/vfx/nebula_settings.gd" id="Nebula"]
+[ext_resource type="Script" uid="uid://ci815csflbu5d" path="res://scripts/rpg/well_visual_config.gd" id="Visual"]
+[ext_resource type="Script" path="res://scripts/rpg/knowledge/knowledge_notes.gd" id="Notes"]
+[ext_resource type="Script" path="res://scripts/rpg/well_initial_config.gd" id="Well"]
+
+[sub_resource type="Resource" id="Nebula"]
+script = ExtResource("Nebula")
+enabled = true
+tint = Color(0.5882353, 0.45490196, 1, 1)
+strength = 0.58
+cloud_scale = 0.8
+
+[sub_resource type="Resource" id="NotesPlanet"]
+script = ExtResource("Notes")
+summary = "暗紫色行星旁，旧港务设施依然是边境船队换货的落脚点。"
+
+[sub_resource type="Resource" id="NotesStar"]
+script = ExtResource("Notes")
+summary = "冷色星光照过外侧航道，进港船队循接驳站而非内圈码头整备。"
+
+[sub_resource type="Resource" id="NotesStation"]
+script = ExtResource("Notes")
+summary = "废弃的是旧港务体系，不是泊位。现在这里仍能接驳补给。"
+
+[sub_resource type="Resource" id="Visual"]
+script = ExtResource("Visual")
+icon_target_id = &"planet"
+preview_focus_id = &"planet"
+
+[sub_resource type="Resource" id="Settings"]
+script = ExtResource("Well")
+well_id = &"shattered_rim"
+display_name = "碎星边缘"
+subtitle = "法外灰色空域"
+map_position = Vector2(610, 385)
+connected_wells = Array[StringName]([&"qiming_hub", &"red_iron_belt"])
+danger_level = 2
+pirate_count = 3
+ambient_tint = Color(0.045, 0.012, 0.075, 1)
+nebula = SubResource("Nebula")
+summary = "暗紫色行星旁的旧接驳站仍有商贩经营，少见的日用品在这里比金属更容易卖出好价。离开星门后很难得到巡逻支援，接单前最好给回程留足余量。"
+description = "碎星边缘位于正规补给线的尽头。废弃港务设施被重新利用，零散船队将这里当作换货和整备点。市场波动比内圈更剧烈，许多经营者不愿公开货物的上游来源。"
+primary_station_id = &"shattered_outpost"
+visual = SubResource("Visual")
+
+[node name="ShatteredRim" instance=ExtResource("Ground")]
+initial_config = SubResource("Settings")
+
+[node name="PlanetParallax" parent="CelestialLayer" index="0"]
+scroll_offset = Vector2(200, -1200)
+
+[node name="ShatteredPlanet" parent="CelestialLayer/PlanetParallax" instance=ExtResource("Planet")]
+entity_id = &"planet"
+display_name = "碎星边缘行星"
+position = Vector2(0, 0)
+codex_notes = SubResource("NotesPlanet")
+body_diameter = 3300.0
+abyss_color = Color(0.035, 0.025, 0.1, 1)
+ocean_color = Color(0.12, 0.07, 0.23, 1)
+coast_color = Color(0.28, 0.16, 0.38, 1)
+land_color = Color(0.43, 0.32, 0.48, 1)
+highland_color = Color(0.68, 0.6, 0.7, 1)
+ice_color = Color(0.86, 0.89, 0.92, 1.0)
+cloud_dark_color = Color(0.72, 0.76, 0.84, 1.0)
+cloud_bright_color = Color(0.93, 0.95, 0.98, 1.0)
+atmosphere_inner_color = Color(0.57, 0.32, 0.8, 0.65)
+atmosphere_outer_color = Color(0.57, 0.32, 0.8, 0.2)
+cloud_cover = 0.12
+cloud_shadows = false
+pixel_cells = 150.0
+surface_cells = 8
+surface_secondary = false
+animation_speed = 0.2
+sun_direction = Vector3(1.0, 0.2, -0.3)
+still_path = "res://resource/ui/starmap/rim.png"
+
+[node name="StarParallax" parent="CelestialLayer" index="1"]
+scroll_offset = Vector2(1900, 1100)
+
+[node name="ShatteredStar" parent="CelestialLayer/StarParallax" instance=ExtResource("Star")]
+entity_id = &"star"
+display_name = "碎星边缘恒星"
+position = Vector2(-500, -200)
+codex_notes = SubResource("NotesStar")
+body_diameter = 240.0
+dark_color = Color(0.08, 0.18, 0.7, 1)
+mid_color = Color(0.25, 0.52, 1, 1)
+bright_color = Color(0.78, 0.92, 1, 1)
+glow_color = Color(0.3, 0.5, 1, 1)
+corona_color = Color(0.38, 0.25, 0.95, 1)
+pixel_cells = 48.0
+noise_scale = 0.65
+color_bands = 8.0
+animation_speed = 0.2
+
+[node name="MainSpaceStation" parent="WorldObjects" instance=ExtResource("Station")]
+entity_id = &"shattered_outpost"
+display_name = "碎星废弃接驳站（黑市）"
+position = Vector2(-360, 0)
+codex_notes = SubResource("NotesStation")
+initial_company_id = &"shattered_freeport"
+greeting = "非登记频道接通：不问来路，只收信用点。奶茶原浆这里按克算。"
+team_id = 0
+invincible = true
+turret_invincible = true
+turret_infinite_ammo = true
+portal_print = false
+
+[node name="MainGate" parent="WorldObjects" instance=ExtResource("Gate")]
+entity_id = &"main_gate"
+display_name = "碎星边缘星门"
+position = Vector2(1760, 0)

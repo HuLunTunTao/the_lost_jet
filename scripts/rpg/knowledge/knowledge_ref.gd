@@ -1,10 +1,10 @@
 class_name KnowledgeRef
 extends RefCounted
 
-const KINDS := ["well","star","planet","station","company","person","faction","commodity","ship","weapon","lore","mechanic"]
+const KINDS := ["well","star","planet","station","gate","company","person","faction","commodity","ship","weapon","lore","mechanic"]
 
 static func key(kind: String, id: String, scope := "") -> String:
-	if kind not in KINDS or id.is_empty() or (kind in ["star","planet"]) != (not scope.is_empty()):
+	if kind not in KINDS or id.is_empty() or (kind in ["star","planet","gate"]) != (not scope.is_empty()):
 		return ""
 	return kind + "/" + (scope.uri_encode() + "/" if not scope.is_empty() else "") + id.uri_encode()
 

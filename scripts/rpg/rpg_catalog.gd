@@ -21,12 +21,45 @@ static func build_commodities() -> Dictionary:
 	return items
 
 
+const WORLD_CATALOG := "res://resource/rpg/knowledge/world_catalog.json"
+
+
+static func _world_rows() -> Array:
+	var rows: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORLD_CATALOG))
+	if not rows is Dictionary or rows.get("schema",0) != 2 or not rows.get("wells") is Array:
+		push_error("世界索引缺失或损坏，请重建: "+WORLD_CATALOG)
+		return []
+	return rows.wells
+
+
+static func scene_path_for(well_id: StringName) -> String:
+	for row: Dictionary in _world_rows():
+		if StringName(row.get("well_id","")) == well_id:
+			# A known official row without a scene must not be treated as a fixture.
+			return String(row.get("scene_path","")) if not String(row.get("scene_path","")).is_empty() else "res://scene/world/wells/__missing__.tscn"
+	return ""
+
+
 static func build_gravity_wells() -> Dictionary:
 	var wells := {}
-	for path: String in WorldCatalogPaths.WELLS:
-		var well := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GravityWellDef
+	for row: Dictionary in _world_rows():
+		var path := String(row.get("definition_path",""))
+		var expected := StringName(row.get("well_id",""))
+		if path.is_empty() or expected.is_empty():
+			push_error("世界索引条目缺少定义或井 ID")
+			continue
+		var well := ResourceLoader.load(path, "Resource", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as GravityWellDef
+		if not well or well.well_id != expected:
+			push_error("重力井定义不匹配: "+path)
+			continue
 		wells[well.well_id] = well
 	return wells
+
+static func _catalog_station(wells: Dictionary, id: StringName) -> WellStationDef:
+	for well: GravityWellDef in wells.values():
+		for station in well.stations:
+			if station.station_id == id: return station
+	return null
 
 
 static func build_markets(commodities: Dictionary, wells: Dictionary) -> Dictionary:
@@ -34,33 +67,39 @@ static func build_markets(commodities: Dictionary, wells: Dictionary) -> Diction
 
 	var qiming_m := StationMarketState.new()
 	qiming_m.station_id = &"qiming_station"
-	qiming_m.station_name = (wells[&"qiming_hub"] as GravityWellDef).station_name
-	qiming_m.company_id = &"qiming_commerce"
+	var qiming_m_station := _catalog_station(wells,qiming_m.station_id)
+	if qiming_m_station:
+		qiming_m.station_name = qiming_m_station.display_name
+		qiming_m.company_id = qiming_m_station.company_id
 	qiming_m.configure_entry(&"red_iron_ore", commodities[&"red_iron_ore"].base_price, 6, 18, 1.15)
 	qiming_m.configure_entry(&"fusion_cell", commodities[&"fusion_cell"].base_price, 5, 16, 1.18)
 	qiming_m.configure_entry(&"compute_chip", commodities[&"compute_chip"].base_price, 26, 14, 0.85)
 	qiming_m.configure_entry(&"synth_milk_tea", commodities[&"synth_milk_tea"].base_price, 22, 14, 0.88)
-	markets[qiming_m.station_id] = qiming_m
+	if qiming_m_station: markets[qiming_m.station_id] = qiming_m
 
 	var iron_m := StationMarketState.new()
 	iron_m.station_id = &"red_iron_station"
-	iron_m.station_name = (wells[&"red_iron_belt"] as GravityWellDef).station_name
-	iron_m.company_id = &"red_iron_mining"
+	var iron_m_station := _catalog_station(wells,iron_m.station_id)
+	if iron_m_station:
+		iron_m.station_name = iron_m_station.display_name
+		iron_m.company_id = iron_m_station.company_id
 	iron_m.configure_entry(&"red_iron_ore", commodities[&"red_iron_ore"].base_price, 24, 14, 0.86)
 	iron_m.configure_entry(&"fusion_cell", commodities[&"fusion_cell"].base_price, 22, 14, 0.88)
 	iron_m.configure_entry(&"compute_chip", commodities[&"compute_chip"].base_price, 5, 16, 1.18)
 	iron_m.configure_entry(&"synth_milk_tea", commodities[&"synth_milk_tea"].base_price, 9, 14, 1.05)
-	markets[iron_m.station_id] = iron_m
+	if iron_m_station: markets[iron_m.station_id] = iron_m
 
 	var rim_m := StationMarketState.new()
 	rim_m.station_id = &"shattered_outpost"
-	rim_m.station_name = (wells[&"shattered_rim"] as GravityWellDef).station_name
-	rim_m.company_id = &"shattered_freeport"
+	var rim_m_station := _catalog_station(wells,rim_m.station_id)
+	if rim_m_station:
+		rim_m.station_name = rim_m_station.display_name
+		rim_m.company_id = rim_m_station.company_id
 	rim_m.configure_entry(&"red_iron_ore", commodities[&"red_iron_ore"].base_price, 12, 14, 1.0)
 	rim_m.configure_entry(&"fusion_cell", commodities[&"fusion_cell"].base_price, 10, 14, 1.05)
 	rim_m.configure_entry(&"compute_chip", commodities[&"compute_chip"].base_price, 7, 16, 1.12)
 	rim_m.configure_entry(&"synth_milk_tea", commodities[&"synth_milk_tea"].base_price, 3, 16, 1.28)
-	markets[rim_m.station_id] = rim_m
+	if rim_m_station: markets[rim_m.station_id] = rim_m
 
 	return markets
 

@@ -41,6 +41,10 @@ window/stretch/scale_mode="integer"
 
 save_resource_path_in_sorted_order=true
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/world_catalog/plugin.cfg")
+
 [global_group]
 
 plane="所有的飞机都放这里"

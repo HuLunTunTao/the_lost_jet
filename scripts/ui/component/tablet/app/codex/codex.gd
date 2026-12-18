@@ -179,7 +179,7 @@ func _visibility() -> void:
 
 func _media(r: Dictionary) -> void:
 	if not is_visible_in_tree(): return
-	image.visible = r.kind in ["well","star","planet","station","commodity","ship","weapon"]
+	image.visible = r.kind in ["well","star","planet","station","gate","commodity","ship","weapon"]
 	if image.visible: image.configure(state,r.key,visuals)
 
 func _pixel_em(requested: int) -> int:

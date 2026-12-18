@@ -156,6 +156,8 @@ func _draw() -> void:
 		var ratio := minf(frame.size.x/still.get_width(),frame.size.y/still.get_height())
 		var extent := still.get_size()*ratio
 		draw_texture_rect(still,Rect2(c-extent*0.5,extent),false)
+	elif kind == "gate":
+		_label(Vector2(14,54),"星门 · 航道设施",GOLD)
 	elif kind == "planet":
 		draw_circle(c,35.0*scale,BLUE.darkened(0.38),true,-1,true)
 		draw_arc(c,36.0*scale,2.8,5.7,32,BLUE,3.0*scale,true)

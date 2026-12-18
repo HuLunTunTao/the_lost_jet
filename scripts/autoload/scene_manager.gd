@@ -29,7 +29,33 @@ func request_quit(exit_code: int = 0) -> void:
 	var cleaned := await RuntimeCleanup.cleanup_tree(tree, self)
 	tree.quit(exit_code if cleaned or exit_code != 0 else 1)
 
-func change_scene(scene_name:String) ->void:
+func change_scene(scene_name: String) -> Error:
+	if scene_name == "gravity_well_ground":
+		return change_world_scene(RpgSession.ensure_state().current_well_id)
+	return _change_named_scene(scene_name)
+
+
+func change_world_scene(well_id: StringName, universe: UniverseState = null) -> Error:
+	if not universe: universe = RpgSession.ensure_state()
+	if not universe.get_well(well_id): return ERR_DOES_NOT_EXIST
+	var source := RpgCatalog.scene_path_for(well_id)
+	var packed := GRAVITY_WELL_GROUND
+	if not source.is_empty():
+		packed = load(source) as PackedScene
+		if not packed: return ERR_CANT_OPEN
+	var instance := packed.instantiate()
+	if not instance: return ERR_CANT_CREATE
+	var ground := instance as GravityWellGround
+	if not ground or (not source.is_empty() and (not ground.initial_config or ground.initial_config.well_id != well_id)):
+		instance.free()
+		push_error("重力井场景和目标不符: %s (%s)" % [source,well_id])
+		return ERR_INVALID_DATA
+	var result := get_tree().change_scene_to_node(instance)
+	if result != OK: instance.free()
+	return result
+
+
+func _change_named_scene(scene_name: String) -> Error:
 	var scene_to_load
 	match scene_name:
 		"start_page":
@@ -40,10 +66,8 @@ func change_scene(scene_name:String) ->void:
 			scene_to_load=multiplayer_connect_page
 		"recruitment_ground":
 			scene_to_load=RECRUITMENT_GROUND
-		"gravity_well_ground":
-			scene_to_load=GRAVITY_WELL_GROUND
 		"station_interior":
 			scene_to_load=STATION_INTERIOR
 
-	if scene_to_load != null :
-		get_tree().change_scene_to_packed(scene_to_load)
+	if scene_to_load == null: return ERR_DOES_NOT_EXIST
+	return get_tree().change_scene_to_packed(scene_to_load)

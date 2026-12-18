@@ -7,6 +7,28 @@ extends Building
 @onready var _hull: Sprite2D = $Hull
 @onready var _portal: Area2D = $Portal
 
+@export_group("世界身份")
+## 仅在可玩重力井中设定的实例 ID；模板留空。
+@export var entity_id: StringName
+## 玩家看到的正式名称。
+@export var display_name: String
+@export_group("知识库")
+## 实例独享的可选文案。
+@export var codex_notes: KnowledgeNotes
+
+@export_group("初始接驳与运营")
+## 新局运营公司；后续变化由会话保存。
+@export var initial_company_id: StringName
+## 是否允许接驳。
+@export var dockable: bool = true
+## 能否步行进入内部。
+@export var walkable: bool = false
+## 接驳后的欢迎文字。
+@export_multiline var greeting: String
+## 预览站外观的惰性图像路径。
+@export_file("*.png", "*.webp") var artwork_path: String = "res://resource/sprite/station/station_twin_tower.png"
+
+@export_group("运行设置")
 @export var portal_print: bool = true
 ## 到点自己回满 HP 并唤醒炮台。默认关，战场按站打开。
 @export var auto_restore: bool = false:

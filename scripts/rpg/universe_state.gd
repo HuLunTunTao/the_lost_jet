@@ -290,8 +290,13 @@ func reindex_world() -> PackedStringArray:
 		if not w or w.well_id != key or String(key).is_empty():
 			errors.append("%s.well_id" % key)
 			continue
-		if not w.map_position.is_finite() or not w.jump_gate_position.is_finite():
+		if not w.map_position.is_finite():
 			errors.append("%s.position" % key)
+		# Formal sources must supply exactly one gate. Pure data fixtures
+		# can opt into their own explicitly initialized gate.
+		var gate := w.main_gate()
+		if w.gates.size() > 1 or (gate and (gate.id.is_empty() or not gate.position.is_finite())):
+			errors.append("%s.gates" % key)
 		if w.danger_level < 0 or w.danger_level > 2:
 			errors.append("%s.danger_level" % key)
 		if w.controlling_faction_id != &"" and not factions.has(w.controlling_faction_id):

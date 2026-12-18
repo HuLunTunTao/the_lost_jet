@@ -43,8 +43,10 @@ func _run() -> void:
 	check(s.get_controlling_faction(wid).id==&"south" and p.get_node("%StationOperator/Value").text.contains("星穹物流"),"变更运营方只更新公司")
 	p._select_well(&"well_199")
 	check(p.get_node("%MainStation/Value").text.contains("无主站") and p.get_node("%ControlFaction/Value").text.contains("归属未定"),"空站无主标记")
+	var portrait := p.get_node("Layout/Side/Portrait") as FieldDiagram
+	check(portrait._visuals == p._visuals and portrait._preview_id == &"well_199","选中井由实际共用预览控件接管")
 	p.hide()
-	check(not p._visuals.is_processing() and not p._live,"隐藏不保留活跃预览")
+	check(not p._visuals.is_processing() and p._visuals._queue.is_empty() and portrait._visuals == null and portrait.still == null,"隐藏停机并释放预览订阅、待处理请求和显示纹理")
 	fixture.queue_free()
 	await process_frame
 	done("starmap_motion")

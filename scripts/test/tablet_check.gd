@@ -13,10 +13,13 @@ func _joy(button: JoyButton, pressed: bool = true) -> void:
 
 func _run() -> void:
 	var near := GravityWellDef.new()
+	near.install_default_gate()
 	near.connected_wells = [&"mid"]
 	var mid := GravityWellDef.new()
+	mid.install_default_gate()
 	mid.connected_wells = [&"near", &"far"]
 	var far := GravityWellDef.new()
+	far.install_default_gate()
 	far.connected_wells = [&"mid"]
 	var reach := StarmapReach.measure({&"near": near, &"mid": mid, &"far": far}, &"near")
 	check(reach.distance_to(&"near") == 0 and reach.distance_to(&"mid") == 1 and reach.distance_to(&"far") == 2, "航程按跳数计算")

@@ -4,8 +4,8 @@ extends RefCounted
 signal changed
 const ALIASES := preload("res://resource/rpg/knowledge/aliases.gd")
 const ARTICLES: KnowledgeArticles = preload("res://resource/rpg/knowledge/catalog.tres")
-const GROUPS := {"宇宙纪事":["lore"],"星域与天体":["well","star","planet","station"],"势力与人物":["faction","company","person"],"舰船与物品":["ship","weapon","commodity"],"舰长手册":["mechanic"]}
-const LABELS := {"well":"重力井","star":"恒星","planet":"行星","station":"站点","faction":"政治势力","company":"公司","person":"人物","commodity":"商品","ship":"舰船","weapon":"武器","lore":"背景档案","mechanic":"机制"}
+const GROUPS := {"宇宙纪事":["lore"],"星域与天体":["well","star","planet","station","gate"],"势力与人物":["faction","company","person"],"舰船与物品":["ship","weapon","commodity"],"舰长手册":["mechanic"]}
+const LABELS := {"well":"重力井","star":"恒星","planet":"行星","station":"站点","gate":"星门","faction":"政治势力","company":"公司","person":"人物","commodity":"商品","ship":"舰船","weapon":"武器","lore":"背景档案","mechanic":"机制"}
 var favorites: Array[String] = []
 var recent: Array[String] = []
 var builds := 0
@@ -96,6 +96,8 @@ func _ensure() -> void:
 			_put(KnowledgeRef.key("planet",p.id,w.well_id),p.display_name,"",p.codex_notes,w.well_id)
 		for p: WellStarDef in w.stars:
 			_put(KnowledgeRef.key("star",p.id,w.well_id),p.display_name,"",p.codex_notes,w.well_id)
+		for gate: WellGateDef in w.gates:
+			_put(KnowledgeRef.key("gate",gate.id,w.well_id),gate.display_name,"",gate.codex_notes,w.well_id)
 		for p: WellStationDef in w.stations:
 			_put(KnowledgeRef.key("station",p.station_id),p.display_name,"",p.codex_notes,w.well_id)
 	for f: WellFactionDef in s.factions.values(): _put(KnowledgeRef.key("faction",f.id),f.display_name,f.summary)
@@ -137,7 +139,11 @@ func _ensure() -> void:
 		if not str(r.scope).is_empty(): _edge(KnowledgeRef.key("well",r.scope),k,"包含","所属井")
 	for w: GravityWellDef in s.wells.values():
 		var wk := KnowledgeRef.key("well",w.well_id)
-		for adjacent in w.connected_wells: _edge(wk,KnowledgeRef.key("well",adjacent),"航道至","航道自")
+		for adjacent in w.connected_wells:
+			var destination := KnowledgeRef.key("well",adjacent)
+			_edge(wk,destination,"航道至","航道自")
+			for gate: WellGateDef in w.gates:
+				_edge(KnowledgeRef.key("gate",gate.id,w.well_id),destination,"相邻航道","相邻星门")
 		var faction := s.get_controlling_faction(w.well_id)
 		if faction: _edge(wk,KnowledgeRef.key("faction",faction.id),"控制势力","控制区域")
 		for st: WellStationDef in w.stations:
@@ -195,6 +201,11 @@ func entry(k: String) -> Dictionary:
 			var hops := _reach.distance_to(id)
 			r.facts["距当前位置"] = "%d 跳" % hops if hops >= 0 else "不连通"
 			if not w.description.is_empty(): r.sections.push_front({"id":"geography","title":"地理与产业","body":w.description})
+		"gate":
+			var owning_well := s.get_well(parts[1])
+			r.facts["所属井"] = owning_well.display_name
+			r.facts["相邻航道"] = owning_well.connected_wells.size()
+			r.facts["跃迁条件"] = "航道邻接不代表当前可跃迁；请查看实际舰船航程及星门状态。"
 		"station":
 			var st := s.get_station(id)
 			r.facts["接驳"] = "开放" if st.dockable else "未开放"

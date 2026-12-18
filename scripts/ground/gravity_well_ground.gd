@@ -18,6 +18,10 @@ const DOCK_ASSIST_RADIUS: float = 360.0
 const WELL_BOUNDARY_RADIUS: float = 2500.0
 const PIRATE_SALVAGE_CREDITS: int = 65
 
+@export_group("世界身份")
+## 此真实可玩场景的井身份、初始配置和知识库文案；通用程序化场景留空。
+@export var initial_config: WellInitialConfig
+
 @onready var _background: SpaceBackground = $BackgroundLayer/SpaceBackground
 @onready var _world_objects: Node2D = $WorldObjects
 @onready var _ships_root: Node2D = $Ships
@@ -54,18 +58,37 @@ var _modal_root: Control
 var _rescue_panel: PanelContainer
 var _rng := RandomNumberGenerator.new()
 var _developer_tools: Node
-var _traffic := ConvoyTraffic.new()
+var _traffic: ConvoyTraffic
 var _raid_btn: Button
 var _raid_target: StringName
 
 
-func _ready() -> void:
-	_rng.randomize()
+func _enter_tree() -> void:
+	var direct := RpgSession.state == null
 	_state = RpgSession.ensure_state()
+	if direct and initial_config:
+		_state.current_well_id = initial_config.well_id
+		_state.docked_station_id = &""
+		_state.last_well_entry_mode = &"jump_gate"
 	_well = _state.current_well()
-	if _well == null:
-		_state.current_well_id = &"qiming_hub"
-		_well = _state.current_well()
+	if not _well or (initial_config and initial_config.well_id != _state.current_well_id):
+		push_error("重力井场景与会话不匹配: %s (%s)" % [scene_file_path, _state.current_well_id])
+		_well = null
+		process_mode = Node.PROCESS_MODE_DISABLED
+		return
+	for node: Node in $WorldObjects.get_children():
+		if node is SpaceStation:
+			var station := _state.station_in(_well.well_id,node.entity_id)
+			if not station:
+				$WorldObjects.remove_child(node)
+				node.free()
+			else:
+				_prepare_station(node,station)
+
+
+func _ready() -> void:
+	if not _well: return
+	_rng.randomize()
 	# 调试面板只修改本次进入的副本，避免将临时配色写回区域目录。
 	nebula = _well.nebula.duplicate() as NebulaSettings if _well.nebula != null else NebulaSettings.new()
 	super._ready()
@@ -79,6 +102,7 @@ func _ready() -> void:
 		add_child(_developer_tools)
 	_spawn_wingmates()
 	_spawn_ambient_fleets()
+	_traffic = ConvoyTraffic.new()
 	_traffic.state = _state
 	_traffic.well = _well.well_id
 	_traffic.root = _ships_root
@@ -108,6 +132,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _state:
+		if _state.well_changed.is_connected(_on_well_changed): _state.well_changed.disconnect(_on_well_changed)
+		if _state.market_changed.is_connected(_refresh_overlay_text): _state.market_changed.disconnect(_refresh_overlay_text)
 	if PlayerInputService != null and PlayerInputService.input_device_changed.is_connected(_on_input_device_changed):
 		PlayerInputService.input_device_changed.disconnect(_on_input_device_changed)
 
@@ -293,49 +320,106 @@ func get_pirates() -> Array[Ship]:
 
 
 func _spawn_celestials() -> void:
-	for is_planet: bool in [true, false]:
+	var existing := {}
+	for layer: Node in $CelestialLayer.get_children():
+		if not layer is Parallax2D: continue
+		for body: Node in layer.get_children():
+			if body is SpacePlanet or body is SpaceStar:
+				var id: StringName = body.get_meta("body_id",body.get("entity_id"))
+				var key := KnowledgeRef.key("planet" if body is SpacePlanet else "star",id,_well.well_id)
+				existing[key] = body
+	for is_planet: bool in [true,false]:
 		var defs: Array = _well.planets if is_planet else _well.stars
-		var template := $CelestialLayer/PlanetParallax if is_planet else $CelestialLayer/StarParallax
-		for i in defs.size():
-			var layer := template as Parallax2D if i == 0 else Parallax2D.new()
-			if i > 0:
-				layer.scroll_scale = template.scroll_scale
-				$CelestialLayer.add_child(layer)
-			var definition: Resource = defs[i]
+		var template := ($CelestialLayer/PlanetParallax if is_planet else $CelestialLayer/StarParallax) as Parallax2D
+		for definition: Resource in defs:
+			var key := KnowledgeRef.key("planet" if is_planet else "star",definition.id,_well.well_id)
+			var body := existing.get(key) as Node2D
+			var layer: Parallax2D
+			if body:
+				existing.erase(key)
+				layer = body.get_parent() as Parallax2D
+				if layer.scroll_offset != definition.offset and layer.get_child_count() > 1:
+					var separate := Parallax2D.new()
+					separate.scroll_scale = layer.scroll_scale
+					separate.set_meta("runtime_layer",true)
+					$CelestialLayer.add_child(separate)
+					body.reparent(separate,false)
+					layer = separate
+			else:
+				layer = template if template.get_child_count() == 0 else Parallax2D.new()
+				if layer != template:
+					layer.scroll_scale = template.scroll_scale
+					layer.set_meta("runtime_layer",true)
+					$CelestialLayer.add_child(layer)
+				body = WellBodies.instantiate_body(definition,false)
+				layer.add_child(body)
+			body.set_meta("body_id",definition.id)
+			body.position = definition.position
 			layer.scroll_offset = definition.offset
-			var node := WellBodies.instantiate_body(definition, false)
-			node.position = definition.position
-			layer.add_child(node)
+			if is_planet:
+				definition.appearance.apply_to(body)
+			else:
+				definition.apply_to(body)
+			body.body_diameter = definition.diameter
+	for leftover: Node in existing.values():
+		leftover.get_parent().remove_child(leftover)
+		leftover.queue_free()
+	for layer: Node in $CelestialLayer.get_children():
+		if layer.has_meta("runtime_layer") and layer.get_child_count() == 0:
+			$CelestialLayer.remove_child(layer)
+			layer.queue_free()
 
 
 func _spawn_station_and_gate() -> void:
-	for station in _well.stations:
-		_spawn_station(station)
-
-	_jump_gate = JUMP_GATE_SCENE.instantiate() as JumpGate
-	_jump_gate.name = "JumpGate"
+	for node: Node in _world_objects.get_children():
+		if node is SpaceStation:
+			_bind_station(node,_state.station_in(_well.well_id,node.entity_id))
+		elif node is JumpGate:
+			_jump_gate = node
+	for station: WellStationDef in _well.stations:
+		if not _station_nodes.has(station.station_id): _spawn_station(station)
+	if not _jump_gate:
+		_jump_gate = JUMP_GATE_SCENE.instantiate() as JumpGate
+		_jump_gate.name = "JumpGate"
+	var gate := _well.main_gate()
 	_jump_gate.position = _well.jump_gate_position
+	if gate:
+		_jump_gate.entity_id = gate.id
+		_jump_gate.display_name = gate.display_name
 	_jump_gate.ship_entered_gate.connect(_on_gate_entered)
 	_jump_gate.ship_exited_gate.connect(_on_gate_exited)
-	_world_objects.add_child(_jump_gate)
+	if not _jump_gate.get_parent(): _world_objects.add_child(_jump_gate)
 
 
-func _spawn_station(station: WellStationDef) -> void:
-	var scene := station.scene if station.scene else SPACE_STATION_SCENE
-	var entity := scene.instantiate() as SpaceStation
-	if not entity:
-		push_error("无效站点场景: %s" % station.station_id)
-		return
-	entity.name = "MainSpaceStation" if station.station_id == _well.primary_station_id else "Station_%s" % station.station_id
+func _prepare_station(entity: SpaceStation, station: WellStationDef) -> void:
+	entity.entity_id = station.station_id
+	entity.display_name = station.display_name
 	entity.position = station.position
 	entity.team_id = 0
 	entity.invincible = true
 	entity.turret_invincible = true
 	entity.turret_infinite_ammo = true
 	entity.portal_print = false
+
+
+func _spawn_station(station: WellStationDef) -> void:
+	var scene := station.scene if station.scene else SPACE_STATION_SCENE
+	var instance := scene.instantiate()
+	var entity := instance as SpaceStation
+	if not entity:
+		instance.free()
+		push_error("无效站点场景: %s" % station.station_id)
+		return
+	entity.name = "MainSpaceStation" if station.station_id == _well.primary_station_id else "Station_%s" % station.station_id
+	_prepare_station(entity,station)
+	_world_objects.add_child(entity)
+	_bind_station(entity,station)
+
+
+func _bind_station(entity: SpaceStation, station: WellStationDef) -> void:
+	if not station or _station_nodes.has(station.station_id): return
 	entity.ship_entered_portal.connect(_on_station_portal_entered.bind(station.station_id))
 	entity.ship_exited_portal.connect(_on_station_portal_exited.bind(station.station_id))
-	_world_objects.add_child(entity)
 
 	var station_tag := Label.new()
 	station_tag.name = "StationNameLabel"
@@ -354,22 +438,11 @@ func _spawn_station(station: WellStationDef) -> void:
 
 func _on_well_changed(wid: StringName, flags: int) -> void:
 	if wid != _well.well_id: return
-	if flags & (UniverseState.Change.ICON | UniverseState.Change.PREVIEW):
-		for layer in $CelestialLayer.get_children():
-			for body in layer.get_children():
-				if not body.has_meta("body_id"): continue
-				for planet in _well.planets:
-					if body is SpacePlanet and body.get_meta("body_id")==planet.id:
-						planet.appearance.apply_to(body)
-						body.body_diameter = planet.diameter
-						body.position = planet.position
-						layer.scroll_offset = planet.offset
-				for star in _well.stars:
-					if body is SpaceStar and body.get_meta("body_id")==star.id:
-						star.apply_to(body)
-						body.body_diameter = star.diameter
-						body.position = star.position
-						layer.scroll_offset = star.offset
+	if flags & (UniverseState.Change.ICON | UniverseState.Change.PREVIEW | UniverseState.Change.OBJECTS):
+		_spawn_celestials()
+		if _jump_gate:
+			_jump_gate.position = _well.jump_gate_position
+			_traffic.gate = _jump_gate.position
 	if not (flags & UniverseState.Change.OBJECTS): return
 	for id in _station_nodes.keys():
 		if _state.station_in(wid, id) == null:
@@ -390,6 +463,13 @@ func _on_well_changed(wid: StringName, flags: int) -> void:
 	for station in _well.stations:
 		if not _station_nodes.has(station.station_id):
 			_spawn_station(station)
+		else:
+			var node := _station_nodes[station.station_id] as SpaceStation
+			node.position = station.position
+			node.display_name = station.display_name
+			var label := node.get_node_or_null("StationNameLabel") as Label
+			if label: label.text = station.display_name
+	_station = _station_nodes.get(_well.primary_station_id)
 	if _station:
 		_traffic.port = _station.position
 		_traffic.set_process(true)
@@ -750,9 +830,17 @@ func _on_starmap_jump_requested(target_well_id: StringName) -> void:
 		_show_toast(JumpRules.caption(decision, reach.distance_to(target_well_id), hops))
 		return
 	_departing = true
+	var hp := _state.active_ship_hp
+	var armed := _state.weapons_armed
+	var ammo := _state.active_ship_weapon_ammo.duplicate()
 	_sync_ship_state_to_universe()
-	close_active_modal()
 	_departing = RpgSession.enter_gravity_well(target_well_id, &"jump_gate")
+	if not _departing:
+		_state.active_ship_hp = hp
+		_state.active_ship_weapon_ammo = ammo
+		_state.weapons_armed = armed
+		_show_toast("目标重力井无法载入")
+	# 成功时旧平板随旧场景自动脱树并还原时间；失败时保留原平板。
 
 
 func _on_pirate_died(_pirate: Ship) -> void:
@@ -840,7 +928,7 @@ class _SpaceGuideControl:
 		var zoom := _owner_ground._camera.zoom if _owner_ground._camera != null else Vector2.ONE
 		for id in _owner_ground._station_nodes:
 			_draw_target_indicator(_owner_ground._station_nodes[id], _owner_ground._state.get_station(id).display_name, Color(0.32, 0.9, 1.0, 0.92), cam_pos, zoom, view_size)
-		_draw_target_indicator(_owner_ground._jump_gate, "跃迁门", Color(1.0, 0.78, 0.26, 0.92), cam_pos, zoom, view_size)
+		_draw_target_indicator(_owner_ground._jump_gate, _owner_ground._jump_gate.display_name if _owner_ground._jump_gate and not _owner_ground._jump_gate.display_name.is_empty() else "跃迁门", Color(1.0, 0.78, 0.26, 0.92), cam_pos, zoom, view_size)
 
 	func _draw_target_indicator(
 			target: Node2D,

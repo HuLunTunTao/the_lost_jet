@@ -11,6 +11,18 @@ const BASE_CLOUD_ROTATION := 0.03
 const BASE_CLOUD_FLUCTUATION := 0.03
 const _DEFAULT_MAT: ShaderMaterial = preload("res://resource/shader/space/planet_material.tres")
 
+@export_group("世界身份")
+## 仅在可玩重力井中设定的实例 ID；模板留空。
+@export var entity_id: StringName
+## 玩家看到的正式名称。
+@export var display_name: String
+@export_group("知识库")
+## 实例独享的可选文案。
+@export var codex_notes: KnowledgeNotes
+
+## 图鉴静帧路径，玩法中不加载。
+@export_file("*.png", "*.webp") var still_path: String
+
 @export_group("大小")
 @export_range(64.0, 4000.0, 8.0, "or_greater", "suffix:px") var body_diameter: float = 720.0:
 	set(value):

@@ -159,7 +159,7 @@ func _run_all() -> void:
 
 	_Assert.keep(hub_ground.get_wingmates().size() == 1, "expected 1 recruited wingmate in GravityWellGround", _failures)
 	_Assert.keep(hub_ground.get_node_or_null("WorldObjects/PlayerWingEscort") is NpcEscort, "NpcEscort missing for recruited wingmate", _failures)
-	var main_station := hub_ground.get_node_or_null("WorldObjects/MainSpaceStation") as SpaceStation
+	var main_station := hub_ground._station_nodes.get(&"qiming_station") as SpaceStation
 	_Assert.keep(main_station != null and main_station.has_signal("ship_entered_portal"), "SpaceStation portal signal missing", _failures)
 
 	# 验证星门打开星图本质是打开平板并切至 starmap App：慢放世界、居中、3 节点全在画布内

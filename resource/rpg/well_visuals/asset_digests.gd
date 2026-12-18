@@ -1,7 +1,7 @@
 extends RefCounted
 
 # 由 tools/starmap_asset_digests.py 生成。
-const PIPELINE := "6508e507118570f429efc3e6f5772c8273fa403d0b0a4deec450f51f7df39859"
+const PIPELINE := "3ce4b8ca30909d66dd4138169df9fe19eb587a2955f802e1567096b2b9b389fa"
 const HASHES := {
 	"res://resource/shader/space/abstract3D.gdshader": "9a24a6f4292e498a60ea9e5afe41f5b3b0718478913d4411e55510fd7b650385",
 	"res://resource/shader/space/nebula_noise.tres": "39fb16e7385f22ae3a93e12da0251433cf0b2a71212106ac3b22b26f29b88a8f",
@@ -31,9 +31,9 @@ const HASHES := {
 	"res://scripts/vfx/laser_vfx_batch.gd": "e700e9ab996c46fd665646b12fa771db796edcda80a5bbb7b9af0e126079707e",
 	"res://scripts/vfx/melee_pulse.gd": "f1474cbfb12a0e9e2c47c8f5ea20ee681763a3ec8a35a230308f730360f9bfc4",
 	"res://scripts/vfx/nebula_settings.gd": "80f1b3f851aa86836ac3005afb8006fb58644752700fa9698b88a2301f735faf",
-	"res://scripts/vfx/planet.gd": "1fcf89d574caf52b8186901127c4f66b8fcef5268fb1e0537b70c4512e518213",
+	"res://scripts/vfx/planet.gd": "db965cb1753c9ec3df617b57fce7d7f88d87234753a42725a94d2956d5d7c754",
 	"res://scripts/vfx/space_background.gd": "ba019a9c2a8cc24256c7239118ac23cb4d8432c11ba7672ef0b66471db9b1102",
-	"res://scripts/vfx/star.gd": "1b528a1798d67fe94fd392aa5f3dbb38eb4fb3ce1932a81156068d9ecc777136",
-	"res://scripts/vfx/vfx_prewarm.gd": "f494299f5c3d3cd686122081cd1620b4e8e19f195bd963ec3daf048650de7183",
+	"res://scripts/vfx/star.gd": "cfc898fe1c845ffeccab680aafa2c47aad3baf0c5fbe9ab4776b7e8987eca9d9",
+	"res://scripts/vfx/vfx_prewarm.gd": "cd242c32c3b14347719bf9e81a44426fd4585eee2754ff3e6950b57073b9e768",
 	"res://scripts/vfx/vfx_prewarm_entry.gd": "4bcd1ec69af6395fd85d9026a970126def0b51cb32438725b01a52cb218cde4a"
 }

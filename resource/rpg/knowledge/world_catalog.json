@@ -1,36 +1,53 @@
 {
-  "keys": [
-    "planet/qiming_hub/planet",
-    "planet/red_iron_belt/planet",
-    "planet/shattered_rim/planet",
-    "star/qiming_hub/star",
-    "star/red_iron_belt/star",
-    "star/shattered_rim/star",
-    "station/qiming_station",
-    "station/red_iron_station",
-    "station/shattered_outpost",
-    "well/qiming_hub",
-    "well/red_iron_belt",
-    "well/shattered_rim"
-  ],
-  "schema": 1,
-  "sources": {
-    "scene/world/catalog/qiming_hub.tscn": "1ab06e509594c4df56a8a9914fbe6f4e3b7fa62d4e65c719fcfc6276611ac1b0",
-    "scene/world/catalog/red_iron_belt.tscn": "39495080eb9e03bc4f134171a9f08867cc56ad1726b2277d9045b0b470458857",
-    "scene/world/catalog/shattered_rim.tscn": "aaa0a328491c815c33ae0670157a81595f4f9683efce148918b1ff3f078781b6"
-  },
-  "wells": [
-    {
-      "definition": "res://resource/rpg/wells/qiming_hub.tres",
-      "id": "qiming_hub"
-    },
-    {
-      "definition": "res://resource/rpg/wells/red_iron_belt.tres",
-      "id": "red_iron_belt"
-    },
-    {
-      "definition": "res://resource/rpg/wells/shattered_rim.tres",
-      "id": "shattered_rim"
-    }
-  ]
+	"keys": [
+		"gate/qiming_hub/main_gate",
+		"gate/red_iron_belt/main_gate",
+		"gate/shattered_rim/main_gate",
+		"planet/qiming_hub/planet",
+		"planet/red_iron_belt/planet",
+		"planet/shattered_rim/planet",
+		"star/qiming_hub/star",
+		"star/red_iron_belt/star",
+		"star/shattered_rim/star",
+		"station/qiming_station",
+		"station/red_iron_station",
+		"station/shattered_outpost",
+		"well/qiming_hub",
+		"well/red_iron_belt",
+		"well/shattered_rim"
+	],
+	"required_paths": [
+		"res://resource/rpg/knowledge/world_catalog.json",
+		"res://resource/rpg/wells/qiming_hub.tres",
+		"res://resource/rpg/wells/red_iron_belt.tres",
+		"res://resource/rpg/wells/shattered_rim.tres",
+		"res://resource/sprite/station/station_twin_tower.png",
+		"res://resource/ui/starmap/iron.png",
+		"res://resource/ui/starmap/qiming.png",
+		"res://resource/ui/starmap/rim.png",
+		"res://scene/world/wells/qiming_hub.tscn",
+		"res://scene/world/wells/red_iron_belt.tscn",
+		"res://scene/world/wells/shattered_rim.tscn"
+	],
+	"schema": 2,
+	"wells": [
+		{
+			"definition_path": "res://resource/rpg/wells/qiming_hub.tres",
+			"dependency_digest": "77e077e8424d96209ec6de4005ab6a831b3e9dbbefeba3b54c3bd2fc4f0312dc",
+			"scene_path": "res://scene/world/wells/qiming_hub.tscn",
+			"well_id": "qiming_hub"
+		},
+		{
+			"definition_path": "res://resource/rpg/wells/red_iron_belt.tres",
+			"dependency_digest": "9870079e623a44f34ec1154d208456caca9835afee389cc60e87ea83d0741998",
+			"scene_path": "res://scene/world/wells/red_iron_belt.tscn",
+			"well_id": "red_iron_belt"
+		},
+		{
+			"definition_path": "res://resource/rpg/wells/shattered_rim.tres",
+			"dependency_digest": "d76ff7d63f5e8d62d5f3c815e779cd05551953f3cf7ffede2b35fa36739395ba",
+			"scene_path": "res://scene/world/wells/shattered_rim.tscn",
+			"well_id": "shattered_rim"
+		}
+	]
 }

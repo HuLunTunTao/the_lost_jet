@@ -7,9 +7,11 @@ func _loaded(paths: Array) -> int:
 	return n
 
 func _run() -> void:
-	var sources := ["res://scene/world/catalog/qiming_hub.tscn","res://scene/world/catalog/red_iron_belt.tscn","res://scene/world/catalog/shattered_rim.tscn"]
+	var sources := ["res://scene/world/wells/qiming_hub.tscn","res://scene/world/wells/red_iron_belt.tscn","res://scene/world/wells/shattered_rim.tscn"]
 	var art := ["res://resource/ui/starmap/qiming.png","res://resource/ui/starmap/iron.png","res://resource/ui/starmap/rim.png","res://resource/sprite/station/station_twin_tower.png"]
+	check(sources.all(func(path: String) -> bool: return ResourceLoader.exists(path,"PackedScene")),"冷启动检测使用实际可玩井场景")
 	var scenes_before := _loaded(sources)
+	check(scenes_before==0,"进入知识库前未缓存真实井场景")
 	var art_before := _loaded(art)
 	var s := KnowledgeFixtures.large()
 	var kb := s.knowledge()

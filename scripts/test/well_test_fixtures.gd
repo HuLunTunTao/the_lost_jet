@@ -6,6 +6,7 @@ static func chain() -> UniverseState:
 	state.universe_key = "fixture/jump-chain/v1"
 	for id: String in ["A","B","C","D","E","F","G","H","X","Y","Z"]:
 		var well := GravityWellDef.new()
+		well.install_default_gate()
 		well.well_id = StringName(id)
 		well.display_name = id
 		well.map_position = Vector2(id.unicode_at(0)-65,0)
@@ -59,6 +60,7 @@ static func multi() -> UniverseState:
 		m.configure_entry(cid, 20, 8, 8)
 	state.markets[port.station_id] = m
 	var empty := GravityWellDef.new()
+	empty.install_default_gate()
 	empty.well_id = &"empty"
 	empty.display_name = "空井"
 	empty.connected_wells.append(w.well_id)

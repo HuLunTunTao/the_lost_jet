@@ -18,7 +18,7 @@ extends Resource
 @export var appearance := PlanetAppearance.new()
 ## 该主体的发布静帧，未烘焙时可作为占位。
 @export_file("*.png", "*.webp") var still_path: String
-@export var still: Texture2D:
+var still: Texture2D:
 	get:
 		if still == null and not still_path.is_empty():
 			still = load(still_path) as Texture2D

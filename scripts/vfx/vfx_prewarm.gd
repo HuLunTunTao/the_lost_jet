@@ -90,6 +90,9 @@ func _discover_scenes() -> Array[PackedScene]:
 
 
 func _scan_dir(path: String, found: Array[PackedScene]) -> void:
+	# The effects' own templates are discovered independently. Never
+	# load inherited playable wells while discovering warm-up targets.
+	if path == "res://scene/world/wells" or path.begins_with("res://scene/world/wells/"): return
 	var dir := DirAccess.open(path)
 	if dir == null:
 		return
