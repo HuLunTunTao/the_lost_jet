@@ -62,6 +62,25 @@ func _run_all() -> void:
 	station.trigger_interactable(&"npc_xingjian")
 	await process_frame
 	_Assert.keep(station.get("_active_modal") is DialoguePanel, "xingjian did not open DialoguePanel", _failures)
+	var dialogue := station.get("_active_modal") as DialoguePanel
+	if dialogue != null:
+		var dialogue_frame := dialogue.get_node("Frame") as Control
+		var dialogue_profile := dialogue.get_node("Frame/Layout/Columns/Profile") as Control
+		var dialogue_title := dialogue.get_node("Frame/Layout/Columns/Profile/Column/Title") as Label
+		var dialogue_body := dialogue.get_node("Frame/Layout/Columns/Content/Body") as Label
+		var dialogue_choices := dialogue.get_node("Frame/Layout/Columns/Content/Choices") as VBoxContainer
+		_Assert.keep(dialogue_frame.size.x >= 1700.0, "DialoguePanel should use a wider dialog frame", _failures)
+		_Assert.keep(dialogue_profile.size.x >= 360.0, "DialoguePanel should widen the profile card", _failures)
+		_Assert.keep(dialogue_title.get_theme_font_size("font_size") >= 23, "DialoguePanel profile text should be larger", _failures)
+		_Assert.keep(dialogue_body.get_theme_font_size("font_size") >= 26, "DialoguePanel body text should be larger", _failures)
+		var first_choice: Button = null
+		if dialogue_choices.get_child_count() > 0:
+			first_choice = dialogue_choices.get_child(0) as Button
+		_Assert.keep(
+			first_choice != null and first_choice.get_theme_font_size("font_size") >= 23,
+			"DialoguePanel choice text should be larger",
+			_failures
+		)
 	_Assert.keep(PlayerInputService.current_mode() == PlayerInputService.InputMode.UI_MODAL and PlayerInputService.top_modal() == &"dialogue", "DialoguePanel should push UI_MODAL dialogue", _failures)
 	# 验证多层模态栈：再压入 refit 后弹出 refit 仍保持 UI_MODAL，弹出 dialogue 才恢复 STATION_WALK
 	PlayerInputService.push_modal(&"refit")

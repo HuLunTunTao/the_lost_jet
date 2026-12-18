@@ -4,6 +4,7 @@ extends Node2D
 ## 启明港 2D 俯视角空间站：三分区连通布局（机库停机坪 / 商业中庭与咖啡孵化器 / 酒馆佣兵吧台）。
 
 const AVATAR_SCENE: PackedScene = preload("res://scene/entity/rpg/station_avatar.tscn")
+const DIALOGUE_SCENE: PackedScene = preload("res://scene/ui/component/dialogue_panel.tscn")
 const RpgTopBar := preload("res://scripts/ui/hud/rpg_top_bar.gd")
 const UI_FONT: Font = preload("res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf")
 
@@ -499,7 +500,7 @@ func _open_news_board() -> void:
 
 
 func _open_lingyin_dialogue() -> void:
-	var dlg := DialoguePanel.new()
+	var dlg := DIALOGUE_SCENE.instantiate() as DialoguePanel
 	dlg.setup(
 		"小红",
 		"港区机库 · 首席改装娘",
@@ -543,7 +544,7 @@ func _open_xingjian_dialogue() -> void:
 	else:
 		body = "原型机已经在冒蓝烟……我是说进入热测试阶段了！等星网股交所开放，一定请你当第一位天使投资人！"
 	choices.append({"text": "回头再聊", "callback": Callable(self, "close_active_modal")})
-	var dlg := DialoguePanel.new()
+	var dlg := DIALOGUE_SCENE.instantiate() as DialoguePanel
 	dlg.setup(
 		"小明",
 		"星见动力 · 种子轮创始人",
@@ -591,7 +592,7 @@ func _open_ajiu_dialogue() -> void:
 	if not _state.equity.revealed:
 		choices.append({"text":"购买离岸代持档案 · 150 Cr", "callback":_buy_intel})
 	choices.append({"text": "先去喝一杯", "callback": Callable(self, "close_active_modal")})
-	var dlg := DialoguePanel.new()
+	var dlg := DIALOGUE_SCENE.instantiate() as DialoguePanel
 	dlg.setup(
 		"小方",
 		"霓虹酒馆 · 悬赏与情报贩子",
@@ -637,7 +638,7 @@ func _open_bailu_dialogue() -> void:
 	else:
 		body = "合同生效中！放心登舰出港吧，我会在护航弧线上帮你盯着侧面冷枪——前提是别把船开进陨石堆里。"
 	choices.append({"text": "待会儿出港见", "callback": Callable(self, "close_active_modal")})
-	var dlg := DialoguePanel.new()
+	var dlg := DIALOGUE_SCENE.instantiate() as DialoguePanel
 	dlg.setup(
 		"小蓝",
 		"前大厂王牌试飞员 · 负债僚机",

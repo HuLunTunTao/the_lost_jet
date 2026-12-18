@@ -1,9 +1,8 @@
 class_name DialoguePanel
 extends Control
 
-## 二次元风格分支对话面板：左侧使用像素少女正面裁剪立绘卡片，右侧展示台词与分支按钮。
+## 二次元风格分支对话面板：左侧展示人物立绘与档案，右侧展示台词与分支按钮。
 
-const GIRL_SHEET: Texture2D = preload("res://resource/sprite/rpg/station_girl_sheet.png")
 const UI_FONT: Font = preload("res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf")
 
 var _speaker_name: String = ""
@@ -13,6 +12,17 @@ var _accent_color: Color = Color(0.4, 0.88, 1.0, 1.0)
 var _portrait_tint: Color = Color.WHITE
 var _body_text: String = ""
 var _choices: Array[Dictionary] = []
+
+@onready var _frame: PanelContainer = $Frame
+@onready var _profile: PanelContainer = $Frame/Layout/Columns/Profile
+@onready var _portrait: TextureRect = $Frame/Layout/Columns/Profile/Column/Portrait
+@onready var _name_label: Label = $Frame/Layout/Columns/Profile/Column/Name
+@onready var _title_label: Label = $Frame/Layout/Columns/Profile/Column/Title
+@onready var _mood_label: Label = $Frame/Layout/Columns/Profile/Column/Mood
+@onready var _body_label: Label = $Frame/Layout/Columns/Content/Body
+@onready var _choices_box: VBoxContainer = $Frame/Layout/Columns/Content/Choices
+@onready var _accent_line: ColorRect = $Frame/Layout/AccentLine
+@onready var _divider: ColorRect = $Frame/Layout/Columns/Divider
 
 
 func setup(
@@ -36,113 +46,95 @@ func setup(
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_apply_identity()
+	_apply_accent()
+	_build_choices()
+	_focus_first_choice.call_deferred()
 
-	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.02, 0.05, 0.65)
-	add_child(dim)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var frame := PanelContainer.new()
+func _apply_identity() -> void:
+	_name_label.text = _speaker_name
+	_title_label.text = _speaker_title
+	_mood_label.text = "[%s]" % _mood_tag
+	_mood_label.visible = not _mood_tag.is_empty()
+	_body_label.text = _body_text
+	_portrait.modulate = _portrait_tint
+
+
+func _apply_accent() -> void:
+	var frame_style := _frame.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	frame_style.border_color = _accent_color
+	_frame.add_theme_stylebox_override("panel", frame_style)
+	var profile_style := _profile.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	profile_style.border_color = _accent_color
+	_profile.add_theme_stylebox_override("panel", profile_style)
+	_accent_line.color = _accent_color
+	_divider.color = _accent_color.darkened(0.45)
+	_name_label.add_theme_color_override("font_color", _accent_color)
+
+
+func _build_choices() -> void:
+	for child in _choices_box.get_children():
+		child.queue_free()
+	for index in _choices.size():
+		var choice: Dictionary = _choices[index]
+		var button := Button.new()
+		button.name = "Choice%d" % index
+		button.text = String(choice.get("text", "继续"))
+		button.custom_minimum_size = Vector2(0.0, 62.0)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.clip_text = true
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.add_theme_font_override("font", UI_FONT)
+		button.add_theme_font_size_override("font_size", 25)
+		button.add_theme_color_override("font_color", Color(0.88, 0.92, 0.98, 1.0))
+		button.add_theme_color_override("font_hover_color", Color(1.0, 0.97, 0.90, 1.0))
+		button.add_theme_color_override("font_focus_color", Color(1.0, 0.97, 0.90, 1.0))
+		button.add_theme_color_override("font_pressed_color", Color(1.0, 0.97, 0.90, 1.0))
+		_style_choice(button)
+		var callback: Variant = choice.get("callback")
+		if callback is Callable:
+			button.pressed.connect(callback)
+		_choices_box.add_child(button)
+
+
+func _style_choice(button: Button) -> void:
+	var normal_bg := Color(0.068, 0.115, 0.18, 1.0)
+	button.add_theme_stylebox_override(
+		"normal", _choice_style(normal_bg, _accent_color.darkened(0.55), 1)
+	)
+	button.add_theme_stylebox_override(
+		"hover", _choice_style(normal_bg.lerp(_accent_color, 0.16), _accent_color, 2)
+	)
+	button.add_theme_stylebox_override(
+		"pressed", _choice_style(normal_bg.lerp(_accent_color, 0.26), _accent_color, 2)
+	)
+	var focus := StyleBoxFlat.new()
+	focus.draw_center = false
+	focus.set_border_width_all(2)
+	focus.border_color = _accent_color
+	focus.set_corner_radius_all(8)
+	button.add_theme_stylebox_override("focus", focus)
+
+
+func _choice_style(bg_color: Color, border_color: Color, left_width: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.07, 0.14, 0.96)
-	style.border_color = _accent_color
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(20)
-	frame.add_theme_stylebox_override("panel", style)
-	add_child(frame)
-	frame.anchor_left = 0.5
-	frame.anchor_right = 0.5
-	frame.anchor_top = 1.0
-	frame.anchor_bottom = 1.0
-	frame.offset_left = -540.0
-	frame.offset_right = 540.0
-	frame.offset_top = -420.0
-	frame.offset_bottom = -42.0
+	style.bg_color = bg_color
+	style.border_color = border_color
+	style.set_border_width_all(1)
+	style.border_width_left = left_width
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 22.0
+	style.content_margin_right = 18.0
+	style.content_margin_top = 10.0
+	style.content_margin_bottom = 10.0
+	return style
 
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 22)
-	frame.add_child(hbox)
 
-	var portrait_box := PanelContainer.new()
-	portrait_box.custom_minimum_size = Vector2(220.0, 0.0)
-	var pstyle := StyleBoxFlat.new()
-	pstyle.bg_color = Color(0.07, 0.11, 0.2, 0.95)
-	pstyle.border_color = _accent_color
-	pstyle.set_border_width_all(2)
-	pstyle.set_corner_radius_all(8)
-	pstyle.set_content_margin_all(12)
-	portrait_box.add_theme_stylebox_override("panel", pstyle)
-	hbox.add_child(portrait_box)
-
-	var pcol := VBoxContainer.new()
-	pcol.alignment = BoxContainer.ALIGNMENT_CENTER
-	pcol.add_theme_constant_override("separation", 8)
-	portrait_box.add_child(pcol)
-
-	var atlas := AtlasTexture.new()
-	atlas.atlas = GIRL_SHEET
-	atlas.region = Rect2(0.0, 0.0, 48.0, 48.0)
-
-	var portrait := TextureRect.new()
-	portrait.texture = atlas
-	portrait.custom_minimum_size = Vector2(168.0, 168.0)
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	portrait.modulate = _portrait_tint
-	pcol.add_child(portrait)
-
-	var name_lbl := Label.new()
-	name_lbl.text = _speaker_name
-	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_font_override("font", UI_FONT)
-	name_lbl.add_theme_font_size_override("font_size", 24)
-	name_lbl.add_theme_color_override("font_color", _accent_color)
-	pcol.add_child(name_lbl)
-
-	var title_lbl := Label.new()
-	title_lbl.text = _speaker_title
-	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title_lbl.add_theme_font_override("font", UI_FONT)
-	title_lbl.add_theme_font_size_override("font_size", 15)
-	title_lbl.add_theme_color_override("font_color", Color(0.76, 0.84, 0.94, 1.0))
-	pcol.add_child(title_lbl)
-
-	var mood_lbl := Label.new()
-	mood_lbl.text = "[%s]" % _mood_tag
-	mood_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mood_lbl.add_theme_font_override("font", UI_FONT)
-	mood_lbl.add_theme_font_size_override("font_size", 15)
-	mood_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.52, 1.0))
-	pcol.add_child(mood_lbl)
-
-	var right_col := VBoxContainer.new()
-	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_col.add_theme_constant_override("separation", 14)
-	hbox.add_child(right_col)
-
-	var body_lbl := Label.new()
-	body_lbl.text = _body_text
-	body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_lbl.add_theme_font_override("font", UI_FONT)
-	body_lbl.add_theme_font_size_override("font_size", 21)
-	body_lbl.add_theme_color_override("font_color", Color(0.94, 0.96, 1.0, 1.0))
-	right_col.add_child(body_lbl)
-
-	var choice_box := VBoxContainer.new()
-	choice_box.add_theme_constant_override("separation", 8)
-	right_col.add_child(choice_box)
-
-	for choice in _choices:
-		var btn := Button.new()
-		btn.text = String(choice.get("text", "继续"))
-		btn.custom_minimum_size = Vector2(0.0, 44.0)
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.add_theme_font_override("font", UI_FONT)
-		btn.add_theme_font_size_override("font_size", 19)
-		var cb: Variant = choice.get("callback")
-		if cb is Callable:
-			btn.pressed.connect(cb)
-		choice_box.add_child(btn)
+func _focus_first_choice() -> void:
+	if not is_inside_tree() or _choices_box.get_child_count() == 0:
+		return
+	var first := _choices_box.get_child(0) as Control
+	if first and first.is_visible_in_tree():
+		first.grab_focus()
