@@ -41,17 +41,16 @@ window/stretch/scale_mode="integer"
 
 save_resource_path_in_sorted_order=true
 
+[global_group]
+
+plane="所有的飞机都放这里"
+
 [gui]
 
 fonts/dynamic_fonts/use_oversampling=false
 theme/default_font_antialiasing=0
 theme/default_font_hinting=0
 theme/default_font_subpixel_positioning=0
-theme/default_font_generate_mipmaps=false
-
-[global_group]
-
-plane="所有的飞机都放这里"
 
 [input]
 
