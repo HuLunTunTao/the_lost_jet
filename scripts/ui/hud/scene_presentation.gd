@@ -132,6 +132,14 @@ func current_kicker() -> String:
 	return _kicker.text if _kicker != null else ""
 
 
+func covers_screen() -> bool:
+	return _curtain != null and _curtain.visible and _curtain.modulate.a > 0.01 and _curtain.mouse_filter == Control.MOUSE_FILTER_STOP
+
+
+func holds_arrival_toast() -> bool:
+	return _defer_toast
+
+
 func _release_pointer(generation: int) -> void:
 	if generation != _generation:
 		return
@@ -157,7 +165,10 @@ func _hide_card(generation: int) -> void:
 func _process(delta: float) -> void:
 	if _motion == null or not _motion.is_valid():
 		return
-	_motion.custom_step(minf(delta, MAX_STEP))
+	var scale := Engine.time_scale
+	# 平板把 time_scale 降到 0.2。幕布按真实时间走，避免地名卡和延迟提示被拖慢约五倍。
+	var real_delta := delta / scale if scale > 0.0 else 0.0
+	_motion.custom_step(minf(real_delta, MAX_STEP))
 
 
 func _begin_motion() -> Tween:

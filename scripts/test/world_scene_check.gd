@@ -52,6 +52,8 @@ func _run() -> void:
 		check(SceneManager.presented_title()==RpgSession.state.current_well().display_name and SceneManager.presented_kicker()=="星门跃迁","进井地名 %s" % id)
 		var ground := await _ground(id)
 		check(ground!=null and ground.scene_file_path==RpgCatalog.scene_path_for(id),"SceneManager 选择实际井场景")
+		if DisplayServer.get_name()=="headless" and ground!=null:
+			check(not SceneManager.presented_cover_blocks() and not SceneManager.presented_holds_toast() and ground._toast_label!=null and ground._toast_label.visible and "开关武器" in ground._toast_label.text,"headless 进井后撤幕并显示到达提示 %s" % id)
 	var port := session.current_well().station_id
 	check(RpgSession.dock_station(port),"接驳走原站内入口")
 	var stationed := session.get_station(port)
@@ -60,6 +62,9 @@ func _run() -> void:
 		if current_scene is StationInterior: break
 		await process_frame
 	check(current_scene is StationInterior and session.docked_station_id==port,"实际站内生成且站 ID 一致")
+	if DisplayServer.get_name()=="headless" and current_scene is StationInterior:
+		var interior := current_scene as StationInterior
+		check(not SceneManager.presented_cover_blocks() and not SceneManager.presented_holds_toast() and interior._toast_label!=null and interior._toast_label.visible and "走动" in interior._toast_label.text,"headless 进站后撤幕并显示到达提示")
 	RpgSession.undock_to_well()
 	check(SceneManager.presented_kicker()=="离港" and SceneManager.presented_title()==session.current_well().display_name,"离港地名")
 	var leaving := await _ground(&"qiming_hub")

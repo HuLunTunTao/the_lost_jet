@@ -33,8 +33,9 @@ func reset() -> void:
 
 
 func start_new_session(start_docked: bool = true) -> void:
-	var next := UniverseState.create_new()
+	# 先把黑幕交到屏幕上，新局的商品、市场和配装构建才不会卡在开始页。
 	SceneManager.begin_presented_change()
+	var next := UniverseState.create_new()
 	var result := SceneManager.change_scene("station_interior") if start_docked else SceneManager.change_world_scene(next.current_well_id,next)
 	if result != OK:
 		SceneManager.cancel_presented_change()

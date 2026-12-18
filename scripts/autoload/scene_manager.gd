@@ -46,6 +46,13 @@ func finish_presented_change(kicker: String, title: String, subtitle: String) ->
 	_presented_change = false
 	_hidden_scene = null
 	_presentation.prepare(kicker, title, subtitle)
+	# headless 主循环不调用 RenderingServer.draw()，frame_post_draw 永远不会来。
+	# 若继续等揭幕，幕布会停在全屏挡指针，到达提示也一直被扣住。
+	if not _can_present_frames():
+		_pending_reveal = -1
+		_covered_scene = null
+		_presentation.dismiss()
+		return
 	_pending_reveal = _reveal_id
 	_warm_frames = 0
 	if not RenderingServer.frame_post_draw.is_connected(_on_cover_presented):
@@ -70,6 +77,14 @@ func presented_title() -> String:
 
 func presented_kicker() -> String:
 	return _presentation.current_kicker()
+
+
+func presented_cover_blocks() -> bool:
+	return _presentation.covers_screen()
+
+
+func presented_holds_toast() -> bool:
+	return _presentation.holds_arrival_toast()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -183,8 +198,12 @@ func _restore_hidden_scene() -> void:
 	_covered_scene = null
 
 
+func _can_present_frames() -> bool:
+	return DisplayServer.get_name() != "headless"
+
+
 func _present_black_frame() -> void:
-	if DisplayServer.get_name() == "headless":
+	if not _can_present_frames():
 		return
 	RenderingServer.force_draw(true, 0.0)
 
