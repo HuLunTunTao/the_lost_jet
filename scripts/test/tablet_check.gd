@@ -51,6 +51,12 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	check(shell.active_app_id() == &"home", "首次进入桌面")
+	check(
+		shell.overlay_layer.layer > (shell.get_canvas_layer_node().layer if shell.get_canvas_layer_node() else 0),
+		"平板弹层使用更高的独立 CanvasLayer"
+	)
+	check(shell.overlay_clip.get_global_rect().is_equal_approx(shell.screen.get_global_rect()), "平板弹层裁切跟随屏幕")
+	check(shell.overlay_clip.theme == shell.theme, "平板弹层沿用平板主题")
 	check(shell.desktop.get_node("Grid").get_child_count() == 4 and shell.manager.definitions.has(&"codex"), "默认图标去重")
 	shell._menu(&"enterprise")
 	shell._action(&"Pin")
@@ -235,6 +241,7 @@ func _check_large_map() -> void:
 	layout.item_selected.emit(1)
 	check(panel._positions == mixed, "混合布局可重现")
 	var planet := canvas.get_node("WellBtn_well_000")
+	check(planet.z_index == 0, "星图图标不通过 z_index 跨出画布")
 	icons.button_pressed = false
 	check(not planet.get_node("Icon").visible and planet.get_node("Star").visible, "关闭图标恢复圆点")
 	icons.button_pressed = true

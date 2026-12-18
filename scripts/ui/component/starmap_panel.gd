@@ -47,6 +47,7 @@ const DANGER_COLORS := [Color("#70D6A3"), Color("#F2BA62"), Color("#F07167")]
 var _jump_btn: Button
 var _map_canvas: _StarmapCanvas
 var _well_buttons: Dictionary = {}
+var _drawn_well_order: Array[Button] = []
 var _bounds: Rect2
 var _positions: Dictionary
 var _zoom := 1.0
@@ -260,8 +261,7 @@ func _cancel_zoom() -> void:
 
 
 func _layout_well_content(wid: StringName, btn: Button) -> void:
-	var important := wid in [_selected_well_id,_state.current_well_id,_hover_id] or btn.has_focus()
-	btn.z_index = 1 if important else 0
+	var important := _is_well_important(wid, btn)
 	var caption := btn.get_node("Caption") as Label
 	caption.visible = important or _well_buttons.size() <= 12 or _zoom >= 2.5
 	var icon := btn.get_node("Icon") as TextureRect
@@ -300,8 +300,42 @@ func _layout_well_buttons() -> void:
 			_layout_well_content(wid, btn)
 			btn.position = center - btn.size * 0.5
 			if _show_icons: _visuals.request_icon(wid, 1 if wid == _state.current_well_id else 2)
+	_apply_well_draw_order()
 	_map_canvas.move_view()
 	_choose_motion()
+
+
+func _is_well_important(wid: StringName, btn: Button) -> bool:
+	return wid in [_selected_well_id,_state.current_well_id,_hover_id] or btn.has_focus()
+
+
+## z_index 在同一 CanvasLayer 内全局排序，星图只靠同级子节点顺序抬高重要井，
+## 叠放范围因此留在画布内部。
+func _apply_well_draw_order() -> void:
+	var normal: Array[Button] = []
+	var important: Array[Button] = []
+	for wid in _well_buttons:
+		var button := _well_buttons[wid] as Button
+		if _is_well_important(wid, button):
+			important.append(button)
+		else:
+			normal.append(button)
+	var desired: Array[Button] = []
+	desired.append_array(normal)
+	desired.append_array(important)
+	if desired.size() == _drawn_well_order.size():
+		var unchanged := true
+		for i in desired.size():
+			if desired[i] != _drawn_well_order[i]:
+				unchanged = false
+				break
+		if unchanged:
+			return
+	_drawn_well_order = desired
+	var first := _map_canvas.get_child_count() - desired.size()
+	for i in desired.size():
+		if desired[i].get_index() != first + i:
+			_map_canvas.move_child(desired[i], first + i)
 
 
 func _select_well(well_id: StringName) -> void:
@@ -388,6 +422,7 @@ func _hover(id: StringName) -> void:
 	_hover_id = id
 	for wid in [old,id]:
 		if _well_buttons.has(wid): _layout_well_content(wid,_well_buttons[wid])
+	_apply_well_draw_order()
 	_choose_motion()
 
 
@@ -427,6 +462,7 @@ func _refresh_selection() -> void:
 		button.get_node("Icon").modulate = Color.WHITE if can_reach(wid) else Color(0.43, 0.46, 0.5)
 		button.get_node("Caption").modulate = tint if tint != CLOSED else Color("96a7b0")
 		_layout_well_content(wid, button)
+	_apply_well_draw_order()
 	var capacity := "无限" if jump_range == StarmapReach.UNLIMITED else "%d 跳" % jump_range
 	$Layout/Chart/Header/Range.text = "跃迁航程   %s" % capacity
 	var distance := distance_to(target.well_id)

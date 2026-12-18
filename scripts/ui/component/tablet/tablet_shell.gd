@@ -24,10 +24,12 @@ const WALLS := [
 @onready var home := $TabletBezel/Screen/ScreenLayout/Workspace/ContentHost/Home
 @onready var desktop := $TabletBezel/Screen/ScreenLayout/Workspace/ContentHost/Home/Desktop/Top/Launcher
 @onready var widgets := $TabletBezel/Screen/ScreenLayout/Workspace/ContentHost/Home/Desktop/Top/Widgets
-@onready var overlay := $TabletBezel/Screen/Overlay
-@onready var menu := $TabletBezel/Screen/Overlay/Menu/Body
-@onready var inbox := $TabletBezel/Screen/Overlay/Messages/Body
-@onready var tasks := $TabletBezel/Screen/Overlay/Tasks/Body
+@onready var overlay_layer := $OverlayLayer
+@onready var overlay_clip := $OverlayLayer/Clip
+@onready var overlay := $OverlayLayer/Clip/Overlay
+@onready var menu := $OverlayLayer/Clip/Overlay/Menu/Body
+@onready var inbox := $OverlayLayer/Clip/Overlay/Messages/Body
+@onready var tasks := $OverlayLayer/Clip/Overlay/Tasks/Body
 
 var _state: UniverseState
 var _session: TabletSessionState
@@ -66,6 +68,11 @@ func setup(state: UniverseState, options: Dictionary = {}) -> void:
 func _ready() -> void:
 	_previous_scale = Engine.time_scale
 	Engine.time_scale = 0.2
+	_sync_overlay_layer()
+	screen.resized.connect(_sync_overlay_clip)
+	screen.item_rect_changed.connect(_sync_overlay_clip)
+	visibility_changed.connect(_sync_overlay_layer)
+	_sync_overlay_clip.call_deferred()
 	manager.setup(_state, content.get_node("AppHost"), _options)
 	manager.back_requested.connect(_back)
 	manager.forward_requested.connect(_forward)
@@ -114,6 +121,22 @@ func _ready() -> void:
 	)
 	_prompts(InputPrompt.last_device, InputPrompt.last_joy_style)
 	_enable_input.call_deferred()
+
+
+func _sync_overlay_layer() -> void:
+	# z_index 只在同一个 CanvasLayer 内排序；弹层放进更高一层，内容怎么设都不会盖过它。
+	var host := get_canvas_layer_node()
+	overlay_layer.layer = (host.layer if host else 0) + 1
+	overlay_layer.visible = is_visible_in_tree()
+	_sync_overlay_clip()
+
+
+func _sync_overlay_clip() -> void:
+	# CanvasLayer 不继承 Screen 的裁切，用跟随 Screen 矩形的 Control 补齐。
+	if not is_instance_valid(screen) or not is_instance_valid(overlay_clip):
+		return
+	overlay_clip.global_position = screen.global_position
+	overlay_clip.size = screen.size
 
 
 func _enable_input() -> void:
