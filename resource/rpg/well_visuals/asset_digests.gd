@@ -1,7 +1,7 @@
 extends RefCounted
 
 # 由 tools/starmap_asset_digests.py 生成。
-const PIPELINE := "4e4d2ee8f068ab33a0db853c170fd77468bc49fca95ca98dcc67a522e0002e19"
+const PIPELINE := "e3227215c486054416d1870f0b1ea75379e6a7831e7e48200f7979762de59801"
 const HASHES := {
 	"res://resource/shader/space/abstract3D.gdshader": "9a24a6f4292e498a60ea9e5afe41f5b3b0718478913d4411e55510fd7b650385",
 	"res://resource/shader/space/nebula_noise.tres": "39fb16e7385f22ae3a93e12da0251433cf0b2a71212106ac3b22b26f29b88a8f",
@@ -15,7 +15,7 @@ const HASHES := {
 	"res://resource/shader/ui/starmap_stars.gdshader": "f30e413e7fad313d9ae849236ce3c69575fc744e2a70eeed2cb7dfe6bf4c5a9e",
 	"res://resource/shader/ui/well_sky.gdshader": "31f1d23dda7af97fe39d55dd08103272d3c6040af3e097a523a4f045da85ae3f",
 	"res://resource/sprite/station/station_qiming_port.png": "7969bc8a5bd33ace1dd8e7f8808f540a17efb4bd683da67ada8e880c56d96918",
-	"res://resource/sprite/station/station_qiming_port_artwork.tres": "8d59718be2589014792a8661fd551816585bca663cb0c97cf318762ef45d162b",
+	"res://resource/sprite/station/station_qiming_port_artwork.tres": "fed752f0d54166402b8ba5b9095ccd7bd1bcbb0a3b624fb53ddbccfb17aa11b5",
 	"res://resource/sprite/station/station_twin_tower.png": "d0f784f77ccb9ced05f265c23785e12ceabb5534fa845cc3b73212f9e44933c9",
 	"res://scene/ui/component/starmap/well_preview_renderer.tscn": "cdb6231ff94480ae20b1e334faf107af53b721c1328a451ebf29620b97ce8ba1",
 	"res://scene/vfx/melee_pulse.tscn": "ae5e4a3dcd3e8c2be171541f7e06218ee775a38c2abe98fef8440800c9eac4f7",
@@ -26,7 +26,7 @@ const HASHES := {
 	"res://scripts/rpg/well_bodies.gd": "9023c0f3acf36e5ae37ecf928feb97bc7a940423b3aef2727c954c82f80ce548",
 	"res://scripts/rpg/well_snapshot.gd": "cbb5f0acc7243d974ff735c758dd1a1f704f8b0f52e291e186193df890517dab",
 	"res://scripts/rpg/well_star_def.gd": "2fb56ec41ca55e84838b378652b590969bf886b6121879e35d4de9422bbcc2f7",
-	"res://scripts/ui/component/well_preview_renderer.gd": "de889c0760b6f5cc0a95b0dfd0e40329999f4dae9776555f8a37c427c04a8d23",
+	"res://scripts/ui/component/well_preview_renderer.gd": "a852cda9c629d1534f24164b807093428658d52f0a87fe1b044eb5763b7d3ede",
 	"res://scripts/vfx/explosion_fx.gd": "63e237fefd7d4fdaac7d0e4aec4309df8f2d299ded52cd181065c45eaf98b942",
 	"res://scripts/vfx/explosion_sprite.gd": "1f02ab4bd344cf0a2680ebd75fa5672353c14d10cdf294946413645231b5acb9",
 	"res://scripts/vfx/explosion_variant_index.gd": "70a8174c8582d6db44c97e9170bfa9b76339d6b97deffb546898afc8379f9032",

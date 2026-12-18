@@ -35,7 +35,7 @@
 	"wells": [
 		{
 			"definition_path": "res://resource/rpg/wells/qiming_hub.tres",
-			"dependency_digest": "4837fca4e0b466e0d8f11f334be8cf588778782ee5966102980e4c04270d1402",
+			"dependency_digest": "88229ac4e3a0dce18617c231a3178cbd9008954e3355ce899742a68f43777812",
 			"scene_path": "res://scene/world/wells/qiming_hub.tscn",
 			"well_id": "qiming_hub"
 		},

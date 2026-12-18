@@ -16,6 +16,24 @@ func _run() -> void:
 	service.request_preview(id)
 	check(service._queue.size()==1,"重复请求合并")
 	var data := service.descriptor(id,&"preview")
+	var qiming := load("res://resource/rpg/wells/qiming_hub.tres") as GravityWellDef
+	var qiming_station := qiming.primary() as WellStationDef
+	var station_scene := load("res://scene/entity/building/qiming_port.tscn") as PackedScene
+	var station_node := station_scene.instantiate() as SpaceStation
+	var hull := station_node.get_node("Hull") as Sprite2D
+	var actual_size := hull.texture.get_size() * hull.scale * station_node.scale
+	var snapshot := WellSnapshot.resolve(qiming, &"preview")
+	var station_layer: Dictionary = snapshot.layers.filter(func(item: Dictionary) -> bool: return item.id == qiming_station.station_id)[0]
+	check(is_equal_approx(WellPreviewRenderer._screen_span(station_layer), maxf(actual_size.x, actual_size.y) * WellPreviewRenderer.CAMERA_ZOOM), "启明港预览尺寸与实际站体一致")
+	station_node.free()
+	var default_station := WellStationDef.new()
+	var default_scene := load("res://scene/entity/building/space_station.tscn") as PackedScene
+	var default_node := default_scene.instantiate() as SpaceStation
+	var default_hull := default_node.get_node("Hull") as Sprite2D
+	var default_size := default_hull.texture.get_size() * default_hull.scale * default_node.scale
+	var default_layer := {"kind": "station", "texture": default_station.artwork_path}
+	check(is_equal_approx(WellPreviewRenderer._screen_span(default_layer), maxf(default_size.x, default_size.y) * WellPreviewRenderer.CAMERA_ZOOM), "普通站预览尺寸与实际站体一致")
+	default_node.free()
 	var ids := []
 	for d in data.layers: ids.append(d.id)
 	check(ids.has(w.visual.preview_focus_id) and ids.has(w.station_id),"预览包含焦点与主站等井内实体")

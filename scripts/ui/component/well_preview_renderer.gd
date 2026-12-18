@@ -10,9 +10,6 @@ const STAR_PARALLAX := 0.03
 ## 与 project.godot 的视口、gravity_well_ground.tscn 的相机缩放一致。
 const VIEW_SIZE := Vector2(2200, 1200)
 const CAMERA_ZOOM := 0.85
-## space_station.tscn 根节点缩放。屏幕长边 = 贴图长边 × 此值 × 相机缩放。
-const STATION_WORLD_SCALE := 2.0
-
 var ids: Array[StringName] = []
 
 
@@ -67,11 +64,14 @@ static func _screen_delta(body: Dictionary, camera: Vector2) -> Vector2:
 
 static func _screen_span(body: Dictionary) -> float:
 	if String(body.get("kind", "")) == "station":
-		var long_side := 520.0
+		var long_side := 1040.0
 		var tex := load(String(body.get("texture", ""))) as Texture2D
 		if tex:
-			long_side = maxf(tex.get_width(), tex.get_height())
-		return long_side * STATION_WORLD_SCALE * CAMERA_ZOOM
+			# 素材元数据记录站体与 Hull 的缩放乘积；无标注时使用标准站比例。
+			var world_scale: Vector2 = tex.get_meta("artwork_world_scale", Vector2(0.7202216, 0.721763))
+			var world_size := tex.get_size() * world_scale.abs()
+			long_side = maxf(world_size.x, world_size.y)
+		return long_side * CAMERA_ZOOM
 	return maxf(float(body.get("diameter", 64.0)), 1.0) * CAMERA_ZOOM
 
 
