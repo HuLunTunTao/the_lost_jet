@@ -3,7 +3,7 @@ extends "res://scripts/test/enterprise_checks.gd"
 func _run() -> void:
 	var state := UniverseState.create_new()
 	var kb := state.knowledge()
-	var keys := ["qiming_hub", "red_iron_belt", "shattered_rim"]
+	var keys := ["qiming_hub", "red_iron_belt", "shattered_rim", "twin_tide", "amber_forge"]
 	for id: String in keys:
 		var well := state.get_well(id)
 		var key := KnowledgeRef.key("gate","main_gate",id)

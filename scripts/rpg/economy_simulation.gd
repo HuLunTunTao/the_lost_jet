@@ -3,6 +3,8 @@ extends RefCounted
 
 const PERIOD := 12
 const INDUSTRY := {
+	"tide_port":{"fusion_cell":-2,"synth_milk_tea":2},
+	"forge_station":{"red_iron_ore":-2,"fusion_cell":2,"synth_milk_tea":-1},
 	"qiming_station":{"compute_chip":3,"synth_milk_tea":3,"red_iron_ore":-2,"fusion_cell":-2},
 	"red_iron_station":{"red_iron_ore":4,"fusion_cell":3,"compute_chip":-2,"synth_milk_tea":-1},
 	"shattered_outpost":{"red_iron_ore":1,"synth_milk_tea":-2,"compute_chip":-1,"fusion_cell":-1}

@@ -12,15 +12,15 @@
 | [station_qiming_port.png](../resource/sprite/station/station_qiming_port.png) | 启明港专用空间站，透明背景 | 在用 · 启明港 | 用户提供 Gemini 图片 |
 | [station_twin_tower.png](../resource/sprite/station/station_twin_tower.png) | 双塔站体 | 在用 · 空间站主体 | OpenAI imagegen 重绘 |
 | [gate_cross.png](../resource/sprite/jump_gate/gate_cross.png) | 四向锚点，中央留有圆形传送区 | 备选 · 星门 | OpenAI imagegen，参考重绘版星门 |
-| [gate_hexagon.png](../resource/sprite/jump_gate/gate_hexagon.png) | 六边外框，中央留有圆形传送区 | 备选 · 星门 | OpenAI imagegen，参考重绘版星门 |
-| [gate_crescent.png](../resource/sprite/jump_gate/gate_crescent.png) | 双侧弯月，中央留有圆形传送区 | 备选 · 星门 | OpenAI imagegen，参考重绘版星门 |
+| [gate_hexagon.png](../resource/sprite/jump_gate/gate_hexagon.png) | 六边外框，中央留有圆形传送区 | 在用 · 琥珀炉 | OpenAI imagegen，参考重绘版星门 |
+| [gate_crescent.png](../resource/sprite/jump_gate/gate_crescent.png) | 双侧弯月，中央留有圆形传送区 | 在用 · 双潮湾 | OpenAI imagegen，参考重绘版星门 |
 | [gate_square.png](../resource/sprite/jump_gate/gate_square.png) | 方形框架，中央留有圆形传送区 | 备选 · 星门 | OpenAI imagegen，参考重绘版星门 |
 | [gate_trident.png](../resource/sprite/jump_gate/gate_trident.png) | 细长三翼，中央留有圆形传送区 | 备选 · 星门 | OpenAI imagegen，参考重绘版星门 |
-| [station_cross.png](../resource/sprite/station/station_cross.png) | 四向停靠臂 | 备选 · 空间站 | OpenAI imagegen，参考重绘版空间站 |
+| [station_cross.png](../resource/sprite/station/station_cross.png) | 四向停靠臂 | 在用 · 双潮湾 | OpenAI imagegen，参考重绘版空间站 |
 | [station_spine.png](../resource/sprite/station/station_spine.png) | 长轴模块站 | 备选 · 空间站 | OpenAI imagegen，参考重绘版空间站 |
 | [station_hexagon.png](../resource/sprite/station/station_hexagon.png) | 六边形堡垒站 | 备选 · 空间站 | OpenAI imagegen，参考重绘版空间站 |
 | [station_dockyard.png](../resource/sprite/station/station_dockyard.png) | 不对称工业站 | 备选 · 空间站 | OpenAI imagegen，参考重绘版空间站 |
-| [station_trident.png](../resource/sprite/station/station_trident.png) | 三翼指挥站 | 备选 · 空间站 | OpenAI imagegen，参考重绘版空间站 |
+| [station_trident.png](../resource/sprite/station/station_trident.png) | 三翼指挥站 | 在用 · 琥珀炉 | OpenAI imagegen，参考重绘版空间站 |
 | `sprite/station/station_turret.png` | 独立炮塔 | 站体挂点 | 用户提供，OpenAI ChatGPT，模型未记录，2026-09-05 |
 
 空间站与炮塔素材商用前需复核许可。

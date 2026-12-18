@@ -1,55 +1,89 @@
 {
 	"keys": [
+		"gate/amber_forge/main_gate",
 		"gate/qiming_hub/main_gate",
 		"gate/red_iron_belt/main_gate",
 		"gate/shattered_rim/main_gate",
+		"gate/twin_tide/main_gate",
+		"planet/amber_forge/planet",
 		"planet/qiming_hub/planet",
 		"planet/red_iron_belt/planet",
 		"planet/shattered_rim/planet",
+		"planet/twin_tide/frost",
+		"planet/twin_tide/planet",
+		"star/amber_forge/star",
 		"star/qiming_hub/star",
 		"star/red_iron_belt/star",
 		"star/shattered_rim/star",
+		"star/twin_tide/star",
+		"station/forge_station",
 		"station/qiming_station",
 		"station/red_iron_station",
 		"station/shattered_outpost",
+		"station/tide_port",
+		"well/amber_forge",
 		"well/qiming_hub",
 		"well/red_iron_belt",
-		"well/shattered_rim"
+		"well/shattered_rim",
+		"well/twin_tide"
 	],
 	"required_paths": [
 		"res://resource/rpg/knowledge/world_catalog.json",
+		"res://resource/rpg/wells/amber_forge.tres",
 		"res://resource/rpg/wells/qiming_hub.tres",
 		"res://resource/rpg/wells/red_iron_belt.tres",
 		"res://resource/rpg/wells/shattered_rim.tres",
+		"res://resource/rpg/wells/twin_tide.tres",
+		"res://resource/sprite/station/station_cross.png",
 		"res://resource/sprite/station/station_qiming_port_artwork.tres",
+		"res://resource/sprite/station/station_trident.png",
 		"res://resource/sprite/station/station_twin_tower.png",
+		"res://resource/ui/starmap/amber.png",
+		"res://resource/ui/starmap/ice.png",
 		"res://resource/ui/starmap/iron.png",
+		"res://resource/ui/starmap/jade.png",
 		"res://resource/ui/starmap/qiming.png",
 		"res://resource/ui/starmap/rim.png",
 		"res://scene/entity/building/qiming_port.tscn",
+		"res://scene/entity/building/station_cross.tscn",
+		"res://scene/entity/building/station_trident.tscn",
+		"res://scene/world/wells/amber_forge.tscn",
 		"res://scene/world/wells/qiming_hub.tscn",
 		"res://scene/world/wells/red_iron_belt.tscn",
-		"res://scene/world/wells/shattered_rim.tscn"
+		"res://scene/world/wells/shattered_rim.tscn",
+		"res://scene/world/wells/twin_tide.tscn"
 	],
 	"schema": 2,
 	"wells": [
 		{
+			"definition_path": "res://resource/rpg/wells/amber_forge.tres",
+			"dependency_digest": "c4c9e3301ee1d3fa4821f8afb58c150e7db1947d683c55ba632dd8f2e04a6e01",
+			"scene_path": "res://scene/world/wells/amber_forge.tscn",
+			"well_id": "amber_forge"
+		},
+		{
 			"definition_path": "res://resource/rpg/wells/qiming_hub.tres",
-			"dependency_digest": "88229ac4e3a0dce18617c231a3178cbd9008954e3355ce899742a68f43777812",
+			"dependency_digest": "0adeca486d5dea6843b64f1f242155aa194ca88806c0ccdf76d6bd14df43a576",
 			"scene_path": "res://scene/world/wells/qiming_hub.tscn",
 			"well_id": "qiming_hub"
 		},
 		{
 			"definition_path": "res://resource/rpg/wells/red_iron_belt.tres",
-			"dependency_digest": "45b001e55d826d48d1fc111121ba93943bbcec82cacb025fef0da1a56d5043ab",
+			"dependency_digest": "3c0afb4b6299f2cfb46a38a306a98b433ee9d62144f0ea6bddc14ea7273c52c4",
 			"scene_path": "res://scene/world/wells/red_iron_belt.tscn",
 			"well_id": "red_iron_belt"
 		},
 		{
 			"definition_path": "res://resource/rpg/wells/shattered_rim.tres",
-			"dependency_digest": "8bb2a5c6a074ef7cecf3b1771f7419fd81ac2b6ab50c882ebab3f8147055234f",
+			"dependency_digest": "7a1d3fae6e28b57c2d1ab8838b552ff09d4827edc767f7ba1cece7394e5782fa",
 			"scene_path": "res://scene/world/wells/shattered_rim.tscn",
 			"well_id": "shattered_rim"
+		},
+		{
+			"definition_path": "res://resource/rpg/wells/twin_tide.tres",
+			"dependency_digest": "b4494c98b0ffd44ae17d472dc978ee3e9da4ab35e8074cefbbc83897ffac1286",
+			"scene_path": "res://scene/world/wells/twin_tide.tscn",
+			"well_id": "twin_tide"
 		}
 	]
 }

@@ -1,7 +1,7 @@
 extends RefCounted
 
 # 由 tools/starmap_asset_digests.py 生成。
-const PIPELINE := "e3227215c486054416d1870f0b1ea75379e6a7831e7e48200f7979762de59801"
+const PIPELINE := "70b6ed9571602eb405cb19acfd675c178ae9a784868d8968acfed0715a582ca0"
 const HASHES := {
 	"res://resource/shader/space/abstract3D.gdshader": "9a24a6f4292e498a60ea9e5afe41f5b3b0718478913d4411e55510fd7b650385",
 	"res://resource/shader/space/nebula_noise.tres": "39fb16e7385f22ae3a93e12da0251433cf0b2a71212106ac3b22b26f29b88a8f",
@@ -14,8 +14,10 @@ const HASHES := {
 	"res://resource/shader/ui/pixelate.gdshader": "c25cfa9631cbb98e0d984a9686ca334471221852f5d2d7606e9df77da36bc396",
 	"res://resource/shader/ui/starmap_stars.gdshader": "f30e413e7fad313d9ae849236ce3c69575fc744e2a70eeed2cb7dfe6bf4c5a9e",
 	"res://resource/shader/ui/well_sky.gdshader": "31f1d23dda7af97fe39d55dd08103272d3c6040af3e097a523a4f045da85ae3f",
+	"res://resource/sprite/station/station_cross.png": "5233d825f9b0ceb745b5865034feaf9b248d34bd6a8527acf9ccad7be033ea82",
 	"res://resource/sprite/station/station_qiming_port.png": "7969bc8a5bd33ace1dd8e7f8808f540a17efb4bd683da67ada8e880c56d96918",
 	"res://resource/sprite/station/station_qiming_port_artwork.tres": "fed752f0d54166402b8ba5b9095ccd7bd1bcbb0a3b624fb53ddbccfb17aa11b5",
+	"res://resource/sprite/station/station_trident.png": "849a9485f21f0cd882f1371526296a8a202114dcf35f43fdfac519e5683e9f91",
 	"res://resource/sprite/station/station_twin_tower.png": "d0f784f77ccb9ced05f265c23785e12ceabb5534fa845cc3b73212f9e44933c9",
 	"res://scene/ui/component/starmap/well_preview_renderer.tscn": "cdb6231ff94480ae20b1e334faf107af53b721c1328a451ebf29620b97ce8ba1",
 	"res://scene/vfx/melee_pulse.tscn": "ae5e4a3dcd3e8c2be171541f7e06218ee775a38c2abe98fef8440800c9eac4f7",

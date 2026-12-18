@@ -8,9 +8,18 @@ func _ground(id: StringName) -> GravityWellGround:
 	return null
 
 
+func _arrival_visible(hint: String) -> bool:
+	for frame in 60:
+		await process_frame
+		var hud := NotificationService.peek_hud() as NotificationHud
+		if hud and hud.is_showing() and hint in hud.current_title():
+			return not SceneManager.presented_cover_blocks() and not SceneManager.presented_holds_toast()
+	return false
+
+
 func _run() -> void:
 	RpgSession.reset()
-	var wells: Array[StringName] = [&"qiming_hub",&"red_iron_belt",&"shattered_rim"]
+	var wells: Array[StringName] = [&"qiming_hub",&"red_iron_belt",&"shattered_rim", &"twin_tide", &"amber_forge"]
 	for id in wells:
 		var path := RpgCatalog.scene_path_for(id)
 		check(path.begins_with("res://scene/world/wells/"),"正式井进入实际场景 %s" % id)
@@ -34,8 +43,9 @@ func _run() -> void:
 		for node: Node in ground.get_node("WorldObjects").get_children():
 			if node is SpaceStation: stations.append(node)
 			if node is JumpGate: gates.append(node)
-		if planets.size()!=1 or stars.size()!=1 or stations.size()!=1 or gates.size()!=1:
-			check(false,"实际场景必须各有一个天体、站点和跃迁门")
+		var expected_planets := 2 if id == &"twin_tide" else 1
+		if planets.size()!=expected_planets or stars.size()!=1 or stations.size()!=1 or gates.size()!=1:
+			check(false,"实际场景天体、站点或跃迁门数量不符 %s" % id)
 			ground.free()
 			continue
 		var ids := [planets[0].get_instance_id(),stars[0].get_instance_id(),stations[0].get_instance_id(),gates[0].get_instance_id()]
@@ -44,16 +54,19 @@ func _run() -> void:
 		var live := await _ground(id)
 		check(live!=null and live==ground,"直接 F6 初始化到正确井")
 		if not live: continue
+		check(RpgSession.state.market_for(live._well.primary_station_id) != null, "主站可交易 %s" % id)
+		for planet in planets:
+			check(is_instance_valid(planet) and planet.is_inside_tree(), "保留背景行星 %s" % id)
 		check(is_instance_id_valid(ids[0]) and is_instance_id_valid(ids[1]) and is_instance_valid(live._station) and is_instance_valid(live._jump_gate) and live._station.get_instance_id()==ids[2] and live._jump_gate.get_instance_id()==ids[3],"保留编辑场景实例 ID")
 		check(live._station_nodes.size()==1 and is_instance_valid(live._station) and is_instance_valid(live._jump_gate) and live._station.ship_entered_portal.get_connections().size()==1 and live._jump_gate.ship_entered_gate.get_connections().size()==1 and live.player_hud!=null,"一次实体注册、一次信号和 HUD")
 	var session := RpgSession.ensure_state()
-	for id in [&"qiming_hub",&"red_iron_belt",&"shattered_rim",&"qiming_hub"]:
+	for id in [&"qiming_hub", &"twin_tide", &"amber_forge", &"red_iron_belt", &"shattered_rim", &"qiming_hub"]:
 		check(RpgSession.enter_gravity_well(id),"正式会话路线 %s" % id)
 		check(SceneManager.presented_title()==RpgSession.state.current_well().display_name and SceneManager.presented_kicker()=="星门跃迁","进井地名 %s" % id)
 		var ground := await _ground(id)
 		check(ground!=null and ground.scene_file_path==RpgCatalog.scene_path_for(id),"SceneManager 选择实际井场景")
 		if DisplayServer.get_name()=="headless" and ground!=null:
-			check(not SceneManager.presented_cover_blocks() and not SceneManager.presented_holds_toast() and ground._toast_label!=null and ground._toast_label.visible and "开关武器" in ground._toast_label.text,"headless 进井后撤幕并显示到达提示 %s" % id)
+			check(await _arrival_visible("开关武器"),"headless 进井后撤幕并显示到达提示 %s" % id)
 	var port := session.current_well().station_id
 	check(RpgSession.dock_station(port),"接驳走原站内入口")
 	var stationed := session.get_station(port)
@@ -63,8 +76,7 @@ func _run() -> void:
 		await process_frame
 	check(current_scene is StationInterior and session.docked_station_id==port,"实际站内生成且站 ID 一致")
 	if DisplayServer.get_name()=="headless" and current_scene is StationInterior:
-		var interior := current_scene as StationInterior
-		check(not SceneManager.presented_cover_blocks() and not SceneManager.presented_holds_toast() and interior._toast_label!=null and interior._toast_label.visible and "走动" in interior._toast_label.text,"headless 进站后撤幕并显示到达提示")
+		check(await _arrival_visible("走动"),"headless 进站后撤幕并显示到达提示")
 	RpgSession.undock_to_well()
 	check(SceneManager.presented_kicker()=="离港" and SceneManager.presented_title()==session.current_well().display_name,"离港地名")
 	var leaving := await _ground(&"qiming_hub")

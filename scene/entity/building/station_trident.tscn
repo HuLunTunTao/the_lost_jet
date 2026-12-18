@@ -1,0 +1,88 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://hgsa7d5xae0r" path="res://scripts/entity/building/space_station.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://resource/sprite/station/station_trident.png" id="2_hull"]
+[ext_resource type="PackedScene" path="res://scene/entity/building/station_turret.tscn" id="3_turret"]
+[ext_resource type="Shader" uid="uid://ce30cdmet3krm" path="res://resource/shader/fx/station_portal.gdshader" id="4_portal"]
+
+[sub_resource type="RectangleShape2D" id="Arm"]
+size = Vector2(68, 130)
+
+[sub_resource type="ShaderMaterial" id="Mat_portal"]
+shader = ExtResource("4_portal")
+shader_parameter/time_scale = 0.7
+shader_parameter/pulse = 0.4
+shader_parameter/inner = 0.18
+shader_parameter/outer = 0.92
+
+[sub_resource type="CircleShape2D" id="Circle_portal"]
+radius = 48.0
+
+[node name="SpaceStation" type="CharacterBody2D" groups=["obstacle"]]
+scale = Vector2(2, 2)
+collision_layer = 4
+collision_mask = 0
+motion_mode = 1
+script = ExtResource("1_script")
+hp_max = 4000
+artwork_path = "res://resource/sprite/station/station_trident.png"
+
+[node name="Hull" type="Sprite2D" parent="."]
+scale = Vector2(0.31, 0.31)
+texture = ExtResource("2_hull")
+
+[node name="Arm0" type="CollisionShape2D" parent="."]
+position = Vector2(0, -132)
+rotation = 0.000000
+shape = SubResource("Arm")
+
+[node name="Turret0_0" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-24, -166)
+rest_angle = -1.570796
+
+[node name="Turret0_1" parent="." instance=ExtResource("3_turret")]
+position = Vector2(24, -166)
+rest_angle = -1.570796
+
+[node name="Arm1" type="CollisionShape2D" parent="."]
+position = Vector2(114, 66)
+rotation = 2.094395
+shape = SubResource("Arm")
+
+[node name="Turret1_0" parent="." instance=ExtResource("3_turret")]
+position = Vector2(156, 62)
+rest_angle = 0.523599
+
+[node name="Turret1_1" parent="." instance=ExtResource("3_turret")]
+position = Vector2(132, 104)
+rest_angle = 0.523599
+
+[node name="Arm2" type="CollisionShape2D" parent="."]
+position = Vector2(-114, 66)
+rotation = 4.188790
+shape = SubResource("Arm")
+
+[node name="Turret2_0" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-132, 104)
+rest_angle = 2.617994
+
+[node name="Turret2_1" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-156, 62)
+rest_angle = 2.617994
+
+[node name="Portal" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Glow" type="ColorRect" parent="Portal"]
+z_index = 1
+material = SubResource("Mat_portal")
+offset_left = -60.0
+offset_top = -60.0
+offset_right = 60.0
+offset_bottom = 60.0
+mouse_filter = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Portal"]
+shape = SubResource("Circle_portal")

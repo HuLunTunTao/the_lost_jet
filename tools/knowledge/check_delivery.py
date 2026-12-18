@@ -6,7 +6,7 @@ import sys
 
 root = pathlib.Path(__file__).resolve().parents[2]
 ids = {"qiming_hub": "qiming_station", "red_iron_belt": "red_iron_station",
-       "shattered_rim": "shattered_outpost"}
+       "shattered_rim": "shattered_outpost", "twin_tide": "tide_port", "amber_forge": "forge_station"}
 
 def path_present(path):
     assert path.startswith("res://") and (root / path[6:]).is_file(), path

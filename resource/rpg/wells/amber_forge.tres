@@ -1,0 +1,110 @@
+[gd_resource type="Resource" script_class="GravityWellDef" format=3 uid="uid://m17ddkwabfy2"]
+
+[ext_resource type="Script" path="res://scripts/rpg/well_gate_def.gd" id="dep_01"]
+[ext_resource type="Script" path="res://scripts/vfx/nebula_settings.gd" id="dep_02"]
+[ext_resource type="Script" path="res://scripts/rpg/well_planet_def.gd" id="dep_03"]
+[ext_resource type="Script" path="res://scripts/rpg/planet_appearance.gd" id="dep_04"]
+[ext_resource type="Script" path="res://scripts/rpg/gravity_well_def.gd" id="dep_05"]
+[ext_resource type="Script" path="res://scripts/rpg/well_star_def.gd" id="dep_06"]
+[ext_resource type="Script" path="res://scripts/rpg/well_station_def.gd" id="dep_07"]
+[ext_resource type="Script" path="res://scripts/rpg/well_visual_config.gd" id="dep_08"]
+
+[sub_resource type="Resource" id="world_006"]
+script = ExtResource("dep_01")
+id = &"main_gate"
+display_name = "六角熔光门"
+position = Vector2(1380, -1050)
+
+[sub_resource type="Resource" id="world_007"]
+script = ExtResource("dep_02")
+enabled = true
+tint = Color(0.870588, 0.376471, 0.25098, 1)
+strength = 0.53
+cloud_scale = 0.68
+
+[sub_resource type="Resource" id="world_004"]
+script = ExtResource("dep_04")
+abyss_color = Color(0.254902, 0.054902, 0.12549, 1)
+ocean_color = Color(0.568627, 0.188235, 0.14902, 1)
+coast_color = Color(0.858824, 0.396078, 0.129412, 1)
+land_color = Color(0.968627, 0.631373, 0.2, 1)
+highland_color = Color(1, 0.854902, 0.466667, 1)
+ice_color = Color(1, 0.901961, 0.627451, 1)
+cloud_dark_color = Color(0.745098, 0.388235, 0.2, 1)
+cloud_bright_color = Color(1, 0.835294, 0.501961, 1)
+atmosphere_inner_color = Color(1, 0.568627, 0.211765, 0.854902)
+atmosphere_outer_color = Color(1, 0.352941, 0.133333, 0.243137)
+cloud_cover = 0.08
+cloud_shadows = true
+pixel_cells = 210.0
+surface_cells = 6
+surface_secondary = true
+animation_speed = 0.14
+sun_direction = Vector3(-1, 0.42, 0.3)
+
+[sub_resource type="Resource" id="world_003"]
+script = ExtResource("dep_03")
+id = &"planet"
+display_name = "昼砂"
+position = Vector2(1190, -650)
+offset = Vector2(1100, 600)
+diameter = 1740.0
+appearance = SubResource("world_004")
+still_path = "res://resource/ui/starmap/amber.png"
+
+[sub_resource type="Resource" id="world_002"]
+script = ExtResource("dep_06")
+id = &"star"
+display_name = "炉心星"
+offset = Vector2(645, 362)
+diameter = 245.0
+dark_color = Color(0.67451, 0.0705882, 0.184314, 1)
+mid_color = Color(1, 0.305882, 0.137255, 1)
+bright_color = Color(1, 0.964706, 0.694118, 1)
+glow_color = Color(1, 0.462745, 0.141176, 1)
+corona_color = Color(1, 0.196078, 0.0784314, 1)
+pixel_cells = 92.0
+noise_scale = 1.28
+color_bands = 5.0
+animation_speed = 0.31
+
+[sub_resource type="Resource" id="world_005"]
+script = ExtResource("dep_07")
+station_id = &"forge_station"
+display_name = "三叉冶炼站"
+position = Vector2(-720, 460)
+scene_path = "res://scene/entity/building/station_trident.tscn"
+artwork_path = "res://resource/sprite/station/station_trident.png"
+company_id = &"red_iron_mining"
+greeting = "欢迎靠泊。矿石送入背阳货舱，出港前记得检查武器。"
+
+[sub_resource type="Resource" id="world_008"]
+script = ExtResource("dep_08")
+icon_target_id = &"planet"
+preview_focus_id = &"planet"
+composition = {
+&"forge_station": Vector3(0.32, 0.68, 0.35),
+&"planet": Vector3(0.72, 0.38, 1.07),
+&"star": Vector3(0.17, 0.24, 0.17)
+}
+
+[resource]
+script = ExtResource("dep_05")
+stars = Array[ExtResource("dep_06")]([SubResource("world_002")])
+planets = Array[ExtResource("dep_03")]([SubResource("world_003")])
+stations = Array[ExtResource("dep_07")]([SubResource("world_005")])
+gates = Array[ExtResource("dep_01")]([SubResource("world_006")])
+well_id = &"amber_forge"
+display_name = "琥珀炉"
+subtitle = "日照冶炼区"
+map_position = Vector2(490, -100)
+connected_wells = Array[StringName]([&"red_iron_belt", &"twin_tide"])
+danger_level = 1
+pirate_count = 2
+patrol_count = 1
+ambient_tint = Color(0.129412, 0.054902, 0.0862745, 1)
+nebula = SubResource("world_007")
+summary = "炉心星照亮了金色的砂海。三叉冶炼站常年收购赤铁矿，六角门附近偶有海盗出没。"
+description = "昼砂的高空风把矿尘吹成一道道金色条带。冶炼站的三翼轮流朝向炉心星，向阳的一翼供热，背阴的两翼负责冷却和装船。"
+primary_station_id = &"forge_station"
+visual = SubResource("world_008")

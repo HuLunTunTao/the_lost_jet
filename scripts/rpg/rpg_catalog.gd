@@ -1,7 +1,7 @@
 class_name RpgCatalog
 extends RefCounted
 
-## 首版 MVP 静态内容目录（3 重力井、大宗商品、武器商店、舰体目录、僚机与首版任务）。
+## 静态内容目录（重力井、大宗商品、武器商店、舰体目录、僚机与首版任务）。
 ## 全部按调用构造新鲜副本，避免在静态变量上持有 Resource 引发退出泄漏。
 
 const SHIP_FIGHTER_SCENE_PATH := "res://scene/entity/ship/ship.tscn"
@@ -101,6 +101,20 @@ static func build_markets(commodities: Dictionary, wells: Dictionary) -> Diction
 	rim_m.configure_entry(&"synth_milk_tea", commodities[&"synth_milk_tea"].base_price, 3, 16, 1.28)
 	if rim_m_station: markets[rim_m.station_id] = rim_m
 
+	for id: StringName in [&"tide_port", &"forge_station"]:
+		var station := _catalog_station(wells, id)
+		if not station:
+			continue
+		var market := StationMarketState.new()
+		market.station_id = id
+		market.station_name = station.display_name
+		market.company_id = station.company_id
+		var cold_storage := id == &"tide_port"
+		market.configure_entry(&"red_iron_ore", commodities[&"red_iron_ore"].base_price, 14 if cold_storage else 7, 16)
+		market.configure_entry(&"fusion_cell", commodities[&"fusion_cell"].base_price, 8 if cold_storage else 21, 16)
+		market.configure_entry(&"compute_chip", commodities[&"compute_chip"].base_price, 15 if cold_storage else 10, 14)
+		market.configure_entry(&"synth_milk_tea", commodities[&"synth_milk_tea"].base_price, 21 if cold_storage else 8, 14)
+		markets[id] = market
 	return markets
 
 

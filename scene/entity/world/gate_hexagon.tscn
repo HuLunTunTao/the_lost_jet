@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scene/entity/world/jump_gate.tscn" id="Gate"]
+[ext_resource type="Texture2D" path="res://resource/sprite/jump_gate/gate_hexagon.png" id="Frame"]
+
+[node name="HexagonGate" instance=ExtResource("Gate")]
+ring_color = Color(1, 0.466667, 0.290196, 1)
+
+[node name="Frame" parent="." index="0"]
+scale = Vector2(0.42, 0.42)
+texture = ExtResource("Frame")
