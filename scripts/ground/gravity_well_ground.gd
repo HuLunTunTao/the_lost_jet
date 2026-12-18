@@ -492,7 +492,10 @@ func _spawn_player_ship() -> void:
 		_player.position = _well.jump_gate_position + Vector2(-280.0, 0.0)
 	else:
 		var origin: SpaceStation = _station_nodes.get(_state.last_station_id, _station)
-		_player.position = origin.position + Vector2(430, 0) if origin else _well.jump_gate_position + Vector2(-280, 0)
+		if origin and origin.scene_file_path == "res://scene/entity/building/qiming_port.tscn":
+			_player.position = _ships_root.to_local(origin.guard_spawn_point(Vector2.RIGHT, _player.hull_radius() + 90.0))
+		else:
+			_player.position = origin.position + Vector2(430, 0) if origin else _well.jump_gate_position + Vector2(-280, 0)
 	_player.died.connect(_on_player_died)
 	_player.took_hit.connect(_on_player_hit)
 	_ships_root.add_child(_player)

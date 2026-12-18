@@ -1,0 +1,176 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/entity/building/space_station.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://resource/sprite/station/station_qiming_port_artwork.tres" id="2_hull"]
+[ext_resource type="PackedScene" path="res://scene/entity/building/station_turret.tscn" id="3_turret"]
+[ext_resource type="Shader" path="res://resource/shader/fx/station_portal.gdshader" id="4_portal"]
+
+[sub_resource type="ShaderMaterial" id="Mat_portal"]
+shader = ExtResource("4_portal")
+shader_parameter/time_scale = 0.7
+shader_parameter/pulse = 0.4
+shader_parameter/inner = 0.18
+shader_parameter/outer = 0.92
+
+[sub_resource type="CircleShape2D" id="Circle_portal"]
+radius = 48.0
+
+[sub_resource type="RectangleShape2D" id="Shape_TowerLeft"]
+size = Vector2(80, 345)
+
+[sub_resource type="RectangleShape2D" id="Shape_TowerRight"]
+size = Vector2(80, 345)
+
+[sub_resource type="RectangleShape2D" id="Shape_WestPod"]
+size = Vector2(100, 110)
+
+[sub_resource type="RectangleShape2D" id="Shape_EastPod"]
+size = Vector2(100, 110)
+
+[sub_resource type="RectangleShape2D" id="Shape_NorthDock"]
+size = Vector2(230, 93)
+
+[sub_resource type="RectangleShape2D" id="Shape_SouthDock"]
+size = Vector2(230, 93)
+
+[sub_resource type="RectangleShape2D" id="Shape_BridgeLeft"]
+size = Vector2(100, 44)
+
+[sub_resource type="RectangleShape2D" id="Shape_BridgeRight"]
+size = Vector2(100, 44)
+
+[node name="QimingPort" type="CharacterBody2D" groups=["obstacle"]]
+scale = Vector2(2, 2)
+collision_layer = 4
+collision_mask = 0
+motion_mode = 1
+script = ExtResource("1_script")
+hp_max = 4000
+artwork_path = "res://resource/sprite/station/station_qiming_port_artwork.tres"
+
+[node name="Hull" type="Sprite2D" parent="."]
+scale = Vector2(0.34, 0.34)
+texture = ExtResource("2_hull")
+
+[node name="CollideTowerLeft" type="CollisionShape2D" parent="."]
+position = Vector2(-222, 0)
+shape = SubResource("Shape_TowerLeft")
+
+[node name="CollideTowerRight" type="CollisionShape2D" parent="."]
+position = Vector2(222, 0)
+shape = SubResource("Shape_TowerRight")
+
+[node name="CollideWestPod" type="CollisionShape2D" parent="."]
+position = Vector2(-326, 0)
+shape = SubResource("Shape_WestPod")
+
+[node name="CollideEastPod" type="CollisionShape2D" parent="."]
+position = Vector2(326, 0)
+shape = SubResource("Shape_EastPod")
+
+[node name="CollideNorthDock" type="CollisionShape2D" parent="."]
+position = Vector2(0, -162)
+shape = SubResource("Shape_NorthDock")
+
+[node name="CollideSouthDock" type="CollisionShape2D" parent="."]
+position = Vector2(0, 162)
+shape = SubResource("Shape_SouthDock")
+
+[node name="CollideBridgeLeft" type="CollisionShape2D" parent="."]
+position = Vector2(-132, 0)
+shape = SubResource("Shape_BridgeLeft")
+
+[node name="CollideBridgeRight" type="CollisionShape2D" parent="."]
+position = Vector2(132, 0)
+shape = SubResource("Shape_BridgeRight")
+
+[node name="Turret00" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-250, -142)
+rest_angle = 3.14159
+
+[node name="Turret01" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-250, -70)
+rest_angle = 3.14159
+
+[node name="Turret02" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-250, 70)
+rest_angle = 3.14159
+
+[node name="Turret03" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-250, 142)
+rest_angle = 3.14159
+
+[node name="Turret04" parent="." instance=ExtResource("3_turret")]
+position = Vector2(250, -142)
+
+[node name="Turret05" parent="." instance=ExtResource("3_turret")]
+position = Vector2(250, -70)
+
+[node name="Turret06" parent="." instance=ExtResource("3_turret")]
+position = Vector2(250, 70)
+
+[node name="Turret07" parent="." instance=ExtResource("3_turret")]
+position = Vector2(250, 142)
+
+[node name="Turret08" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-360, -36)
+rest_angle = 3.14159
+
+[node name="Turret09" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-360, 36)
+rest_angle = 3.14159
+
+[node name="Turret10" parent="." instance=ExtResource("3_turret")]
+position = Vector2(360, -36)
+
+[node name="Turret11" parent="." instance=ExtResource("3_turret")]
+position = Vector2(360, 36)
+
+[node name="Turret12" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-90, -187)
+rest_angle = -1.5708
+
+[node name="Turret13" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-30, -187)
+rest_angle = -1.5708
+
+[node name="Turret14" parent="." instance=ExtResource("3_turret")]
+position = Vector2(30, -187)
+rest_angle = -1.5708
+
+[node name="Turret15" parent="." instance=ExtResource("3_turret")]
+position = Vector2(90, -187)
+rest_angle = -1.5708
+
+[node name="Turret16" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-90, 187)
+rest_angle = 1.5708
+
+[node name="Turret17" parent="." instance=ExtResource("3_turret")]
+position = Vector2(-30, 187)
+rest_angle = 1.5708
+
+[node name="Turret18" parent="." instance=ExtResource("3_turret")]
+position = Vector2(30, 187)
+rest_angle = 1.5708
+
+[node name="Turret19" parent="." instance=ExtResource("3_turret")]
+position = Vector2(90, 187)
+rest_angle = 1.5708
+
+[node name="Portal" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Glow" type="ColorRect" parent="Portal"]
+z_index = 1
+material = SubResource("Mat_portal")
+offset_left = -60.0
+offset_top = -60.0
+offset_right = 60.0
+offset_bottom = 60.0
+mouse_filter = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Portal"]
+shape = SubResource("Circle_portal")

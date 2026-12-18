@@ -21,10 +21,12 @@
 		"res://resource/rpg/wells/qiming_hub.tres",
 		"res://resource/rpg/wells/red_iron_belt.tres",
 		"res://resource/rpg/wells/shattered_rim.tres",
+		"res://resource/sprite/station/station_qiming_port_artwork.tres",
 		"res://resource/sprite/station/station_twin_tower.png",
 		"res://resource/ui/starmap/iron.png",
 		"res://resource/ui/starmap/qiming.png",
 		"res://resource/ui/starmap/rim.png",
+		"res://scene/entity/building/qiming_port.tscn",
 		"res://scene/world/wells/qiming_hub.tscn",
 		"res://scene/world/wells/red_iron_belt.tscn",
 		"res://scene/world/wells/shattered_rim.tscn"
@@ -33,19 +35,19 @@
 	"wells": [
 		{
 			"definition_path": "res://resource/rpg/wells/qiming_hub.tres",
-			"dependency_digest": "77e077e8424d96209ec6de4005ab6a831b3e9dbbefeba3b54c3bd2fc4f0312dc",
+			"dependency_digest": "4837fca4e0b466e0d8f11f334be8cf588778782ee5966102980e4c04270d1402",
 			"scene_path": "res://scene/world/wells/qiming_hub.tscn",
 			"well_id": "qiming_hub"
 		},
 		{
 			"definition_path": "res://resource/rpg/wells/red_iron_belt.tres",
-			"dependency_digest": "9870079e623a44f34ec1154d208456caca9835afee389cc60e87ea83d0741998",
+			"dependency_digest": "45b001e55d826d48d1fc111121ba93943bbcec82cacb025fef0da1a56d5043ab",
 			"scene_path": "res://scene/world/wells/red_iron_belt.tscn",
 			"well_id": "red_iron_belt"
 		},
 		{
 			"definition_path": "res://resource/rpg/wells/shattered_rim.tres",
-			"dependency_digest": "d76ff7d63f5e8d62d5f3c815e779cd05551953f3cf7ffede2b35fa36739395ba",
+			"dependency_digest": "8bb2a5c6a074ef7cecf3b1771f7419fd81ac2b6ab50c882ebab3f8147055234f",
 			"scene_path": "res://scene/world/wells/shattered_rim.tscn",
 			"well_id": "shattered_rim"
 		}

@@ -3,7 +3,7 @@
 [ext_resource type="PackedScene" path="res://scene/ground/gravity_well_ground.tscn" id="Ground"]
 [ext_resource type="PackedScene" path="res://scene/vfx/planet.tscn" id="Planet"]
 [ext_resource type="PackedScene" path="res://scene/vfx/star.tscn" id="Star"]
-[ext_resource type="PackedScene" path="res://scene/entity/building/space_station.tscn" id="Station"]
+[ext_resource type="PackedScene" path="res://scene/entity/building/qiming_port.tscn" id="Station"]
 [ext_resource type="PackedScene" path="res://scene/entity/world/jump_gate.tscn" id="Gate"]
 [ext_resource type="Script" uid="uid://btyg0jmu5yp11" path="res://scripts/vfx/nebula_settings.gd" id="Nebula"]
 [ext_resource type="Script" uid="uid://ci815csflbu5d" path="res://scripts/rpg/well_visual_config.gd" id="Visual"]

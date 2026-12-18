@@ -9,6 +9,7 @@
 | 文件 | 描述 | 用途 | 来源 |
 |---|---|---|---|
 | [gate_tripod.png](../resource/sprite/jump_gate/gate_tripod.png) | 三节点双轨环 | 在用 · 重力井跃迁门 | OpenAI imagegen 重绘 |
+| [station_qiming_port.png](../resource/sprite/station/station_qiming_port.png) | 启明港专用空间站，透明背景 | 在用 · 启明港 | 用户提供 Gemini 图片 |
 | [station_twin_tower.png](../resource/sprite/station/station_twin_tower.png) | 双塔站体 | 在用 · 空间站主体 | OpenAI imagegen 重绘 |
 | [gate_cross.png](../resource/sprite/jump_gate/gate_cross.png) | 四向锚点，中央留有圆形传送区 | 备选 · 星门 | OpenAI imagegen，参考重绘版星门 |
 | [gate_hexagon.png](../resource/sprite/jump_gate/gate_hexagon.png) | 六边外框，中央留有圆形传送区 | 备选 · 星门 | OpenAI imagegen，参考重绘版星门 |

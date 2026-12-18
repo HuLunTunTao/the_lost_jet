@@ -18,7 +18,7 @@ var scene: PackedScene:
 			scene = load(scene_path) as PackedScene
 		return scene
 ## 不含交互组件的站点图像。
-@export_file("*.png", "*.webp") var artwork_path := "res://resource/sprite/station/station_twin_tower.png"
+@export_file("*.png", "*.webp", "*.tres") var artwork_path := "res://resource/sprite/station/station_twin_tower.png"
 var artwork: Texture2D:
 	get:
 		if artwork == null and not artwork_path.is_empty():

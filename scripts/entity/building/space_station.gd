@@ -26,7 +26,7 @@ extends Building
 ## 接驳后的欢迎文字。
 @export_multiline var greeting: String
 ## 预览站外观的惰性图像路径。
-@export_file("*.png", "*.webp") var artwork_path: String = "res://resource/sprite/station/station_twin_tower.png"
+@export_file("*.png", "*.webp", "*.tres") var artwork_path: String = "res://resource/sprite/station/station_twin_tower.png"
 
 @export_group("运行设置")
 @export var portal_print: bool = true
