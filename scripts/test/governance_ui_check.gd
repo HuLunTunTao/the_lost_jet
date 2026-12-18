@@ -27,6 +27,23 @@ func _run() -> void:
 		done("governance_ui")
 		return
 	check(gov.well_id==r.well and not gov.get_node("%Policy").visible,"公开只读")
+	gov.get_node("%RegionPicker").pressed.emit()
+	await process_frame
+	var qiming_choice := _region_choice(gov,&"qiming_hub")
+	check(gov.get_node("%RegionBrowser").visible and qiming_choice != null,"治理区域浏览器打开")
+	await _capture("governance-region-picker")
+	if qiming_choice:
+		qiming_choice.pressed.emit()
+		await process_frame
+		check(gov.well_id==&"qiming_hub" and gov.get_node("%Title").text=="启明港","切换区域后立即刷新区域信息")
+		gov.get_node("%RegionPicker").pressed.emit()
+		await process_frame
+		var rim_choice := _region_choice(gov,r.well)
+		check(rim_choice != null,"区域浏览器可找回当前区域")
+		if rim_choice:
+			rim_choice.pressed.emit()
+			await process_frame
+	check(gov.well_id==r.well,"区域浏览器切换回碎星边缘")
 	gov.get_node("%ShowCharter").pressed.emit()
 	await process_frame
 	check(gov.pane==&"charter","申请面板")
@@ -82,6 +99,14 @@ func _run() -> void:
 	await _capture("governance-review")
 	await _narrow(s)
 	_invoice(s)
+	var debug := RpgGovernanceDebug.new()
+	debug.original = s
+	root.add_child(debug)
+	await process_frame
+	debug.search.text = "碎星"
+	debug.search.text_changed.emit("碎星")
+	check(debug.picker.item_count==1 and debug.well==GovernanceService.RIM,"治理调试区域可搜索")
+	debug.queue_free()
 	_screen.restore_time()
 	_screen.queue_free()
 	done("governance_ui")
@@ -114,10 +139,32 @@ func _narrow(s: UniverseState) -> void:
 	for i in 200:
 		var well := GravityWellDef.new()
 		well.well_id = StringName("sim_%03d" % i)
+		well.display_name = "模拟井 %03d" % i
+		var station := WellStationDef.new()
+		station.station_id = StringName("sim_station_%03d" % i)
+		station.display_name = "模拟站 %03d" % i
+		well.stations.append(station)
+		well.primary_station_id = station.station_id
 		s.wells[well.well_id]=well
 	dashboard.refresh()
-	check(dashboard.get_node("%RegionPicker").item_count==5,"200 非治理井不批量创建财政页")
+	dashboard._open_region_browser()
+	await process_frame
+	var rows := dashboard.get_node("%RegionRows") as VBoxContainer
+	check(rows.get_child_count()==8,"200 重力井只实例化当前页")
+	check((dashboard.get_node("%RegionCount") as Label).text.contains("205"),"区域选择器覆盖全部重力井")
+	await _capture("governance-regions")
+	var search := dashboard.get_node("%RegionSearch") as LineEdit
+	search.text = "sim_199"
+	dashboard._region_search_changed(search.text)
+	check(rows.get_child_count()==1 and _region_choice(dashboard,&"sim_199") != null,"治理区域选择器可按 ID 搜索")
+	search.text = ""
+	dashboard._region_search_changed("")
+	dashboard._close_region_browser()
+	await process_frame
 	await _capture("governance-narrow")
+	dashboard._choose_region(&"sim_199")
+	check(dashboard.well_id==&"sim_199" and dashboard.get_node("%Authority").text=="公开航行区域",
+		"无治理记录的重力井可公开查看")
 	stage.queue_free()
 
 func _invoice(s: UniverseState) -> void:
@@ -137,3 +184,9 @@ func _invoice(s: UniverseState) -> void:
 	actual.get_node("Rows/TaxRow/TaxToggle").pressed.emit()
 	check(actual.get_node("Rows/Allocation").visible,"税行可展开分成")
 	ticket.queue_free()
+
+func _region_choice(dashboard: RegionalDashboard, id: StringName) -> Button:
+	for node in dashboard.get_node("%RegionRows").get_children():
+		if node is Button and node.get_meta("well_id",&"") == id:
+			return node
+	return null

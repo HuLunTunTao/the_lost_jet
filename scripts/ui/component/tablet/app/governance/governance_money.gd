@@ -8,7 +8,7 @@ static func amount(value: int) -> String:
 		if i > 0 and (src.length() - i) % 3 == 0:
 			out += ","
 		out += src[i]
-	return ("−" if value < 0 else "") + out + " Cr"
+	return ("-" if value < 0 else "") + out + " Cr"
 
 static func percent(bps: int) -> String:
 	return "%d%%" % floori(bps/100.0)

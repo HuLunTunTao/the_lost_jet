@@ -42,7 +42,7 @@ theme_override_constants/separation = 16
 [node name="Back" type="Button" parent="Navigation"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "‹ 返回"
+text = "〈 返回"
 custom_minimum_size = Vector2(0, 42)
 
 
@@ -54,10 +54,93 @@ theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.5137, 0.6863, 0.7373, 1)
 size_flags_horizontal = 3
 
-[node name="RegionPicker" type="OptionButton" parent="Navigation"]
+[node name="RegionPicker" type="Button" parent="Navigation"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(180, 42)
+text = "切换区域  〉"
+
+[node name="RegionBrowser" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("card")
+
+[node name="Body" type="VBoxContainer" parent="RegionBrowser"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="RegionHeader" type="HBoxContainer" parent="RegionBrowser/Body"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="RegionHeading" type="Label" parent="RegionBrowser/Body/RegionHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "选择治理区域"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+
+[node name="RegionCount" type="Label" parent="RegionBrowser/Body/RegionHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "共 5 个治理区域"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
+horizontal_alignment = 2
+
+[node name="RegionSearch" type="LineEdit" parent="RegionBrowser/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "搜索井名、空间站名或 ID"
+clear_button_enabled = true
+
+[node name="RegionHint" type="Label" parent="RegionBrowser/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "当前区域和相邻区域优先排列，每页最多 8 个。"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+autowrap_mode = 3
+
+[node name="RegionList" type="ScrollContainer" parent="RegionBrowser/Body"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="RegionRows" type="VBoxContainer" parent="RegionBrowser/Body/RegionList"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="RegionPager" type="HBoxContainer" parent="RegionBrowser/Body"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="RegionPrev" type="Button" parent="RegionBrowser/Body/RegionPager"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "〈 上一页"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="RegionPage" type="Label" parent="RegionBrowser/Body/RegionPager"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "第 1 / 1 页"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
+horizontal_alignment = 1
+
+[node name="RegionNext" type="Button" parent="RegionBrowser/Body/RegionPager"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "下一页 〉"
+custom_minimum_size = Vector2(0, 42)
 
 [node name="Scroll" type="ScrollContainer" parent="."]
 unique_name_in_owner = true
@@ -451,14 +534,14 @@ theme_override_constants/separation = 16
 [node name="Prev" type="Button" parent="Scroll/Main/Sheet/SheetRows/Treasury/Paging"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "‹ 上一页"
+text = "〈 上一页"
 custom_minimum_size = Vector2(0, 42)
 
 
 [node name="Next" type="Button" parent="Scroll/Main/Sheet/SheetRows/Treasury/Paging"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "下一页 ›"
+text = "下一页 〉"
 custom_minimum_size = Vector2(0, 42)
 
 
