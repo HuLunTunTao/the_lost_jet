@@ -32,6 +32,9 @@ text = "自由舰长"
 theme_override_font_sizes/font_size = 24
 theme_override_colors/font_color = Color(0.57,0.8,0.69,1)
 
+[node name="Organizations" type="Button" parent="Captain"]
+text = "我的组织  〉"
+
 [node name="Scroll" type="ScrollContainer" parent="Captain"]
 size_flags_vertical = 3
 horizontal_scroll_mode = 0

@@ -3,6 +3,7 @@ extends RefCounted
 
 # 适配已有不同根类型的页面，跨场景只传值和相对路径。
 const FIELDS := {
+	"organization": ["subject", "section"],
 	"enterprise":
 	[
 		"mode",

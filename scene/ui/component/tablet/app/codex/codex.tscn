@@ -25,6 +25,11 @@ size_flags_horizontal = 3
 placeholder_text = "搜索公开资料…"
 clear_button_enabled = true
 
+[node name="Organization" type="Button" parent="Toolbar"]
+unique_name_in_owner = true
+visible = false
+text = "查看详情"
+
 [node name="Star" type="Button" parent="Toolbar"]
 unique_name_in_owner = true
 text = "加入收藏"

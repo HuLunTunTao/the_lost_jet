@@ -23,6 +23,7 @@ var forward_history: Array[TabletOpenRequest] = []
 func setup(s: UniverseState, parent: PanelContainer, opts: Dictionary) -> void:
 	state = s
 	session = s.tablet
+	definitions[&"organization"] = preload("res://resource/ui/tablet/apps/organization.tres")
 	host = parent
 	options = opts
 	for definition in installed:
@@ -122,6 +123,8 @@ func open(req: TabletOpenRequest) -> void:
 		view.apply_request(req)
 	if not req.subject.is_empty():
 		match id:
+			&"organization":
+				view.open_subject(req.subject)
 			&"quest":
 				view.open_quest(req.subject)
 			&"enterprise":
@@ -182,8 +185,13 @@ func _create(id: StringName) -> Control:
 			view.state = state
 			view.navigate.connect(_link)
 			view.notice.connect(notice.emit)
+		&"organization":
+			view.state = state
+			view.navigate.connect(navigate.emit)
 		&"profile", &"quest":
 			view._state = state
+			if id == &"profile":
+				view.navigate.connect(navigate.emit)
 		&"finance":
 			view.state = state
 			view.changed.connect(notice.emit)
@@ -199,6 +207,10 @@ func _region(id: StringName) -> void:
 
 func _codex_link(key: String,filter: String) -> void:
 	if not state.knowledge().can_open(key): return
+	var canonical := state.knowledge().resolve(key)
+	if active != &"codex" and OrganizationAccess.supports(state,canonical):
+		navigate.emit(TabletOpenRequest.new(&"organization",&"link",canonical))
+		return
 	var req := TabletOpenRequest.new(&"codex",&"link",key)
 	req.page = &"entry"
 	req.filter_id = StringName(filter)

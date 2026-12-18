@@ -97,6 +97,8 @@ func _ready() -> void:
 	if OS.is_debug_build():
 		_developer_tools = DeveloperTools.new()
 		_developer_tools.setup(self, _player, _camera, _state)
+		_developer_tools.organization_requested.connect(func(subject: String) -> void:
+			open_tablet(&"organization",_can_jump_now(),{"subject":subject}))
 		add_child(_developer_tools)
 	_spawn_wingmates()
 	_spawn_ambient_fleets()
@@ -763,6 +765,8 @@ func _on_input_device_changed(_device: InputPrompt.Device, _style: InputPrompt.J
 
 
 func _open_modal(panel: Control, modal_id: StringName) -> void:
+	if is_instance_valid(_developer_tools):
+		_developer_tools.close()
 	var prev_id := _active_modal_id
 	if _active_modal != null and is_instance_valid(_active_modal):
 		if _active_modal is TabletShell:

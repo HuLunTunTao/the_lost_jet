@@ -3,6 +3,7 @@ extends Node2D
 
 ## 启明港 2D 俯视角空间站：三分区连通布局（机库停机坪 / 商业中庭与咖啡孵化器 / 酒馆佣兵吧台）。
 
+const DeveloperTools := preload("res://scripts/debug/rpg_developer_tools.gd")
 const AVATAR_SCENE: PackedScene = preload("res://scene/entity/rpg/station_avatar.tscn")
 const DIALOGUE_SCENE: PackedScene = preload("res://scene/ui/component/dialogue_panel.tscn")
 const RpgTopBar := preload("res://scripts/ui/hud/rpg_top_bar.gd")
@@ -24,6 +25,7 @@ var _avatar: StationAvatar
 var _ship_pad: StationInteractable
 var _interactables: Dictionary = {}
 
+var _developer_tools: Node
 var _active_modal: Control = null
 var _active_modal_id: StringName = &""
 var _modal_root: Control
@@ -49,6 +51,12 @@ func _ready() -> void:
 	_spawn_interactables()
 	_spawn_avatar()
 	_build_hud()
+	if OS.is_debug_build():
+		_developer_tools = DeveloperTools.new()
+		_developer_tools.setup_station(_state)
+		_developer_tools.organization_requested.connect(func(subject: String) -> void:
+			open_tablet(&"organization",subject))
+		add_child(_developer_tools)
 	if PlayerInputService != null and not PlayerInputService.input_device_changed.is_connected(_on_input_device_changed):
 		PlayerInputService.input_device_changed.connect(_on_input_device_changed)
 	_refresh_ship_pad_preview()
@@ -73,7 +81,7 @@ func _input(event: InputEvent) -> void:
 	if _active_modal is TabletShell:
 		return
 	if PlayerInputService.is_event_action(event, &"cancel"):
-		if mode == PlayerInputService.InputMode.UI_MODAL:
+		if mode == PlayerInputService.InputMode.UI_MODAL and _active_modal != null:
 			_mark_input_handled()
 			close_active_modal()
 		return
@@ -421,6 +429,8 @@ func _on_input_device_changed(_device: InputPrompt.Device, _style: InputPrompt.J
 
 
 func _open_modal(panel: Control, modal_id: StringName) -> void:
+	if is_instance_valid(_developer_tools):
+		_developer_tools.close()
 	var prev_id := _active_modal_id
 	if _active_modal != null and is_instance_valid(_active_modal):
 		if _active_modal is TabletShell:

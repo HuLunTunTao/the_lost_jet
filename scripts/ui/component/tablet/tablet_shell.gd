@@ -278,7 +278,7 @@ func _navigate(request: TabletOpenRequest) -> void:
 		var current := manager.views.codex as CodexPage
 		if current.subject == request.subject and current.filter_id == String(request.filter_id): return
 	manager.forward_history.clear()
-	var origin := _history_entry(request.source,manager.active == request.app or manager.active == &"codex")
+	var origin := _history_entry(request.source,manager.active == request.app or manager.active in [&"codex",&"organization"])
 	_remember(manager.history,origin)
 	_show(request)
 

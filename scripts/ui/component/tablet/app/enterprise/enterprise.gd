@@ -62,8 +62,9 @@ func section_count() -> int:
 
 func _update_ids() -> void:
 	var ids: Array[String] = []
-	for id in state.equity.investments("player"):
-		if service.authorized(state,id):
+	var access := OrganizationAccess.new(state)
+	for id in state.equity.companies:
+		if service.authorized(state,id,access):
 			ids.append(String(id))
 	if ids != _managed_ids:
 		_managed_ids = ids
@@ -111,6 +112,12 @@ func open_request(request: TabletOpenRequest) -> void:
 	asset = request.vessel
 	trip_target = request.trip
 	section = Section.VOYAGES if trip_target >= 0 else Section.ASSETS if not asset.is_empty() else Section.OVERVIEW
+	match request.page:
+		&"people": section = Section.PEOPLE
+		&"money": section = Section.MONEY
+		&"assets": section = Section.ASSETS
+		&"voyages": section = Section.VOYAGES
+		&"policy": section = Section.POLICY
 	voyage_page = 0
 	voyage_filter = 0
 	_voyage_query = ""
@@ -269,9 +276,13 @@ func _list() -> void:
 	if query.is_empty() and filter == 0:
 		_alerts(main)
 	var ids: Array[String] = []
-	for id in state.equity.investments("player"):
+	var access := OrganizationAccess.new(state)
+	for id in state.equity.companies:
 		var co := service.company(state,id)
-		if not co or (not query.is_empty() and not (co.title+str(id)).containsn(query)): continue
+		if not co or not (service.authorized(state,id,access) or state.equity.owners[id].has("player")):
+			continue
+		if not query.is_empty() and not (co.title+str(id)).containsn(query):
+			continue
 		if (filter == 1 and co.manager != "player") or (filter == 2 and co.manager == "player"): continue
 		ids.append(String(id))
 	if ids.is_empty():
@@ -285,10 +296,10 @@ func _list() -> void:
 		var row := _row(main)
 		row.name = "Company_"+id.validate_node_name()
 		_note(row,"%s · %.2f%% · 出资 %d · 已收股息 %d Cr · 经理 %s" % [
-			co.title,state.equity.owners[id].player/100.0,co.contributed.get("player",0),
+			co.title,state.equity.owners[id].get("player",0)/100.0,co.contributed.get("player",0),
 			co.payouts.get("player",0),state.equity.title(co.manager)])
-		_button(row,"星查查",_jump.bind("eye",id))
-		if service.authorized(state,id):
+		_button(row,"详情",_jump.bind("organization",KnowledgeRef.key("company",id)))
+		if service.authorized(state,id,access):
 			_button(row,"管理",_jump.bind("enterprise",id))
 		else:
 			_button(row,"同比补资",_show_top_up.bind(co))
@@ -296,6 +307,7 @@ func _list() -> void:
 
 func _detail(co: CompanyState) -> void:
 	var banner := _row(main)
+	_button(banner,"组织档案",_jump.bind("organization",KnowledgeRef.key("company",co.id)))
 	banner.name = "CompanyHeading"
 	_title(banner,co.title+"  /  "+TABS[section])
 	match section:
@@ -594,7 +606,8 @@ func _people(co: CompanyState) -> void:
 
 
 func _can_appoint(co: CompanyState) -> bool:
-	return float(state.equity.owners.get(co.id,{}).get("player",0)) >= EquityGraph.TOTAL/2.0
+	var direct := float(state.equity.owners.get(co.id,{}).get("player",0))
+	return direct >= EquityGraph.TOTAL/2.0 or OrganizationAccess.new(state).controls(co.id)
 
 
 func _show_manager_picker() -> void:
@@ -714,7 +727,7 @@ func _finance(co: CompanyState) -> void:
 	_note(ledger,"个人余额 %d Cr · 企业余额 %d Cr · 已派股息 %d Cr" % [
 		state.credits,state.ledger.cash(co.id),co.paid])
 	for holder in state.equity.owners.get(co.id,{}):
-		_note(ledger,"%s · %.2f%%" % [state.equity.title(holder),state.equity.owners[co.id][holder]/100.0],18)
+		_note(ledger,"%s · %.2f%%" % [OrganizationAccess.title(state,holder),state.equity.owners[co.id][holder]/100.0],18)
 	var line := _row(ledger)
 	if state.equity.owners.get(co.id,{}).has("player"):
 		_button(line,"同比补资",_show_top_up.bind(co))

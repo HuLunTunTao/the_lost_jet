@@ -1,0 +1,130 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/organization/organization.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/governance/influence_pie.gd" id="2"]
+[ext_resource type="Texture2D" path="res://resource/ui/tablet/art/06-orbit.png" id="3"]
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/government_cabinet.tscn" id="4"]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/artwork_motion.gd" id="motion"]
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/organization/command_badge.gd" id="badge"]
+
+[sub_resource type="StyleBoxFlat" id="panel"]
+bg_color = Color(0.055, 0.115, 0.15, 0.96)
+content_margin_left = 16.0
+content_margin_right = 16.0
+content_margin_top = 12.0
+content_margin_bottom = 12.0
+border_width_left = 3
+border_color = Color(0.33, 0.72, 0.68, 1)
+
+[node name="Organization" type="VBoxContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+script = ExtResource("1")
+
+[node name="Header" type="HBoxContainer" parent="."]
+theme_override_constants/separation = 16
+
+[node name="Badge" type="TextureRect" parent="Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(58, 58)
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Identity" type="VBoxContainer" parent="Header"]
+size_flags_horizontal = 3
+
+[node name="Title" type="Label" parent="Header/Identity"]
+unique_name_in_owner = true
+theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(0.98, 0.88, 0.69, 1)
+text_overrun_behavior = 3
+
+[node name="Subtitle" type="Label" parent="Header/Identity"]
+unique_name_in_owner = true
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.55, 0.82, 0.78, 1)
+text_overrun_behavior = 3
+
+[node name="Directory" type="Button" parent="Header"]
+unique_name_in_owner = true
+size_flags_vertical = 4
+text = "组织目录"
+
+[node name="Codex" type="Button" parent="Header"]
+unique_name_in_owner = true
+size_flags_vertical = 4
+text = "知识库 〉"
+
+[node name="Tabs" type="HFlowContainer" parent="."]
+unique_name_in_owner = true
+theme_override_constants/h_separation = 12
+
+[node name="Columns" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+size_flags_vertical = 3
+theme_override_constants/separation = 18
+
+[node name="Side" type="PanelContainer" parent="Columns"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.56
+theme_override_styles/panel = SubResource("panel")
+
+[node name="Scroll" type="ScrollContainer" parent="Columns/Side"]
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Summary" type="VBoxContainer" parent="Columns/Side/Scroll"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="Art" type="TextureRect" parent="Columns/Side/Scroll/Summary"]
+unique_name_in_owner = true
+texture = ExtResource("3")
+custom_minimum_size = Vector2(0, 136)
+expand_mode = 1
+stretch_mode = 6
+clip_contents = true
+mouse_filter = 2
+
+[node name="Motion" type="Node2D" parent="Columns/Side/Scroll/Summary/Art"]
+script = ExtResource("motion")
+artwork_path = "res://resource/ui/tablet/motion/06-orbit.tres"
+
+[node name="CommandBadge" type="Control" parent="Columns/Side/Scroll/Summary"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 246)
+script = ExtResource("badge")
+
+[node name="Pie" type="Control" parent="Columns/Side/Scroll/Summary"]
+unique_name_in_owner = true
+focus_mode = 2
+script = ExtResource("2")
+
+[node name="Caption" type="Label" parent="Columns/Side/Scroll/Summary"]
+unique_name_in_owner = true
+theme_override_font_sizes/font_size = 19
+autowrap_mode = 3
+
+[node name="Content" type="ScrollContainer" parent="Columns"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Rows" type="VBoxContainer" parent="Columns/Content"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="Cabinet" parent="." instance=ExtResource("4")]
+unique_name_in_owner = true
+visible = false
+size_flags_vertical = 3
+
+[node name="Metrics" type="VBoxContainer" parent="Columns/Side/Scroll/Summary"]
+unique_name_in_owner = true
+theme_override_constants/separation = 10

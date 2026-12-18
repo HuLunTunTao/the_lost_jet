@@ -4,8 +4,8 @@ extends RefCounted
 signal changed
 const ALIASES := preload("res://resource/rpg/knowledge/aliases.gd")
 const ARTICLES: KnowledgeArticles = preload("res://resource/rpg/knowledge/catalog.tres")
-const GROUPS := {"宇宙纪事":["lore"],"星域与天体":["well","star","planet","station","gate"],"势力与人物":["faction","company","person"],"舰船与物品":["ship","weapon","commodity"],"舰长手册":["mechanic"]}
-const LABELS := {"well":"重力井","star":"恒星","planet":"行星","station":"站点","gate":"星门","faction":"政治势力","company":"公司","person":"人物","commodity":"商品","ship":"舰船","weapon":"武器","lore":"背景档案","mechanic":"机制"}
+const GROUPS := {"宇宙纪事":["lore"],"星域与天体":["well","star","planet","station","gate"],"势力与人物":["faction","company","military","person"],"舰船与物品":["ship","weapon","commodity"],"舰长手册":["mechanic"]}
+const LABELS := {"well":"重力井","star":"恒星","planet":"行星","station":"站点","gate":"星门","faction":"政治势力","military":"军事组织","company":"公司","person":"人物","commodity":"商品","ship":"舰船","weapon":"武器","lore":"背景档案","mechanic":"机制"}
 var favorites: Array[String] = []
 var recent: Array[String] = []
 var builds := 0
@@ -100,6 +100,8 @@ func _ensure() -> void:
 			_put(KnowledgeRef.key("gate",gate.id,w.well_id),gate.display_name,"",gate.codex_notes,w.well_id)
 		for p: WellStationDef in w.stations:
 			_put(KnowledgeRef.key("station",p.station_id),p.display_name,"",p.codex_notes,w.well_id)
+	for unit: MilitaryOrganization in s.military.values():
+		_put(KnowledgeRef.key("military",unit.id),unit.title,"独立军事组织" if unit.superior.is_empty() else "直属军事组织")
 	for f: WellFactionDef in s.factions.values(): _put(KnowledgeRef.key("faction",f.id),f.display_name,f.summary)
 	for id in s.equity.companies:
 		if s.equity.visible(id): _put(KnowledgeRef.key("company",id),s.equity.title(id))
@@ -158,9 +160,11 @@ func _ensure() -> void:
 				for cid in m.entries: _edge(sk,KnowledgeRef.key("commodity",cid),"交易商品","交易站点")
 	for p: PersonState in s.people.values():
 		_edge(KnowledgeRef.key("person",p.id),KnowledgeRef.key("company",p.employer),"任职","成员")
+	for unit: MilitaryOrganization in s.military.values():
+		_edge(KnowledgeRef.key("military",unit.id),OrganizationAccess.key(s,unit.superior),"隶属","下属部队")
 	for co in s.equity.companies:
 		for holder in s.equity.shareholders(co,true):
-			_edge(KnowledgeRef.key("company",holder),KnowledgeRef.key("company",co),"持股","股东")
+			_edge(OrganizationAccess.key(s,holder),KnowledgeRef.key("company",co),"持股","股东")
 
 	_order = _rows.keys()
 	_order.sort_custom(func(a: String,b: String) -> bool:
@@ -238,6 +242,10 @@ func entry(k: String) -> Dictionary:
 				if v.id == id:
 					var w: WeaponLoadout = v.loadout
 					r.facts = {"发射方式":RpgCatalog.kind_label(w.kind),"规格":RpgCatalog.size_label(w.size),"伤害类型":CombatDamage.Type.keys()[w.damage_type],"伤害":w.damage,"冷却":"%.2f 秒" % w.cooldown}
+		"military":
+			var unit: MilitaryOrganization = s.military[id]
+			r.facts["隶属"] = "独立" if unit.superior.is_empty() else OrganizationAccess.title(s,unit.superior)
+			r.facts[unit.office] = OrganizationAccess.title(s,unit.commander)
 		"person": r.facts["公开职务"] = s.people[id].job
 		"mechanic":
 			if id == &"jump": r.facts["当前引擎航程"] = "无限" if s.active_jump_range() < 0 else "%d 跳" % s.active_jump_range()

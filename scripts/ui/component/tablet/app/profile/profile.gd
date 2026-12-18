@@ -1,9 +1,13 @@
 extends HBoxContainer
 
+signal navigate(request: TabletOpenRequest)
+
 var _state: UniverseState
 
 
 func _ready() -> void:
+	$Captain/Organizations.pressed.connect(func() -> void:
+		navigate.emit(TabletOpenRequest.new(&"organization", &"link", "mine")))
 	refresh()
 
 

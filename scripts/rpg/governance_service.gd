@@ -68,6 +68,9 @@ func setup(s: UniverseState) -> void:
 		person.administration_skill = 72 if i == 0 else 60
 		s.people[officer] = person
 		s.factions[profile.id] = profile
+		# 政府持股收益独立入账，不计入玩家余额或重复计入辖区金库。
+		s.ledger.open(String(profile.id))
+		s.equity.government_titles[profile.id] = profile.display_name
 		governments[profile.id] = GovernmentState.new(profile, officer)
 	for id in PERSON_SKILLS:
 		if not s.people.has(id):

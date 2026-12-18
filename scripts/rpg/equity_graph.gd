@@ -10,6 +10,7 @@ const NAMES := {
 	"shattered_freeport":"碎星自由港", "startup":"星见动力"
 }
 var companies: Dictionary = {}
+var government_titles: Dictionary = {}
 var owners: Dictionary = {
 	"holding":{"tycoon":10000.0}, "spv":{"tycoon":10000.0}, "fund":{"tycoon":6000.0,"xingjian":4000.0},
 	"stlg":{"holding":5500.0,"red_iron_mining":800.0,"float":3700.0},
@@ -40,12 +41,12 @@ func title(id: StringName) -> String:
 		return "未披露代持"
 	if companies.has(id):
 		return companies[id].title
-	return NAMES.get(id, String(id))
+	return government_titles.get(id, NAMES.get(id, String(id)))
 
 func visible(id: StringName) -> bool:
 	if id == &"unknown" or (id == &"spv" and not revealed):
 		return false
-	return companies.has(id) or NAMES.has(id)
+	return companies.has(id) or NAMES.has(id) or government_titles.has(id)
 
 # 股东 → 被投公司反向索引，翻页和拖拽时不扫描全部公司。
 func investments(id: StringName) -> Dictionary:
@@ -66,6 +67,7 @@ func directory(query: String) -> Array[StringName]:
 	var result: Array[StringName] = []
 	var ids := NAMES.duplicate()
 	ids.merge(companies)
+	ids.merge(government_titles)
 	for id in ids:
 		if not visible(id):
 			continue

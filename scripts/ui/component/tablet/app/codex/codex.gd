@@ -41,6 +41,8 @@ func setup(s: UniverseState, shared: WellVisualService = null) -> void:
 	visuals = shared
 
 func _ready() -> void:
+	%Organization.pressed.connect(func() -> void:
+		navigate.emit(TabletOpenRequest.new(&"organization",&"link",subject)))
 	if not visuals:
 		visuals = WellVisualService.new()
 		add_child(visuals)
@@ -406,6 +408,7 @@ func refresh() -> void:
 			host.remove_child(child)
 			child.queue_free()
 	%Saved.set_pressed_no_signal(mode == "saved")
+	%Organization.visible = mode == "entry" and OrganizationAccess.supports(state,subject)
 	%Star.visible = mode == "entry" and service.can_open(subject)
 	match mode:
 		"entry":

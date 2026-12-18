@@ -1,7 +1,7 @@
 class_name KnowledgeRef
 extends RefCounted
 
-const KINDS := ["well","star","planet","station","gate","company","person","faction","commodity","ship","weapon","lore","mechanic"]
+const KINDS := ["well","star","planet","station","gate","company","military","person","faction","commodity","ship","weapon","lore","mechanic"]
 
 static func key(kind: String, id: String, scope := "") -> String:
 	if kind not in KINDS or id.is_empty() or (kind in ["star","planet","gate"]) != (not scope.is_empty()):

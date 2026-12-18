@@ -166,13 +166,18 @@ func company(s: UniverseState, id: String) -> CompanyState:
 	var co: CompanyState = s.equity.companies.get(id)
 	return co if co and co.managed else null
 
-func authorized(s: UniverseState, id: String) -> bool:
+func authorized(s: UniverseState, id: String, access: OrganizationAccess = null) -> bool:
 	var co := company(s, id)
-	return co != null and (co.manager == "player" or s.equity.owners[id].get("player", 0) >= EquityGraph.TOTAL / 2)
+	if not co:
+		return false
+	if co.manager == "player" or s.equity.owners[id].get("player", 0) >= EquityGraph.TOTAL / 2:
+		return true
+	return (access if access else OrganizationAccess.new(s)).controls(id)
 
 func can_manage(s: UniverseState) -> bool:
-	for id in s.equity.investments("player"):
-		if authorized(s, id):
+	var access := OrganizationAccess.new(s)
+	for id in s.equity.companies:
+		if authorized(s, id, access):
 			return true
 	return false
 
@@ -221,7 +226,7 @@ func top_up(s: UniverseState, actor: String, id: String, amount: int, q: Diction
 	if not s.ledger.batch(rows):
 		return _fail("出资账户不足")
 	for holder in portions:
-		co.contributed[holder] += portions[holder]
+		co.contributed[holder] = int(co.contributed.get(holder,0)) + int(portions[holder])
 	return _ok(s, id, "补资到账")
 
 func appoint(s: UniverseState, actor: String, id: String, person: String) -> Dictionary:
@@ -232,12 +237,13 @@ func appoint(s: UniverseState, actor: String, id: String, person: String) -> Dic
 	if co.manager == person:
 		return _fail("已任职")
 	var units := float(s.equity.owners[id].get(actor, 0))
-	if units < EquityGraph.TOTAL / 2:
+	var has_majority := actor == "player" and OrganizationAccess.new(s).controls(id)
+	if not has_majority and units < EquityGraph.TOTAL / 2:
 		return _fail("无任免权")
 	if person != "player" and (p.job != "待聘" or p.employer != ""
 			or s.governance.has_assignment(person)):
 		return _fail("岗位冲突")
-	if units == EquityGraph.TOTAL / 2:
+	if not has_majority and units == EquityGraph.TOTAL / 2:
 		co.votes[actor] = person
 		for holder in s.equity.owners[id]:
 			if co.votes.get(holder) != person:
@@ -533,8 +539,9 @@ func alerts(s: UniverseState, limit: int = 6) -> Array[Dictionary]:
 	if limit <= 0:
 		return result
 	var groups := _group_fleet(s)
-	for id in s.equity.investments("player"):
-		if not authorized(s, id):
+	var access := OrganizationAccess.new(s)
+	for id in s.equity.companies:
+		if not authorized(s, id, access):
 			continue
 		var co := company(s, id)
 		for vessel: ConvoyState in groups.get(String(id), []):

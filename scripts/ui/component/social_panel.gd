@@ -1,6 +1,7 @@
 class_name SocialPanel
 extends SpaceNetPage
 
+signal knowledge_requested(key: String, filter: String)
 signal finance_requested(company: StringName, show_graph: bool)
 
 const PAGE_SIZE := 8
@@ -112,7 +113,13 @@ func _turn(step: int) -> void:
 		var links := card.get_node("%Links") as HBoxContainer
 		links.visible = post.has("company") and state.equity.visible(post.company)
 		if links.visible:
-			_action(links, "查看 " + state.equity.title(post.company), post.company, true)
+			var key := OrganizationAccess.key(state,post.company)
+			if not key.is_empty() and knowledge_requested.has_connections():
+				var detail := NEWS_ACTION.instantiate() as Button
+				detail.text = state.equity.title(post.company)
+				detail.pressed.connect(knowledge_requested.emit.bind(key,""))
+				links.add_child(detail)
+			_action(links, "股权图", post.company, true)
 			for id in StockExchange.BASE:
 				if post.company == id or state.equity.exposure(post.company).weights.has(id):
 					_action(links, StockExchange.SYMBOL[id] + " 行情 →", id, false)

@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+signal organization_requested(subject: String)
+
 ## 仅用于调试构建的 RPG 运行时工具；背景改动保留到离开当前重力井。
 const EntityMap := preload("res://scripts/debug/rpg_entity_map.gd")
 const EntityMarker := preload("res://scripts/debug/rpg_entity_marker.gd")
@@ -16,6 +18,7 @@ const BODY_PROPERTIES: Array[String] = ["position", "body_diameter", "modulate",
 const PLANET_PROPERTIES: Array[String] = ["abyss_color", "ocean_color", "coast_color", "land_color", "highland_color", "ice_color", "cloud_dark_color", "cloud_bright_color", "atmosphere_inner_color", "atmosphere_outer_color", "cloud_cover", "cloud_shadows", "pixel_cells", "surface_cells", "surface_secondary", "animation_speed", "sun_direction"]
 const STAR_PROPERTIES: Array[String] = ["dark_color", "mid_color", "bright_color", "glow_color", "corona_color", "pixel_cells", "noise_scale", "color_bands", "animation_speed"]
 
+var _flight := false
 var ground: Node2D
 var ship: Ship
 var camera: Camera2D
@@ -61,23 +64,33 @@ var _entity_refresh_left: float = 0.0
 
 
 func setup(owner_ground: Node2D, player: Ship, view: Camera2D, session: UniverseState) -> void:
+	_flight = true
 	ground = owner_ground
 	ship = player
 	camera = view
 	state = session
 
 
+func setup_station(session: UniverseState) -> void:
+	state = session
+
+
 func _ready() -> void:
 	layer = 80
+	if _flight:
+		_prepare_flight()
+	_build_ui()
+	_panel.hide()
+	get_viewport().size_changed.connect(_on_viewport_resized)
+
+
+func _prepare_flight() -> void:
 	_separate_celestial_layers()
 	_snapshot_background()
 	_entity_marker = EntityMarker.new()
 	add_child(_entity_marker)
 	_entity_marker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_entity_marker.hide()
-	_build_ui()
-	_panel.hide()
-	get_viewport().size_changed.connect(_on_viewport_resized)
 
 
 func _exit_tree() -> void:
@@ -108,7 +121,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not _open:
+	if not _open or not _flight:
 		return
 	_entity_marker.visible = _entity_page != null and _entity_page.is_visible_in_tree()
 	if _entity_page != null and _entity_page.is_visible_in_tree():
@@ -123,21 +136,31 @@ func _process(delta: float) -> void:
 		camera.global_position += movement.normalized() * 900.0 * delta / camera.zoom.x
 
 
+func close() -> void:
+	_set_open(false)
+
+
 func _set_open(value: bool) -> void:
+	if _open == value:
+		return
 	_open = value
 	_panel.visible = value
-	_entity_marker.visible = value
+	if _flight:
+		_entity_marker.visible = value and _entity_page.is_visible_in_tree()
 	_click_action = &""
 	_dragging = false
 	if value:
 		PlayerInputService.push_modal(&"developer_tools")
-		_refresh_ship()
-		_refresh_bodies()
-		_set_status("工具已打开 · 飞船输入已暂停")
+		_clamp_panel()
+		if _flight:
+			_refresh_ship()
+			_refresh_bodies()
+		_set_status("工具已打开 · 飞船输入已暂停" if _flight else "工具已打开 · 港内行走已暂停")
 	else:
 		_close_region_popup()
 		free_camera = false
-		_free_toggle.set_pressed_no_signal(false)
+		if _flight:
+			_free_toggle.set_pressed_no_signal(false)
 		PlayerInputService.pop_modal(&"developer_tools")
 
 
@@ -168,7 +191,7 @@ func _build_ui() -> void:
 	heading.gui_input.connect(_on_header_input)
 	header.add_child(heading)
 	var eyebrow := Label.new()
-	eyebrow.text = "DEV  /  FLIGHT LAB"
+	eyebrow.text = "DEV  /  FLIGHT LAB" if _flight else "DEV  /  STATION"
 	eyebrow.add_theme_font_size_override("font_size", 14)
 	eyebrow.add_theme_color_override("font_color", Color("#79c9bd"))
 	eyebrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -192,6 +215,40 @@ func _build_ui() -> void:
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(tabs)
+	if _flight:
+		_build_navigation(tabs)
+	var organizations := _tab(tabs,"组织")
+	var tools := preload("res://scene/debug/organization_tools.tscn").instantiate()
+	tools.state = state
+	tools.inspect_requested.connect(_inspect_organization)
+	tools.status_changed.connect(_set_status)
+	organizations.add_child(tools)
+	var accounts := _tab(tabs, "ICB")
+	var ledger_view := RpgAccountLedgerView.new()
+	ledger_view.original = state
+	accounts.add_child(ledger_view)
+	var governance := _tab(tabs,"区域治理")
+	var governance_debug := RpgGovernanceDebug.new()
+	governance_debug.original = state
+	governance.add_child(governance_debug)
+	governance.visibility_changed.connect(func() -> void:
+		if governance.is_visible_in_tree():
+			governance_debug._refresh())
+	var notifications := _tab(tabs, "通知")
+	var notification_panel := RpgDeveloperNotificationPanel.new()
+	notification_panel.session = state
+	notification_panel.on_status = _set_status
+	notifications.add_child(notification_panel)
+	if _flight:
+		_build_flight_tabs(tabs)
+
+
+func _inspect_organization(subject: String) -> void:
+	close()
+	organization_requested.emit(subject)
+
+
+func _build_navigation(tabs: TabContainer) -> void:
 	var navigation := _tab(tabs, "导航")
 	_section(navigation, "区域传送", "打开区域列表查询后直接跃迁；切换前同步当前舰船状态。")
 	_region_list_button = _button(navigation, _region_button_text(), _open_region_popup)
@@ -209,19 +266,9 @@ func _build_ui() -> void:
 	var zoom := _spin(navigation, 0.2, 3.0, 0.05, camera.zoom.x)
 	zoom.value_changed.connect(func(value: float) -> void: camera.zoom = Vector2(value, value))
 	_button(navigation, "视角回到飞船", func() -> void: camera.global_position = ship.global_position)
-	var accounts := _tab(tabs, "ICB")
-	var ledger_view := RpgAccountLedgerView.new()
-	ledger_view.original = state
-	accounts.add_child(ledger_view)
-	var governance := _tab(tabs,"区域治理")
-	var governance_debug := RpgGovernanceDebug.new()
-	governance_debug.original = state
-	governance.add_child(governance_debug)
-	var notifications := _tab(tabs, "通知")
-	var notification_panel := RpgDeveloperNotificationPanel.new()
-	notification_panel.session = state
-	notification_panel.on_status = _set_status
-	notifications.add_child(notification_panel)
+
+
+func _build_flight_tabs(tabs: TabContainer) -> void:
 	_ship_editor = _tab(tabs, "飞船")
 	_entity_page = _tab(tabs, "实体")
 	_build_entity_page()

@@ -14,7 +14,8 @@ var selected := -1
 var hovered := -1
 var _selected_id: StringName = &""
 var _active := -1
-var _total := 0
+var equity_mode := false
+var _total := 0.0
 var _center := Vector2.ZERO
 var _radius := 0.0
 var _explode := 0.0:
@@ -35,7 +36,7 @@ func bind(source: Array[Dictionary]) -> void:
 	entries.append_array(source)
 	_total = 0
 	for entry in entries:
-		_total += int(entry.get("value",0))
+		_total += float(entry.get("value",0))
 	selected = -1
 	if not _selected_id.is_empty():
 		for i in entries.size():
@@ -135,10 +136,10 @@ func _hit_test(point: Vector2) -> int:
 
 func _draw() -> void:
 	var font := get_theme_default_font()
-	draw_string(font,Vector2(2,21),"影响力构成",HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("#e7d7ad"))
+	draw_string(font,Vector2(2,21),"股权构成" if equity_mode else "影响力构成",HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("#e7d7ad"))
 	if _total <= 0 or entries.is_empty():
 		draw_arc(_center,_radius,0.0,TAU,48,EMPTY_COLOR,2.0)
-		draw_string(font,Vector2(_center.x-52,_center.y+5),"暂无影响力",HORIZONTAL_ALIGNMENT_CENTER,104,16,Color("#82aab4"))
+		draw_string(font,Vector2(_center.x-52,_center.y+5),"暂无股权" if equity_mode else "暂无影响力",HORIZONTAL_ALIGNMENT_CENTER,104,16,Color("#82aab4"))
 		if has_focus(): draw_rect(Rect2(Vector2.ZERO,size),Color("#7ad7c6"),false,2.0)
 		return
 	var start := -PI * 0.5
@@ -175,6 +176,8 @@ func _draw() -> void:
 			int(entry.get("value",0)),
 			100.0 * float(entry.get("value",0)) / float(_total),
 		]
+		if equity_mode:
+			label = "%.2f%%   %s" % [100.0 * float(entry.value) / _total,entry.label]
 		draw_string(font,Vector2(20,line_y),_fit_text(font,label,maxf(0.0,size.x - 24.0),18),
 			HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("#dfe8e6"))
 		line_y += LEGEND_ROW_HEIGHT
