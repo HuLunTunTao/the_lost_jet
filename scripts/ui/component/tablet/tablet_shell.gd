@@ -428,11 +428,12 @@ func _rebuild() -> void:
 	for key in ["Prev", "Next"]:
 		desktop.get_node("Page/" + key).visible = pages > 1
 	_sync_icons(grid, _session.desktop.slice(_page * 8, _page * 8 + 8), true)
+	_sync_icons(dock.get_node("Anchored"), _anchored_ids(), false)
 	_sync_icons(pinned, _state.pins, false)
-	# 最近使用决定显示哪三个应用。已经显示的图标不因激活而交换位置。
+	# 最近使用决定显示哪三个应用。已经显示的图标不因激活而交换位置。固定在顶部的应用不占这三格。
 	var recent: Array[StringName] = []
 	for id in _session.recent:
-		if not _state.pins.has(id) and recent.size() < 3:
+		if not _state.pins.has(id) and not _anchored(id) and recent.size() < 3:
 			recent.append(id)
 	var slots: Array[StringName] = []
 	for child in running.get_children():
@@ -448,6 +449,7 @@ func _rebuild() -> void:
 		slots.erase(&"")
 	slots.append_array(recent)
 	_sync_icons(running, slots, false)
+	dock.get_node("AnchoredLine").visible = dock.get_node("Anchored").get_child_count() > 0
 	dock.get_node("PinnedLine").visible = pinned.get_child_count() > 0
 	_refresh()
 
@@ -467,6 +469,18 @@ func _sync_icons(box: Node, ids: Array, large: bool) -> void:
 			box.move_child(item, i)
 		item.get_node("Light").visible = _session.running.has(id)
 		item.get_node("Active").visible = manager.active == id
+
+
+func _anchored_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for definition in manager.installed:
+		if definition.anchored and manager.available(definition.id):
+			ids.append(definition.id)
+	return ids
+
+
+func _anchored(id: StringName) -> bool:
+	return manager.definitions.has(id) and manager.definitions[id].anchored
 
 
 func _icon(parent: Node, id: StringName, large: bool) -> void:
@@ -570,7 +584,7 @@ func _refresh_messages() -> void:
 	inbox_button.accessibility_name = "消息中心，%d 条未读" % messages.unread()
 	widgets.get_node("Messages/Title").text = "消息中心    /    %02d 未读" % messages.unread()
 	widgets.get_node("Messages/Detail").text = "暂无消息" if messages.entries.is_empty() else messages.entries[0].text
-	for box in [dock.get_node("Pinned"), dock.get_node("Running"), desktop.get_node("Grid")]:
+	for box in [dock.get_node("Anchored"), dock.get_node("Pinned"), dock.get_node("Running"), desktop.get_node("Grid")]:
 		for item in box.get_children():
 			var count := messages.unread(item.name)
 			item.get_node("Count").text = str(count) if count else ""
@@ -687,7 +701,11 @@ func _close_all() -> void:
 
 func _menu(id: StringName) -> void:
 	_context = id
-	var editable: bool = not id.is_empty() and not manager.definitions[id].service
+	var editable: bool = (
+		not id.is_empty()
+		and not manager.definitions[id].service
+		and not manager.definitions[id].anchored
+	)
 	menu.get_node("Title").text = "桌面" if id.is_empty() else manager.definitions[id].title
 	menu.get_node("Pin").visible = editable
 	menu.get_node("Move").visible = editable

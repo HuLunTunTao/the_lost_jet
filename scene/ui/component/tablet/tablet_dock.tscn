@@ -21,6 +21,11 @@ theme_override_styles/panel = SubResource("1")
 [node name="Rail" type="VBoxContainer" parent="."]
 theme_override_constants/separation = 7
 
+[node name="Anchored" type="VBoxContainer" parent="Rail"]
+theme_override_constants/separation = 7
+
+[node name="AnchoredLine" type="HSeparator" parent="Rail"]
+
 [node name="Pinned" type="VBoxContainer" parent="Rail"]
 theme_override_constants/separation = 7
 

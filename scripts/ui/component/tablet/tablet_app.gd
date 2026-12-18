@@ -21,6 +21,7 @@ const FIELDS := {
 		"voyage_filter"
 	],
 	"contacts": ["selected", "query"],
+	"quest": ["selected"],
 	"codex": ["mode","subject","category","query","filter_id","offset","anchor","section_offset","within","tag"],
 	"starmap": ["_selected_well_id"],
 	"trade": ["_selected", "_sort_key", "_sort_ascending"],

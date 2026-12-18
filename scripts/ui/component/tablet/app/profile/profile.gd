@@ -45,10 +45,3 @@ func refresh() -> void:
 			_row(cargo, def.display_name if def else String(cid), "× %d" % qty)
 	if bool(_state.story_flags.get("xingjian_angel_voucher", false)):
 		_paragraph(cargo, "凭证 · 星见动力天使轮原始股手写凭证")
-	var quests := cargo
-	_paragraph(quests, "任务日志")
-	for qid in [&"quest_startup_cells", &"quest_rim_pirates"]:
-		var q := _state.quest_for(qid)
-		if q != null:
-			_row(quests, q.title, q.status_label())
-			_paragraph(quests, q.description)

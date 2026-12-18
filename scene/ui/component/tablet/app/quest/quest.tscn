@@ -1,0 +1,167 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/quest/quest.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="groove"]
+bg_color = Color(0.027, 0.051, 0.063, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="fill"]
+bg_color = Color(0.57, 0.8, 0.69, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="Quest" type="HBoxContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 28
+script = ExtResource("1")
+
+[node name="List" type="VBoxContainer" parent="."]
+custom_minimum_size = Vector2(500, 0)
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="Header" type="HBoxContainer" parent="List"]
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="List/Header"]
+theme_override_font_sizes/font_size = 36
+text = "待办"
+
+[node name="Count" type="Label" parent="List/Header"]
+size_flags_horizontal = 3
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 24
+text = ""
+
+[node name="Empty" type="Label" parent="List"]
+visible = false
+theme_override_colors/font_color = Color(0.65, 0.76, 0.78, 1)
+autowrap_mode = 3
+text = "还没有接下的委托。"
+
+[node name="Scroll" type="ScrollContainer" parent="List"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Rows" type="VBoxContainer" parent="List/Scroll"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="Rule" type="ColorRect" parent="."]
+custom_minimum_size = Vector2(1, 0)
+size_flags_vertical = 3
+color = Color(0.16, 0.25, 0.29, 1)
+
+[node name="DetailHost" type="Control" parent="."]
+clip_contents = true
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Sheet" type="Control" parent="DetailHost"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Placeholder" type="Label" parent="DetailHost/Sheet"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 96.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.65, 0.76, 0.78, 1)
+theme_override_font_sizes/font_size = 24
+autowrap_mode = 3
+text = "去启明港中庭或酒馆看看。接上之后，进度和报酬会写在这边。"
+
+[node name="Content" type="VBoxContainer" parent="DetailHost/Sheet"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 12
+
+[node name="Status" type="Label" parent="DetailHost/Sheet/Content"]
+theme_override_font_sizes/font_size = 24
+text = ""
+
+[node name="Title" type="Label" parent="DetailHost/Sheet/Content"]
+theme_override_font_sizes/font_size = 36
+autowrap_mode = 3
+text = ""
+
+[node name="Giver" type="Label" parent="DetailHost/Sheet/Content"]
+theme_override_colors/font_color = Color(0.65, 0.76, 0.78, 1)
+theme_override_font_sizes/font_size = 24
+text = ""
+
+[node name="Body" type="Label" parent="DetailHost/Sheet/Content"]
+autowrap_mode = 3
+text = ""
+
+[node name="Gap" type="Control" parent="DetailHost/Sheet/Content"]
+custom_minimum_size = Vector2(0, 8)
+
+[node name="ProgressCaption" type="Label" parent="DetailHost/Sheet/Content"]
+theme_override_colors/font_color = Color(0.65, 0.76, 0.78, 1)
+theme_override_font_sizes/font_size = 24
+text = "进度"
+
+[node name="Track" type="Control" parent="DetailHost/Sheet/Content"]
+custom_minimum_size = Vector2(0, 16)
+size_flags_horizontal = 3
+
+[node name="Groove" type="Panel" parent="DetailHost/Sheet/Content/Track"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("groove")
+
+[node name="Fill" type="Panel" parent="DetailHost/Sheet/Content/Track"]
+layout_mode = 1
+anchor_bottom = 1.0
+offset_right = 0.0
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("fill")
+
+[node name="ProgressText" type="Label" parent="DetailHost/Sheet/Content"]
+theme_override_font_sizes/font_size = 24
+text = ""
+
+[node name="RewardCaption" type="Label" parent="DetailHost/Sheet/Content"]
+theme_override_colors/font_color = Color(0.65, 0.76, 0.78, 1)
+theme_override_font_sizes/font_size = 24
+text = "报酬"
+
+[node name="Reward" type="Label" parent="DetailHost/Sheet/Content"]
+theme_override_colors/font_color = Color(0.94, 0.73, 0.41, 1)
+theme_override_font_sizes/font_size = 36
+text = ""
+
+[node name="Note" type="Label" parent="DetailHost/Sheet/Content"]
+theme_override_colors/font_color = Color(0.65, 0.76, 0.78, 1)
+autowrap_mode = 3
+text = ""
+
+[node name="Next" type="Label" parent="DetailHost/Sheet/Content"]
+autowrap_mode = 3
+text = ""

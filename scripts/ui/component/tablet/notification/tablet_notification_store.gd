@@ -48,8 +48,8 @@ func quest_update(cycle: int, quest: RpgQuestState, action: String) -> void:
 		summary = "已达到交付条件，返回启明港领取奖励。"
 	else:
 		summary = "%d / %d   %s" % [quest.progress, quest.target, summary]
-	_add(cycle, title + " · " + summary, TabletOpenRequest.new(&"profile", &"message"),
-		false, false, &"quest", "任务日志", title, summary)
+	_add(cycle, title + " · " + summary, TabletOpenRequest.new(&"quest", &"message", String(quest.quest_id)),
+		false, false, &"quest", "待办", title, summary)
 	_trim()
 
 

@@ -3,10 +3,10 @@ extends VBoxContainer
 
 ## 调试构建下手动触发 NotificationService；路由校验与正式会话一致。
 const APP_LABELS := [
-	"（无跳转）", "主页", "星图", "贸易", "金融", "企业", "联系人", "图鉴", "改装",
+	"（无跳转）", "主页", "星图", "贸易", "金融", "企业", "联系人", "待办", "图鉴", "改装",
 ]
 const APP_IDS: Array[StringName] = [
-	&"", &"home", &"starmap", &"trade", &"finance", &"enterprise", &"contacts", &"codex", &"refit",
+	&"", &"home", &"starmap", &"trade", &"finance", &"enterprise", &"contacts", &"quest", &"codex", &"refit",
 ]
 
 var session: UniverseState

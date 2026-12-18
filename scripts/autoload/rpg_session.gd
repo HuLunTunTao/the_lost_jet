@@ -61,6 +61,10 @@ func valid_notification_target(target: TabletOpenRequest) -> bool:
 				return String(target.page) == str(offer.id) and offer.status in ["待答复","等待靠港"])
 		&"finance":
 			return target.subject.is_empty() or state.equity.visible(target.subject)
+		&"quest":
+			if target.subject.is_empty(): return true
+			var quest := state.quest_for(StringName(target.subject))
+			return quest != null and quest.status != RpgQuestState.Status.AVAILABLE
 		&"profile",&"social",&"home":
 			return target.subject.is_empty()
 	return false

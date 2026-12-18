@@ -229,8 +229,18 @@ func _run() -> void:
 	state.record_pirate_kill(&"shattered_rim")
 	await _wait_ms(260)
 	var progress: Dictionary = messages.entries[0]
-	check(progress.kind==&"quest" and progress.title.contains("1/3") and progress.target.app==&"profile","任务进度指向个人档案")
+	check(progress.kind==&"quest" and progress.title.contains("1/3") and progress.target.app==&"quest" and progress.target.subject=="quest_rim_pirates","任务进度指向待办")
+	check(RpgSession.valid_notification_target(progress.target),"待办通知通过真实会话校验")
 	check(inbox_button.icon==TabletShell.Look.icon(&"quest"),"任务图标独立于目标应用")
+	check(hud._icon.texture==load("res://resource/ui/tablet/icons/quest.svg"),"待办通知在 HUD 使用待办图标")
+	_key(KEY_J,true)
+	_key(KEY_J,false)
+	await _visible_frame()
+	check(
+		progress.read and tablet.manager.active==&"quest"
+		and tablet.get_active_app_node().selected=="quest_rim_pirates",
+		"HUD 动作打开对应待办"
+	)
 	state.reveal_intel(0)
 	var intel: Dictionary = messages.entries[0]
 	state.reveal_intel(0)
@@ -249,7 +259,10 @@ func _run() -> void:
 	var quest_item := list.get_node("Message%d" % progress.id) as Button
 	quest_item.pressed.emit()
 	await _visible_frame()
-	check(progress.read and not direct.read and tablet.manager.active==&"profile","从消息中心打开任务日志只读对应记录")
+	check(progress.read and not direct.read and tablet.manager.active==&"quest","消息中心再次打开待办不误读其他记录")
+	var board = tablet.get_active_app_node()
+	check(board.selected=="quest_rim_pirates" and board.get_node("DetailHost/Sheet/Content/Title").text=="清理碎星边缘劫掠者","待办打开消息对应的任务")
+	check(board.get_node("DetailHost/Sheet/Content/ProgressText").text=="1 / 3","待办显示击毁进度")
 	hud.clear()
 	station.close_active_modal()
 	await process_frame

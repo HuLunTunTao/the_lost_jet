@@ -11,3 +11,5 @@ extends Resource
 @export var scene: PackedScene
 ## 仅在连接对应设施时可用，不能固定。
 @export var service: bool
+## 固定在 Dock 顶部，不进桌面，也不能被移走。
+@export var anchored: bool

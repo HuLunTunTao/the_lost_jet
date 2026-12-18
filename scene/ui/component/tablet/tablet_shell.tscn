@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://scripts/ui/component/tablet/tablet_app_manager.gd" id="12"]
 
 [ext_resource type="Script" path="res://scripts/ui/component/tablet/tablet_app_definition.gd" id="definition"]
+[ext_resource type="Resource" path="res://resource/ui/tablet/apps/quest.tres" id="quest"]
 [ext_resource type="Resource" path="res://resource/ui/tablet/apps/starmap.tres" id="starmap"]
 [ext_resource type="Resource" path="res://resource/ui/tablet/apps/contacts.tres" id="contacts"]
 [ext_resource type="Resource" path="res://resource/ui/tablet/apps/profile.tres" id="profile"]
@@ -189,7 +190,7 @@ anchor_bottom = 0.5
 offset_left = 16.0
 offset_top = -394.0
 offset_right = 120.0
-offset_bottom = 430.0
+offset_bottom = 470.0
 
 [node name="Caption" type="Label" parent="TabletBezel/Screen"]
 visible = false
@@ -241,7 +242,7 @@ script = ExtResource("11")
 
 [node name="TabletAppManager" type="Node" parent="."]
 script = ExtResource("12")
-installed = Array[ExtResource("definition")]([ExtResource("starmap"), ExtResource("contacts"), ExtResource("profile"), ExtResource("enterprise"), ExtResource("finance"), ExtResource("social"), ExtResource("trade"), ExtResource("refit"), ExtResource("codex")])
+installed = Array[ExtResource("definition")]([ExtResource("quest"), ExtResource("starmap"), ExtResource("contacts"), ExtResource("profile"), ExtResource("enterprise"), ExtResource("finance"), ExtResource("social"), ExtResource("trade"), ExtResource("refit"), ExtResource("codex")])
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 libraries = {&"": SubResource("lib")}

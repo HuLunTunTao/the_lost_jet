@@ -8,6 +8,7 @@ const ICONS: Dictionary = {
 	&"trade": preload("res://resource/ui/tablet/icons/trade.svg"),
 	&"enterprise": preload("res://resource/ui/tablet/icons/enterprise.svg"),
 	&"contacts": preload("res://resource/ui/tablet/icons/contacts.svg"),
+	&"quest": preload("res://resource/ui/tablet/icons/quest.svg"),
 	&"codex": preload("res://resource/ui/tablet/icons/codex.svg"),
 	&"refit": preload("res://resource/ui/tablet/icons/refit.svg"),
 	&"social": preload("res://resource/ui/tablet/icons/social.svg"),

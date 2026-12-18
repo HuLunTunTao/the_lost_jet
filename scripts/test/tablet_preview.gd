@@ -32,7 +32,7 @@ func _ready() -> void:
 		state.docked_station_id = state.current_well().station_id
 		await get_tree().create_timer(0.3, true, false, true).timeout
 		for id in [
-			&"home", &"enterprise", &"finance", &"starmap", &"contacts", &"profile", &"social", &"trade", &"refit"
+			&"home", &"quest", &"enterprise", &"finance", &"starmap", &"contacts", &"profile", &"social", &"trade", &"refit"
 		]:
 			tablet.select_app(id)
 			await _capture(id)

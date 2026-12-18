@@ -9,7 +9,7 @@ const TYPES := {
 	&"finance": [preload("res://resource/ui/tablet/icons/notice/finance.svg"), Color("#ffd180"), "金融"],
 	&"contacts": [preload("res://resource/ui/tablet/icons/notice/contacts.svg"), Color("#d2a5e9"), "联系人"],
 	&"enterprise": [preload("res://resource/ui/tablet/icons/notice/enterprise.svg"), Color("#65daca"), "企业管理"],
-	&"quest": [preload("res://resource/ui/tablet/icons/notice/quest.svg"), Color("#9fc4ff"), "任务日志"],
+	&"quest": [preload("res://resource/ui/tablet/icons/notice/quest.svg"), Color("#9fc4ff"), "待办"],
 	&"intel": [preload("res://resource/ui/tablet/icons/notice/intel.svg"), Color("#edbb87"), "情报"],
 	&"codex": [preload("res://resource/ui/tablet/icons/notice/codex.svg"), Color("#91d6ea"), "知识库"],
 }

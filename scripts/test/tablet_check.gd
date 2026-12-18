@@ -58,6 +58,16 @@ func _run() -> void:
 	check(shell.overlay_clip.get_global_rect().is_equal_approx(shell.screen.get_global_rect()), "平板弹层裁切跟随屏幕")
 	check(shell.overlay_clip.theme == shell.theme, "平板弹层沿用平板主题")
 	check(shell.desktop.get_node("Grid").get_child_count() == 4 and shell.manager.definitions.has(&"codex"), "默认图标去重")
+	check(
+		shell.dock.get_child(0).name == "Anchored"
+		and shell.dock.get_node_or_null("Anchored/quest") != null
+		and not s.tablet.desktop.has(&"quest")
+		and not s.pins.has(&"quest"),
+		"待办固定在 Dock 顶部"
+	)
+	shell._menu(&"quest")
+	check(not shell.menu.get_node("Pin").visible and not shell.menu.get_node("Move").visible, "待办不能移出 Dock")
+	shell._dismiss()
 	shell._menu(&"enterprise")
 	shell._action(&"Pin")
 	check(s.pins.size() == 4 and not s.tablet.desktop.has(&"enterprise"), "固定到 Dock")
@@ -218,7 +228,40 @@ func _run() -> void:
 		await process_frame
 	check(is_equal_approx(Engine.time_scale, before), "连续开关不改变时间")
 	await _check_large_map()
+	await _check_quest_board(s)
 	done("tablet")
+
+
+func _check_quest_board(s: UniverseState) -> void:
+	check(s.accept_quest(&"quest_startup_cells"), "接下电池委托")
+	var shell = load(SHELL_PATH).instantiate()
+	shell.setup(s)
+	root.add_child(shell)
+	await process_frame
+	check(shell.dock.get_node("Anchored/quest/Count").text == "1", "待办图标显示未读")
+	shell.select_app(&"quest")
+	await process_frame
+	var board = shell.get_active_app_node()
+	check(board.selected == "quest_startup_cells", "待办打开已接任务")
+	check(board.get_node("DetailHost/Sheet/Content/Title").text == "小明的种子轮电池", "待办详情")
+	check(board.get_node("DetailHost/Sheet/Content/Giver").text.contains("小明"), "待办写明委托人")
+	check(board.get_node("DetailHost/Sheet/Content/ProgressText").text == "0 / 4", "待办进度")
+	check(board.get_node("List/Header/Count").text == "1 项未结", "待办计数")
+	var cells := board.get_node("List/Scroll/Rows/Quest_quest_startup_cells") as Button
+	check(cells != null and cells.get_node("Body/Status").text == "进行中", "待办列出进行中的任务")
+	shell.select_app(&"profile")
+	var profile = shell.get_active_app_node()
+	check(profile.get_node("Log/Title").text == "货舱", "货舱标题")
+	check(not profile.get_node("Log/Scroll/Details").text.contains("任务日志"), "个人不再收录任务日志")
+	shell._navigate(TabletOpenRequest.new(&"quest", &"message", "quest_startup_cells"))
+	await process_frame
+	check(
+		shell.active_app_id() == &"quest" and shell.get_active_app_node().selected == "quest_startup_cells",
+		"消息请求打开对应任务"
+	)
+	shell.restore_time()
+	shell.queue_free()
+	await process_frame
 
 
 func _check_large_map() -> void:

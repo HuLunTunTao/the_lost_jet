@@ -30,12 +30,21 @@ func setup(s: UniverseState, parent: PanelContainer, opts: Dictionary) -> void:
 	for definition in installed:
 		var id: StringName = definition.id
 		definitions[id] = definition
-		if not definition.service and not state.pins.has(id) and not session.desktop.has(id):
+		if (
+			not definition.anchored
+			and not definition.service
+			and not state.pins.has(id)
+			and not session.desktop.has(id)
+		):
 			session.desktop.append(id)
 	for id in state.pins.duplicate():
-		if not definitions.has(id) or definitions[id].service:
+		if not definitions.has(id) or definitions[id].service or definitions[id].anchored:
 			state.pins.erase(id)
 		session.desktop.erase(id)
+	for id in session.desktop.duplicate():
+		var fixed: TabletAppDefinition = definitions.get(id)
+		if fixed and fixed.anchored:
+			session.desktop.erase(id)
 	for id in session.running.duplicate():
 		if not available(id) or (definitions[id].service and session.service_station != state.docked_station_id):
 			session.close(id)
@@ -113,6 +122,8 @@ func open(req: TabletOpenRequest) -> void:
 		view.apply_request(req)
 	if not req.subject.is_empty():
 		match id:
+			&"quest":
+				view.open_quest(req.subject)
 			&"enterprise":
 				view.open_request(req)
 			&"contacts":
@@ -168,7 +179,7 @@ func _create(id: StringName) -> Control:
 			view.state = state
 			view.navigate.connect(_link)
 			view.notice.connect(notice.emit)
-		&"profile":
+		&"profile", &"quest":
 			view._state = state
 		&"finance":
 			view.state = state
