@@ -170,7 +170,7 @@ func refresh() -> void:
 	detail.text = g.title(subject)
 	if firm != null:
 		detail.text += "   /   实控人 %s   ·   经营损益 %+d Cr   ·   合并损益 %+.1f Cr" % [
-			g.controller(subject), firm.operating_result, firm.consolidated_result]
+			OrganizationAccess.controller_name(state,subject), firm.operating_result, firm.consolidated_result]
 	account.text = "按不同路径汇总有效持股，最多穿透 6 层，遇环停止。" if chart.indirect else "左侧为直接股东，右侧为直接投资。点击任一已披露主体可继续追踪。"
 	if not view.cycles.is_empty():
 		var names := PackedStringArray()

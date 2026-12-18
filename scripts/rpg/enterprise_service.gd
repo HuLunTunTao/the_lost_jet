@@ -25,6 +25,8 @@ func setup(s: UniverseState) -> void:
 	s.ledger.open("escrow")
 	for id in s.equity.companies:
 		s.ledger.open(id)
+	# 流通股池也是直接股东；分红必须能进入它的账户。
+	s.ledger.open("float")
 	for ship: ConvoyState in s.economy.fleet.ships.values():
 		s.ledger.external(ship.company, 5000, "开局经营金", ship.id)
 	for id in ["player","xiaohu","xingjian","lingyin","bailu","ajiu"]:
@@ -333,6 +335,10 @@ func _pay_dividend(s: UniverseState, co: CompanyState, amount: int) -> Dictionar
 	co.paid += amount
 	for holder in ids:
 		co.payouts[holder] = int(co.payouts.get(holder, 0)) + int(parts[holder])
+		# 公司股东收到的股息是可再分配的已实现利润，不能只停在现金余额里。
+		var holder_company: CompanyState = s.equity.companies.get(holder)
+		if holder_company and holder != id:
+			holder_company.realized += int(parts[holder])
 	return {"ok":true, "code":"ok", "id":id, "reason":"已按直接持股分红"}
 
 func working_capital(s: UniverseState, mode: int) -> int:

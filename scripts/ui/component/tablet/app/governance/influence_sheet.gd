@@ -67,7 +67,7 @@ func refresh() -> void:
 		%Breakdown.text = "企业治权基础影响力 %d" % GovernanceService.ENTERPRISE_BASE_INFLUENCE
 	var company := _selected_company()
 	if company.is_empty():
-		%Projection.text = "需要一家玩家控股的在营企业才能投射或接管。"
+		%Projection.text = "需要一家玩家控制的在营企业才能投射或接管。"
 		%Project.disabled = true
 		%Occupy.disabled = true
 		%Message.text = _feedback
@@ -154,8 +154,9 @@ func _on_pie_sample(entry: Dictionary) -> void:
 func _fill_companies() -> void:
 	%Company.clear()
 	var ids: Array[StringName] = []
-	for id in state.equity.investments("player"):
-		if state.enterprise.company(state,id) and state.governance.majority(state,id):
+	var access := OrganizationAccess.new(state)
+	for id in state.equity.companies:
+		if state.enterprise.company(state,id) and state.governance.majority(state,id,access):
 			ids.append(StringName(id))
 	ids.sort()
 	var selected := -1
@@ -166,7 +167,7 @@ func _fill_companies() -> void:
 		if id == _company:
 			selected = i
 	if ids.is_empty():
-		%Company.add_item("（尚无玩家控股的在营企业）")
+		%Company.add_item("（尚无玩家控制的在营企业）")
 		%Company.set_item_metadata(0,&"")
 		selected = 0
 	elif selected < 0:

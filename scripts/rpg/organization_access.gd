@@ -35,6 +35,14 @@ func controls(id: StringName) -> bool:
 func commands(unit: MilitaryOrganization) -> bool:
 	return unit.commander == &"player" or controls(unit.superior)
 
+## 股权图原本只能追踪单一大股东的静态控制链；联合表决要回到实时表决权。
+static func controller_name(s: UniverseState, id: StringName) -> String:
+	if OrganizationAccess.new(s).controls(id):
+		var direct := float(s.equity.owners.get(id,{}).get("player",0.0))
+		var player_name := s.equity.title(&"player")
+		return player_name if direct > EquityGraph.TOTAL * 0.5 else player_name + "（表决控制）"
+	return s.equity.controller(id)
+
 static func key(s: UniverseState, id: StringName) -> String:
 	if s.governance.governments.has(id):
 		return KnowledgeRef.key("faction", id)

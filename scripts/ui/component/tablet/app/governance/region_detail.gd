@@ -431,8 +431,16 @@ func _charter(rebuild := true) -> void:
 	if not _region:
 		return
 	var ids: Array[StringName] = []
-	for id in state.equity.investments("player"):
-		if state.enterprise.company(state,id) and (_company_query.is_empty() or state.equity.title(id).containsn(_company_query)):
+	var access := OrganizationAccess.new(state)
+	for id in state.equity.companies:
+		if (
+			state.enterprise.company(state,id)
+			and (
+				state.equity.owners.get(id,{}).get("player",0.0) > 0.0
+				or state.governance.majority(state,id,access)
+			)
+			and (_company_query.is_empty() or state.equity.title(id).containsn(_company_query))
+		):
 			ids.append(id)
 	ids.sort()
 	if rebuild:
@@ -455,7 +463,7 @@ func _charter(rebuild := true) -> void:
 	%Charter.get_node("CharterTerms").text = terms
 	var q := state.governance.qualification(state,_candidate_company) if not ids.is_empty() else {}
 	%Charter.get_node("SelectInfo").text = "请选择付款企业" if q.is_empty() else state.equity.title(q.id)
-	%Charter.get_node("ControlRow/Control").text = "直属过半" if q.get("control",false) else "需直属过半"
+	%Charter.get_node("ControlRow/Control").text = "已控制" if q.get("control",false) else "需控制"
 	%Charter.get_node("ShipsRow/Ships").text = "%d / 1" % int(q.get("ships",0))
 	%Charter.get_node("TripsRow/Trips").text = "%d / 3" % int(q.get("trips",0))
 	%Charter.get_node("CashRow/Cash").text = "—" if q.is_empty() else ("缺 " + GovernanceMoney.amount(q.shortfall) if q.shortfall else GovernanceMoney.amount(q.cash-GovernanceService.PRICE))
@@ -472,7 +480,7 @@ func _charter(rebuild := true) -> void:
 			recent.size(),GovernanceMoney.amount(low),GovernanceMoney.amount(high)]
 	else:
 		%Charter.get_node("Estimate").text = "历史样本不足。分成不保证覆盖授权费。"
-	%Charter.get_node("Register").visible = state.equity.investments("player").keys().all(func(id): return not state.enterprise.company(state,id))
+	%Charter.get_node("Register").visible = not state.enterprise.can_manage(state)
 	%Charter.get_node("Offer").disabled = _show_stale or not bool(q.get("ok",false)) or not state.governance.is_open(_region,state.economy.cycle) or not _region.reservation.is_empty()
 
 func _quote() -> void:

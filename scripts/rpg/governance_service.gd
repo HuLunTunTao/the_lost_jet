@@ -380,12 +380,13 @@ func _service_profit(s: UniverseState, company: StringName, amount: int) -> void
 func is_open(r: RegionalState, cycle: int) -> bool:
 	return r and r.kind == RegionalState.Authority.ENTERPRISE and r.well == RIM and r.deadline >= 0 and cycle >= r.deadline - WINDOW and cycle < r.deadline
 
-func majority(s: UniverseState, id: StringName) -> bool:
-	return float(s.equity.owners.get(id,{}).get("player",0.0)) > EquityGraph.TOTAL * 0.5
+## 企业治权使用有效表决权，不再只检查玩家个人直接持股。
+func majority(s: UniverseState, id: StringName, access: OrganizationAccess = null) -> bool:
+	return (access if access else OrganizationAccess.new(s)).controls(id)
 
 func qualification(s: UniverseState, id: StringName) -> Dictionary:
 	var co := s.enterprise.company(s, id)
-	if not co or not s.equity.owners[id].has("player"):
+	if not co:
 		return {}
 	var fleet := s.enterprise.assets(s, id)
 	var ships := fleet.filter(func(ship: ConvoyState) -> bool: return not ship.waiting_repair and ship.phase != ConvoyState.Phase.REBUILD).size()
@@ -412,7 +413,7 @@ func charter_quote(s: UniverseState, id: StringName, company: StringName) -> Dic
 		return _failure("下一任已经预约")
 	var q := qualification(s, company)
 	if q.is_empty() or not q.ok:
-		return _failure("需要直属过半持股、在营货船、三次载货交付及足够周转资金")
+		return _failure("需要控制该企业、在营货船、三次载货交付及足够周转资金")
 	_request_id += 1
 	var quote := {"ok":true,"well":id,"company":company,"term":r.term,"start":r.deadline,
 		"end":r.deadline+TERM_LENGTH,"fee":PRICE,"share":SHARE,"serial":_request_id}
@@ -489,7 +490,7 @@ func occupy(s: UniverseState, company: StringName, well_id: StringName) -> Dicti
 	if not co:
 		return _failure("只有玩家在营企业可发动强制接管")
 	if not majority(s,company):
-		return _failure("需要直属过半持股")
+		return _failure("需要控制该企业")
 	if r.holder == company:
 		return _failure("该企业已经在治理此区域")
 	var quote := conquest_quote(s,company,well_id)
@@ -577,7 +578,7 @@ func delegates(s: UniverseState, r: RegionalState) -> Array[String]:
 func assign(s: UniverseState, id: StringName, term: int, representative: StringName, strategy: int) -> Dictionary:
 	var r := region(id)
 	if not r or r.kind != RegionalState.Authority.ENTERPRISE or r.term != term or not majority(s,r.holder) or (r.deadline >= 0 and s.economy.cycle >= r.deadline):
-		return _failure("只有本任期持股过半方可任免")
+		return _failure("只有控制该企业方可任免")
 	if strategy < 0 or strategy > 2:
 		return _failure("方针无效")
 	if representative != &"" and not delegates(s,r).has(String(representative)):

@@ -12,6 +12,21 @@ func _run() -> void:
 	s.equity.invalidate()
 	var access := OrganizationAccess.new(s)
 	check(access.controls(ids[1]),"组合间接控股")
+	check(s.governance.majority(s,ids[1]),"治理表决认可组合间接控制")
+	check(bool(s.governance.qualification(s,ids[1]).get("control",false)),"间接控制企业进入治权资格")
+	check(OrganizationAccess.controller_name(s,ids[1])=="自由舰长（表决控制）","控制者标签采用有效表决权")
+	var sheet := (load("res://scene/ui/component/tablet/app/governance/influence_sheet.tscn") as PackedScene).instantiate() as InfluenceSheet
+	root.add_child(sheet)
+	sheet.bind(s,&"qiming_hub")
+	await process_frame
+	var companies := sheet.get_node("%Company") as OptionButton
+	var listed := false
+	for i in companies.item_count:
+		if companies.get_item_metadata(i) == ids[1]:
+			listed = true
+	check(listed,"影响力面板列出间接控制企业")
+	sheet.queue_free()
+	await process_frame
 	check(access.commands(s.military.qiming_guard),"政府直属卫队")
 	check(not access.commands(s.military.independent_wing),"独立组织")
 	var before := s.credits
@@ -71,9 +86,11 @@ func _run() -> void:
 	check(s.enterprise.appoint(s,"player",ids[1],"lingyin").ok,"间接控股任免")
 	gov.leader = old
 	check(not OrganizationAccess.new(s).controls(ids[1]),"卸任且经理不传递表决权")
+	check(not s.governance.majority(s,ids[1]),"卸任后治理表决失去来源")
 	check(not s.enterprise.appoint(s,"player",ids[1],"player").ok,"拒绝过期权限")
 	s.equity.owners[ids[0]] = {"player":5000.0,"xiaohu":5000.0}
 	check(not OrganizationAccess.new(s).controls(ids[0]),"半数不能传递控制")
+	check(not s.governance.majority(s,ids[0]),"半数不能取得治理控制")
 	page = shell.get_active_app_node()
 	page.refresh()
 	check(page.get_node("%Rows").find_children("*","LinkButton",true,false).is_empty(),"卸任后企业只读")
@@ -86,7 +103,24 @@ func _run() -> void:
 	await _capture("directory")
 	shell.queue_free()
 	await process_frame
+	_dividend_chain_check()
 	done("ORGANIZATION")
+
+func _dividend_chain_check() -> void:
+	var s := WellTestFixtures.multi()
+	var ids := setup_firms(s)
+	var parent: CompanyState = s.equity.companies[ids[0]]
+	var child: CompanyState = s.equity.companies[ids[1]]
+	check(s.ledger.balances.has("float"),"流通股池有收款账户")
+	s.equity.owners[ids[1]] = {ids[0]:2000.0,"player":8000.0}
+	s.equity.invalidate()
+	var parent_realized := int(parent.realized)
+	var paid := s.enterprise._pay_dividend(s,child,100)
+	check(paid.ok and parent.realized==parent_realized+20,"公司股东股息计入已实现利润")
+	check(s.enterprise.distributable(s,parent)>=20,"上层公司可把收到的股息纳入可分配额")
+	var credits := s.credits
+	var out := s.enterprise.distribute(s,"player",ids[0],20,s.enterprise.quote(s))
+	check(out.ok and s.credits==credits+20,"上层公司可继续向自己的股东派息")
 
 func _capture(label: String) -> void:
 	if DisplayServer.get_name() == "headless":
