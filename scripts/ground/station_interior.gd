@@ -453,7 +453,7 @@ func can_open_notification(target: TabletOpenRequest) -> bool:
 	if target.app in [&"trade",&"refit"] and not _state.station_in(_state.current_well_id,_state.docked_station_id): return false
 	if _active_modal is TabletShell:
 		return (_active_modal as TabletShell).can_open_notification(target)
-	return not is_instance_valid(_active_modal) and not PlayerInputService.has_open_modal()
+	return not is_instance_valid(_active_modal) and not PlayerInputService.blocks_notification_hud()
 
 
 func open_notification(target: TabletOpenRequest) -> bool:

@@ -70,7 +70,7 @@ func _placement() -> Dictionary:
 			# Reserve the outer bezel gutter; never put a card over tablet
 			# tabs, apps, its clipped overlays, or the confirmation surface.
 			return {"region":Rect2(Vector2(12,6),Vector2(maxf(0,frame.end.x-12),maxf(0,frame.position.y-12))),"compact":true}
-		if PlayerInputService.has_open_modal():
+		if PlayerInputService.blocks_notification_hud():
 			# Rescue / dock decisions get the view to themselves.
 			return {}
 	var y := 116.0 if PlayerInputService.base_mode() == PlayerInputService.InputMode.STATION_WALK else 148.0

@@ -213,6 +213,11 @@ func _build_ui() -> void:
 	var ledger_view := RpgAccountLedgerView.new()
 	ledger_view.original = state
 	accounts.add_child(ledger_view)
+	var notifications := _tab(tabs, "通知")
+	var notification_panel := RpgDeveloperNotificationPanel.new()
+	notification_panel.session = state
+	notification_panel.on_status = _set_status
+	notifications.add_child(notification_panel)
 	_ship_editor = _tab(tabs, "飞船")
 	_entity_page = _tab(tabs, "实体")
 	_build_entity_page()

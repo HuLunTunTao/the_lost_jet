@@ -141,6 +141,11 @@ func has_open_modal() -> bool:
 	return not _modal_stack.is_empty()
 
 
+## 除开发者工具外，其它模态层会挡住 HUD 通知与 J 跳转。
+func blocks_notification_hud() -> bool:
+	return has_open_modal() and top_modal() != &"developer_tools"
+
+
 func top_modal() -> StringName:
 	if _modal_stack.is_empty():
 		return &""
