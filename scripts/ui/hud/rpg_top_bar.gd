@@ -15,34 +15,34 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 14)
 	var top_bar := PanelContainer.new()
-	top_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	top_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.theme = preload("res://resource/ui/tablet/orbit.tres")
 	var strip := StyleBoxFlat.new()
 	strip.bg_color = Color("#0a171e")
 	strip.border_color = Color("#ef4027")
 	strip.border_width_left = 5
-	strip.content_margin_left = 24
+	strip.content_margin_left = 20
 	strip.content_margin_right = 12
-	strip.content_margin_top = 14
-	strip.content_margin_bottom = 14
+	strip.content_margin_top = 12
+	strip.content_margin_bottom = 12
 	top_bar.add_theme_stylebox_override("panel", strip)
 	add_child(top_bar)
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 22)
+	row.add_theme_constant_override("separation", 18)
 	top_bar.add_child(row)
 
 	var info := VBoxContainer.new()
 	info.add_theme_constant_override("separation", 12)
 	row.add_child(info)
 	var location := HBoxContainer.new()
-	location.add_theme_constant_override("separation", 24)
+	location.add_theme_constant_override("separation", 20)
 	info.add_child(location)
 	_location_label = _bar_label(location, "", Color("#ffe9bb"))
 	_ship_label = _stat(location, "座驾")
 
 	var stats := HBoxContainer.new()
-	stats.add_theme_constant_override("separation", 24)
+	stats.add_theme_constant_override("separation", 20)
 	info.add_child(stats)
 	_credits_label = _stat(stats, "信用点")
 	_cargo_label = _stat(stats, "货舱")
@@ -50,7 +50,8 @@ func _init() -> void:
 
 	_divider(row)
 	var quest := VBoxContainer.new()
-	quest.custom_minimum_size.x = 400
+	quest.custom_minimum_size.x = 300
+	quest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	quest.add_theme_constant_override("separation", 12)
 	row.add_child(quest)
 	_bar_label(quest, "当前任务", Color("#efbb69"))
@@ -58,12 +59,12 @@ func _init() -> void:
 	_quest_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 	_divider(row)
-	_nav.add_theme_constant_override("separation", 4)
+	_nav.add_theme_constant_override("separation", 2)
 	row.add_child(_nav)
 
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast.theme = top_bar.theme
-	toast.add_theme_font_size_override("font_size", 20)
+	toast.add_theme_font_size_override("font_size", 22)
 	toast.add_theme_color_override("font_color", Color(0.55, 0.98, 0.84, 1.0))
 	toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var toast_style := StyleBoxFlat.new()
@@ -72,7 +73,7 @@ func _init() -> void:
 	toast_style.content_margin_right = 18
 	toast.add_theme_stylebox_override("normal", toast_style)
 	toast.visible = false
-	toast.custom_minimum_size.y = 42
+	toast.custom_minimum_size.y = 46
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(toast)
@@ -106,7 +107,7 @@ func add_divider() -> void:
 func _divider(parent: HBoxContainer) -> void:
 	var line := ColorRect.new()
 	line.color = Color("#34535a")
-	line.custom_minimum_size = Vector2(1, 40)
+	line.custom_minimum_size = Vector2(1, 44)
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	parent.add_child(line)
 
@@ -115,7 +116,7 @@ func _bar_label(parent: BoxContainer, value: String, ink: Color) -> Label:
 	var label := Label.new()
 	label.text = value
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 20)
+	label.add_theme_font_size_override("font_size", 24)
 	label.add_theme_color_override("font_color", ink)
 	parent.add_child(label)
 	return label
@@ -133,11 +134,11 @@ func add_action(label: String, cb: Callable) -> Button:
 	var btn := Button.new()
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.text = label
-	btn.custom_minimum_size = Vector2(78, 48)
+	btn.custom_minimum_size = Vector2(72, 54)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color.TRANSPARENT
-	normal.content_margin_left = 16
-	normal.content_margin_right = 16
+	normal.content_margin_left = 14
+	normal.content_margin_right = 14
 	var hover := normal.duplicate() as StyleBoxFlat
 	hover.bg_color = Color("#173540")
 	hover.content_margin_bottom = 0
@@ -149,7 +150,7 @@ func add_action(label: String, cb: Callable) -> Button:
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", pressed)
 	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	btn.add_theme_font_size_override("font_size", 20)
+	btn.add_theme_font_size_override("font_size", 24)
 	btn.pressed.connect(cb)
 	_nav.add_child(btn)
 	return btn
