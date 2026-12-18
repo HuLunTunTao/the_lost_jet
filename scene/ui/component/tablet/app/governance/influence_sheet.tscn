@@ -24,6 +24,7 @@ theme_override_constants/separation = 16
 [node name="Details" type="VBoxContainer" parent="Top"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.2
 theme_override_constants/separation = 10
 
 [node name="Standings" type="Label" parent="Top/Details"]
@@ -80,13 +81,13 @@ custom_minimum_size = Vector2(0, 42)
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-text = "武装接管"
+text = "强制接管"
 custom_minimum_size = Vector2(0, 42)
 
 [node name="Hint" type="Label" parent="Top/Details"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "每点影响力花费 5 Cr。武装接管需要足够的企业影响力、至少 1 艘可出动货船与 120 Cr；接管后为未获 ISA 承认的企业治权。"
+text = "每点影响力花费 5 Cr。强制接管需要足够的企业影响力、至少 1 艘可出动货船与 120 Cr；接管后为未获 ISA 承认的企业治权。"
 theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
 autowrap_mode = 3
@@ -101,6 +102,8 @@ autowrap_mode = 3
 
 [node name="PieColumn" type="VBoxContainer" parent="Top"]
 layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(420, 0)
 theme_override_constants/separation = 8
 
 [node name="Pie" parent="Top/PieColumn" instance=ExtResource("pie")]

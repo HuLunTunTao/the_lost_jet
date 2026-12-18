@@ -18,13 +18,13 @@ func _run() -> void:
 		check(button != null,"井页有实体链接")
 		if button: button.pressed.emit()
 		check(page.subject==key,"星球页")
-		page.get_node("%Back").pressed.emit()
+		shell.go_back()
 		check(page.subject=="well/qiming_hub","返回井页")
-		page.get_node("%Back").pressed.emit()
+		shell.go_back()
 		check(shell.get_active_app_node()==map,"返回原星图")
 		map.get_node("%Bodies/Planets/Value").pressed.emit()
 		check(page.filter_id=="planet","类型筛选深链")
-		page.get_node("%Back").pressed.emit()
+		shell.go_back()
 		shell.select_app(&"codex")
 		page._go("","home")
 		page.search_box.text = "电池"
@@ -32,8 +32,8 @@ func _run() -> void:
 		check(page.mode == "search" and page.query == "电池","中文搜索入口")
 		page._go("commodity/fusion_cell")
 		page._go("mechanic/trade")
-		page.get_node("%Back").pressed.emit()
-		page.get_node("%Back").pressed.emit()
+		shell.go_back()
+		shell.go_back()
 		check(page.mode=="search" and page.query=="电池","搜索返回恢复")
 		shell.select_app(&"trade")
 		var trade := shell.get_active_app_node() as TradePanel
@@ -46,11 +46,11 @@ func _run() -> void:
 		var m := s.market_for(s.docked_station_id)
 		m.entries[&"fusion_cell"]["stock"] = 80
 		s.market_changed.emit()
-		page.get_node("%Back").pressed.emit()
+		shell.go_back()
 		check(shell.get_active_app_node()==trade and trade._ticket._quantity==qty and trade._ticket._requote,"票据保留数量并要求重新报价")
 		trade._ticket._name_label.pressed.emit()
 		s.docked_station_id = &""
-		page.get_node("%Back").pressed.emit()
+		shell.go_back()
 		check(shell.manager.active != &"trade","失效服务跳过")
 		s.docked_station_id = &"qiming_station"
 		shell.select_app(&"refit")

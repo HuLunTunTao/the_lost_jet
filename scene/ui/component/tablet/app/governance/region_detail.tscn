@@ -43,13 +43,6 @@ layout_mode = 2
 theme_override_constants/separation = 16
 
 
-[node name="Back" type="Button" parent="Navigation"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "〈 返回"
-custom_minimum_size = Vector2(0, 42)
-
-
 [node name="Kicker" type="Label" parent="Navigation"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -353,6 +346,59 @@ text = "低"
 theme_override_font_sizes/font_size = 30
 theme_override_colors/font_color = Color(0.9647, 0.9216, 0.8157, 1)
 
+[node name="Tabs" type="HBoxContainer" parent="Scroll/Main"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ShowOverview" type="Button" parent="Scroll/Main/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "概览"
+custom_minimum_size = Vector2(0, 42)
+theme_type_variation = &"Active"
+
+[node name="ShowCharter" type="Button" parent="Scroll/Main/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "治权"
+custom_minimum_size = Vector2(0, 42)
+visible = false
+
+[node name="ShowLedger" type="Button" parent="Scroll/Main/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "财政"
+custom_minimum_size = Vector2(0, 42)
+visible = false
+
+[node name="ShowDelegates" type="Button" parent="Scroll/Main/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "负责人"
+custom_minimum_size = Vector2(0, 42)
+visible = false
+
+[node name="ShowGovernment" type="Button" parent="Scroll/Main/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "内阁"
+custom_minimum_size = Vector2(0, 42)
+visible = false
+
+[node name="ShowInfluence" type="Button" parent="Scroll/Main/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "影响力"
+custom_minimum_size = Vector2(0, 42)
+visible = false
+
 
 [node name="Columns" type="BoxContainer" parent="Scroll/Main"]
 unique_name_in_owner = true
@@ -468,41 +514,6 @@ autowrap_mode = 3
 unique_name_in_owner = true
 layout_mode = 2
 visible = false
-
-[node name="ShowCharter" type="Button" parent="Scroll/Main/Columns/Right/Work"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "查看企业治权申请"
-custom_minimum_size = Vector2(0, 42)
-size_flags_horizontal = 3
-
-[node name="ShowLedger" type="Button" parent="Scroll/Main/Columns/Right/Work"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "查看财政流水"
-custom_minimum_size = Vector2(0, 42)
-size_flags_horizontal = 3
-
-[node name="ShowDelegates" type="Button" parent="Scroll/Main/Columns/Right/Work"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "区域负责人"
-custom_minimum_size = Vector2(0, 42)
-size_flags_horizontal = 3
-
-[node name="ShowGovernment" type="Button" parent="Scroll/Main/Columns/Right/Work"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "政府内阁"
-custom_minimum_size = Vector2(0, 42)
-size_flags_horizontal = 3
-
-[node name="ShowInfluence" type="Button" parent="Scroll/Main/Columns/Right/Work"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "影响力与接管"
-custom_minimum_size = Vector2(0, 42)
-size_flags_horizontal = 3
 
 [node name="Sheet" type="PanelContainer" parent="Scroll/Main"]
 unique_name_in_owner = true
@@ -632,6 +643,6 @@ visible = false
 [node name="Cancel" type="Button" parent="Bottom"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "返回概览"
+text = "〈 返回概览"
 custom_minimum_size = Vector2(0, 42)
 visible = false

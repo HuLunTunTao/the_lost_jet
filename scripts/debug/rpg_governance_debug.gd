@@ -61,7 +61,7 @@ func _ready() -> void:
 	_button("当前政府投射 +5 影响力（首府金库支付）", _project_government)
 	_button("所选企业 +10 测试影响力（不扣款）", _force_company_influence)
 	_button("清空当前井测试影响力", _clear_influence)
-	_button("所选企业武装占领当前井", _occupy)
+	_button("所选企业强制接管当前井", _occupy)
 	_button("切回正式会话（可修改）", func(): sample=null; _refresh())
 	_button("隔离新局 · 快进至申请窗口", _window)
 	_button("隔离新局 · 推进 30 周期（观察预算）", _periods.bind(30))
@@ -338,11 +338,11 @@ func _refresh() -> void:
 					"空缺" if not holder else "%s（影响力 +%d）" % [holder.title,world.governance.office_effect(world,r.holder,role)],
 				]
 	elif r.kind == RegionalState.Authority.ENTERPRISE:
-		text += "\n企业治权：%s%s" % [world.equity.title(r.holder),"（武力占领）" if r.authority_source == &"conquest" else ""]
+		text += "\n企业治权：%s%s" % [world.equity.title(r.holder),"（强制接管）" if r.authority_source == &"conquest" else ""]
 	var company := _selected_company()
 	if not company.is_empty():
 		var quote := world.governance.conquest_quote(world,company,well)
 		if quote.ok:
-			text += "\n武装接管：现有 %d，门槛 %d，费用 %d Cr" % [
+			text += "\n强制接管：现有 %d，门槛 %d，费用 %d Cr" % [
 				int(quote.current),int(quote.required),int(quote.cost)]
 	summary.text = text

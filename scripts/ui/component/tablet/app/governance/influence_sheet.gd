@@ -25,7 +25,7 @@ func _ready() -> void:
 	_layout()
 
 func _layout() -> void:
-	(%Top as BoxContainer).vertical = size.x < 600.0
+	(%Top as BoxContainer).vertical = size.x < 720.0
 
 func bind(s: UniverseState, id: StringName) -> void:
 	if state != s or well_id != id:

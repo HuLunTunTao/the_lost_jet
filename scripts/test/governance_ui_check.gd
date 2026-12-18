@@ -27,8 +27,21 @@ func _run() -> void:
 		done("governance_ui")
 		return
 	check(gov.well_id==r.well and not gov.get_node("%Policy").visible,"公开只读")
+	check(gov.get_node("%ShowOverview").theme_type_variation==&"Active"
+		and gov.get_node("%Columns").visible and not gov.get_node("%Sheet").visible,
+		"初始模块为概览页签")
 	check(gov.get_node("%ShowInfluence").visible and not gov.get_node("%ShowGovernment").visible,
 		"企业治权显示影响力入口")
+	var portrait := gov.get_node("%Portrait") as FieldDiagram
+	check(portrait.is_visible_in_tree() and is_instance_valid(portrait._visuals)
+		and portrait._preview_id == r.well,"首次打开区域立即启动示意图预览")
+	if DisplayServer.get_name() != "headless":
+		for i in 30:
+			await process_frame
+			if portrait.still:
+				break
+		check(portrait.still != null,"首次打开区域示意图渲染完成")
+	await _capture("governance-overview")
 	gov.get_node("%RegionPicker").pressed.emit()
 	await process_frame
 	var qiming_choice := _region_choice(gov,&"qiming_hub")
@@ -59,7 +72,11 @@ func _run() -> void:
 		for i in 3:
 			await process_frame
 		await _capture("governance-influence-inline")
-		_screen._back()
+		gov.get_node("%ShowOverview").pressed.emit()
+		await process_frame
+		check(gov.pane==&"" and gov.get_node("%Columns").visible
+			and gov.get_node("%ShowOverview").theme_type_variation==&"Active",
+			"概览页签恢复经营内容")
 		gov.get_node("%RegionPicker").pressed.emit()
 		await process_frame
 		var rim_choice := _region_choice(gov,r.well)
@@ -71,6 +88,8 @@ func _run() -> void:
 	gov.get_node("%ShowCharter").pressed.emit()
 	await process_frame
 	check(gov.pane==&"charter","申请面板")
+	check(not gov.get_node("%Columns").visible and gov.get_node("%ShowCharter").theme_type_variation==&"Active",
+		"子模块作为页签替换概览内容")
 	gov.get_node("%Charter/Offer").pressed.emit()
 	await process_frame
 	check(gov.pane==&"confirm" and gov.get_node("%ConfirmCash").text.contains("300"),"付款结构")
@@ -95,6 +114,9 @@ func _run() -> void:
 	await process_frame
 	check(gov.get_node("%LedgerRows").get_child_count()<=12,"财政流水按页")
 	_screen._back()
+	check(gov.pane==&"" and gov.get_node("%Columns").visible
+		and gov.get_node("%ShowOverview").theme_type_variation==&"Active",
+		"返回概览恢复内容")
 	gov.get_node("%ShowDelegates").pressed.emit()
 	var picker := gov.get_node("%Delegation/Officer") as OptionButton
 	check(picker.item_count>1,"具名负责人候选")
@@ -112,6 +134,7 @@ func _run() -> void:
 	await process_frame
 	gov = _screen.get_active_app_node() as RegionalDashboard
 	check(not gov.get_node("%Policy").visible and gov.get_node("%Feedback").text.contains("旧任期"),"旧消息不保留权限")
+	check(not gov.get_node("%Tabs").visible,"无可用子模块时隐藏页签栏")
 	gov.get_node("%Chart").grab_focus()
 	var chart := gov.get_node("%Chart") as FiscalChart
 	var key := InputEventAction.new()
@@ -276,7 +299,7 @@ func _influence_ui() -> void:
 		(sheet.get_node("%Project") as Button).pressed.emit()
 		await process_frame
 	check(s.governance.influence_of(s,&"qiming_hub",company)==35,"界面投资达到占领门槛")
-	check(not (sheet.get_node("%Occupy") as Button).disabled,"界面武装接管按钮就绪")
+	check(not (sheet.get_node("%Occupy") as Button).disabled,"界面强制接管按钮就绪")
 	var pie := sheet.get_node("%Pie") as InfluencePie
 	check(pie.entries.size()==2 and pie._total==55,"影响力饼图按全部影响力计算份额")
 	var first: Dictionary = pie.entries[0]
@@ -301,8 +324,8 @@ func _influence_ui() -> void:
 	await _capture("governance-influence")
 	(sheet.get_node("%Occupy") as Button).pressed.emit()
 	await process_frame
-	check(s.governance.region(&"qiming_hub").holder==company,"界面武装接管企业治权")
-	check((sheet.get_node("%Message") as Label).text.contains("武装接管"),"界面显示接管结果")
+	check(s.governance.region(&"qiming_hub").holder==company,"界面强制接管企业治权")
+	check((sheet.get_node("%Message") as Label).text.contains("强制接管"),"界面显示接管结果")
 	stage.queue_free()
 	await process_frame
 

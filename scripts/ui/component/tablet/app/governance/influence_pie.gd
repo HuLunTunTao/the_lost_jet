@@ -4,6 +4,10 @@ extends Control
 signal sample_changed(entry: Dictionary)
 
 const EMPTY_COLOR := Color("#52636d")
+const RADIUS_LIMIT := 110.0
+const TITLE_HEIGHT := 34.0
+const LEGEND_ROW_HEIGHT := 24.0
+const LEGEND_GAP := 24.0
 
 var entries: Array[Dictionary] = []
 var selected := -1
@@ -46,12 +50,19 @@ func bind(source: Array[Dictionary]) -> void:
 		_tween.kill()
 		_tween = null
 	_explode = 1.0 if _active >= 0 else 0.0
+	custom_minimum_size.y = _preferred_height()
+	_layout_metrics()
 	queue_redraw()
 	_emit_selection()
 
+func _preferred_height() -> float:
+	return TITLE_HEIGHT + RADIUS_LIMIT * 2.0 + LEGEND_GAP + maxi(1,entries.size()) * LEGEND_ROW_HEIGHT + 8.0
+
 func _layout_metrics() -> void:
-	_center = Vector2(size.x * 0.5,98.0)
-	_radius = maxf(0.0,minf(68.0,minf(size.x * 0.29,(size.y - 176.0) * 0.5)))
+	var legend_height := entries.size() * LEGEND_ROW_HEIGHT
+	var by_height := (size.y - TITLE_HEIGHT - LEGEND_GAP - legend_height) * 0.5
+	_radius = maxf(0.0,minf(RADIUS_LIMIT,minf(size.x * 0.30,by_height)))
+	_center = Vector2(size.x * 0.5,TITLE_HEIGHT + _radius)
 	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
@@ -124,7 +135,7 @@ func _hit_test(point: Vector2) -> int:
 
 func _draw() -> void:
 	var font := get_theme_default_font()
-	draw_string(font,Vector2(2,18),"影响力构成",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("#e7d7ad"))
+	draw_string(font,Vector2(2,21),"影响力构成",HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("#e7d7ad"))
 	if _total <= 0 or entries.is_empty():
 		draw_arc(_center,_radius,0.0,TAU,48,EMPTY_COLOR,2.0)
 		draw_string(font,Vector2(_center.x-52,_center.y+5),"暂无影响力",HORIZONTAL_ALIGNMENT_CENTER,104,16,Color("#82aab4"))
@@ -150,12 +161,12 @@ func _draw() -> void:
 		if active:
 			draw_polyline(points,Color("#f4ead0"),2.0)
 		start = end
-	var line_y := _center.y + _radius + 22.0
+	var line_y := _center.y + _radius + LEGEND_GAP
 	for i in entries.size():
 		var entry: Dictionary = entries[i]
 		var active := i == _active
 		if active:
-			draw_rect(Rect2(0,line_y - 15.0,size.x,21.0),Color(1,1,1,0.07))
+			draw_rect(Rect2(0,line_y - 18.0,size.x,24.0),Color(1,1,1,0.07))
 		draw_rect(Rect2(2,line_y - 11.0,10.0,10.0),entry.get("color",EMPTY_COLOR))
 		if bool(entry.get("holder",false)):
 			draw_rect(Rect2(1,line_y - 12.0,12.0,12.0),Color("#f4ead0"),false,1.0)
@@ -164,9 +175,9 @@ func _draw() -> void:
 			int(entry.get("value",0)),
 			100.0 * float(entry.get("value",0)) / float(_total),
 		]
-		draw_string(font,Vector2(20,line_y),_fit_text(font,label,maxf(0.0,size.x - 24.0),16),
-			HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("#dfe8e6"))
-		line_y += 22.0
+		draw_string(font,Vector2(20,line_y),_fit_text(font,label,maxf(0.0,size.x - 24.0),18),
+			HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("#dfe8e6"))
+		line_y += LEGEND_ROW_HEIGHT
 	if has_focus():
 		draw_rect(Rect2(Vector2.ZERO,size),Color("#7ad7c6"),false,2.0)
 

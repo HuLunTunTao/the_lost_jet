@@ -41,5 +41,5 @@ text = "企业组件"
 custom_minimum_size = Vector2(0, 56)
 
 [node name="Cancel" type="Button" parent="Body"]
-text = "返回"
+text = "〈 返回"
 custom_minimum_size = Vector2(0, 56)

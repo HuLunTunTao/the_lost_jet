@@ -82,8 +82,6 @@ func _ready() -> void:
 	visibility_changed.connect(_sync_overlay_layer)
 	_sync_overlay_clip.call_deferred()
 	manager.setup(_state, content.get_node("AppHost"), _options)
-	manager.back_requested.connect(_back)
-	manager.forward_requested.connect(_forward)
 	manager.navigate.connect(_navigate)
 	manager.notice.connect(_notice)
 	_session.messages.changed.connect(_messages_changed, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
@@ -91,6 +89,8 @@ func _ready() -> void:
 	_state.market_changed.connect(_refresh, CONNECT_DEFERRED)
 	PlayerInputService.input_device_changed.connect(_prompts)
 	status.get_node("Close").pressed.connect(closed.emit)
+	status.get_node("Nav/Back").pressed.connect(go_back)
+	status.get_node("Nav/Forward").pressed.connect(go_forward)
 	inbox_button.pressed.connect(_open_inbox)
 	dock.get_node("home").pressed.connect(select_app.bind(&"home"))
 	dock.get_node("tasks").pressed.connect(_toggle.bind("Tasks"))
@@ -307,21 +307,26 @@ func _travel(from: Array[TabletOpenRequest], to: Array[TabletOpenRequest], backw
 		_show(next)
 		if backward and next.source == &"message": _toggle("Messages")
 		return true
-	_update_forward_button()
+	_sync_navigation_buttons()
 	return false
 
 
-func _update_forward_button() -> void:
-	var codex := get_active_app_node() as CodexPage
-	if codex:
-		if not codex.service.changed.is_connected(_update_forward_button):
-			codex.service.changed.connect(_update_forward_button)
-		codex.set_forward_available(manager.forward_history.any(_accepts))
+func _sync_navigation_buttons() -> void:
+	var forward := status.get_node_or_null("Nav/Forward") as Button
+	if forward:
+		forward.disabled = overlay.visible or not manager.forward_history.any(_accepts)
 
 
 func _forward() -> void:
 	if not overlay.visible:
 		_travel(manager.forward_history,manager.history,false)
+	_sync_navigation_buttons()
+
+func go_back() -> void:
+	_back()
+
+func go_forward() -> void:
+	_forward()
 
 func _show(request: TabletOpenRequest) -> void:
 	if not _accepts(request):
@@ -342,7 +347,7 @@ func _show(request: TabletOpenRequest) -> void:
 	if request.source == &"notice" and request.app == &"starmap" and not request.subject.is_empty():
 		var chart := get_active_app_node() as StarmapPanel
 		if chart: chart._select_well(request.subject)
-	_update_forward_button()
+	_sync_navigation_buttons()
 	if changed and _ready_for_input:
 		_animate_page()
 	_rebuild()
@@ -903,6 +908,7 @@ func _focus_dock() -> void:
 func _process(_delta: float) -> void:
 	if not _ready_for_input:
 		return
+	_sync_navigation_buttons()
 	var current := get_viewport().gui_get_focus_owner()
 	if (
 		current
@@ -983,18 +989,14 @@ func _paginate(step: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not _ready_for_input or is_queued_for_deletion():
 		return
-	# Only the shell consumes X1/X2. Forward is also available on the
-	# app the reader has just returned to (for example, Starmap).
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_XBUTTON1,MOUSE_BUTTON_XBUTTON2]:
-		if not overlay.visible and (manager.active == &"codex" or manager.forward_history.any(
-				func(item: TabletOpenRequest) -> bool: return item.app == &"codex")):
-			get_viewport().set_input_as_handled()
-			if event.pressed:
-				PlayerInputService.note_input(event)
-				if event.button_index == MOUSE_BUTTON_XBUTTON1:
-					if not manager.history.is_empty() and not _travel(manager.history,manager.forward_history,true):
-						_show(TabletOpenRequest.new(&"home"))
-				else: _forward()
+		get_viewport().set_input_as_handled()
+		if event.pressed:
+			PlayerInputService.note_input(event)
+			if event.button_index == MOUSE_BUTTON_XBUTTON1:
+				go_back()
+			else:
+				go_forward()
 		return
 	PlayerInputService.note_input(event)
 	if event is InputEventJoypadMotion:

@@ -204,7 +204,7 @@ func entry(k: String) -> Dictionary:
 				r.facts["商品出售税率"] = "%d%%" % floori(s.governance.basis_points(id)/100.0)
 				r.facts["公共服务计划"] = GovernanceService.SERVICE[region.service]
 				r.facts["管辖类型"] = (
-					"武力占领 · 未获承认" if not region.recognized
+					"强制接管 · 未获承认" if not region.recognized
 					else ("企业授权" if region.kind == RegionalState.Authority.ENTERPRISE else "正式管辖")
 				)
 			if not _reach or _hop_origin != s.current_well_id:

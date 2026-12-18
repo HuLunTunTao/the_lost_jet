@@ -394,7 +394,7 @@ func _picker_begin(kind: StringName, title: String) -> void:
 	_picker_kind = kind
 	var bar := _row(_picker_host)
 	_title(bar,title)
-	_button(bar,"返回",_close_picker)
+	_button(bar,"〈 返回",_close_picker)
 	_refresh()
 
 

@@ -2,8 +2,6 @@ class_name CodexPage
 extends VBoxContainer
 
 signal navigate(request: TabletOpenRequest)
-signal back_requested
-signal forward_requested
 var state: UniverseState
 var service: KnowledgeService
 var visuals: WellVisualService
@@ -58,8 +56,6 @@ func _ready() -> void:
 	resized.connect(_layout)
 	service.changed.connect(_changed)
 	visibility_changed.connect(_visibility)
-	%Back.pressed.connect(back_requested.emit)
-	%Forward.pressed.connect(forward_requested.emit)
 	%Saved.pressed.connect(_go.bind("","saved"))
 	%Catalog.pressed.connect(func() -> void:
 		if size.x < 960:
@@ -120,9 +116,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if is_visible_in_tree() and search_box.has_focus() and event.is_action_pressed("ui_cancel"):
 		if not search_box.has_ime_text(): search_box.release_focus()
 		get_viewport().set_input_as_handled()
-
-func set_forward_available(enabled: bool) -> void:
-	%Forward.disabled = not enabled
 
 func _typing(_t: String) -> void:
 	_serial += 1

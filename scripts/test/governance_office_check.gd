@@ -92,7 +92,7 @@ func _conquest() -> void:
 	var result := g.occupy(s,company,target)
 	check(result.ok and s.ledger.cash(company) == cash - g.CONQUEST_COST,"占领支付行动费用")
 	var r := g.region(target)
-	check(r.holder == company and r.kind == RegionalState.Authority.ENTERPRISE,"武装接管成为企业治权")
+	check(r.holder == company and r.kind == RegionalState.Authority.ENTERPRISE,"强制接管成为企业治权")
 	check(r.authority_source == &"conquest" and not r.recognized and r.deadline == -1,
 		"占领是未获承认的长期事实治权")
 	check(r.share_bps == GovernanceService.SHARE and g.can_manage(s,r),

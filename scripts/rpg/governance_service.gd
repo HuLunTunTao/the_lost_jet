@@ -484,7 +484,7 @@ func occupy(s: UniverseState, company: StringName, well_id: StringName) -> Dicti
 		return _failure("该重力井没有可接管的治权")
 	var co := s.enterprise.company(s,company)
 	if not co:
-		return _failure("只有玩家在营企业可发动武装接管")
+		return _failure("只有玩家在营企业可发动强制接管")
 	if not majority(s,company):
 		return _failure("需要直属过半持股")
 	if r.holder == company:
@@ -499,15 +499,15 @@ func occupy(s: UniverseState, company: StringName, well_id: StringName) -> Dicti
 	if available <= 0:
 		return _failure("没有可出动的货船")
 	if s.ledger.cash(company) < CONQUEST_COST:
-		return _failure("武装行动预算不足")
+		return _failure("强制接管预算不足")
 	if not _restore_fee(s,r):
 		return _failure("无法处理现有企业授权预约")
-	if not s.ledger.external(company,-CONQUEST_COST,"武装占领",_term_ref(r)):
-		return _failure("武装行动预算不足")
+	if not s.ledger.external(company,-CONQUEST_COST,"强制接管",_term_ref(r)):
+		return _failure("强制接管预算不足")
 	_service_profit(s,company,-CONQUEST_COST)
 	_transition(s,r,company,true,&"conquest")
 	s.market_changed.emit()
-	return _success("%s 已武装接管 %s" % [s.equity.title(company),s.get_well(well_id).display_name])
+	return _success("%s 已强制接管 %s" % [s.equity.title(company),s.get_well(well_id).display_name])
 
 func _transition(s: UniverseState, r: RegionalState, to: StringName, as_company: bool, origin: StringName = &"authorized") -> void:
 	var previous := r.holder
@@ -528,7 +528,7 @@ func _transition(s: UniverseState, r: RegionalState, to: StringName, as_company:
 	r.reservation = {}
 	r.administrator = &""
 	r.assigning_manager = &""
-	r.note = "武力接管；延续已生效政策" if origin == &"conquest" else "任期交接；延续已生效政策"
+	r.note = "强制接管；延续已生效政策" if origin == &"conquest" else "任期交接；延续已生效政策"
 	# 与所有权和主站公司完全独立。旧持有者也收到回收提示。
 	_notice(s,r,"区域已交接",previous,r.term-1)
 	s.well_changed.emit(r.well,UniverseState.Change.INFO)

@@ -44,6 +44,20 @@ theme_override_constants/separation = 24
 text = "  ◢  ORBIT   /   01"
 theme_override_colors/font_color = Color(0.57,0.8,0.69,1)
 
+[node name="Nav" type="HBoxContainer" parent="Bar"]
+theme_override_constants/separation = 4
+
+[node name="Back" type="Button" parent="Bar/Nav"]
+custom_minimum_size = Vector2(0, 42)
+text = "〈 返回"
+tooltip_text = "返回（Esc / 鼠标后退键）"
+
+[node name="Forward" type="Button" parent="Bar/Nav"]
+custom_minimum_size = Vector2(0, 42)
+text = "前进 〉"
+tooltip_text = "前进（鼠标前进键）"
+disabled = true
+
 [node name="Location" type="Label" parent="Bar"]
 text = "启明港"
 custom_minimum_size = Vector2(292, 0)

@@ -1,8 +1,6 @@
 class_name TabletAppManager
 extends Node
 
-signal back_requested
-signal forward_requested
 signal navigate(request: TabletOpenRequest)
 signal notice(text: String)
 signal jump_requested(target: StringName)
@@ -166,12 +164,9 @@ func _create(id: StringName) -> Control:
 		&"governance":
 			view.setup(state,_visual_service())
 			view.navigate.connect(navigate.emit)
-			view.back_requested.connect(back_requested.emit)
 		&"codex":
 			view.setup(state,_visual_service())
 			view.navigate.connect(navigate.emit)
-			view.back_requested.connect(back_requested.emit)
-			view.forward_requested.connect(forward_requested.emit)
 		&"starmap":
 			view.setup(state, options.get("can_jump", false), true, state.active_jump_range(), _visual_service())
 			view.jump_requested.connect(jump_requested.emit)

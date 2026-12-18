@@ -3,7 +3,6 @@ extends VBoxContainer
 
 signal navigate(request: TabletOpenRequest)
 signal knowledge_requested(key: String, filter: String)
-signal back_requested
 
 const ROW := preload("res://scene/ui/component/tablet/app/governance/ledger_row.tscn")
 const REGION_PAGE_SIZE := 8
@@ -30,13 +29,13 @@ func setup(s: UniverseState, images: WellVisualService) -> void:
 	visuals = images
 
 func _ready() -> void:
-	%Back.pressed.connect(func(): if not panel_back(): back_requested.emit())
 	%Holder.pressed.connect(_holder)
 	%ShowCharter.pressed.connect(_show.bind(&"charter"))
 	%ShowLedger.pressed.connect(_show.bind(&"ledger"))
 	%ShowDelegates.pressed.connect(_show.bind(&"delegates"))
 	%ShowGovernment.pressed.connect(_show.bind(&"government"))
 	%ShowInfluence.pressed.connect(_show.bind(&"influence"))
+	%ShowOverview.pressed.connect(_show.bind(&""))
 	(%Policy as RegionalPolicyEditor).apply_requested.connect(_save_policy)
 	(%Chart as FiscalChart).sample_changed.connect(_sample)
 	%Charter.get_node("Offer").pressed.connect(_quote)
@@ -68,7 +67,12 @@ func _ready() -> void:
 func _layout() -> void:
 	%Metrics.columns = 2 if size.x < 850.0 else 4
 	(%Columns as BoxContainer).vertical = size.x < 920.0
-	%Portrait.visible = size.x >= 760.0
+	var show_portrait := size.x >= 760.0
+	var was_visible: bool = %Portrait.visible
+	%Portrait.visible = show_portrait
+	# 首次挂载时容器尚未完成布局，Portrait 可能先被隐藏；重新显示时需重新申请预览。
+	if show_portrait and not was_visible and state:
+		(%Portrait as FieldDiagram).configure(state,KnowledgeRef.key("well",well_id),visuals)
 
 func open_request(req: TabletOpenRequest) -> void:
 	if _region_browser_open:
@@ -112,7 +116,7 @@ func refresh() -> void:
 	var limited := _region != null and _region.deadline >= 0
 	if enterprise:
 		%Authority.text = (
-			"企业治权  /  武力占领  ·  未获承认"
+			"企业治权  /  强制接管  ·  未获承认"
 			if _region.authority_source == &"conquest" else "ISA  /  企业授权"
 		)
 	else:
@@ -152,6 +156,10 @@ func refresh() -> void:
 		not _show_stale and _region != null and _region.kind == RegionalState.Authority.GOVERNMENT
 	)
 	%ShowInfluence.visible = not _show_stale and _region != null
+	%Tabs.visible = (
+		%ShowCharter.visible or %ShowLedger.visible or %ShowDelegates.visible
+		or %ShowGovernment.visible or %ShowInfluence.visible
+	)
 	if editable:
 		(%Policy as RegionalPolicyEditor).bind(state,_region)
 	var rows: Array[Dictionary] = []
@@ -186,6 +194,8 @@ func refresh() -> void:
 	elif pane == &"government" and not %ShowGovernment.visible:
 		pane = &""
 	elif pane == &"influence" and not %ShowInfluence.visible:
+		pane = &""
+	elif pane == &"charter" and not %ShowCharter.visible:
 		pane = &""
 	if pane == &"confirm" and (_show_stale or not _region or _region.term != _offer.get("term",0)):
 		pane = &"charter"
@@ -372,6 +382,7 @@ func _focus_sheet() -> void:
 
 func _update_pane() -> void:
 	%Sheet.visible = not pane.is_empty()
+	%Columns.visible = pane.is_empty()
 	%Charter.visible = pane == &"charter"
 	%Government.visible = pane == &"government"
 	%InfluenceSheet.visible = pane == &"influence"
@@ -381,7 +392,14 @@ func _update_pane() -> void:
 	%ConfirmCash.visible = %ConfirmTitle.visible
 	%ConfirmTerms.visible = %ConfirmTitle.visible
 	%Confirm.visible = %ConfirmTitle.visible
-	%Cancel.visible = not pane.is_empty()
+	%Cancel.visible = pane == &"confirm"
+	var active_tab := &"charter" if pane == &"confirm" else pane
+	%ShowOverview.theme_type_variation = &"Active" if active_tab.is_empty() else &""
+	%ShowCharter.theme_type_variation = &"Active" if active_tab == &"charter" else &""
+	%ShowLedger.theme_type_variation = &"Active" if active_tab == &"ledger" else &""
+	%ShowDelegates.theme_type_variation = &"Active" if active_tab == &"delegates" else &""
+	%ShowGovernment.theme_type_variation = &"Active" if active_tab == &"government" else &""
+	%ShowInfluence.theme_type_variation = &"Active" if active_tab == &"influence" else &""
 	match pane:
 		&"charter": _charter()
 		&"government": _government_panel()

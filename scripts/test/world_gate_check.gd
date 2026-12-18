@@ -49,7 +49,7 @@ func _run() -> void:
 		check(page.subject==key,"真实平板打开门详情")
 		page.get_node("%Star").pressed.emit()
 		check(kb.favorites.has(key),"门可加入收藏")
-		page.get_node("%Back").pressed.emit()
+		shell.go_back()
 		check(page.subject=="well/qiming_hub","返回所属井")
 	shell.queue_free()
 	await process_frame
