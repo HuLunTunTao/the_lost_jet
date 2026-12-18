@@ -80,6 +80,11 @@ func _physical() -> void:
 	for i in 7:
 		await process_frame
 	var ground := current_scene as GravityWellGround
+	# 启明港共用接驳口，前船驶离后才会放行同批的下一艘。
+	for frame in 600:
+		if ground._traffic.live.has(ship.id):
+			break
+		await physics_frame
 	check(ground._traffic.live.has(ship.id) and ship.physical,"出港物化")
 	if not ground._traffic.live.has(ship.id):
 		return

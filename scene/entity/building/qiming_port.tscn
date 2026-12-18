@@ -39,6 +39,12 @@ size = Vector2(100, 44)
 [sub_resource type="RectangleShape2D" id="Shape_BridgeRight"]
 size = Vector2(100, 44)
 
+[sub_resource type="Curve2D" id="Curve_freight"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 34, 15, 0, -26, 0, 26, 0, 48, 70, -24, 0, 24, 0, 115, 70, 0, -20, 0, 20, 148, 106, 0, -30, 0, 30, 148, 305, -32, 0, 32, 0, 205, 350, 0, 0, 0, 0, 430, 350)
+}
+point_count = 7
+
 [node name="QimingPort" type="CharacterBody2D" groups=["obstacle"]]
 scale = Vector2(2, 2)
 collision_layer = 4
@@ -174,3 +180,13 @@ mouse_filter = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Portal"]
 shape = SubResource("Circle_portal")
+
+[node name="PlayerSpawn" type="Marker2D" parent="Portal"]
+position = Vector2(-34, 0)
+
+[node name="Inbound" type="Path2D" parent="Portal"]
+scale = Vector2(1, -1)
+curve = SubResource("Curve_freight")
+
+[node name="Outbound" type="Path2D" parent="Portal"]
+curve = SubResource("Curve_freight")

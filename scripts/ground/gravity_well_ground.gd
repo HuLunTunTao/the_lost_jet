@@ -104,7 +104,7 @@ func _ready() -> void:
 	_traffic.state = _state
 	_traffic.well = _well.well_id
 	_traffic.root = _ships_root
-	_traffic.port = _station.position if _station else Vector2.ZERO
+	_traffic.station = _station
 	_traffic.gate = _well.jump_gate_position
 	_traffic.notice.connect(_show_toast)
 	add_child(_traffic)
@@ -463,9 +463,7 @@ func _on_well_changed(wid: StringName, flags: int) -> void:
 				_traffic.set_process(false)
 				for vessel: Ship in _traffic.live.values():
 					vessel.queue_free()
-				for key in _traffic.live:
-					_state.economy.fleet.ships[key].physical = false
-				_traffic.live.clear()
+				_traffic.release_ships()
 			_station_nodes.erase(id)
 			_portal_ids.erase(id)
 			if _terminal_id == id:
@@ -482,7 +480,7 @@ func _on_well_changed(wid: StringName, flags: int) -> void:
 			if label: label.text = station.display_name
 	_station = _station_nodes.get(_well.primary_station_id)
 	if _station:
-		_traffic.port = _station.position
+		_traffic.station = _station
 		_traffic.set_process(true)
 	queue_redraw()
 
@@ -503,8 +501,9 @@ func _spawn_player_ship() -> void:
 		_player.position = _well.jump_gate_position + Vector2(-280.0, 0.0)
 	else:
 		var origin: SpaceStation = _station_nodes.get(_state.last_station_id, _station)
-		if origin and origin.scene_file_path == "res://scene/entity/building/qiming_port.tscn":
-			_player.position = _ships_root.to_local(origin.guard_spawn_point(Vector2.RIGHT, _player.hull_radius() + 90.0))
+		var spawn := origin.get_node_or_null("Portal/PlayerSpawn") as Marker2D if origin else null
+		if spawn:
+			_player.position = _ships_root.to_local(spawn.global_position)
 		else:
 			_player.position = origin.position + Vector2(430, 0) if origin else _well.jump_gate_position + Vector2(-280, 0)
 	_player.died.connect(_on_player_died)
