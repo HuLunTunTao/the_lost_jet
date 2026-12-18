@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/component/tablet/app/governance/region_detail.gd" id="script"]
 
@@ -11,6 +11,10 @@
 [ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/charter_sheet.tscn" id="charter_sheet"]
 
 [ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/administrator_picker.tscn" id="administrator_picker"]
+
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/government_cabinet.tscn" id="government_cabinet"]
+
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/influence_sheet.tscn" id="influence_sheet"]
 
 [ext_resource type="Script" path="res://scripts/ui/component/tablet/app/codex/field_diagram.gd" id="visual"]
 
@@ -444,6 +448,14 @@ theme_override_font_sizes/font_size = 21
 theme_override_colors/font_color = Color(0.4706, 0.8549, 0.7686, 1)
 autowrap_mode = 3
 
+[node name="Influence" type="Label" parent="Scroll/Main/Columns/Right/Work"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "区域影响力"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
+autowrap_mode = 3
+
 [node name="Context" type="Label" parent="Scroll/Main/Columns/Right/Work"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -460,7 +472,7 @@ visible = false
 [node name="ShowCharter" type="Button" parent="Scroll/Main/Columns/Right/Work"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "查看申请与特许"
+text = "查看企业治权申请"
 custom_minimum_size = Vector2(0, 42)
 size_flags_horizontal = 3
 
@@ -478,6 +490,20 @@ text = "区域负责人"
 custom_minimum_size = Vector2(0, 42)
 size_flags_horizontal = 3
 
+[node name="ShowGovernment" type="Button" parent="Scroll/Main/Columns/Right/Work"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "政府内阁"
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3
+
+[node name="ShowInfluence" type="Button" parent="Scroll/Main/Columns/Right/Work"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "影响力与接管"
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3
+
 [node name="Sheet" type="PanelContainer" parent="Scroll/Main"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -491,6 +517,16 @@ theme_override_constants/separation = 8
 
 
 [node name="Charter" instance=ExtResource("charter_sheet") parent="Scroll/Main/Sheet/SheetRows"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="Government" instance=ExtResource("government_cabinet") parent="Scroll/Main/Sheet/SheetRows"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="InfluenceSheet" instance=ExtResource("influence_sheet") parent="Scroll/Main/Sheet/SheetRows"]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false

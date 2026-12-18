@@ -203,7 +203,10 @@ func entry(k: String) -> Dictionary:
 			if region:
 				r.facts["商品出售税率"] = "%d%%" % floori(s.governance.basis_points(id)/100.0)
 				r.facts["公共服务计划"] = GovernanceService.SERVICE[region.service]
-				r.facts["管辖类型"] = "有效特许" if region.deadline >= 0 else "正式管辖"
+				r.facts["管辖类型"] = (
+					"武力占领 · 未获承认" if not region.recognized
+					else ("企业授权" if region.kind == RegionalState.Authority.ENTERPRISE else "正式管辖")
+				)
 			if not _reach or _hop_origin != s.current_well_id:
 				_hop_origin = s.current_well_id
 				_reach = StarmapReach.measure(s.wells,_hop_origin)

@@ -1,12 +1,15 @@
 class_name RegionalState
 extends RefCounted
 
-enum Authority { GOVERNMENT, CHARTER }
+enum Authority { GOVERNMENT, ENTERPRISE }
 
 var well: StringName
 var treasury: String
 var holder: StringName
 var kind := Authority.GOVERNMENT
+## government / authorized / conquest，区分授权企业治权与武力占领。
+var authority_source := &"government"
+var recognized := true
 var issuer := &"isa"
 var start := 0
 var deadline := -1

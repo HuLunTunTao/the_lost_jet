@@ -1,0 +1,269 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/governance/government_cabinet.gd" id="script"]
+
+[sub_resource type="StyleBoxFlat" id="slot"]
+content_margin_left = 14.0
+content_margin_top = 10.0
+content_margin_right = 14.0
+content_margin_bottom = 10.0
+bg_color = Color(0.0706, 0.1529, 0.1882, 1)
+border_width_bottom = 1
+border_color = Color(0.1412, 0.2627, 0.3020, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_left = 10
+corner_radius_bottom_right = 10
+
+[node name="GovernmentCabinet" type="VBoxContainer"]
+size_flags_horizontal = 3
+focus_mode = 2
+theme_override_constants/separation = 10
+script = ExtResource("script")
+
+[node name="CabinetTitle" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "政府内阁"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+
+[node name="Leader" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "政府首脑："
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.7922, 0.8549, 0.8588, 1)
+autowrap_mode = 3
+
+[node name="Influence" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "政府影响力 20"
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.4706, 0.8549, 0.7686, 1)
+autowrap_mode = 3
+
+[node name="Roles" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Military" type="PanelContainer" parent="Roles"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("slot")
+
+[node name="Body" type="HBoxContainer" parent="Roles/Military"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Info" type="VBoxContainer" parent="Roles/Military/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="Roles/Military/Body/Info"]
+layout_mode = 2
+text = "军事负责人"
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+
+[node name="Holder" type="Label" parent="Roles/Military/Body/Info"]
+layout_mode = 2
+text = "空缺"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+text_overrun_behavior = 3
+
+[node name="Effect" type="Label" parent="Roles/Military/Body/Info"]
+layout_mode = 2
+text = "该岗位暂无影响力加成"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
+
+[node name="Actions" type="HBoxContainer" parent="Roles/Military/Body"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Appoint" type="Button" parent="Roles/Military/Body/Actions"]
+layout_mode = 2
+text = "任命"
+
+[node name="Dismiss" type="Button" parent="Roles/Military/Body/Actions"]
+layout_mode = 2
+text = "撤任"
+
+[node name="Economy" type="PanelContainer" parent="Roles"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("slot")
+
+[node name="Body" type="HBoxContainer" parent="Roles/Economy"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Info" type="VBoxContainer" parent="Roles/Economy/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="Roles/Economy/Body/Info"]
+layout_mode = 2
+text = "经济负责人"
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+
+[node name="Holder" type="Label" parent="Roles/Economy/Body/Info"]
+layout_mode = 2
+text = "空缺"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+text_overrun_behavior = 3
+
+[node name="Effect" type="Label" parent="Roles/Economy/Body/Info"]
+layout_mode = 2
+text = "该岗位暂无影响力加成"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
+
+[node name="Actions" type="HBoxContainer" parent="Roles/Economy/Body"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Appoint" type="Button" parent="Roles/Economy/Body/Actions"]
+layout_mode = 2
+text = "任命"
+
+[node name="Dismiss" type="Button" parent="Roles/Economy/Body/Actions"]
+layout_mode = 2
+text = "撤任"
+
+[node name="Administration" type="PanelContainer" parent="Roles"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("slot")
+
+[node name="Body" type="HBoxContainer" parent="Roles/Administration"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Info" type="VBoxContainer" parent="Roles/Administration/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="Roles/Administration/Body/Info"]
+layout_mode = 2
+text = "行政负责人"
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+
+[node name="Holder" type="Label" parent="Roles/Administration/Body/Info"]
+layout_mode = 2
+text = "空缺"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+text_overrun_behavior = 3
+
+[node name="Effect" type="Label" parent="Roles/Administration/Body/Info"]
+layout_mode = 2
+text = "该岗位暂无影响力加成"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
+
+[node name="Actions" type="HBoxContainer" parent="Roles/Administration/Body"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Appoint" type="Button" parent="Roles/Administration/Body/Actions"]
+layout_mode = 2
+text = "任命"
+
+[node name="Dismiss" type="Button" parent="Roles/Administration/Body/Actions"]
+layout_mode = 2
+text = "撤任"
+
+[node name="Message" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.9176, 0.7608, 0.4941, 1)
+autowrap_mode = 3
+
+[node name="Picker" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PickerHeader" type="HBoxContainer" parent="Picker"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PickerTitle" type="Label" parent="Picker/PickerHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "选择负责人"
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+
+[node name="PickerBack" type="Button" parent="Picker/PickerHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "取消"
+
+[node name="Controls" type="HBoxContainer" parent="Picker"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SourceLabel" type="Label" parent="Picker/Controls"]
+layout_mode = 2
+text = "来源"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+
+[node name="Source" type="OptionButton" parent="Picker/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PayerLabel" type="Label" parent="Picker/Controls"]
+layout_mode = 2
+text = "薪资"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+
+[node name="Payer" type="OptionButton" parent="Picker/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Search" type="LineEdit" parent="Picker"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "搜索姓名或 ID"
+clear_button_enabled = true
+
+[node name="CandidateList" type="ScrollContainer" parent="Picker"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 132)
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Rows" type="VBoxContainer" parent="Picker/CandidateList"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="PickerHint" type="Label" parent="Picker"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "薪资本周期内任命，下一周期开始支付；首府金库或个人账户不足时会自动离职。"
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
+autowrap_mode = 3

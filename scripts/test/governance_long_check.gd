@@ -49,6 +49,6 @@ func _simulate(seed: int, case_id: String) -> void:
 	var share := 0
 	for history: Array in s.ledger.history.values():
 		for receipt in history:
-			if receipt.reason=="商品税 · 特许分成": share+=int(receipt.amount)
+			if receipt.reason=="商品税 · 企业分成": share+=int(receipt.amount)
 	print("RESULT ",seed,"/",case_id, " arrivals/profit=",totals," shortage_period_items=",shortage,
 		" rim=",s.ledger.cash(r.treasury)," share_first30=",earliest_share," share_first120=",modeled_share," share_during_assignment=",assigned_share," share_recent=",share," holder=",r.holder," founder=",s.enterprise.founded," stops=",stops)

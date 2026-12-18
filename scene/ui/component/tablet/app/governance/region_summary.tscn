@@ -60,5 +60,5 @@ value = 50.0
 [node name="Open" type="Button" parent="Body"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "查看地区与特许"
+text = "查看地区与治权"
 custom_minimum_size = Vector2(0, 42)

@@ -6,6 +6,10 @@ var title: String
 var ambition := 40
 var risk := 50
 var social := 50
+## 担任政府负责人时使用的三项能力，0～100。
+var military_skill := 50
+var economy_skill := 50
+var administration_skill := 50
 var health_of_relation := 0
 signal visibility_changed
 var known := false:

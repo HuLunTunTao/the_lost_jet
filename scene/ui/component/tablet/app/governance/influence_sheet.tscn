@@ -1,0 +1,116 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/governance/influence_sheet.gd" id="script"]
+
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/influence_pie.tscn" id="pie"]
+
+[node name="InfluenceSheet" type="VBoxContainer"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+script = ExtResource("script")
+
+[node name="Title" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "区域影响力"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+
+[node name="Top" type="BoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Details" type="VBoxContainer" parent="Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="Standings" type="Label" parent="Top/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "暂无影响力"
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.7922, 0.8549, 0.8588, 1)
+autowrap_mode = 3
+
+[node name="Breakdown" type="Label" parent="Top/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
+autowrap_mode = 3
+
+[node name="CompanyRow" type="HBoxContainer" parent="Top/Details"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="CompanyLabel" type="Label" parent="Top/Details/CompanyRow"]
+layout_mode = 2
+text = "投资企业"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+
+[node name="Company" type="OptionButton" parent="Top/Details/CompanyRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Projection" type="Label" parent="Top/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+autowrap_mode = 3
+
+[node name="Actions" type="HBoxContainer" parent="Top/Details"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Project" type="Button" parent="Top/Details/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "投射 5 点影响力"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="Occupy" type="Button" parent="Top/Details/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "武装接管"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="Hint" type="Label" parent="Top/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "每点影响力花费 5 Cr。武装接管需要足够的企业影响力、至少 1 艘可出动货船与 120 Cr；接管后为未获 ISA 承认的企业治权。"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
+autowrap_mode = 3
+
+[node name="Message" type="Label" parent="Top/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.9176, 0.7608, 0.4941, 1)
+autowrap_mode = 3
+
+[node name="PieColumn" type="VBoxContainer" parent="Top"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Pie" parent="Top/PieColumn" instance=ExtResource("pie")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PieDetail" type="Label" parent="Top/PieColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "悬停或点击扇区查看组织、影响力和占比。"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+autowrap_mode = 3

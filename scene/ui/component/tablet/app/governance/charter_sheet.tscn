@@ -9,7 +9,7 @@ theme_override_constants/separation = 12
 [node name="CharterTitle" type="Label" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
-text = "ISA · 企业特许"
+text = "ISA · 企业授权"
 theme_override_font_sizes/font_size = 29
 theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
 
@@ -142,7 +142,7 @@ theme_override_constants/separation = 16
 [node name="FeeLabel" type="Label" parent="Fees"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "特许费"
+text = "授权费"
 theme_override_font_sizes/font_size = 22
 theme_override_colors/font_color = Color(0.4941, 0.8431, 0.7412, 1)
 

@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/governance/influence_pie.gd" id="script"]
+
+[node name="InfluencePie" type="Control"]
+custom_minimum_size = Vector2(312, 310)
+layout_mode = 3
+anchors_preset = 0
+focus_mode = 2
+mouse_filter = 0
+script = ExtResource("script")

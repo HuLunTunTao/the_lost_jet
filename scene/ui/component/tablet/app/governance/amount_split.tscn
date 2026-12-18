@@ -64,7 +64,7 @@ theme_override_constants/separation = 16
 [node name="PrivateName" type="Label" parent="Private"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "●  特许分成"
+text = "●  企业分成"
 theme_override_font_sizes/font_size = 19
 theme_override_colors/font_color = Color(0.9059, 0.7294, 0.4235, 1)
 

@@ -11,7 +11,7 @@ func _run() -> void:
 	check(a.net-1030==122 and b.net-1030==126,"固定航运样例：毛额高未必利润高")
 	rim.tax_bps = 500
 	quote = g.quote_sale(s,rim.well,1200)
-	check(quote.tax==60 and quote.net==1140 and quote.retained==42 and quote.share==18,"特许拆分")
+	check(quote.tax==60 and quote.net==1140 and quote.retained==42 and quote.share==18,"企业分成拆分")
 	rim.tax_bps = 100
 	quote = g.quote_sale(s,rim.well,50)
 	check(quote.tax==1 and quote.net==49 and quote.retained==1 and quote.share==0,"低额整单取整")
@@ -87,6 +87,6 @@ func _same_owner() -> void:
 	var before := s.ledger.cash(r.holder)
 	fleet.arrive(s,ship,ship.trip)
 	var receipt: Dictionary = ship.history[0].receipt
-	check(receipt.tax>0 and receipt.share>0 and s.ledger.cash(r.holder)==before+receipt.net+receipt.share,"卖家兼特许方两项到账")
+	check(receipt.tax>0 and receipt.share>0 and s.ledger.cash(r.holder)==before+receipt.net+receipt.share,"卖家兼企业治权方两项到账")
 	fleet.arrive(s,ship,ship.trip)
 	check(r.activity.arrivals==1 and r.activity.sales==1,"回放到港不重复征税")

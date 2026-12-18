@@ -35,6 +35,8 @@ func _ready() -> void:
 	%ShowCharter.pressed.connect(_show.bind(&"charter"))
 	%ShowLedger.pressed.connect(_show.bind(&"ledger"))
 	%ShowDelegates.pressed.connect(_show.bind(&"delegates"))
+	%ShowGovernment.pressed.connect(_show.bind(&"government"))
+	%ShowInfluence.pressed.connect(_show.bind(&"influence"))
 	(%Policy as RegionalPolicyEditor).apply_requested.connect(_save_policy)
 	(%Chart as FiscalChart).sample_changed.connect(_sample)
 	%Charter.get_node("Offer").pressed.connect(_quote)
@@ -81,7 +83,9 @@ func open_request(req: TabletOpenRequest) -> void:
 		_offer.clear()
 		_treasury_cache = ""
 	refresh()
-	if not pane.is_empty(): _focus_sheet.call_deferred()
+	if not pane.is_empty():
+		_focus_sheet.call_deferred()
+		_reveal_sheet.call_deferred()
 
 func refresh() -> void:
 	if not is_inside_tree() or not is_visible_in_tree():
@@ -104,13 +108,22 @@ func refresh() -> void:
 	%Badge.texture = faction.badge if faction and faction.badge else GovernanceService.NEUTRAL
 	%RiskValue.text = GovernanceMoney.risk(state.get_well_danger(well_id))
 	%RateValue.text = GovernanceMoney.percent(state.governance.basis_points(well_id))
-	var transit := _region != null and _region.deadline >= 0
-	%Authority.text = "ISA  /  企业特许" if transit else ("地方政府  /  正式治权" if _region else "公开航行区域")
-	%TermMeter.visible = transit
-	if transit:
+	var enterprise := _region != null and _region.kind == RegionalState.Authority.ENTERPRISE
+	var limited := _region != null and _region.deadline >= 0
+	if enterprise:
+		%Authority.text = (
+			"企业治权  /  武力占领  ·  未获承认"
+			if _region.authority_source == &"conquest" else "ISA  /  企业授权"
+		)
+	else:
+		%Authority.text = "地方政府  /  正式治权" if _region else "公开航行区域"
+	%TermMeter.visible = limited
+	if limited:
 		var left := maxi(0,_region.deadline-state.economy.cycle)
 		%Term.text = "任期 %02d  ·  剩余 %d 周期" % [_region.term,left]
 		%TermMeter.value = 100.0*left/maxi(1,_region.deadline-_region.start)
+	elif enterprise:
+		%Term.text = "企业治权  ·  无固定任期"
 	else:
 		%Term.text = "长期治权" if _region else "暂无地方税与财政活动"
 	%GrossValue.text = GovernanceMoney.amount(_region.activity.gross if _region else 0)
@@ -121,11 +134,24 @@ func refresh() -> void:
 		%Feedback.text = "此入口对应旧任期。当前区域为只读；请从当前星图重新进入。"
 	elif _region and _focused_term > _region.term:
 		%Feedback.text = "预约尚未生效，现任仍在管理此区域。"
+	var standings := state.governance.influence_table(state,well_id)
+	var standing_parts := PackedStringArray()
+	for i in mini(3,standings.size()):
+		var entry: Dictionary = standings[i]
+		standing_parts.append("%s %d" % [
+			state.governance.polity_name(state,StringName(entry.id)),int(entry.score)])
+	%Influence.text = "区域影响力  " + " · ".join(standing_parts) if not standing_parts.is_empty() else "区域影响力  —"
 	var editable := not _show_stale and state.governance.can_manage(state,_region)
 	%ShowLedger.visible = editable
 	%Policy.visible = editable
-	%ShowDelegates.visible = not _show_stale and transit and state.governance.majority(state,_region.holder)
-	%ShowCharter.visible = transit or well_id == GovernanceService.RIM
+	%ShowDelegates.visible = not _show_stale and enterprise and state.governance.majority(state,_region.holder)
+	%ShowCharter.visible = (
+		not _show_stale and enterprise and _region.authority_source == &"authorized"
+	)
+	%ShowGovernment.visible = (
+		not _show_stale and _region != null and _region.kind == RegionalState.Authority.GOVERNMENT
+	)
+	%ShowInfluence.visible = not _show_stale and _region != null
 	if editable:
 		(%Policy as RegionalPolicyEditor).bind(state,_region)
 	var rows: Array[Dictionary] = []
@@ -157,6 +183,10 @@ func refresh() -> void:
 	if pane == &"ledger" and not editable or pane == &"delegates" and not %ShowDelegates.visible:
 		pane = &""
 		%Feedback.text = "当前任期权限已失效，已返回区域概览。"
+	elif pane == &"government" and not %ShowGovernment.visible:
+		pane = &""
+	elif pane == &"influence" and not %ShowInfluence.visible:
+		pane = &""
 	if pane == &"confirm" and (_show_stale or not _region or _region.term != _offer.get("term",0)):
 		pane = &"charter"
 		_offer.clear()
@@ -308,7 +338,18 @@ func _show(next: StringName) -> void:
 	pane = next
 	if next != &"confirm": _offer.clear()
 	_update_pane()
-	if next != &"": _focus_sheet.call_deferred()
+	if next != &"":
+		_focus_sheet.call_deferred()
+		_reveal_sheet.call_deferred()
+
+func _reveal_sheet() -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_inside_tree() or pane.is_empty() or not %Sheet.visible:
+		return
+	%Scroll.ensure_control_visible(%Sheet)
 
 func panel_back() -> bool:
 	if _region_browser_open:
@@ -325,11 +366,15 @@ func _focus_sheet() -> void:
 		&"charter": %Charter.get_node("Find").grab_focus()
 		&"ledger": %LedgerFilter.grab_focus()
 		&"delegates": %Delegation.get_node("Officer").grab_focus()
+		&"government": (%Government as GovernmentCabinet).focus_first()
+		&"influence": (%InfluenceSheet as InfluenceSheet).focus_first()
 		&"confirm": %Cancel.grab_focus()
 
 func _update_pane() -> void:
 	%Sheet.visible = not pane.is_empty()
 	%Charter.visible = pane == &"charter"
+	%Government.visible = pane == &"government"
+	%InfluenceSheet.visible = pane == &"influence"
 	%Treasury.visible = pane == &"ledger"
 	%Delegation.visible = pane == &"delegates"
 	%ConfirmTitle.visible = pane == &"confirm"
@@ -339,8 +384,17 @@ func _update_pane() -> void:
 	%Cancel.visible = not pane.is_empty()
 	match pane:
 		&"charter": _charter()
+		&"government": _government_panel()
+		&"influence": _influence_panel()
 		&"ledger": _ledger()
 		&"delegates": _delegate_panel()
+
+func _government_panel() -> void:
+	if _region and _region.kind == RegionalState.Authority.GOVERNMENT:
+		(%Government as GovernmentCabinet).bind(state,_region.holder)
+
+func _influence_panel() -> void:
+	(%InfluenceSheet as InfluenceSheet).bind(state,well_id)
 
 func _register() -> void:
 	var request := TabletOpenRequest.new(&"enterprise",&"link","player")
@@ -399,7 +453,7 @@ func _charter(rebuild := true) -> void:
 		%Charter.get_node("Estimate").text = "%d 期样本：按最低/最高单期推算，任期分成 %s ～ %s。无收益保证。" % [
 			recent.size(),GovernanceMoney.amount(low),GovernanceMoney.amount(high)]
 	else:
-		%Charter.get_node("Estimate").text = "历史样本不足。分成不保证覆盖特许费。"
+		%Charter.get_node("Estimate").text = "历史样本不足。分成不保证覆盖授权费。"
 	%Charter.get_node("Register").visible = state.equity.investments("player").keys().all(func(id): return not state.enterprise.company(state,id))
 	%Charter.get_node("Offer").disabled = _show_stale or not bool(q.get("ok",false)) or not state.governance.is_open(_region,state.economy.cycle) or not _region.reservation.is_empty()
 
@@ -409,7 +463,7 @@ func _quote() -> void:
 		%Feedback.text = quote.reason
 		return
 	_offer = quote
-	%ConfirmTitle.text = "确认由企业支付特许费"
+	%ConfirmTitle.text = "确认由企业支付授权费"
 	%ConfirmCash.text = "%s  ·  %s" % [state.equity.title(quote.company),GovernanceMoney.amount(quote.fee)]
 	%ConfirmCash.tooltip_text = %ConfirmCash.text
 	%ConfirmTerms.text = "付款后余额 %s。T+%d 接任，T+%d 截止，分成 %s。付款不立即授予治理权。" % [

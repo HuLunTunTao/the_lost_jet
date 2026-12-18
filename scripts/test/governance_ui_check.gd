@@ -27,6 +27,8 @@ func _run() -> void:
 		done("governance_ui")
 		return
 	check(gov.well_id==r.well and not gov.get_node("%Policy").visible,"公开只读")
+	check(gov.get_node("%ShowInfluence").visible and not gov.get_node("%ShowGovernment").visible,
+		"企业治权显示影响力入口")
 	gov.get_node("%RegionPicker").pressed.emit()
 	await process_frame
 	var qiming_choice := _region_choice(gov,&"qiming_hub")
@@ -36,6 +38,28 @@ func _run() -> void:
 		qiming_choice.pressed.emit()
 		await process_frame
 		check(gov.well_id==&"qiming_hub" and gov.get_node("%Title").text=="启明港","切换区域后立即刷新区域信息")
+		check(gov.get_node("%ShowGovernment").visible and gov.get_node("%ShowInfluence").visible,
+			"政府治权显示内阁与影响力入口")
+		var qiming_government: GovernmentState = s.governance.governments[&"qiming_civil"]
+		var qiming_leader := qiming_government.leader
+		qiming_government.leader = &"player"
+		gov.refresh()
+		gov.get_node("%ShowGovernment").pressed.emit()
+		await process_frame
+		check(gov.pane==&"government" and gov.get_node("%Government").visible,"政府内阁接入区域详情")
+		for i in 3:
+			await process_frame
+		await _capture("governance-cabinet-inline")
+		_screen._back()
+		qiming_government.leader = qiming_leader
+		gov.refresh()
+		gov.get_node("%ShowInfluence").pressed.emit()
+		await process_frame
+		check(gov.pane==&"influence" and gov.get_node("%InfluenceSheet").visible,"影响力面板接入区域详情")
+		for i in 3:
+			await process_frame
+		await _capture("governance-influence-inline")
+		_screen._back()
 		gov.get_node("%RegionPicker").pressed.emit()
 		await process_frame
 		var rim_choice := _region_choice(gov,r.well)
@@ -99,6 +123,8 @@ func _run() -> void:
 	await _capture("governance-review")
 	await _narrow(s)
 	_invoice(s)
+	await _cabinet(s)
+	await _influence_ui()
 	var debug := RpgGovernanceDebug.new()
 	debug.original = s
 	root.add_child(debug)
@@ -106,6 +132,17 @@ func _run() -> void:
 	debug.search.text = "碎星"
 	debug.search.text_changed.emit("碎星")
 	check(debug.picker.item_count==1 and debug.well==GovernanceService.RIM,"治理调试区域可搜索")
+	debug.search.text = "qiming_hub"
+	debug.search.text_changed.emit("qiming_hub")
+	check(debug.well==&"qiming_hub","开发者可切换政府区域")
+	debug._toggle_player_leader()
+	check(s.governance.governments[&"qiming_civil"].leader==&"player","开发者可让玩家就任首脑")
+	debug._appoint_office()
+	check(s.governance.office_holder(s,&"qiming_civil",&"military")!=null,"开发者可任命负责人")
+	debug._dismiss_office()
+	check(s.governance.office_holder(s,&"qiming_civil",&"military")==null,"开发者可撤任负责人")
+	debug._toggle_player_leader()
+	check(s.governance.governments[&"qiming_civil"].leader==&"administration_qiming_civil","开发者可恢复 NPC 首脑")
 	debug.queue_free()
 	_screen.restore_time()
 	_screen.queue_free()
@@ -184,6 +221,90 @@ func _invoice(s: UniverseState) -> void:
 	actual.get_node("Rows/TaxRow/TaxToggle").pressed.emit()
 	check(actual.get_node("Rows/Allocation").visible,"税行可展开分成")
 	ticket.queue_free()
+
+func _cabinet(s: UniverseState) -> void:
+	var government: GovernmentState = s.governance.governments[&"qiming_civil"]
+	var previous := government.leader
+	government.leader = &"player"
+	var cabinet := (load("res://scene/ui/component/tablet/app/governance/government_cabinet.tscn") as PackedScene).instantiate() as GovernmentCabinet
+	cabinet.theme = _screen.theme
+	var stage := Control.new()
+	stage.size = Vector2(900,850)
+	root.add_child(stage)
+	stage.add_child(cabinet)
+	cabinet.size = stage.size
+	await process_frame
+	cabinet.bind(s,government.profile.id)
+	await process_frame
+	check(cabinet.get_node("%Leader").text.contains("玩家"),"内阁显示玩家首脑")
+	var military := cabinet.get_node("%Military") as PanelContainer
+	(military.get_node("Body/Actions/Appoint") as Button).pressed.emit()
+	await process_frame
+	var rows := cabinet.get_node("%Rows") as VBoxContainer
+	check(cabinet.get_node("%Picker").visible and rows.get_child_count()>0,"内阁候选人面板")
+	await _capture("governance-cabinet-picker")
+	if rows.get_child_count()>0 and rows.get_child(0) is Button:
+		(rows.get_child(0) as Button).pressed.emit()
+		await process_frame
+	check(s.governance.office_holder(s,&"qiming_civil",&"military")!=null,"界面任命负责人")
+	check(cabinet.get_node("%Influence").text.contains("军事 +"),"内阁实时显示影响力加成")
+	await _capture("governance-cabinet")
+	(military.get_node("Body/Actions/Dismiss") as Button).pressed.emit()
+	await process_frame
+	check(s.governance.office_holder(s,&"qiming_civil",&"military")==null,"界面撤任负责人")
+	government.leader = previous
+	cabinet.bind(s,government.profile.id)
+	check(not (military.get_node("Body/Actions") as Control).visible,"非玩家首脑的内阁只读")
+	stage.queue_free()
+	await process_frame
+
+func _influence_ui() -> void:
+	var s := UniverseState.create_new()
+	var company := charter_company(s,"接管运输")
+	var sheet := (load("res://scene/ui/component/tablet/app/governance/influence_sheet.tscn") as PackedScene).instantiate() as InfluenceSheet
+	sheet.theme = _screen.theme
+	var stage := Control.new()
+	stage.size = Vector2(900,720)
+	root.add_child(stage)
+	stage.add_child(sheet)
+	sheet.size = stage.size
+	await process_frame
+	sheet.bind(s,&"qiming_hub")
+	await process_frame
+	check(not (sheet.get_node("%Project") as Button).disabled,"影响力界面发现控股企业")
+	for i in 7:
+		(sheet.get_node("%Project") as Button).pressed.emit()
+		await process_frame
+	check(s.governance.influence_of(s,&"qiming_hub",company)==35,"界面投资达到占领门槛")
+	check(not (sheet.get_node("%Occupy") as Button).disabled,"界面武装接管按钮就绪")
+	var pie := sheet.get_node("%Pie") as InfluencePie
+	check(pie.entries.size()==2 and pie._total==55,"影响力饼图按全部影响力计算份额")
+	var first: Dictionary = pie.entries[0]
+	var sweep := TAU * float(first.value) / float(pie._total)
+	var point := pie._center + Vector2.from_angle(-PI*0.5+sweep*0.5) * pie._radius * 0.6
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	pie._gui_input(motion)
+	check(pie.hovered==0 and (sheet.get_node("%PieDetail") as Label).text.contains(String(first.label)),
+		"饼图悬停显示组织与占比")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = point
+	pie._gui_input(click)
+	check(pie.selected==0,"点击扇区锁定选择")
+	var key := InputEventAction.new()
+	key.action = &"ui_right"
+	key.pressed = true
+	pie._gui_input(key)
+	check(pie.selected==1,"方向键切换饼图扇区")
+	await _capture("governance-influence")
+	(sheet.get_node("%Occupy") as Button).pressed.emit()
+	await process_frame
+	check(s.governance.region(&"qiming_hub").holder==company,"界面武装接管企业治权")
+	check((sheet.get_node("%Message") as Label).text.contains("武装接管"),"界面显示接管结果")
+	stage.queue_free()
+	await process_frame
 
 func _region_choice(dashboard: RegionalDashboard, id: StringName) -> Button:
 	for node in dashboard.get_node("%RegionRows").get_children():

@@ -323,9 +323,9 @@ func _overview(co: CompanyState) -> void:
 	_note(summary,"货船 %d 艘 · 在途 %d · 等候 %d · 待修／重建 %d" % [
 		fleet.size(),underway,fleet.size()-underway-repair,repair],18)
 	for r: RegionalState in state.governance.regions.values():
-		if r.holder == co.id and r.kind == RegionalState.Authority.CHARTER:
+		if r.holder == co.id and r.kind == RegionalState.Authority.ENTERPRISE:
 			var region_card := _card(main,"Charter_"+String(r.well))
-			_title(region_card,"受托区域  /  "+_well_name(r.well))
+			_title(region_card,"治权区域  /  "+_well_name(r.well))
 			var view := preload("res://scene/ui/component/tablet/app/governance/region_summary.tscn").instantiate() as RegionSummary
 			region_card.add_child(view)
 			view.bind(state,r.well)
