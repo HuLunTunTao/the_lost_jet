@@ -13,7 +13,7 @@ const PLANETS := [
 	preload("res://resource/ui/starmap/amber.png"),
 	preload("res://resource/ui/starmap/ice.png"),
 ]
-const STATION := preload("res://resource/sprite/station/space_station.png")
+const STATION := preload("res://resource/sprite/station/station_twin_tower.png")
 var _state := UniverseState.new()
 @onready var _map: StarmapPanel = $Layout/Starmap
 @onready var _hops: LineEdit = $Layout/Tools/Hops

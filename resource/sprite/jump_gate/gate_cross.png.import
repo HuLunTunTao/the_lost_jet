@@ -2,21 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://gj3qorqxfaou"
-path="res://.godot/imported/space_station.png-b7231076555db80b4e3db0fb02bbcc6c.ctex"
+uid="uid://gpdffkifwevs"
+path="res://.godot/imported/gate_cross.png-6dc2b8d5c56104b9a8b78b8c55d967da.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://resource/sprite/station/space_station.png"
-dest_files=["res://.godot/imported/space_station.png-b7231076555db80b4e3db0fb02bbcc6c.ctex"]
+source_file="res://resource/sprite/jump_gate/gate_cross.png"
+dest_files=["res://.godot/imported/gate_cross.png-6dc2b8d5c56104b9a8b78b8c55d967da.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -25,6 +26,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=false
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

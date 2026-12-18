@@ -13,7 +13,7 @@ extends Resource
 ## 实体场景；留空使用标准站。
 @export var scene: PackedScene
 ## 不含交互组件的站点图像。
-@export_file("*.png", "*.webp") var artwork_path := "res://resource/sprite/station/space_station.png"
+@export_file("*.png", "*.webp") var artwork_path := "res://resource/sprite/station/station_twin_tower.png"
 @export var artwork: Texture2D:
 	get:
 		if artwork == null and not artwork_path.is_empty():

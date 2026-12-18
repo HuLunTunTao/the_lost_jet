@@ -4,17 +4,25 @@
 
 ## 星门与空间站
 
-三款星门均为 320×320 透明机械框架，按门心对齐，显示倍率 2×。2026-12-17 由 OpenAI ChatGPT（imagegen）参考 `space_station.png` 生成，原图记录的模型为 `gpt-image`，具体版本未记录。
+2026-12-18 使用 OpenAI imagegen，参考原有空间站与星门素材重绘；保留透明背景。旧版及其他风格素材已移至项目外备份目录。
 
-| 文件 | 描述 | 当前或备选用途 | 来源 |
+| 文件 | 描述 | 用途 | 来源 |
 |---|---|---|---|
-| [gate_tripod.png](../resource/sprite/jump_gate/gate_tripod.png) | 三节点双轨环 | 在用 · 重力井跃迁门 | 上述星门组 |
-| [gate_ring.png](../resource/sprite/jump_gate/gate_ring.png) | 四向对称装甲环 | 备选 · 民用星门 | 上述星门组 |
-| [gate_twin.png](../resource/sprite/jump_gate/gate_twin.png) | 双塔机械环 | 备选 · 工业星门 | 上述星门组 |
-| `sprite/station/space_station.png` | 双塔站体，裁缩至 520×393 | 空间站主体 | 用户提供高清版，OpenAI ChatGPT，模型未记录，2026-09-05 |
+| [gate_tripod.png](../resource/sprite/jump_gate/gate_tripod.png) | 三节点双轨环 | 在用 · 重力井跃迁门 | OpenAI imagegen 重绘 |
+| [station_twin_tower.png](../resource/sprite/station/station_twin_tower.png) | 双塔站体 | 在用 · 空间站主体 | OpenAI imagegen 重绘 |
+| [gate_cross.png](../resource/sprite/jump_gate/gate_cross.png) | 四向锚点，中央留有圆形传送区 | 备选 · 星门 | OpenAI imagegen，参考重绘版星门 |
+| [gate_hexagon.png](../resource/sprite/jump_gate/gate_hexagon.png) | 六边外框，中央留有圆形传送区 | 备选 · 星门 | OpenAI imagegen，参考重绘版星门 |
+| [gate_crescent.png](../resource/sprite/jump_gate/gate_crescent.png) | 双侧弯月，中央留有圆形传送区 | 备选 · 星门 | OpenAI imagegen，参考重绘版星门 |
+| [gate_square.png](../resource/sprite/jump_gate/gate_square.png) | 方形框架，中央留有圆形传送区 | 备选 · 星门 | OpenAI imagegen，参考重绘版星门 |
+| [gate_trident.png](../resource/sprite/jump_gate/gate_trident.png) | 细长三翼，中央留有圆形传送区 | 备选 · 星门 | OpenAI imagegen，参考重绘版星门 |
+| [station_cross.png](../resource/sprite/station/station_cross.png) | 四向停靠臂 | 备选 · 空间站 | OpenAI imagegen，参考重绘版空间站 |
+| [station_spine.png](../resource/sprite/station/station_spine.png) | 长轴模块站 | 备选 · 空间站 | OpenAI imagegen，参考重绘版空间站 |
+| [station_hexagon.png](../resource/sprite/station/station_hexagon.png) | 六边形堡垒站 | 备选 · 空间站 | OpenAI imagegen，参考重绘版空间站 |
+| [station_dockyard.png](../resource/sprite/station/station_dockyard.png) | 不对称工业站 | 备选 · 空间站 | OpenAI imagegen，参考重绘版空间站 |
+| [station_trident.png](../resource/sprite/station/station_trident.png) | 三翼指挥站 | 备选 · 空间站 | OpenAI imagegen，参考重绘版空间站 |
 | `sprite/station/station_turret.png` | 独立炮塔 | 站体挂点 | 用户提供，OpenAI ChatGPT，模型未记录，2026-09-05 |
 
-空间站两图商用前需复核许可。
+空间站与炮塔素材商用前需复核许可。
 
 ## 角色、舰船与特效
 

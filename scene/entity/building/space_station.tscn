@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://bwayhwpea0h3u"]
 
 [ext_resource type="Script" uid="uid://hgsa7d5xae0r" path="res://scripts/entity/building/space_station.gd" id="1_script"]
-[ext_resource type="Texture2D" uid="uid://gj3qorqxfaou" path="res://resource/sprite/station/space_station.png" id="2_hull"]
+[ext_resource type="Texture2D" path="res://resource/sprite/station/station_twin_tower.png" id="2_hull"]
 [ext_resource type="PackedScene" path="res://scene/entity/building/station_turret.tscn" id="3_turret"]
 [ext_resource type="Shader" uid="uid://ce30cdmet3krm" path="res://resource/shader/fx/station_portal.gdshader" id="4_portal"]
 
@@ -36,6 +36,7 @@ script = ExtResource("1_script")
 hp_max = 4000
 
 [node name="Hull" type="Sprite2D" parent="." unique_id=987364444]
+scale = Vector2(0.3601108, 0.3608815)
 texture = ExtResource("2_hull")
 
 [node name="CollideLeft" type="CollisionShape2D" parent="." unique_id=1533122398]

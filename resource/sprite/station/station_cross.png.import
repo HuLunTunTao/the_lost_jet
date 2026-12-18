@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://82uv0k0x2rii"
-path="res://.godot/imported/gate_ring.png-10231f7091b323e27112df1779542e49.ctex"
+uid="uid://8pvnodvxd8os"
+path="res://.godot/imported/station_cross.png-d2c379ad8116c82f70af415ddb7ae293.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://resource/sprite/jump_gate/gate_ring.png"
-dest_files=["res://.godot/imported/gate_ring.png-10231f7091b323e27112df1779542e49.ctex"]
+source_file="res://resource/sprite/station/station_cross.png"
+dest_files=["res://.godot/imported/station_cross.png-d2c379ad8116c82f70af415ddb7ae293.ctex"]
 
 [params]
 

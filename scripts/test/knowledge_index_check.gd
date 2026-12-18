@@ -8,7 +8,7 @@ func _loaded(paths: Array) -> int:
 
 func _run() -> void:
 	var sources := ["res://scene/world/catalog/qiming_hub.tscn","res://scene/world/catalog/red_iron_belt.tscn","res://scene/world/catalog/shattered_rim.tscn"]
-	var art := ["res://resource/ui/starmap/qiming.png","res://resource/ui/starmap/iron.png","res://resource/ui/starmap/rim.png","res://resource/sprite/station/space_station.png"]
+	var art := ["res://resource/ui/starmap/qiming.png","res://resource/ui/starmap/iron.png","res://resource/ui/starmap/rim.png","res://resource/sprite/station/station_twin_tower.png"]
 	var scenes_before := _loaded(sources)
 	var art_before := _loaded(art)
 	var s := KnowledgeFixtures.large()
