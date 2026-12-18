@@ -30,8 +30,6 @@ var _top_bar: RpgTopBar
 var _tablet_btn: Button
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
-var _toast_label: Label
-var _toast_time: float = 0.0
 
 
 func _ready() -> void:
@@ -67,13 +65,6 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if PlayerInputService != null and PlayerInputService.input_device_changed.is_connected(_on_input_device_changed):
 		PlayerInputService.input_device_changed.disconnect(_on_input_device_changed)
-
-
-func _process(delta: float) -> void:
-	if _toast_time > 0.0:
-		_toast_time = maxf(0.0, _toast_time - delta)
-		if _toast_label != null:
-			_toast_label.visible = _toast_time > 0.0
 
 
 func _input(event: InputEvent) -> void:
@@ -353,7 +344,6 @@ func _build_hud() -> void:
 	_top_bar = RpgTopBar.new()
 	_top_bar.name = "StationTopBar"
 	_ui_layer.add_child(_top_bar)
-	_toast_label = _top_bar.toast
 	_top_bar.add_travel_heading()
 	_top_bar.add_action("机库", func() -> void: _avatar.teleport_to(HANGAR_SPAWN))
 	_top_bar.add_action("中庭", func() -> void: _avatar.teleport_to(ATRIUM_SPAWN))
@@ -390,9 +380,6 @@ func _build_hud() -> void:
 	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72, 1.0))
 	_prompt_panel.add_child(_prompt_label)
 
-	var banner := preload("res://scene/ui/component/tablet/notification/banner.tscn").instantiate()
-	_ui_layer.add_child(banner)
-	banner.setup(_state, _open_notification)
 	_modal_root = Control.new()
 	_modal_root.name = "StationModalRoot"
 	_modal_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -450,16 +437,32 @@ func _open_modal(panel: Control, modal_id: StringName) -> void:
 		_prompt_panel.visible = false
 
 
-func _show_toast(msg: String) -> void:
-	if _toast_label == null:
-		return
-	_toast_label.text = msg
-	_toast_label.visible = true
-	_toast_time = 3.2
+func _show_toast(message: String) -> void:
+	var owner: WeakRef = weakref(self)
+	NotificationService.show(message,"",2.8,NotificationHud.Style.NEUTRAL,false,null,func() -> bool:
+		var source := owner.get_ref() as Node
+		return is_instance_valid(source) and source.is_inside_tree())
 
 
-func _open_notification(request: TabletOpenRequest) -> void:
+func notification_tablet() -> TabletShell:
+	return _active_modal as TabletShell if is_instance_valid(_active_modal) else null
+
+
+func can_open_notification(target: TabletOpenRequest) -> bool:
+	if _state != RpgSession.state or not RpgSession.valid_notification_target(target): return false
+	if target.app in [&"trade",&"refit"] and not _state.station_in(_state.current_well_id,_state.docked_station_id): return false
+	if _active_modal is TabletShell:
+		return (_active_modal as TabletShell).can_open_notification(target)
+	return not is_instance_valid(_active_modal) and not PlayerInputService.has_open_modal()
+
+
+func open_notification(target: TabletOpenRequest) -> bool:
+	if not can_open_notification(target): return false
+	var request := RpgSession.notice_request(target)
+	if _active_modal is TabletShell:
+		return (_active_modal as TabletShell).open_notification(request)
 	open_tablet(request.app,request.subject,request)
+	return true
 
 
 func open_tablet(initial_app: StringName = &"", subject: String = "", request: TabletOpenRequest = null) -> void:
@@ -476,10 +479,9 @@ func open_tablet(initial_app: StringName = &"", subject: String = "", request: T
 		"allow_repair": true,
 	})
 	tablet.closed.connect(close_active_modal)
-	tablet.data_changed.connect(func(msg: String) -> void:
+	tablet.data_changed.connect(func(_msg: String) -> void:
 		_refresh_ship_pad_preview()
 		_refresh_hud()
-		_show_toast(msg)
 	)
 	_open_modal(tablet, &"tablet")
 

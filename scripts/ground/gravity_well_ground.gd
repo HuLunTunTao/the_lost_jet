@@ -51,8 +51,6 @@ var _weapon_btn: Button
 var _tablet_btn: Button
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
-var _toast_label: Label
-var _toast_time: float = 0.0
 var _guide_layer: Control
 var _modal_root: Control
 var _rescue_panel: PanelContainer
@@ -147,10 +145,6 @@ func _process(delta: float) -> void:
 		_camera.global_position = _camera.global_position.lerp(target, minf(1.0, delta * 8.0))
 	if _background != null and _camera != null:
 		_background.shader_material().set_shader_parameter("offset", _camera.global_position)
-	if _toast_time > 0.0:
-		_toast_time = maxf(0.0, _toast_time - delta)
-		if _toast_label != null:
-			_toast_label.visible = _toast_time > 0.0
 	if is_instance_valid(_player):
 		_raid_target = _traffic.nearest(_player)
 		_raid_btn.visible = _raid_target != &"" and not PlayerInputService.has_open_modal()
@@ -242,7 +236,7 @@ func toggle_player_weapons() -> bool:
 	if player_hud is ShipAmmoHud:
 		(player_hud as ShipAmmoHud).refresh()
 	_refresh_overlay_text()
-	_show_toast("武器系统已展开 · 自由开火" if armed else "武器系统已收起 · 安全航行模式")
+	_show_toast("武器系统已展开 · 自由开火" if armed else "武器系统已收起 · 安全航行模式",2)
 	return armed
 
 
@@ -267,8 +261,26 @@ func open_starmap(can_jump: bool) -> void:
 	open_tablet(&"starmap", can_jump)
 
 
-func _open_notification(request: TabletOpenRequest) -> void:
+func notification_tablet() -> TabletShell:
+	return _active_modal as TabletShell if is_instance_valid(_active_modal) else null
+
+
+func can_open_notification(target: TabletOpenRequest) -> bool:
+	if _state != RpgSession.state or not RpgSession.valid_notification_target(target): return false
+	if not is_instance_valid(_player) or _player.is_dead: return false
+	if target.app in [&"trade",&"refit"] and not (_active_modal is TabletShell): return false
+	if _active_modal is TabletShell:
+		return (_active_modal as TabletShell).can_open_notification(target)
+	return not is_instance_valid(_active_modal) and not PlayerInputService.has_open_modal()
+
+
+func open_notification(target: TabletOpenRequest) -> bool:
+	if not can_open_notification(target): return false
+	var request := RpgSession.notice_request(target)
+	if _active_modal is TabletShell:
+		return (_active_modal as TabletShell).open_notification(request)
 	open_tablet(request.app,_can_jump_now(),{"request":request})
+	return true
 
 
 func open_tablet(initial_app: StringName = &"", can_jump: bool = false, extra_options: Dictionary = {}) -> void:
@@ -285,9 +297,8 @@ func open_tablet(initial_app: StringName = &"", can_jump: bool = false, extra_op
 	tablet.setup(_state, opts)
 	tablet.jump_requested.connect(_on_starmap_jump_requested)
 	tablet.repaired.connect(_on_tablet_repaired)
-	tablet.data_changed.connect(func(msg: String) -> void:
+	tablet.data_changed.connect(func(_msg: String) -> void:
 		_refresh_overlay_text()
-		_show_toast(msg)
 	)
 	tablet.closed.connect(close_active_modal)
 	_open_modal(tablet, &"tablet")
@@ -627,7 +638,6 @@ func _build_overlay_ui() -> void:
 	_top_bar = RpgTopBar.new()
 	_top_bar.name = "TopBar"
 	_overlay_layer.add_child(_top_bar)
-	_toast_label = _top_bar.toast
 	_weapon_btn = _top_bar.add_action("", func() -> void: toggle_player_weapons())
 	_tablet_btn = _top_bar.add_action("", func() -> void: open_tablet(&"", _can_jump_now()))
 	_tablet_btn.add_theme_color_override("font_color", Color("#efbb69"))
@@ -663,9 +673,6 @@ func _build_overlay_ui() -> void:
 	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72, 1.0))
 	_prompt_panel.add_child(_prompt_label)
 
-	var banner := preload("res://scene/ui/component/tablet/notification/banner.tscn").instantiate()
-	_overlay_layer.add_child(banner)
-	banner.setup(_state, _open_notification)
 	_modal_root = Control.new()
 	_modal_root.name = "ModalRoot"
 	_modal_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -795,12 +802,11 @@ func _contain_in_well(candidate: Variant) -> void:
 		ship.velocity -= outward * outward_speed
 
 
-func _show_toast(message: String) -> void:
-	if _toast_label == null:
-		return
-	_toast_label.text = message
-	_toast_label.visible = true
-	_toast_time = 3.2
+func _show_toast(message: String, style: int = 0) -> void:
+	var owner: WeakRef = weakref(self)
+	NotificationService.show(message,"",3.2,style,false,null,func() -> bool:
+		var source := owner.get_ref() as Node
+		return is_instance_valid(source) and source.is_inside_tree())
 
 
 func _on_station_portal_entered(ship: Ship, id: StringName) -> void:
@@ -853,13 +859,13 @@ func _on_pirate_died(_pirate: Ship) -> void:
 	if _well.well_id == &"shattered_rim" and not _state.equity.revealed:
 		_show_toast("回收海盗黑匣子 · " + _state.reveal_intel(0))
 		return
-	_show_toast("击毁海盗！回收残骸 +%d 信用点" % PIRATE_SALVAGE_CREDITS)
+	_show_toast("击毁海盗！回收残骸 +%d 信用点" % PIRATE_SALVAGE_CREDITS,4)
 
 
 func _on_player_hit() -> void:
 	if _active_modal is TabletShell:
 		close_active_modal()
-		_show_toast("警告 · 舰体遭到攻击，平板已收起")
+		_show_toast("警告 · 舰体遭到攻击，平板已收起",3)
 
 
 func _on_player_died() -> void:

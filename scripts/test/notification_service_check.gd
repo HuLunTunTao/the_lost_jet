@@ -34,7 +34,9 @@ func _check_hud(hud: Node) -> PackedStringArray:
 	await process_frame
 	_Assert.keep(not (hud.current_title() != "第二条"), "replace should update title immediately, got '%s'" % hud.current_title(), failures)
 	hud.push("淡出测试", "", 0.05, HUD.Style.NEUTRAL, true)
-	await create_timer(0.9).timeout
+	var limit := Time.get_ticks_msec() + 400
+	while Time.get_ticks_msec() < limit:
+		await process_frame
 	await process_frame
 	_Assert.keep(not (hud.is_showing()), "timed notification should fade out", failures)
 	return failures

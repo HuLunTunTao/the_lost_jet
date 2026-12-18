@@ -187,6 +187,28 @@ func _accepts(request: TabletOpenRequest) -> bool:
 	return request.station_id.is_empty() or request.station_id == _state.docked_station_id
 
 
+func notification_surface_clear() -> bool:
+	if not manager or overlay.visible: return false
+	var app := get_active_app_node()
+	if app and app.get("pending") == true: return false
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is OptionButton and focus.get_popup().visible: return false
+	return true
+
+
+func can_open_notification(target: TabletOpenRequest) -> bool:
+	if not target or not notification_surface_clear() or not _accepts(target): return false
+	if _state == RpgSession.state and not RpgSession.valid_notification_target(target): return false
+	return true
+
+func open_notification(target: TabletOpenRequest) -> bool:
+	if not can_open_notification(target): return false
+	var app := get_active_app_node()
+	if target.app == &"trade" and app is TradePanel and String(app._selected) == target.subject: return true
+	_navigate(target)
+	return true
+
+
 func _navigate(request: TabletOpenRequest) -> void:
 	if not _accepts(request):
 		_notice("原站点已断开")
@@ -256,6 +278,9 @@ func _show(request: TabletOpenRequest) -> void:
 		screen.get_node(layer).visible = home.visible
 	var changed := manager.active != request.app
 	manager.open(request)
+	if request.source == &"notice" and request.app == &"starmap" and not request.subject.is_empty():
+		var chart := get_active_app_node() as StarmapPanel
+		if chart: chart._select_well(request.subject)
 	_update_forward_button()
 	if changed and _ready_for_input:
 		_animate_page()
@@ -487,6 +512,11 @@ func _repair() -> void:
 
 func _notice(text: String) -> void:
 	_refresh()
+	var target: TabletOpenRequest
+	var entries := _session.messages.entries
+	if not entries.is_empty() and entries[0].text == text and not entries[0].pending and entries[0].target.app in [&"trade",&"finance"]:
+		target = RpgSession.notice_request(entries[0].target)
+	NotificationService.show(text,"",3.0,4 if target else 0,true,target)
 	data_changed.emit(text)
 
 

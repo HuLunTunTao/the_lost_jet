@@ -5,7 +5,12 @@ extends Node
 
 var state: UniverseState = null:
 	set(value):
+		if state == value: return
+		if state and state.tablet.messages.urgent.is_connected(_on_urgent_message):
+			state.tablet.messages.urgent.disconnect(_on_urgent_message)
 		state = value
+		if state:
+			state.tablet.messages.urgent.connect(_on_urgent_message)
 		if is_instance_valid(_visuals): _visuals.bind(value)
 var _visuals: WellVisualService
 
@@ -16,6 +21,67 @@ func visual_service() -> WellVisualService:
 		add_child(_visuals)
 	_visuals.bind(state)
 	return _visuals
+
+
+## Copy the typed destination; temporary notification activation must not
+## mutate the source used by the durable inbox.
+func notice_request(original: TabletOpenRequest) -> TabletOpenRequest:
+	var request := TabletOpenRequest.new(original.app,&"notice",original.subject,original.vessel,original.trip)
+	request.page = original.page
+	request.filter_id = original.filter_id
+	request.station_id = original.station_id
+	return request
+
+
+func valid_notification_target(target: TabletOpenRequest) -> bool:
+	if not state or not target: return false
+	if not target.station_id.is_empty() and target.station_id != state.docked_station_id: return false
+	match target.app:
+		&"starmap":
+			return target.subject.is_empty() or state.get_well(target.subject) != null
+		&"trade":
+			var market := state.market_for(state.docked_station_id)
+			return market != null and (target.subject.is_empty() or market.has_commodity(target.subject))
+		&"refit":
+			return not state.docked_station_id.is_empty()
+		&"codex":
+			return target.subject.is_empty() or state.knowledge().can_open(target.subject)
+		&"enterprise":
+			if not target.subject.is_empty() and not state.equity.visible(target.subject): return false
+			if target.vessel.is_empty(): return true
+			return state.tablet.messages.entries.any(func(row: Dictionary) -> bool:
+				var current := row.target as TabletOpenRequest
+				return row.pending and current.app == target.app and current.subject == target.subject and current.vessel == target.vessel and current.trip == target.trip)
+		&"contacts":
+			if target.subject.is_empty(): return target.page.is_empty()
+			var person := state.people.get(target.subject) as PersonState
+			if not person or not person.known: return false
+			if target.page.is_empty(): return true
+			return state.enterprise.inbox.any(func(offer: Dictionary) -> bool:
+				return String(target.page) == str(offer.id) and offer.status in ["待答复","等待靠港"])
+		&"finance":
+			return target.subject.is_empty() or state.equity.visible(target.subject)
+		&"profile",&"social",&"home":
+			return target.subject.is_empty()
+	return false
+
+
+func _on_urgent_message(message: String, original: TabletOpenRequest) -> void:
+	var request := notice_request(original)
+	var owner: WeakRef = weakref(state)
+	var row_id := -1
+	for row in state.tablet.messages.entries:
+		if row.target == original:
+			row_id = int(row.id)
+			break
+	if row_id < 0: return
+	var still_applies := func() -> bool:
+		if not state or state != owner.get_ref(): return false
+		return state.tablet.messages.entries.any(func(row: Dictionary) -> bool:
+			if not row.pending or int(row.id) != row_id: return false
+			var current := row.target as TabletOpenRequest
+			return current.app == request.app and current.subject == request.subject and current.page == request.page and current.vessel == request.vessel and current.trip == request.trip)
+	NotificationService.show(message,"",4.5,5 if request.app==&"contacts" else 3,false,request,still_applies)
 
 
 func _exit_tree() -> void:

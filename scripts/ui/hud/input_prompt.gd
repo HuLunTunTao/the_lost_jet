@@ -140,6 +140,8 @@ static func slot_label(index: int) -> String:
 
 ## 返回指定逻辑动作在当前输入设备下的可读提示文案（不含外层括号）。
 static func action_label(action_id: StringName) -> String:
+	if action_id == &"open_notification":
+		return _mapped_label(action_id)
 	if last_device == Device.KEYBOARD:
 		match action_id:
 			&"interact", &"space_interact":
@@ -251,3 +253,49 @@ static func action_label(action_id: StringName) -> String:
 
 static func bracket(action_id: StringName) -> String:
 	return "[%s]" % action_label(action_id)
+
+
+## Native InputMap actions intentionally show the same events that are handled.
+## No binding for the current device means the card only advertises clicking.
+static func _mapped_label(action_id: StringName) -> String:
+	if not InputMap.has_action(action_id): return ""
+	for event: InputEvent in InputMap.action_get_events(action_id):
+		if event is InputEventKey and last_device == Device.KEYBOARD:
+			var code: Key = event.keycode
+			if code == KEY_NONE:
+				code = event.physical_keycode
+				if DisplayServer.get_name() != "headless":
+					var translated := DisplayServer.keyboard_get_keycode_from_physical(code)
+					if translated != KEY_NONE: code = translated
+			if code == KEY_NONE: continue
+			var keys := PackedStringArray()
+			if event.ctrl_pressed: keys.append("Ctrl")
+			if event.alt_pressed: keys.append("Alt")
+			if event.shift_pressed: keys.append("Shift")
+			if event.meta_pressed: keys.append("Meta")
+			keys.append(OS.get_keycode_string(code))
+			return "+".join(keys)
+		if event is InputEventJoypadButton and last_device == Device.JOY:
+			if event.device >= 0 and event.device != last_joy_device_id: continue
+			return _joy_button_label(event.button_index)
+	return ""
+
+
+static func _joy_button_label(button: JoyButton) -> String:
+	match button:
+		JOY_BUTTON_LEFT_STICK: return "L3"
+		JOY_BUTTON_RIGHT_STICK: return "R3"
+		JOY_BUTTON_LEFT_SHOULDER: return "L1" if last_joy_style == JoyStyle.PLAYSTATION else ("L" if last_joy_style == JoyStyle.SWITCH else "LB")
+		JOY_BUTTON_RIGHT_SHOULDER: return "R1" if last_joy_style == JoyStyle.PLAYSTATION else ("R" if last_joy_style == JoyStyle.SWITCH else "RB")
+		JOY_BUTTON_DPAD_UP: return "方向键上"
+		JOY_BUTTON_DPAD_DOWN: return "方向键下"
+		JOY_BUTTON_DPAD_LEFT: return "方向键左"
+		JOY_BUTTON_DPAD_RIGHT: return "方向键右"
+		JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y:
+			var labels := ["A","B","X","Y"]
+			if last_joy_style == JoyStyle.PLAYSTATION: labels = ["×","○","□","△"]
+			elif last_joy_style == JoyStyle.SWITCH: labels = ["B","A","Y","X"]
+			return labels[button]
+		JOY_BUTTON_BACK: return "Share" if last_joy_style == JoyStyle.PLAYSTATION else ("−" if last_joy_style == JoyStyle.SWITCH else "View")
+		JOY_BUTTON_START: return "Options" if last_joy_style == JoyStyle.PLAYSTATION else ("+" if last_joy_style == JoyStyle.SWITCH else "Menu")
+		_: return "按钮 %d" % (button+1)

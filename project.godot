@@ -59,6 +59,13 @@ theme/default_font_subpixel_positioning=0
 
 [input]
 
+open_notification={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":74)
+, Object(InputEventJoypadButton,"device":-1,"button_index":8)
+]
+}
+
 move_forward={
 "deadzone": 0.5,
 "events": [Object(InputEventMouseButton,
