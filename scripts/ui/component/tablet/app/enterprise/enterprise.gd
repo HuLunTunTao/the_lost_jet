@@ -177,8 +177,8 @@ func _render() -> void:
 		_list()
 
 
-func _confirm(message: String, command: Callable) -> void:
-	super(message,command)
+func _confirm(message: String, command: Callable, receipt: Dictionary = {}) -> void:
+	super(message,command,receipt)
 	$Tabs.hide()
 	_form.hide()
 	_picker_host.hide()
@@ -188,11 +188,19 @@ func _preview_registration() -> void:
 	var amount := int(capital.value)
 	var title := company_name.text.strip_edges()
 	var balance := state.credits
-	_confirm(
-		"确认登记「%s」\nISA 登记费 %d Cr · 注资 %d Cr\n个人余额 %d → %d Cr · 企业起始余额 %d Cr\n经理：你；直接持股 100%%"
-		% [title,service.FEE,amount,balance,balance-service.FEE-amount,amount],
-		service.register.bind(state,"player",title,amount,service.quote(state))
-	)
+	var after := balance - service.FEE - amount
+	_confirm(title, service.register.bind(state,"player",title,amount,service.quote(state)), {
+		"kicker": "确认付款",
+		"lead": "经理是你，直接持股 100%。",
+		"rows": [
+			{"label": "本次支出", "value": TabletReceipt.credits(service.FEE + amount), "tone": "out", "hero": true},
+			{"label": "登记费", "detail": "星际管理局", "value": TabletReceipt.credits(service.FEE)},
+			{"label": "创始注资", "detail": "进入企业账户", "value": TabletReceipt.credits(amount)},
+			{"rule": true, "label": "个人余额", "value": "%s → %s" % [TabletReceipt.credits(balance), TabletReceipt.credits(after)]},
+			{"label": "企业开立", "value": TabletReceipt.credits(amount), "tone": "in"},
+			{"label": "股权", "value": "你 · 100%"},
+		],
+	})
 
 
 func _title(parent: Control, text: String) -> Label:
@@ -719,9 +727,15 @@ func _policy(co: CompanyState) -> void:
 
 func _pay(co: CompanyState, amount: SpinBox) -> void:
 	var units := int(amount.value)
-	_confirm("%s 按直接持股派息 %d Cr · 公司余额 %d → %d" % [
-		co.title,units,state.ledger.cash(co.id),state.ledger.cash(co.id)-units],
-		service.distribute.bind(state,"player",co.id,units,service.quote(state)))
+	var cash := state.ledger.cash(co.id)
+	_confirm(co.title, service.distribute.bind(state,"player",co.id,units,service.quote(state)), {
+		"kicker": "确认派息",
+		"lead": "按直接持股付给股东。",
+		"rows": [
+			{"label": "派息", "value": TabletReceipt.credits(units), "tone": "out", "hero": true},
+			{"rule": true, "label": "企业余额", "value": "%s → %s" % [TabletReceipt.credits(cash), TabletReceipt.credits(cash - units)]},
+		],
+	})
 
 
 func _purchase(co: CompanyState) -> void:
@@ -729,11 +743,18 @@ func _purchase(co: CompanyState) -> void:
 	if delivery.is_empty(): return
 	var cash := state.ledger.cash(co.id)
 	var well := state.get_well(delivery)
-	_confirm(
-		"%s 购买标准货船 · 交付井 %s · 接收站 %s\n企业余额 %d → %d Cr · 建议另留周转金 %d Cr" % [
-			co.title,well.display_name,well.station_name,cash,cash-service.PRICE,service.working_capital(state,co.policy)],
-		service.buy_ship.bind(state,"player",co.id,String(delivery),service.quote(state))
-	)
+	var after := cash - service.PRICE
+	_confirm("标准货船", service.buy_ship.bind(state,"player",co.id,String(delivery),service.quote(state)), {
+		"kicker": "确认付款",
+		"lead": "%s · %s 交付。建议另留周转金 %s。" % [
+			well.display_name, well.station_name, TabletReceipt.credits(service.working_capital(state, co.policy))],
+		"rows": [
+			{"label": "船价", "detail": co.title, "value": TabletReceipt.credits(service.PRICE), "tone": "out", "hero": true},
+			{"rule": true, "label": "企业余额", "value": "%s → %s" % [
+				TabletReceipt.credits(cash), TabletReceipt.credits(after) if after >= 0 else "不足"],
+				"tone": "bad" if after < 0 else ""},
+		],
+	})
 
 
 func _show_top_up(co: CompanyState) -> void:
@@ -759,7 +780,20 @@ func _show_top_up(co: CompanyState) -> void:
 
 
 func _top_up(co: CompanyState, amount: SpinBox) -> void:
-	var share := roundi(amount.value*state.equity.owners[co.id].player/EquityGraph.TOTAL)
-	_confirm("个人出资 %d，余额 %d → %d Cr · 合伙人出资 %d · %s 余额 %d → %d Cr" % [
-		share,state.credits,state.credits-share,amount.value-share,co.title,state.ledger.cash(co.id),
-		state.ledger.cash(co.id)+amount.value],service.top_up.bind(state,"player",co.id,int(amount.value),service.quote(state)))
+	var total := int(amount.value)
+	var share := roundi(total*state.equity.owners[co.id].player/EquityGraph.TOTAL)
+	var partner := total - share
+	var company_cash := state.ledger.cash(co.id)
+	var rows: Array = [
+		{"label": "你的出资", "value": TabletReceipt.credits(share), "tone": "out", "hero": true},
+		{"label": "个人余额", "value": "%s → %s" % [TabletReceipt.credits(state.credits), TabletReceipt.credits(state.credits - share)]},
+	]
+	if partner > 0:
+		rows.append({"rule": true, "label": "合伙人出资", "value": TabletReceipt.credits(partner)})
+	rows.append({"label": "企业余额", "value": "%s → %s" % [
+		TabletReceipt.credits(company_cash), TabletReceipt.credits(company_cash + total)], "tone": "in"})
+	_confirm(co.title, service.top_up.bind(state,"player",co.id,total,service.quote(state)), {
+		"kicker": "确认出资",
+		"lead": "按当前持股比例补资。",
+		"rows": rows,
+	})

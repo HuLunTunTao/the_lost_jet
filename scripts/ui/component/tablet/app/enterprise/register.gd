@@ -57,21 +57,31 @@ func _preview() -> void:
 
 func refresh() -> void:
 	if not is_node_ready(): return
-	%Fee.text = "向 ISA 支付登记费    %d Cr" % EnterpriseService.FEE
+	var contribution := int(capital.value)
+	var balance := _state.ledger.cash("player") if _state else 0
+	var after := balance - EnterpriseService.FEE - contribution
+	var rows: Array = [
+		{"label": "本次支出", "value": TabletReceipt.credits(EnterpriseService.FEE + contribution), "tone": "out", "hero": true},
+		{"label": "登记费", "detail": "星际管理局", "value": TabletReceipt.credits(EnterpriseService.FEE)},
+		{"label": "创始注资", "detail": "进入企业账户", "value": TabletReceipt.credits(contribution)},
+	]
+	if _state:
+		rows.append({
+			"rule": true,
+			"label": "个人余额",
+			"value": "%s → %s" % [TabletReceipt.credits(balance), TabletReceipt.credits(after) if after >= 0 else "不足"],
+			"tone": "bad" if after < 0 else "",
+		})
+		rows.append({"label": "企业开立", "value": TabletReceipt.credits(contribution), "tone": "in"})
+	TabletReceipt.fill(%LedgerLines, rows)
 	if not _state:
 		%Preview.disabled = true
 		return
-	var balance := _state.ledger.cash("player")
-	var contribution := int(capital.value)
-	var after := balance - EnterpriseService.FEE - contribution
-	%Before.text = "个人账户 · 当前余额    %d Cr" % balance
-	%After.text = "个人账户 · 登记后余额    %s" % ("%d Cr" % after if after >= 0 else "—")
-	%Opening.text = "企业账户 · 开立余额    %d Cr" % contribution
 	if after < 0:
 		%Status.text = "余额不足：还需 %d Cr（登记费和注资均由个人账户支付）。" % -after
 	elif company.text.strip_edges().is_empty():
 		%Status.text = "请填写企业名称。"
 	else:
 		%Status.text = "下一步只预览。确认登记前不会扣款。"
-	%Status.modulate = Color("#ff9b83") if after < 0 else Color("#b9dad7")
+	%Status.add_theme_color_override("font_color", Color("#ff9b83") if after < 0 else Color("#a6c3c6"))
 	%Preview.disabled = after < 0 or company.text.strip_edges().is_empty()

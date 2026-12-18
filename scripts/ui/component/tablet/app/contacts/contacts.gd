@@ -55,8 +55,20 @@ func _render() -> void:
 						buttons,
 						"接受并出资",
 						_confirm.bind(
-							"个人账户 %d → %d Cr" % [state.credits, state.credits - msg.partner],
-							service.answer.bind(state, "player", msg.id, true)
+							"接受邀约",
+							service.answer.bind(state, "player", msg.id, true),
+							{
+								"kicker": "确认出资",
+								"lead": "小胡出资 %s，另付登记费。你持股 %.2f%%，经理由小胡担任。" % [
+									TabletReceipt.credits(msg.own),
+									100.0 * msg.partner / (msg.own + msg.partner),
+								],
+								"rows": [
+									{"label": "你的出资", "value": TabletReceipt.credits(msg.partner), "tone": "out", "hero": true},
+									{"rule": true, "label": "个人余额", "value": "%s → %s" % [
+										TabletReceipt.credits(state.credits), TabletReceipt.credits(state.credits - msg.partner)]},
+								],
+							}
 						)
 					)
 					_button(buttons, "拒绝", _execute.bind(service.answer.bind(state, "player", msg.id, false)))

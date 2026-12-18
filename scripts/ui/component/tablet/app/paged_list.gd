@@ -61,6 +61,8 @@ func _refresh() -> void:
 	$Confirm.hide()
 	$Header.show()
 	$Scroll.show()
+	if feedback:
+		feedback.show()
 	_clear()
 	_render()
 	if (
@@ -84,7 +86,7 @@ func _render() -> void:
 	pass
 
 
-func _confirm(message: String, command: Callable) -> void:
+func _confirm(message: String, command: Callable, receipt: Dictionary = {}) -> void:
 	pending = true
 	_confirmation = command
 	var origin := get_viewport().gui_get_focus_owner()
@@ -93,9 +95,31 @@ func _confirm(message: String, command: Callable) -> void:
 	$Scroll.hide()
 	$Header.hide()
 	$Poster.hide()
+	if feedback:
+		feedback.hide()
 	$Confirm.show()
-	$Confirm/Summary.text = message
+	_show_receipt(message, receipt)
 	$Confirm/Actions/Yes.grab_focus()
+
+
+func _show_receipt(message: String, receipt: Dictionary) -> void:
+	var head := $Confirm/Head
+	var kicker: Label = head.get_node("Kicker")
+	var title: Label = head.get_node("Title")
+	var lead: Label = head.get_node("Lead")
+	var sheet: Control = $Confirm/Sheet
+	kicker.text = str(receipt.get("kicker", ""))
+	kicker.visible = not kicker.text.is_empty()
+	kicker.add_theme_font_size_override("font_size", 24)
+	title.text = message
+	title.add_theme_font_size_override("font_size", 36 if not receipt.is_empty() else 24)
+	lead.text = str(receipt.get("lead", ""))
+	lead.visible = not lead.text.is_empty()
+	lead.add_theme_font_size_override("font_size", 24)
+	var rows: Array = receipt.get("rows", [])
+	sheet.visible = not rows.is_empty()
+	if sheet.visible:
+		TabletReceipt.fill(sheet.get_node("Lines"), rows)
 
 
 func _execute(command: Callable) -> void:

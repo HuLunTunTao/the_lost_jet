@@ -18,9 +18,9 @@ theme_override_constants/separation = 15
 theme_override_constants/separation = 8
 
 [node name="Title" type="Label" parent="Sheet/Identity/Layout"]
-text = "01   企业身份"
+text = "企业名称"
 autowrap_mode = 3
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 24
 
 [node name="Funding" type="PanelContainer" parent="Sheet"]
 
@@ -28,9 +28,9 @@ theme_override_font_sizes/font_size = 26
 theme_override_constants/separation = 8
 
 [node name="Title" type="Label" parent="Sheet/Funding/Layout"]
-text = "02   创始资本"
+text = "创始注资"
 autowrap_mode = 3
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 24
 
 [node name="Ledger" type="PanelContainer" parent="Sheet"]
 
@@ -38,9 +38,9 @@ theme_override_font_sizes/font_size = 26
 theme_override_constants/separation = 8
 
 [node name="Title" type="Label" parent="Sheet/Ledger/Layout"]
-text = "03   账户变动及预览"
+text = "付款"
 autowrap_mode = 3
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 24
 
 [node name="Company" type="LineEdit" parent="Sheet/Identity/Layout"]
 placeholder_text = "企业名称（1～24 字）"
@@ -75,31 +75,18 @@ suffix = "Cr"
 text = "注资计入企业账户；登记费另付。个人独资，自任经理，持有 10,000 股。"
 autowrap_mode = 3
 
-[node name="Fee" type="Label" parent="Sheet/Ledger/Layout"]
-text = ""
-autowrap_mode = 3
-unique_name_in_owner = true
-
-[node name="Before" type="Label" parent="Sheet/Ledger/Layout"]
-text = ""
-autowrap_mode = 3
-unique_name_in_owner = true
-
-[node name="After" type="Label" parent="Sheet/Ledger/Layout"]
-text = ""
-autowrap_mode = 3
-unique_name_in_owner = true
-
-[node name="Opening" type="Label" parent="Sheet/Ledger/Layout"]
-text = ""
-autowrap_mode = 3
+[node name="LedgerLines" type="VBoxContainer" parent="Sheet/Ledger/Layout"]
+theme_override_constants/separation = 12
 unique_name_in_owner = true
 
 [node name="Status" type="Label" parent="Sheet/Ledger/Layout"]
 text = ""
 autowrap_mode = 3
+theme_override_font_sizes/font_size = 24
 unique_name_in_owner = true
 
 [node name="Preview" type="Button" parent="Sheet/Ledger/Layout"]
 unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_type_variation = &"Active"
 text = "预览登记"

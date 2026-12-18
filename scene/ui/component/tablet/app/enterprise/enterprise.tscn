@@ -92,21 +92,47 @@ autowrap_mode = 3
 
 [node name="Confirm" type="VBoxContainer" parent="."]
 visible = false
+size_flags_vertical = 3
+theme_override_constants/separation = 18
 
-[node name="Summary" type="Label" parent="Confirm"]
+[node name="Head" type="VBoxContainer" parent="Confirm"]
+theme_override_constants/separation = 8
+
+[node name="Kicker" type="Label" parent="Confirm/Head"]
+theme_override_colors/font_color = Color(0.651, 0.7647, 0.7765, 1)
+theme_override_font_sizes/font_size = 24
 text = ""
+
+[node name="Title" type="Label" parent="Confirm/Head"]
+theme_override_font_sizes/font_size = 36
 autowrap_mode = 3
+text = ""
+
+[node name="Lead" type="Label" parent="Confirm/Head"]
+theme_override_colors/font_color = Color(0.651, 0.7647, 0.7765, 1)
+theme_override_font_sizes/font_size = 24
+autowrap_mode = 3
+text = ""
+
+[node name="Sheet" type="PanelContainer" parent="Confirm"]
+
+[node name="Lines" type="VBoxContainer" parent="Confirm/Sheet"]
+theme_override_constants/separation = 12
+
+[node name="Spacer" type="Control" parent="Confirm"]
+size_flags_vertical = 3
 
 [node name="Actions" type="HBoxContainer" parent="Confirm"]
-
-
-[node name="Yes" type="Button" parent="Confirm/Actions"]
-text = "确认"
-size_flags_horizontal = 3
+theme_override_constants/separation = 12
 
 [node name="No" type="Button" parent="Confirm/Actions"]
 text = "取消"
 size_flags_horizontal = 3
+
+[node name="Yes" type="Button" parent="Confirm/Actions"]
+text = "确认"
+size_flags_horizontal = 3
+theme_type_variation = &"Active"
 
 [node name="Scroll" type="ScrollContainer" parent="."]
 size_flags_vertical = 3

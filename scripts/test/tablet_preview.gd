@@ -11,6 +11,22 @@ func _ready() -> void:
 	)
 	tablet.closed.connect(get_tree().quit)
 	add_child(tablet)
+	if "--payment-captures" in OS.get_cmdline_user_args():
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.godot/qa"))
+		state.docked_station_id = state.current_well().station_id
+		await get_tree().create_timer(0.3, true, false, true).timeout
+		tablet.select_app(&"enterprise")
+		await get_tree().process_frame
+		var app := tablet.get_active_app_node()
+		app._register()
+		app.company_name.text = "星海航运"
+		app.capital.value = 600
+		app.refresh_registration()
+		await _capture("payment_form")
+		app._preview_registration()
+		await _capture("payment_confirm")
+		print("Preview muted=", AudioServer.is_bus_mute(0))
+		get_tree().quit()
 	if "--tablet-captures" in OS.get_cmdline_user_args():
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.godot/qa"))
 		state.docked_station_id = state.current_well().station_id
