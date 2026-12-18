@@ -591,14 +591,15 @@ func _spawn_ambient_fleets() -> void:
 			if pilot != null and pilot.has_method("set_guard_target"):
 				pilot.set_guard_target(_station)
 
-	if _well.pirate_count > 0:
+	var initial_pirates := _state.get_well_pirate_count(_well.well_id)
+	if initial_pirates > 0:
 		var pirate_prof := AGGRESSIVE_PROFILE.duplicate(true) as NpcProfile
 		pirate_prof.personality = NpcProfile.Personality.AGGRESSIVE
 		pirate_prof.attack_style = NpcProfile.AttackStyle.NORMAL
 		pirate_prof.duty = NpcProfile.Duty.FREE
 		pirate_prof.flee_hp_ratio = 0.0
 		pirate_prof.engage_radius = 1250.0
-		for i in _well.pirate_count:
+		for i in initial_pirates:
 			var pirate := ENEMY_SHIP_SCENE.instantiate() as Ship
 			pirate.name = "PirateShip%d" % i
 			pirate.team_id = 1

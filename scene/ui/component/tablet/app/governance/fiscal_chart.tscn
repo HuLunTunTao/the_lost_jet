@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/governance/fiscal_chart.gd" id="script"]
+
+[node name="FiscalChart" type="Control"]
+script = ExtResource("script")
+size_flags_horizontal = 3
+size_flags_vertical = 3
+custom_minimum_size = Vector2(240, 178)
+focus_mode = 2
+mouse_filter = 0
+size_flags_vertical = 0

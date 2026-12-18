@@ -5,6 +5,7 @@ extends PanelContainer
 ## 行情只通过 UniverseState 的只读预览获取，本组件不自行推算价格或改动市场。
 
 signal knowledge_requested(key: String, filter: String)
+signal governance_requested(id: StringName)
 
 signal trade_completed(message: String)
 
@@ -51,6 +52,8 @@ func setup(state: UniverseState, station_id: StringName) -> void:
 
 
 func _ready() -> void:
+	(%RegionalReceipt as RegionalReceiptPanel).region_requested.connect(governance_requested.emit)
+	(%LastSale as RegionalReceiptPanel).region_requested.connect(governance_requested.emit)
 	_empty_label = $Layout/Empty
 	_body_scroll = $Layout/Scroll
 	_name_label = $Layout/Scroll/Body/Name
@@ -93,6 +96,8 @@ func select_commodity(commodity_id: StringName) -> void:
 		return
 	_requote = false
 	_selected = commodity_id
+	%LastSale.visible = false
+	%LastSaleHeading.visible = false
 	_quantity = 1
 	_clear_feedback()
 	refresh()
@@ -115,6 +120,11 @@ func refresh() -> void:
 		return
 
 	_last_quote = _signature(quote)
+	%RegionalReceipt.visible = not _buy_mode
+	_total_label.visible = _buy_mode
+	if not _buy_mode:
+		var district := _state.get_controlling_faction(_state.station_well(_station_id))
+		(%RegionalReceipt as RegionalReceiptPanel).bind(quote.receipt,district.display_name if district else "")
 	var max_qty := int(quote.get("max", 0))
 	var actual_qty := int(quote.get("quantity", 0))
 	if max_qty > 0:
@@ -187,7 +197,7 @@ func refresh() -> void:
 		if _buy_mode:
 			_confirm_btn.text = "确认买入 %d 件  -%d" % [actual_qty, int(quote["total"])]
 		else:
-			_confirm_btn.text = "确认卖出 %d 件  +%d" % [actual_qty, int(quote["total"])]
+			_confirm_btn.text = "确认卖出 %d 件  +%s" % [actual_qty, GovernanceMoney.amount(quote.receipt.net)]
 
 	_formula_label.text = _build_formula_text(quote, market)
 	_formula_label.visible = _formula_open
@@ -284,7 +294,7 @@ func _digits_only(text: String) -> String:
 
 
 func _signature(quote: Dictionary) -> Array:
-	return [quote.get("total"), quote.get("quantity"), quote.get("max")]
+	return quote.get("signature",[quote.get("total"), quote.get("quantity"), quote.get("max"), quote.get("stock_before")])
 
 
 func check_requote() -> void:
@@ -326,10 +336,14 @@ func _execute_buy(qty: int, def: CommodityDef) -> void:
 
 
 func _execute_sell(qty: int, def: CommodityDef) -> void:
-	var res := _state.sell_commodity(_station_id, _selected, qty)
+	var res := _state.sell_commodity(_station_id, _selected, qty,_last_quote)
 	if not bool(res.get("ok", false)):
 		_set_feedback(String(res.get("reason", "出售失败")), DANGER)
 		return
+	var receipt: Dictionary = res.receipt
+	(%LastSale as RegionalReceiptPanel).bind(receipt,_collector(receipt))
+	%LastSaleHeading.visible = true
+	%LastSale.visible = true
 	var msg := "售出 %d 组「%s」，入账 %d 信用点" % [qty, def.display_name, int(res.get("gain", 0))]
 	_set_feedback(msg, MINT)
 	_quantity = 1
@@ -407,3 +421,11 @@ func _on_formula_toggled() -> void:
 	_formula_open = not _formula_open
 	_formula_label.visible = _formula_open
 	_formula_toggle.text = "收起价格说明" if _formula_open else "价格如何计算？"
+
+
+func _collector(receipt: Dictionary) -> String:
+	var id := StringName(receipt.get("holder",""))
+	if id.is_empty():
+		return ""
+	var government: WellFactionDef = _state.factions.get(id)
+	return government.display_name if government else _state.equity.title(id)

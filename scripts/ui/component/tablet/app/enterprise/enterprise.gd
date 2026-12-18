@@ -100,6 +100,9 @@ func _choose(key: String, tab: int = Section.OVERVIEW) -> void:
 
 
 func open_request(request: TabletOpenRequest) -> void:
+	if request.page == &"register":
+		_register()
+		return
 	_clear_picker()
 	if request.subject != selected:
 		_delivery_choice = &""
@@ -319,6 +322,14 @@ func _overview(co: CompanyState) -> void:
 		elif _on_voyage(ship): underway += 1
 	_note(summary,"货船 %d 艘 · 在途 %d · 等候 %d · 待修／重建 %d" % [
 		fleet.size(),underway,fleet.size()-underway-repair,repair],18)
+	for r: RegionalState in state.governance.regions.values():
+		if r.holder == co.id and r.kind == RegionalState.Authority.CHARTER:
+			var region_card := _card(main,"Charter_"+String(r.well))
+			_title(region_card,"受托区域  /  "+_well_name(r.well))
+			var view := preload("res://scene/ui/component/tablet/app/governance/region_summary.tscn").instantiate() as RegionSummary
+			region_card.add_child(view)
+			view.bind(state,r.well)
+			view.requested.connect(func(): navigate.emit(&"governance",r.well,"",0))
 	var operations := _card(main,"OperatingLines")
 	_title(operations,"经营业务")
 	for business: Dictionary in OPERATIONS:
@@ -546,8 +557,19 @@ func _voyage_card(item: Dictionary, highlighted := false) -> void:
 		_note(card,"%s → %s · %s · %s ×%d" % [
 			_well_name(trip.from),_well_name(trip.to),"全损" if trip.loss else "已结算",
 			commodity.display_name if commodity else "空载",trip.qty])
-		_note(card,"采购 %d + 航费 %d · 卖款 %d · 重建 %d · 净 %+d Cr" % [
-			trip.cost,trip.fee,trip.sale,trip.repair,trip.net],18)
+		var data: Dictionary = trip.get("receipt",{})
+		if not data.is_empty():
+			var receipt := preload("res://scene/ui/component/tablet/app/governance/sale_receipt.tscn").instantiate() as RegionalReceiptPanel
+			card.add_child(receipt)
+			var holder: WellFactionDef = state.factions.get(data.holder)
+			receipt.bind(data,holder.display_name if holder else (state.equity.title(data.holder) if not str(data.holder).is_empty() else ""))
+			receipt.region_requested.connect(func(id: StringName): navigate.emit(&"governance",id,"",0))
+			var forecast: Dictionary = trip.get("forecast",{})
+			_note(card,"发航预计毛额 %s、税款 %s" % [GovernanceMoney.amount(forecast.get("gross",0)),GovernanceMoney.amount(forecast.get("tax",0))],18)
+		_amount_row(card,"采购", -int(trip.cost))
+		_amount_row(card,"航费", -int(trip.fee))
+		if trip.repair: _amount_row(card,"重建", -int(trip.repair))
+		_amount_row(card,"实际利润", int(trip.net))
 	else:
 		_note(card,"进行中 · "+ship.route(state))
 		_note(card,"采购 %d + 已记航费 %d Cr · 尚未结算" % [ship.cost,ship.fee],18)
@@ -797,3 +819,10 @@ func _top_up(co: CompanyState, amount: SpinBox) -> void:
 		"lead": "按当前持股比例补资。",
 		"rows": rows,
 	})
+
+func _amount_row(host: Container, title: String, amount: int) -> void:
+	var row := _row(host)
+	var caption := _note(row,title,18)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var value := _note(row,GovernanceMoney.amount(amount),20)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

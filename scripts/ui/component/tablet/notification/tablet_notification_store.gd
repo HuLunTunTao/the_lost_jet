@@ -121,3 +121,11 @@ func unread(app: StringName = &"") -> int:
 		if not row.read and (app.is_empty() or row.target.app == app):
 			count += 1
 	return count
+
+func region_event(cycle: int, well: StringName, company: StringName, term: int, title: String) -> void:
+	var target := TabletOpenRequest.new(&"governance",&"message",String(well))
+	target.well_id = well
+	target.company_id = company
+	target.term_id = term
+	_add(cycle,title,target,false,false,&"governance","ISA 区域管理",title,"查看当前地区与有效任期")
+	_trim()

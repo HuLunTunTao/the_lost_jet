@@ -234,7 +234,8 @@ func appoint(s: UniverseState, actor: String, id: String, person: String) -> Dic
 	var units := float(s.equity.owners[id].get(actor, 0))
 	if units < EquityGraph.TOTAL / 2:
 		return _fail("无任免权")
-	if person != "player" and (p.job != "待聘" or p.employer != ""):
+	if person != "player" and (p.job != "待聘" or p.employer != ""
+			or s.governance.has_assignment(person)):
 		return _fail("岗位冲突")
 	if units == EquityGraph.TOTAL / 2:
 		co.votes[actor] = person
@@ -247,6 +248,7 @@ func appoint(s: UniverseState, actor: String, id: String, person: String) -> Dic
 		old.employer = ""
 		old.job = "待聘"
 	co.manager = person
+	s.governance.manager_changed(s,id)
 	if person != "player":
 		p.employer = id
 		p.known = true

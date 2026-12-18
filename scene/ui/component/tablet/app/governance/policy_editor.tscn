@@ -1,0 +1,111 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/governance/policy_editor.gd" id="script"]
+
+[sub_resource type="ButtonGroup" id="services"]
+
+
+[node name="PolicyEditor" type="VBoxContainer"]
+script = ExtResource("script")
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 9
+
+[node name="PolicyTitle" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "调整下一期政策"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+
+
+[node name="Tax" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="TaxName" type="Label" parent="Tax"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "税率"
+theme_override_font_sizes/font_size = 21
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+size_flags_horizontal = 3
+
+[node name="Rate" type="SpinBox" parent="Tax"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(120, 40)
+suffix = "%"
+max_value = 8.0
+value = 3.0
+
+[node name="Options" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+theme_override_constants/separation = 6
+
+[node name="Tier0" type="Button" parent="Options"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "节约"
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3
+button_group = SubResource("services")
+toggle_mode = true
+
+[node name="Tier1" type="Button" parent="Options"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "标准"
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3
+button_group = SubResource("services")
+toggle_mode = true
+
+[node name="Tier2" type="Button" parent="Options"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "充足"
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3
+button_group = SubResource("services")
+toggle_mode = true
+
+[node name="Actual" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "计划：标准 · 2 Cr / 周期"
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.5294, 0.6667, 0.7059, 1)
+autowrap_mode = 3
+
+[node name="Impact" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "差额预览以本期成交额为例"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+autowrap_mode = 3
+
+[node name="Actions" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="Reset" type="Button" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "还原"
+custom_minimum_size = Vector2(0, 42)
+
+
+[node name="Apply" type="Button" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "排程政策"
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3

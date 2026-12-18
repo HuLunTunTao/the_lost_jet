@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+
+[node name="RegionalDelegation" type="VBoxContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="StaffTitle" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "区域负责人"
+theme_override_font_sizes/font_size = 27
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+
+
+[node name="Current" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "当前由企业亲管"
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+autowrap_mode = 3
+
+[node name="Officer" type="OptionButton" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+
+[node name="Strategy" type="OptionButton" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+
+[node name="Role" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "每 5 周期根据实际留存审议；仅可调整地方税费与服务。"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5294, 0.6706, 0.7137, 1)
+autowrap_mode = 3
+
+[node name="Assign" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "确认负责人"
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3

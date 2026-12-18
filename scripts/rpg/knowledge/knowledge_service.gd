@@ -145,7 +145,11 @@ func _ensure() -> void:
 			for gate: WellGateDef in w.gates:
 				_edge(KnowledgeRef.key("gate",gate.id,w.well_id),destination,"相邻航道","相邻星门")
 		var faction := s.get_controlling_faction(w.well_id)
-		if faction: _edge(wk,KnowledgeRef.key("faction",faction.id),"控制势力","控制区域")
+		var ref := s.governance.holder_ref(w.well_id)
+		if not ref.is_empty():
+			_edge(wk,ref,"区域管理者","管理区域")
+		elif faction:
+			_edge(wk,KnowledgeRef.key("faction",faction.id),"控制势力","控制区域")
 		for st: WellStationDef in w.stations:
 			var sk := KnowledgeRef.key("station",st.station_id)
 			_edge(sk, KnowledgeRef.key("company",s.get_station_operator(st.station_id)),"运营方","运营设施")
@@ -195,6 +199,11 @@ func entry(k: String) -> Dictionary:
 			var w := s.get_well(id)
 			r.facts["危险度"] = ["安全","中危","高危"][s.get_well_danger(id)]
 			r.facts["产业定位"] = w.subtitle
+			var region := s.governance.region(id)
+			if region:
+				r.facts["商品出售税率"] = "%d%%" % floori(s.governance.basis_points(id)/100.0)
+				r.facts["公共服务计划"] = GovernanceService.SERVICE[region.service]
+				r.facts["管辖类型"] = "有效特许" if region.deadline >= 0 else "正式管辖"
 			if not _reach or _hop_origin != s.current_well_id:
 				_hop_origin = s.current_well_id
 				_reach = StarmapReach.measure(s.wells,_hop_origin)
@@ -215,7 +224,8 @@ func entry(k: String) -> Dictionary:
 			r.facts = {"基准价":"%d Cr" % c.base_price,"单位体积":"%d 格" % c.cargo_volume,"已持有":s.cargo_qty(id)}
 			var m := s.market_for(s.docked_station_id)
 			if m and m.has_commodity(id):
-				r.facts["本站买入 / 卖出"] = "%d / %d Cr" % [m.buy_price(id),m.sell_price(id)]
+				var sale := s.governance.quote_sale(s,s.station_well(m.station_id),m.sell_price(id))
+				r.facts["本站买入 / 税后卖出"] = "%d / %d Cr" % [m.buy_price(id),sale.net]
 		"ship":
 			var v: Dictionary = s.ship_catalog[id]
 			r.facts = {"货舱容量":"%d 格" % v.cargo_capacity,"目录价":"%d Cr" % v.price}

@@ -14,6 +14,7 @@ var last_well_entry_mode: StringName = &"undock"
 var ledger := AccountLedger.new()
 var people := {}
 var enterprise := EnterpriseService.new()
+var governance := GovernanceService.new()
 var pins: Array[StringName] = [&"starmap", &"contacts", &"profile"]
 var credits: int:
 	get:
@@ -139,7 +140,7 @@ func reveal_intel(price: int) -> String:
 	tablet.messages.intel_unlocked(economy.cycle, text)
 	return text
 
-static func create_new(seed_value: int = 47) -> UniverseState:
+static func create_new(seed_value: int = 47, tax_enabled: bool = true) -> UniverseState:
 	var state := UniverseState.new()
 	state.commodities = RpgCatalog.build_commodities()
 	state.wells = RpgCatalog.build_gravity_wells()
@@ -176,6 +177,8 @@ static func create_new(seed_value: int = 47) -> UniverseState:
 	]
 	state.economy.setup(state, seed_value)
 	state.enterprise.setup(state)
+	state.governance.tax_enabled = tax_enabled
+	state.governance.setup(state)
 	return state
 
 
@@ -195,12 +198,21 @@ func station_in(well_id: StringName, id: StringName) -> WellStationDef:
 	return get_station(id) if _station_wells.get(id) == well_id else null
 
 
+func station_well(id: StringName) -> StringName:
+	return _station_wells.get(id, &"")
+
+
 func get_controlling_faction(id: StringName) -> WellFactionDef:
+	var holder := governance.profile(self,id)
+	if holder:
+		return holder
 	var well := get_well(id)
 	return factions.get(_control_overrides.get(id, well.controlling_faction_id)) if well else null
 
 
 func set_control(id: StringName, faction: StringName) -> bool:
+	if governance.region(id):
+		return governance.force_transfer(self,id,faction)
 	if not wells.has(id) or (faction != &"" and not factions.has(faction)):
 		return false
 	_control_overrides[id] = faction
@@ -210,7 +222,18 @@ func set_control(id: StringName, faction: StringName) -> bool:
 
 func get_well_danger(id: StringName) -> int:
 	var well := get_well(id)
-	return int(_danger_overrides.get(id, well.danger_level)) if well else -1
+	if not well:
+		return -1
+	var district := governance.region(id)
+	return maxi(0, int(_danger_overrides.get(id, well.danger_level)) - (district.improvement if district else 0))
+
+
+func get_well_pirate_count(id: StringName) -> int:
+	var well := get_well(id)
+	if not well:
+		return 0
+	var base := int(_danger_overrides.get(id, well.danger_level))
+	return maxi(0, well.pirate_count - (base - get_well_danger(id)))
 
 
 func set_danger(id: StringName, danger: int) -> bool:
@@ -432,7 +455,7 @@ func buy_commodity(station_id: StringName, commodity_id: StringName, quantity: i
 	return {"ok": true, "spent": spent, "quantity": quantity}
 
 
-func sell_commodity(station_id: StringName, commodity_id: StringName, quantity: int) -> Dictionary:
+func sell_commodity(station_id: StringName, commodity_id: StringName, quantity: int, expected: Array = []) -> Dictionary:
 	if quantity <= 0:
 		return {"ok": false, "reason": "卖出数量必须大于 0"}
 	var market := market_for(station_id)
@@ -441,16 +464,33 @@ func sell_commodity(station_id: StringName, commodity_id: StringName, quantity: 
 	var owned := cargo_qty(commodity_id)
 	if owned < quantity:
 		return {"ok": false, "reason": "货舱内数量不足"}
-	var gain := market.execute_sell(commodity_id, quantity)
-	ledger.external("player", gain, "商品出售")
+	var market_quote := market.preview_trade(commodity_id,quantity,false)
+	var receipt := governance.quote_sale(self, station_well(station_id), market_quote.total)
+	if not receipt.ok:
+		return {"ok":false, "reason":"地区或成交金额无效"}
+	var signature := _sale_signature(station_id,commodity_id,quantity,owned,market_quote.stock_before,receipt)
+	if not expected.is_empty() and signature != expected:
+		return {"ok":false,"reason":"价格、库存或政策已改变，请重新确认","stale":true}
+	var rows: Array = []
+	var ref := "sale/%s/%d" % [station_id,ledger.sequence+1]
+	governance.append_payment(rows,receipt,station_id,&"player",ref,"商品出售")
+	if not ledger.batch(rows):
+		return {"ok":false,"reason":"结算失败，货物和库存未变更"}
+	market.execute_sell(commodity_id, quantity)
 	var left := owned - quantity
 	if left <= 0:
 		cargo.erase(commodity_id)
 	else:
 		cargo[commodity_id] = left
+	governance.record_sale(self,receipt,quantity,false)
 	_sync_cargo_quests()
 	market_changed.emit()
-	return {"ok": true, "gain": gain, "quantity": quantity}
+	return {"ok":true,"gain":receipt.net,"quantity":quantity,"receipt":receipt.snapshot(),
+		"gross":receipt.gross,"tax":receipt.tax,"ref":ref}
+
+
+func _sale_signature(station: StringName,item: StringName,quantity: int,owned: int,stock: int, receipt: RegionalSaleQuote) -> Array:
+	return [station,item,quantity,owned,stock] + receipt.signature()
 
 
 ## 买入预览（只读）：数量按可买上限夹紧，返回逐件明细与玩家侧变化。
@@ -492,7 +532,12 @@ func preview_sell(station_id: StringName, commodity_id: StringName, quantity: in
 	quote["max"] = owned
 	quote["limits"] = {"owned": owned}
 	quote["cargo_volume"] = volume
-	quote["credits_after"] = credits + int(quote["total"])
+	var receipt := governance.quote_sale(self,station_well(station_id),quote.total)
+	if not receipt.ok:
+		return {"ok":false,"reason":"地区或成交金额无效"}
+	quote["credits_after"] = credits + receipt.net
+	quote["receipt"] = receipt.snapshot()
+	quote["signature"] = _sale_signature(station_id,commodity_id,qty,owned,quote.stock_before,receipt)
 	quote["used_cargo_after"] = used_cargo() - qty * volume
 	quote["held_after"] = owned - qty
 	return quote
@@ -628,6 +673,8 @@ func is_wingmate_recruited(wingmate_id: StringName) -> bool:
 
 
 func recruit_wingmate(wingmate_id: StringName) -> Dictionary:
+	if governance.has_assignment(wingmate_id):
+		return {"ok":false,"reason":"该人员担任区域负责人，须先撤任"}
 	if wingmate_id == &"bailu" and not people.bailu.employer.is_empty():
 		return {"ok":false, "reason":"小蓝已受聘为经理"}
 	if is_wingmate_recruited(wingmate_id):

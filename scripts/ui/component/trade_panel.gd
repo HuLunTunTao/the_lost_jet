@@ -2,6 +2,7 @@ class_name TradePanel
 extends Control
 
 signal knowledge_requested(key: String, filter: String)
+signal governance_requested(id: StringName)
 
 ## 大宗商品动态交易面板：左侧列表只负责选择商品，右侧交易单负责数量、明细与成交。
 
@@ -54,6 +55,7 @@ func _ready() -> void:
 	_ticket.setup(_state, _station_id)
 	if not knowledge_requested.get_connections().is_empty(): _ticket.knowledge_requested.connect(knowledge_requested.emit)
 	_ticket.trade_completed.connect(_on_trade_completed)
+	_ticket.governance_requested.connect(governance_requested.emit)
 	$Layout/Content.add_child(_ticket)
 	refresh()
 

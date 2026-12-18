@@ -2,6 +2,7 @@ class_name StarmapPanel
 extends Control
 
 signal knowledge_requested(key: String, filter: String)
+signal governance_requested(id: StringName)
 
 const LayoutSolver := preload("res://scripts/ui/component/starmap_layout.gd")
 const WELL_SCENE := preload("res://scene/ui/component/tablet/app/starmap/well_node.tscn")
@@ -139,6 +140,8 @@ func _ready() -> void:
 	$Layout/Chart/Header/Home.pressed.connect(_center_here)
 	$Layout/Chart/Header/Fit.pressed.connect(_fit_map)
 	_detail_label = %Summary
+	(%Governance as RegionSummary).requested.connect(func(): governance_requested.emit(_selected_well_id))
+	_state.market_changed.connect(_refresh_region_summary)
 	if not _visuals:
 		if RpgSession.state == _state:
 			_visuals = RpgSession.visual_service()
@@ -446,6 +449,10 @@ func refresh() -> void:
 	_layout_well_buttons()
 
 
+func _refresh_region_summary() -> void:
+	if is_visible_in_tree():
+		(%Governance as RegionSummary).bind(_state,_selected_well_id)
+
 func _refresh_selection() -> void:
 	var target := _state.wells.get(_selected_well_id) as GravityWellDef
 	var current := _state.current_well()
@@ -496,11 +503,13 @@ func _refresh_selection() -> void:
 	(%Bodies.get_node("Planets/Value") as KnowledgeLink).text = str(target.planets.size())
 	(%Bodies.get_node("Facilities/Value") as KnowledgeLink).text = str(target.stations.size())
 	(%MainStation.get_node("Value") as KnowledgeLink).text = target.station_name if target.primary() else "无主站"
+	_refresh_region_summary()
 	var wk := KnowledgeRef.key("well",target.well_id)
 	var sk := KnowledgeRef.key("station",target.primary_station_id)
 	_bind_knowledge(%Destination,wk)
 	_bind_knowledge(%MainStation.get_node("Value"),sk)
-	_bind_knowledge(%ControlFaction.get_node("Value"),KnowledgeRef.key("faction",faction.id) if faction else "")
+	var legal_ref := _state.governance.holder_ref(target.well_id)
+	_bind_knowledge(%ControlFaction.get_node("Value"),legal_ref if not legal_ref.is_empty() else (KnowledgeRef.key("faction",faction.id) if faction else ""))
 	_bind_knowledge(%StationOperator.get_node("Value"),KnowledgeRef.key("company",_state.get_station_operator(target.primary_station_id)))
 	_bind_knowledge(%Status.get_node("Caption"),"mechanic/jump")
 	_bind_knowledge(%DangerBadge.get_node("Caption"),"mechanic/danger")

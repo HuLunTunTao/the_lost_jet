@@ -1,0 +1,79 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/governance/amount_split.gd" id="script"]
+
+[sub_resource type="StyleBoxFlat" id="retained"]
+bg_color = Color(0.41, 0.76, 0.67, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[sub_resource type="StyleBoxFlat" id="charter"]
+bg_color = Color(0.91, 0.71, 0.39, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[node name="AmountSplit" type="VBoxContainer"]
+script = ExtResource("script")
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_override_constants/separation = 6
+
+[node name="Split" type="ProgressBar" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 12)
+show_percentage = false
+theme_override_styles/fill = SubResource("retained")
+theme_override_styles/background = SubResource("charter")
+max_value = 100.0
+value = 70.0
+
+[node name="Public" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="PublicName" type="Label" parent="Public"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "●  公共留存"
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.4941, 0.8431, 0.7412, 1)
+
+
+[node name="PublicCash" type="Label" parent="Public"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "42 Cr"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+size_flags_horizontal = 3
+horizontal_alignment = 2
+
+[node name="Private" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="PrivateName" type="Label" parent="Private"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "●  特许分成"
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.9059, 0.7294, 0.4235, 1)
+
+
+[node name="PrivateCash" type="Label" parent="Private"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "18 Cr"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+size_flags_horizontal = 3
+horizontal_alignment = 2

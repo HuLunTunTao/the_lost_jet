@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://scripts/ui/component/trade_ticket_panel.gd" id="1"]
 
 
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/sale_receipt.tscn" id="receipt"]
+
 [node name="Ticket" type="PanelContainer"]
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -89,6 +91,10 @@ text = "成交明细（逐件定价）"
 text = ""
 autowrap_mode = 3
 
+[node name="RegionalReceipt" parent="Layout/Scroll/Body/Details" instance=ExtResource("receipt")]
+unique_name_in_owner = true
+visible = false
+
 [node name="After" type="Label" parent="Layout/Scroll/Body/Details"]
 text = ""
 autowrap_mode = 3
@@ -103,6 +109,16 @@ text = "价格如何计算？"
 [node name="Formula" type="Label" parent="Layout/Scroll/Body"]
 text = ""
 autowrap_mode = 3
+
+[node name="LastSaleHeading" type="Label" parent="Layout/Scroll/Body"]
+unique_name_in_owner = true
+visible = false
+theme_override_font_sizes/font_size = 20
+text = "上笔实际成交"
+
+[node name="LastSale" parent="Layout/Scroll/Body" instance=ExtResource("receipt")]
+unique_name_in_owner = true
+visible = false
 
 [node name="Confirm" type="Button" parent="Layout"]
 text = "确认"

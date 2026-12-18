@@ -1,0 +1,44 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/governance/treasury_row.gd" id="script"]
+
+[node name="TreasuryRow" type="HBoxContainer"]
+script = ExtResource("script")
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+size_flags_vertical = 0
+
+[node name="Cycle" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "T+012"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5529, 0.6706, 0.7294, 1)
+custom_minimum_size = Vector2(90, 33)
+
+[node name="Kind" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "收入"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.4941, 0.8431, 0.7412, 1)
+custom_minimum_size = Vector2(70, 33)
+
+[node name="Memo" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "商品税 · 地方留存"
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.8706, 0.9176, 0.9216, 1)
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+
+[node name="Amount" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+42 Cr"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+size_flags_horizontal = 3
+horizontal_alignment = 2

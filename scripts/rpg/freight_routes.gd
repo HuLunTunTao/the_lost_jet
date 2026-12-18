@@ -36,6 +36,7 @@ static func _edge(s: UniverseState, from_market: StationMarketState, to_market: 
 	var high := 0
 	var minimum := AccountLedger.LIMIT
 	var fee := EnterpriseService.FARE + s.get_well_danger(dest) * risk
+	var rate := s.governance.basis_points(dest)
 	for cid in s.commodities:
 		if not to_market.has_commodity(cid):
 			continue
@@ -50,12 +51,13 @@ static func _edge(s: UniverseState, from_market: StationMarketState, to_market: 
 			if cost + EnterpriseService.FARE > cash:
 				break
 			sale += to_market.sell_price_at_stock(cid, target_stock + i)
-			var score := sale - cost - fee
+			var tax := GovernanceService.portion(sale, rate, true)
+			var score := sale - tax - cost - fee
 			if i < 5 or score <= 0 or (cost >= minimum if cheapest else score <= high):
 				continue
 			high = score
 			minimum = cost
-			route = {"dest":dest, "cid":cid, "qty":i+1, "cost":cost, "score":score, "origin":origin}
+			route = {"dest":dest, "cid":cid, "qty":i+1, "cost":cost, "score":score, "origin":origin, "gross":sale, "tax":tax}
 	return route
 
 static func opportunity(s: UniverseState, risk: int) -> Dictionary:

@@ -39,8 +39,10 @@ func advance(s: UniverseState, delta: float) -> void:
 func _tick(s: UniverseState) -> void:
 	# 先结清过去 12 秒的简报；交易、利润和试航剧情仍按单趟即时结算。
 	s.feed.publish_deliveries(s, cycle)
+	s.governance.close_period(s)
 	cycle += 1
 	s.ledger.cycle = cycle
+	s.governance.begin_period(s)
 	s.venture.start(s)
 	for station in INDUSTRY:
 		var market := s.market_for(station)

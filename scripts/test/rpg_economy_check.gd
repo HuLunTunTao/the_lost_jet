@@ -125,7 +125,7 @@ func _ship_switch_check() -> void:
 
 
 func _round_trip_check() -> void:
-	var s := UniverseState.create_new()
+	var s := UniverseState.create_new(47,false)
 	var station := &"qiming_station"
 	var cid := &"compute_chip"
 	var market := s.market_for(station)

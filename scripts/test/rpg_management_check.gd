@@ -91,7 +91,7 @@ func _run() -> void:
 	e.appoint(s,"player",co_id,"lingyin")
 	shell.select_app("home")
 	shell._toggle("Messages")
-	_press(shell.inbox,"联系人 · 小红")
+	_press(shell.inbox,"联系 小红")
 	check(shell.active_app_id()=="contacts" and shell.get_active_app_node().selected=="lingyin","异常跳转到经理")
 	shell.select_app("home")
 	shell._toggle("Messages")
@@ -126,7 +126,9 @@ func _run() -> void:
 
 func _press(node: Node, label: String) -> void:
 	for btn in node.find_children("*","Button",true,false):
-		if btn.text.ends_with(label) and not btn.disabled and btn.is_visible_in_tree():
+		var current: bool = btn.text.ends_with(label)
+		var card: bool = btn.has_meta("message_id") and btn.tooltip_text.ends_with(label)
+		if (current or card) and not btn.disabled and btn.is_visible_in_tree():
 			btn.pressed.emit()
 			return
 	print("missing=",label, " actual=",node.find_children("*","Button",true,false).map(func(b): return b.text))

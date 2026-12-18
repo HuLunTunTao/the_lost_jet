@@ -57,7 +57,7 @@ func _run() -> void:
 	)
 	check(shell.overlay_clip.get_global_rect().is_equal_approx(shell.screen.get_global_rect()), "平板弹层裁切跟随屏幕")
 	check(shell.overlay_clip.theme == shell.theme, "平板弹层沿用平板主题")
-	check(shell.desktop.get_node("Grid").get_child_count() == 4 and shell.manager.definitions.has(&"codex"), "默认图标去重")
+	check(shell.desktop.get_node("Grid").get_child_count() == 5 and shell.manager.definitions.has(&"codex") and shell.manager.definitions.has(&"governance"), "默认图标去重")
 	check(
 		shell.dock.get_child(0).name == "Anchored"
 		and shell.dock.get_node_or_null("Anchored/quest") != null

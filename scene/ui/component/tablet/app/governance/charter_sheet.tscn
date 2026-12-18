@@ -1,0 +1,179 @@
+[gd_scene format=3]
+
+
+[node name="CharterSheet" type="VBoxContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="CharterTitle" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "ISA · 企业特许"
+theme_override_font_sizes/font_size = 29
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+
+
+[node name="CharterTerms" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "120 周期 · 30% 分成"
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
+autowrap_mode = 3
+
+[node name="Company" type="OptionButton" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3
+
+[node name="Find" type="LineEdit" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "按名称筛选投资的企业"
+
+[node name="SelectInfo" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "选择企业查看实际资格"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+autowrap_mode = 3
+
+[node name="ControlRow" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="ControlLabel" type="Label" parent="ControlRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "管理权"
+theme_override_font_sizes/font_size = 21
+theme_override_colors/font_color = Color(0.7922, 0.8549, 0.8588, 1)
+
+
+[node name="Control" type="Label" parent="ControlRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "—"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+size_flags_horizontal = 3
+horizontal_alignment = 2
+
+[node name="ShipsRow" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="ShipsLabel" type="Label" parent="ShipsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "在营商船"
+theme_override_font_sizes/font_size = 21
+theme_override_colors/font_color = Color(0.7922, 0.8549, 0.8588, 1)
+
+
+[node name="Ships" type="Label" parent="ShipsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "—"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+size_flags_horizontal = 3
+horizontal_alignment = 2
+
+[node name="TripsRow" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="TripsLabel" type="Label" parent="TripsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "载货交付"
+theme_override_font_sizes/font_size = 21
+theme_override_colors/font_color = Color(0.7922, 0.8549, 0.8588, 1)
+
+
+[node name="Trips" type="Label" parent="TripsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "—"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+size_flags_horizontal = 3
+horizontal_alignment = 2
+
+[node name="CashRow" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="CashLabel" type="Label" parent="CashRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "付款后留存"
+theme_override_font_sizes/font_size = 21
+theme_override_colors/font_color = Color(0.7922, 0.8549, 0.8588, 1)
+
+
+[node name="Cash" type="Label" parent="CashRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "—"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+size_flags_horizontal = 3
+horizontal_alignment = 2
+
+[node name="Fees" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="FeeLabel" type="Label" parent="Fees"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "特许费"
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.4941, 0.8431, 0.7412, 1)
+
+
+[node name="Fee" type="Label" parent="Fees"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "300 Cr"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+size_flags_horizontal = 3
+horizontal_alignment = 2
+
+[node name="Estimate" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "回报不保证 · 历史样本不足"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5529, 0.6588, 0.7020, 1)
+autowrap_mode = 3
+
+[node name="Offer" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "继续核对付款"
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3
+
+[node name="Register" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "前往企业登记"
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3

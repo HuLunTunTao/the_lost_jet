@@ -16,7 +16,7 @@ func setup(source: UniverseState) -> void:
 	_cell("商品", MINT)
 	for well: GravityWellDef in state.wells.values():
 		_cell(well.display_name, MINT)
-	_cell("最优跨井价差", MINT)
+	_cell("最优税后价差", MINT)
 	for cid in state.commodities:
 		_cell(state.commodities[cid].display_name, INK)
 		for key in state.wells:
@@ -44,7 +44,10 @@ func refresh() -> void:
 				continue
 			var stock := market.stock_of(cid)
 			var target := market.target_stock_of(cid)
-			cell.text = "%d · %d · %d/%d" % [market.buy_price(cid),market.sell_price(cid),stock,target]
+			var rate := state.governance.basis_points(well.well_id)
+			var gross := market.sell_price(cid)
+			cell.text = "%d · %d · %d/%d" % [market.buy_price(cid),gross-GovernanceService.portion(gross,rate,true),stock,target]
+			cell.tooltip_text = "买入价 · 单件税后卖价 · 现存/目标；整批税按整单取整"
 			cell.add_theme_color_override("font_color", RED if stock*4 < target else INK)
 			if stock <= 0:
 				continue
@@ -53,7 +56,8 @@ func refresh() -> void:
 				var dest_market := state.market_for(end.station_id)
 				if not dest_market:
 					continue
-				var diff := dest_market.sell_price(cid) - market.buy_price(cid)
+				var sell := dest_market.sell_price(cid)
+				var diff := sell - GovernanceService.portion(sell,state.governance.basis_points(end.well_id),true) - market.buy_price(cid)
 				if diff > best:
 					best = diff
 					var risk := maxi(state.get_well_danger(well.well_id), state.get_well_danger(end.well_id))

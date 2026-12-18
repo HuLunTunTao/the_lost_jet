@@ -24,6 +24,7 @@ const FIELDS := {
 	"quest": ["selected"],
 	"codex": ["mode","subject","category","query","filter_id","offset","anchor","section_offset","within","tag"],
 	"starmap": ["_selected_well_id"],
+	"governance": ["well_id","pane"],
 	"trade": ["_selected", "_sort_key", "_sort_ascending"],
 	"refit": ["_selected_slot"],
 }

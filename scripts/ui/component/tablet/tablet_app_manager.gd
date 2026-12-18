@@ -118,6 +118,8 @@ func open(req: TabletOpenRequest) -> void:
 		for field in TabletApp.FIELDS.codex:
 			if data.has(field): view.set(field,data[field])
 	TabletApp.resume(id, view, data, fresh)
+	if id == &"governance" and (not req.well_id.is_empty() or not req.subject.is_empty() or req.page != &""):
+		view.open_request(req)
 	if id == &"codex" and (not req.subject.is_empty() or req.page != &""):
 		view.apply_request(req)
 	if not req.subject.is_empty():
@@ -161,6 +163,10 @@ func _create(id: StringName) -> Control:
 	if view.has_signal("knowledge_requested"):
 		view.knowledge_requested.connect(_codex_link)
 	match id:
+		&"governance":
+			view.setup(state,_visual_service())
+			view.navigate.connect(navigate.emit)
+			view.back_requested.connect(back_requested.emit)
 		&"codex":
 			view.setup(state,_visual_service())
 			view.navigate.connect(navigate.emit)
@@ -169,9 +175,11 @@ func _create(id: StringName) -> Control:
 		&"starmap":
 			view.setup(state, options.get("can_jump", false), true, state.active_jump_range(), _visual_service())
 			view.jump_requested.connect(jump_requested.emit)
+			view.governance_requested.connect(_region)
 		&"trade":
 			view.setup(state, options.station_id, true)
 			view.transaction_completed.connect(_trade)
+			view.governance_requested.connect(_region)
 		&"refit":
 			view.setup(state, true)
 			view.refit_changed.connect(notice.emit)
@@ -190,6 +198,9 @@ func _create(id: StringName) -> Control:
 			view.finance_requested.connect(_finance)
 	return view
 
+
+func _region(id: StringName) -> void:
+	navigate.emit(GovernanceMoney.request(id))
 
 func _codex_link(key: String,filter: String) -> void:
 	if not state.knowledge().can_open(key): return

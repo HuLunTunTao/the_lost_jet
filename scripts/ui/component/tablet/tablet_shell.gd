@@ -874,6 +874,8 @@ func _back() -> void:
 		_cancel_move()
 	elif focus and dock.is_ancestor_of(focus):
 		_restore_focus(_dock_focus)
+	elif manager.active == &"governance" and get_active_app_node().panel_back():
+		return
 	elif manager.active == &"enterprise" and get_active_app_node().close_local_overlay():
 		return
 	elif not manager.history.is_empty():

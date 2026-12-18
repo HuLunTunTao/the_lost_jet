@@ -1,0 +1,122 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/governance/sale_receipt.gd" id="script"]
+
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/amount_split.tscn" id="split"]
+
+[sub_resource type="StyleBoxFlat" id="card"]
+content_margin_left = 18.0
+content_margin_top = 14.0
+content_margin_right = 18.0
+content_margin_bottom = 14.0
+bg_color = Color(0.0706, 0.1529, 0.1882, 1)
+border_width_bottom = 1
+border_color = Color(0.1412, 0.2627, 0.3020, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
+
+[node name="RegionalReceipt" type="PanelContainer"]
+script = ExtResource("script")
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("card")
+size_flags_vertical = 0
+
+[node name="Rows" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+
+[node name="GrossRow" type="HBoxContainer" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="GrossCaption" type="Label" parent="Rows/GrossRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "成交毛额"
+theme_override_font_sizes/font_size = 21
+theme_override_colors/font_color = Color(0.7922, 0.8549, 0.8588, 1)
+
+
+[node name="Gross" type="Label" parent="Rows/GrossRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "1,200 Cr"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+size_flags_horizontal = 3
+horizontal_alignment = 2
+
+[node name="TaxRow" type="HBoxContainer" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="TaxToggle" type="Button" parent="Rows/TaxRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "商品交易税 · 5%"
+custom_minimum_size = Vector2(0, 42)
+flat = true
+
+[node name="Tax" type="Label" parent="Rows/TaxRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "−60 Cr"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+size_flags_horizontal = 3
+horizontal_alignment = 2
+
+[node name="Allocation" type="VBoxContainer" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+visible = false
+
+[node name="Collector" type="Button" parent="Rows/Allocation"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "查看收税方"
+custom_minimum_size = Vector2(0, 42)
+flat = true
+
+[node name="Split" instance=ExtResource("split") parent="Rows/Allocation"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="Rule" type="HSeparator" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="NetRow" type="HBoxContainer" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="NetCaption" type="Label" parent="Rows/NetRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "净到账"
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.4941, 0.8431, 0.7412, 1)
+
+
+[node name="Net" type="Label" parent="Rows/NetRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "1,140 Cr"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+size_flags_horizontal = 3
+horizontal_alignment = 2

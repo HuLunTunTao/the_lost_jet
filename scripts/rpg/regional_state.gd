@@ -1,0 +1,42 @@
+class_name RegionalState
+extends RefCounted
+
+enum Authority { GOVERNMENT, CHARTER }
+
+var well: StringName
+var treasury: String
+var holder: StringName
+var kind := Authority.GOVERNMENT
+var issuer := &"isa"
+var start := 0
+var deadline := -1
+var term := 1
+var tax_bps := 0
+var share_bps := 0
+var service := 1
+var version := 1
+var pending: Dictionary = {}
+var reservation: Dictionary = {}
+var administrator: StringName
+var assigning_manager: StringName
+var mandate := 1
+var strategy := 1
+var strong := 0
+var weak := 0
+var improvement := 0
+var note := ""
+var periods: Array[Dictionary] = []
+var terms: Array[Dictionary] = []
+var activity: Dictionary
+
+func _init(id: StringName, control: StringName, bps: int) -> void:
+	well = id
+	holder = control
+	treasury = "treasury:" + String(id)
+	tax_bps = bps
+	open_period(0,0)
+
+func open_period(cycle: int, balance: int) -> void:
+	activity = {"cycle":cycle,"opening":balance,"sales":0,"units":0,"arrivals":0,"gross":0,
+		"tax":0,"share":0,"retained":0,"cost":0,"closing":balance,"actual":-1,"planned":service,
+		"rate":tax_bps,"version":version,"term":term}

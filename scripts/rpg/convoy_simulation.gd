@@ -54,6 +54,7 @@ func dispatch(s: UniverseState, c: ConvoyState) -> void:
 	c.destination = route.dest
 	c.commodity = route.cid
 	c.quantity = route.qty
+	c.forecast = {"gross":route.get("gross",0),"tax":route.get("tax",0)} if c.quantity > 0 else {}
 	c.cost = market.execute_buy(c.commodity, c.quantity) if c.quantity else 0
 	c.origin = c.well
 	c.fee = EnterpriseService.FARE
@@ -123,14 +124,20 @@ func _settle(s: UniverseState, c: ConvoyState, lost: bool) -> bool:
 	var market := s.market_for(s.wells[c.well].station_id)
 	var ref := "%s/%d" % [c.id, c.trip]
 	var sale := 0
+	var receipt: RegionalSaleQuote
 	var wage := 0
 	var rows := []
 	if not lost and c.quantity > 0 and not market:
 		c.status = "泊位不可用"
 		return false
 	if not lost and c.quantity > 0:
-		sale = market.preview_trade(c.commodity, c.quantity, false).total
-		rows.append(["sys:" + str(market.station_id), c.company, sale, "售货", ref])
+		var gross: int = market.preview_trade(c.commodity,c.quantity,false).total
+		receipt = s.governance.quote_sale(s,c.well,gross)
+		if not receipt.ok or not market.has_commodity(c.commodity):
+			c.status = "结算失败"
+			return false
+		sale = receipt.net
+		s.governance.append_payment(rows,receipt,market.station_id,c.company,ref,"售货")
 		if not c.trip_captain.is_empty() and c.fee > 0:
 			wage = EnterpriseService.WAGE
 			rows.append(["escrow", c.trip_captain, wage, "船长工资", ref])
@@ -154,9 +161,11 @@ func _settle(s: UniverseState, c: ConvoyState, lost: bool) -> bool:
 		c.phase = ConvoyState.Phase.DOCKED
 		c.hp = ConvoyState.HP
 		c.status = "待派单"
-		if sale > 0:
+		if receipt:
 			market.execute_sell(c.commodity, c.quantity)
+			s.governance.record_sale(s,receipt,c.quantity,true)
 			co.stats.sales += c.quantity
+			co.stats.deliveries += 1
 			co.stats.last_sale = s.economy.cycle
 		else:
 			co.stats.empty += 1
@@ -165,10 +174,12 @@ func _settle(s: UniverseState, c: ConvoyState, lost: bool) -> bool:
 		co.completed.resize(mini(3, co.completed.size()))
 	c.history.push_front({"trip":c.trip,"from":c.origin,"to":c.destination,"item":c.commodity,
 		"qty":c.quantity,"cost":c.cost,"fee":c.fee,"sale":sale,"loss":lost,"net":result-repair,
-		"repair":repair,"wage":wage,"captain":c.trip_captain})
+		"repair":repair,"wage":wage,"captain":c.trip_captain,
+		"forecast":c.forecast, "receipt":receipt.snapshot() if receipt else {}})
 	if c.history.size() > 20:
 		c.history.pop_back()
 	c.quantity = 0
+	c.forecast = {}
 	c.cost = 0
 	c.fee = 0
 	c.trip_captain = ""

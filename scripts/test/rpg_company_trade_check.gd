@@ -1,7 +1,7 @@
 extends "res://scripts/test/enterprise_checks.gd"
 
 func _run() -> void:
-	var s := UniverseState.create_new()
+	var s := UniverseState.create_new(47,false)
 	var ids := setup_firms(s)
 	fixture(s)
 	var fleet := s.economy.fleet

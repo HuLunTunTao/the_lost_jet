@@ -1,0 +1,518 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/governance/region_detail.gd" id="script"]
+
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/fiscal_chart.tscn" id="fiscal_chart"]
+
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/amount_split.tscn" id="amount_split"]
+
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/policy_editor.tscn" id="policy_editor"]
+
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/charter_sheet.tscn" id="charter_sheet"]
+
+[ext_resource type="PackedScene" path="res://scene/ui/component/tablet/app/governance/administrator_picker.tscn" id="administrator_picker"]
+
+[ext_resource type="Script" path="res://scripts/ui/component/tablet/app/codex/field_diagram.gd" id="visual"]
+
+[sub_resource type="StyleBoxFlat" id="card"]
+content_margin_left = 18.0
+content_margin_top = 14.0
+content_margin_right = 18.0
+content_margin_bottom = 14.0
+bg_color = Color(0.0706, 0.1529, 0.1882, 1)
+border_width_bottom = 1
+border_color = Color(0.1412, 0.2627, 0.3020, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
+
+[node name="RegionalDashboard" type="VBoxContainer"]
+script = ExtResource("script")
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="Navigation" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="Back" type="Button" parent="Navigation"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "‹ 返回"
+custom_minimum_size = Vector2(0, 42)
+
+
+[node name="Kicker" type="Label" parent="Navigation"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "SPACE NET  /  区域治理"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5137, 0.6863, 0.7373, 1)
+size_flags_horizontal = 3
+
+[node name="RegionPicker" type="OptionButton" parent="Navigation"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(180, 42)
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Main" type="VBoxContainer" parent="Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="Hero" type="PanelContainer" parent="Scroll/Main"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("card")
+
+
+[node name="HeroRow" type="HBoxContainer" parent="Scroll/Main/Hero"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="Portrait" type="Control" parent="Scroll/Main/Hero/HeroRow"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("visual")
+custom_minimum_size = Vector2(240, 144)
+mouse_filter = 2
+
+[node name="Titles" type="VBoxContainer" parent="Scroll/Main/Hero/HeroRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+size_flags_horizontal = 3
+
+[node name="Authority" type="Label" parent="Scroll/Main/Hero/HeroRow/Titles"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "ISA  /  正式治权"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5216, 0.7098, 0.7490, 1)
+
+
+[node name="Title" type="Label" parent="Scroll/Main/Hero/HeroRow/Titles"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "启明港"
+theme_override_font_sizes/font_size = 36
+theme_override_colors/font_color = Color(0.9608, 0.9216, 0.8235, 1)
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+
+[node name="ControllerRow" type="HBoxContainer" parent="Scroll/Main/Hero/HeroRow/Titles"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="Badge" type="TextureRect" parent="Scroll/Main/Hero/HeroRow/Titles/ControllerRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(34, 34)
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Holder" type="Button" parent="Scroll/Main/Hero/HeroRow/Titles/ControllerRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "启明星域政府"
+custom_minimum_size = Vector2(0, 42)
+flat = true
+text_overrun_behavior = 3
+size_flags_horizontal = 3
+
+[node name="Term" type="Label" parent="Scroll/Main/Hero/HeroRow/Titles"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "长期治权"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
+
+
+[node name="TermMeter" type="ProgressBar" parent="Scroll/Main/Hero/HeroRow/Titles"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 8)
+show_percentage = false
+value = 57.0
+
+[node name="Metrics" type="GridContainer" parent="Scroll/Main"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 4
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 8
+
+[node name="Gross" type="PanelContainer" parent="Scroll/Main/Metrics"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("card")
+size_flags_horizontal = 3
+
+[node name="Stack" type="VBoxContainer" parent="Scroll/Main/Metrics/Gross"]
+layout_mode = 2
+theme_override_constants/separation = 8
+size_flags_horizontal = 3
+
+[node name="CaptionGross" type="Label" parent="Scroll/Main/Metrics/Gross/Stack"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "◈  本期成交"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5098, 0.6706, 0.7098, 1)
+
+
+[node name="GrossValue" type="Label" parent="Scroll/Main/Metrics/Gross/Stack"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0 Cr"
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.9647, 0.9216, 0.8157, 1)
+
+
+[node name="Rate" type="PanelContainer" parent="Scroll/Main/Metrics"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("card")
+size_flags_horizontal = 3
+
+[node name="Stack" type="VBoxContainer" parent="Scroll/Main/Metrics/Rate"]
+layout_mode = 2
+theme_override_constants/separation = 8
+size_flags_horizontal = 3
+
+[node name="CaptionRate" type="Label" parent="Scroll/Main/Metrics/Rate/Stack"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "％  有效税率"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5098, 0.6706, 0.7098, 1)
+
+
+[node name="RateValue" type="Label" parent="Scroll/Main/Metrics/Rate/Stack"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "4%"
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.9647, 0.9216, 0.8157, 1)
+
+
+[node name="Balance" type="PanelContainer" parent="Scroll/Main/Metrics"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("card")
+size_flags_horizontal = 3
+
+[node name="Stack" type="VBoxContainer" parent="Scroll/Main/Metrics/Balance"]
+layout_mode = 2
+theme_override_constants/separation = 8
+size_flags_horizontal = 3
+
+[node name="CaptionBalance" type="Label" parent="Scroll/Main/Metrics/Balance/Stack"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "▤  公共金库"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5098, 0.6706, 0.7098, 1)
+
+
+[node name="BalanceValue" type="Label" parent="Scroll/Main/Metrics/Balance/Stack"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "60 Cr"
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.9647, 0.9216, 0.8157, 1)
+
+
+[node name="Risk" type="PanelContainer" parent="Scroll/Main/Metrics"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("card")
+size_flags_horizontal = 3
+
+[node name="Stack" type="VBoxContainer" parent="Scroll/Main/Metrics/Risk"]
+layout_mode = 2
+theme_override_constants/separation = 8
+size_flags_horizontal = 3
+
+[node name="CaptionRisk" type="Label" parent="Scroll/Main/Metrics/Risk/Stack"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "◆  有效风险"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5098, 0.6706, 0.7098, 1)
+
+
+[node name="RiskValue" type="Label" parent="Scroll/Main/Metrics/Risk/Stack"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "低"
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.9647, 0.9216, 0.8157, 1)
+
+
+[node name="Columns" type="BoxContainer" parent="Scroll/Main"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Left" type="PanelContainer" parent="Scroll/Main/Columns"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("card")
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.5
+
+[node name="Analytics" type="VBoxContainer" parent="Scroll/Main/Columns/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+
+[node name="ChartTitle" type="Label" parent="Scroll/Main/Columns/Left/Analytics"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "成交额走势"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9647, 0.9216, 0.8157, 1)
+
+
+[node name="Samples" type="Label" parent="Scroll/Main/Columns/Left/Analytics"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "近 12 期  ·  等待首期结算"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5608, 0.6706, 0.7294, 1)
+
+
+[node name="Chart" instance=ExtResource("fiscal_chart") parent="Scroll/Main/Columns/Left/Analytics"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="Point" type="Label" parent="Scroll/Main/Columns/Left/Analytics"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "← / →  查看数据"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.5098, 0.6667, 0.7059, 1)
+
+
+[node name="Divider" type="HSeparator" parent="Scroll/Main/Columns/Left/Analytics"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="SplitTitle" type="Label" parent="Scroll/Main/Columns/Left/Analytics"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "本期税款分配"
+theme_override_font_sizes/font_size = 21
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+
+
+[node name="Distribution" instance=ExtResource("amount_split") parent="Scroll/Main/Columns/Left/Analytics"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="Right" type="PanelContainer" parent="Scroll/Main/Columns"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("card")
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.0
+
+[node name="Work" type="VBoxContainer" parent="Scroll/Main/Columns/Right"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+
+[node name="ServiceTitle" type="Label" parent="Scroll/Main/Columns/Right/Work"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "公共服务"
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.9647, 0.9216, 0.8157, 1)
+
+
+[node name="ServiceStatus" type="Label" parent="Scroll/Main/Columns/Right/Work"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "标准档 · 2 Cr / 周期"
+theme_override_font_sizes/font_size = 21
+theme_override_colors/font_color = Color(0.4706, 0.8549, 0.7686, 1)
+autowrap_mode = 3
+
+[node name="Context" type="Label" parent="Scroll/Main/Columns/Right/Work"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "危险度在后台更新，实体变化于下次进井生效。"
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+autowrap_mode = 3
+
+[node name="Policy" instance=ExtResource("policy_editor") parent="Scroll/Main/Columns/Right/Work"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="ShowCharter" type="Button" parent="Scroll/Main/Columns/Right/Work"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "查看申请与特许"
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3
+
+[node name="ShowLedger" type="Button" parent="Scroll/Main/Columns/Right/Work"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "查看财政流水"
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3
+
+[node name="ShowDelegates" type="Button" parent="Scroll/Main/Columns/Right/Work"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "区域负责人"
+custom_minimum_size = Vector2(0, 42)
+size_flags_horizontal = 3
+
+[node name="Sheet" type="PanelContainer" parent="Scroll/Main"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("card")
+visible = false
+
+[node name="SheetRows" type="VBoxContainer" parent="Scroll/Main/Sheet"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+
+[node name="Charter" instance=ExtResource("charter_sheet") parent="Scroll/Main/Sheet/SheetRows"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="Delegation" instance=ExtResource("administrator_picker") parent="Scroll/Main/Sheet/SheetRows"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="Treasury" type="VBoxContainer" parent="Scroll/Main/Sheet/SheetRows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+visible = false
+
+[node name="TreasuryTitle" type="Label" parent="Scroll/Main/Sheet/SheetRows/Treasury"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "账本 · 最近 100 条"
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+
+
+[node name="LedgerFilter" type="OptionButton" parent="Scroll/Main/Sheet/SheetRows/Treasury"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="LedgerRows" type="VBoxContainer" parent="Scroll/Main/Sheet/SheetRows/Treasury"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+
+[node name="Paging" type="HBoxContainer" parent="Scroll/Main/Sheet/SheetRows/Treasury"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="Prev" type="Button" parent="Scroll/Main/Sheet/SheetRows/Treasury/Paging"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "‹ 上一页"
+custom_minimum_size = Vector2(0, 42)
+
+
+[node name="Next" type="Button" parent="Scroll/Main/Sheet/SheetRows/Treasury/Paging"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "下一页 ›"
+custom_minimum_size = Vector2(0, 42)
+
+
+[node name="ConfirmTitle" type="Label" parent="Scroll/Main/Sheet/SheetRows"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+theme_override_font_sizes/font_size = 26
+theme_override_colors/font_color = Color(0.9176, 0.8667, 0.7490, 1)
+visible = false
+
+[node name="ConfirmCash" type="Label" parent="Scroll/Main/Sheet/SheetRows"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+theme_override_font_sizes/font_size = 25
+theme_override_colors/font_color = Color(0.4706, 0.8549, 0.7686, 1)
+visible = false
+text_overrun_behavior = 3
+
+[node name="ConfirmTerms" type="Label" parent="Scroll/Main/Sheet/SheetRows"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.6863, 0.7725, 0.7843, 1)
+autowrap_mode = 3
+visible = false
+
+[node name="Bottom" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+
+[node name="Feedback" type="Label" parent="Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.9176, 0.7608, 0.4941, 1)
+size_flags_horizontal = 3
+autowrap_mode = 3
+
+[node name="Confirm" type="Button" parent="Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "确认企业付款"
+custom_minimum_size = Vector2(0, 42)
+visible = false
+
+[node name="Cancel" type="Button" parent="Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "返回概览"
+custom_minimum_size = Vector2(0, 42)
+visible = false
